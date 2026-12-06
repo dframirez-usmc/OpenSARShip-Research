@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "opensarship-research"
+version = "0.3.0"
+description = "Reproducible OpenSARShip ETL, static benchmark assembly and EDA"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "numpy>=1.26,<3", "pandas>=2.2,<3", "scipy>=1.11,<2",
+  "matplotlib>=3.8,<4", "Pillow>=10,<13", "tifffile>=2024.2.12",
+  "ipython>=8", "tqdm>=4.66,<5", "imagecodecs>=2024.1.1", "rarfile>=4.2,<5"
+]
+[project.optional-dependencies]
+notebook = ["jupyterlab>=4", "ipykernel>=6"]
+parquet = ["pyarrow>=15"]
+dev = ["pytest>=8", "nbformat>=5"]
+[tool.setuptools.packages.find]
+where = ["src"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]

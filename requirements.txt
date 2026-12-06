@@ -1,0 +1,3 @@
+# Install the package and all notebook, Parquet and test dependencies.
+# Run from repository root: python -m pip install -r requirements.txt
+-e .[notebook,parquet,dev]

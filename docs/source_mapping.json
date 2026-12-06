@@ -1,0 +1,62 @@
+[
+  {
+    "source": "OpenSARShip_Phase_01-02.ipynb",
+    "sha256": "32dded9de468680f30abb2e2f25a226ad9dbd2157024d57e810f4de3f8571cfd",
+    "module": "inventory",
+    "code_cells": 75
+  },
+  {
+    "source": "OpenSARShip_Phase_03_Metadata_Exploration_v2(2).ipynb",
+    "sha256": "586b2f595f396032ed3e6adc6421e3e2e3fd6decb864d8921f1e348dde32c309",
+    "module": "xml_audit",
+    "code_cells": 11
+  },
+  {
+    "source": "OpenSARShip_Phase_04_Metadata_Extraction_and_Normalization(1).ipynb",
+    "sha256": "6e4b8b676e8676831b8769b4c04d6a46f8a2704fdf3e5acc322972b9d9e7fa6c",
+    "module": "metadata",
+    "code_cells": 9
+  },
+  {
+    "source": "OpenSARShip_Phase_05_Image_and_Metadata_Association(1).ipynb",
+    "sha256": "affc793cb8f5c7033daf0512e85b597b7d9ffc1bf46d4b05bc1ca6713c3390ef",
+    "module": "association",
+    "code_cells": 9
+  },
+  {
+    "source": "OpenSARShip_Phase_06_Cross_Dataset_Redundancy_Analysis(1).ipynb",
+    "sha256": "4945a261a302657cfee5d35f9d97831e68f016f0016075c908189ffd38a206c3",
+    "module": "redundancy",
+    "code_cells": 10
+  },
+  {
+    "source": "OpenSARShip_Phase_07_Master_Pandas_DataFrame_Construction(1).ipynb",
+    "sha256": "b665e4c13e7acd0fcab3e7c7c4be77566e79ac5a60709254e56e3a1e9ee16e10",
+    "module": "compiled",
+    "code_cells": 7
+  },
+  {
+    "source": "OpenSARShip_Phase_08_Image_Characterization_v2(1).ipynb",
+    "sha256": "260d52689f93469a474697a672710a0cca1f58711cfae4d31830086ec6437083",
+    "module": "characterization",
+    "code_cells": 9
+  },
+  {
+    "source": "OpenSARShip_Phase_09_Statistical_and_Visual_EDA_v2(1).ipynb",
+    "sha256": "238c9cd65375b1cc86c0ea75603f0a286b65577e290e0b20f20c054eedb7ac72",
+    "module": "population",
+    "code_cells": 9
+  },
+  {
+    "source": "OpenSARShip_Phase_10_Experimental_Dataset_Assembly_v2(2).ipynb",
+    "sha256": "0539129e1d7562a1c937d027342d795d808613bd0860171c2e2169a5bfde0639",
+    "module": "benchmark",
+    "code_cells": 10
+  },
+  {
+    "source": "OpenSARShip_Phase_11_Research_Visualization_and_Publication_Artifacts_v3(2).ipynb",
+    "sha256": "98211a0398703e5cdb8d903fb2ca4565aac8c488595614e114eda47b1a0107af",
+    "module": "visualization",
+    "code_cells": 10
+  }
+]
