@@ -18,3 +18,13 @@ The test suite includes synthetic nested ZIP and genuine stored RAR4 fixtures, s
 ## Intentional deferrals
 
 Filename standardization is now a separate read-only audit; no actual stem renames are applied. No vessel taxonomy changes, new metadata fields, observation-centric reconstruction changes, Sentinel-1 metadata enrichment, OSSDD transfer, new benchmark objectives or HuggingFace/Kaggle packaging. Investigate unresolved defects and verify association integrity before extending the dataset.
+
+## v0.5.0 compatibility
+
+The repair script continues to preserve every image and XML file. It uses
+`tqdm` progress bars, recognizes the explicit README consolidation manifest
+when checking the original setup count, and refuses to operate with an
+unfinished rename workspace. The metadata-stage callsign placeholder flag now
+covers both the earlier lossy token and the exact fullwidth-hyphen form; no
+additional XML rewriting is needed. See `filename_standardization.md` for the
+independent, optionally applied rename transaction and research-use exclusions.

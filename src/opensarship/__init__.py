@@ -1,6 +1,6 @@
 """Research data processing for OpenSARShip, with auditable static splits."""
-from .pipeline import (RunConfig, run_etl, build_benchmark, load_compiled, load_master,
+from .pipeline import (RunConfig, run_etl, build_benchmark, load_compiled, load_master, load_research_images,
                        load_tables, load_benchmark, render_eda, show_prior_figures,
                        export_benchmark_parquet, select_samples)
 from .quality import metadata_quality
-__version__='0.4.0'
+__version__='0.5.0'

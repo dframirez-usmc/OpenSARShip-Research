@@ -101,3 +101,15 @@ def test_normalized_layout_preserves_known_uint8_class_association(tmp_path):
     assert tables['df_inventory_readiness'].flag_matches_target.all()
     assert set(tables['df_uint8'].filename_ship_type)=={'High speed craft'}
     assert tables['df_uint8_associations'].flag_normalized_class_agreement.all()
+
+
+def test_root_readme_not_interpreted_as_scene(tmp_path):
+    cfg=RunConfig(tmp_path/'data',tmp_path/'output',progress_bars=False,color_logs=False)
+    fixture_inventory(cfg)
+    root=cfg.dataset_paths['OpenSARShip-1']
+    next(root.glob('*/ReadMe.pdf')).rename(root/'ReadMe.pdf')
+    _run_stage(cfg,2)
+    t=load_tables(cfg,2,['df_scenes','df_files','df_inventory_readiness'])
+    assert len(t['df_scenes'])==2
+    assert t['df_files'].filename.eq('ReadMe.pdf').sum()==2
+    assert t['df_inventory_readiness'].flag_matches_target.all()

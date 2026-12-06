@@ -27,6 +27,8 @@ from PIL import Image
 import tifffile
 import numpy as np
 from opensarship.xml import parse_xml_bytes
+from opensarship.runtime import progress
+from filename_transaction import expected_file_count
 from setup_opensarship_data import (filesystem_root, check_plain, walk_sorted, hash_file,
                                atomic_json, csv_report, write_inventory, safe_parts, log)
 
@@ -188,6 +190,7 @@ def main(argv=None):
     selected={Path(n).stem for n in setup['selected_archives']}
     if not selected or not selected.issubset(SOURCE_DIRS): raise ValueError('Unknown setup source selection')
     if {p.name for p in dataset.iterdir()}!=selected: raise ValueError('Dataset does not match setup selected roots')
+    if (root/'rename_work').exists(): raise RuntimeError('Unfinished filename transaction; preserve rename_work')
     lock=root/'fix_work'; lock.mkdir(exist_ok=False)
     out=None
     try:
@@ -205,11 +208,11 @@ def main(argv=None):
                 if not path.is_file(): raise ValueError(f'Nonregular file: {path}')
                 if path.suffix.lower() in ('.zip','.rar'): raise ValueError(f'Unprocessed archive: {path}')
                 paths.append(path)
-        if len(paths)!=setup['counts']['file']:
+        if len(paths)!=expected_file_count(setup,reports,dataset):
             raise ValueError('Dataset file count differs from successful setup; investigate before repair')
         images=[]; xmls=[]; candidates={}; renames=[]
         log('Step 1 of 3: Inspect image binary formats and XML syntax')
-        for i,path in enumerate(paths,1):
+        for path in progress(paths,desc="Inspecting image and XML files"):
             rel=path.relative_to(dataset).as_posix()
             if path.suffix.lower() in IMAGE_EXTS:
                 row=inspect_image(path); row.update(relative_path=rel,new_relative_path=rel)
@@ -220,7 +223,6 @@ def main(argv=None):
             elif path.suffix.lower()=='.xml':
                 raw=path.read_bytes(); row,candidate=inspect_xml(raw,args.allow_lossy_xml); row['relative_path']=rel; xmls.append(row)
                 if candidate is not None: candidates[path]=(raw,candidate,row)
-            if i%5000==0: log(f'Files inspected: {i:,}/{len(paths):,}')
         destinations=Counter(path_key(dest.relative_to(dataset)) for _,dest,_ in renames)
         safe_renames=[]
         for source,dest,row in renames:
@@ -245,7 +247,7 @@ def main(argv=None):
             # Durable per-operation journal permits diagnosis after interruption.
             with (out/'applied_repairs.csv').open('x',encoding='utf-8',newline='') as f:
                 w=csv.writer(f); w.writerow(['operation','original_path','result_path','before_sha256','after_sha256']); f.flush(); os.fsync(f.fileno())
-                for source,dest,row in safe_renames:
+                for source,dest,row in progress(safe_renames,desc="Correcting image extensions"):
                     if dest.exists() or dest.is_symlink() or hash_file(source)!=row['sha256']:
                         raise IOError(f'Source changed or destination exists: {source}')
                     # Exclusive hard link avoids POSIX rename overwriting a competing file.
@@ -270,7 +272,7 @@ def main(argv=None):
                     except BaseException:
                         dest.unlink(missing_ok=True); raise
                     row['status']='renamed'; w.writerow(['extension',row['relative_path'],row['new_relative_path'],row['sha256'],row['sha256']]); f.flush(); os.fsync(f.fileno())
-                for path,(raw,candidate,row) in candidates.items():
+                for path,(raw,candidate,row) in progress(candidates.items(),desc="Repairing XML"):
                     if path.read_bytes()!=raw: raise IOError(f'XML changed since inspection: {path}')
                     atomic_bytes(path,candidate)
                     if hash_file(path)!=row['repaired_sha256']: raise IOError(f'XML checksum mismatch: {path}')

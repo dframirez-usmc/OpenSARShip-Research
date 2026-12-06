@@ -56,13 +56,32 @@ python scripts/bugfix_opensarship_files.py --allow-lossy-xml
 
 No new XML fields or dataset JSON metadata are created. Reports are external audit artifacts. Each fix invocation gets its own compact run directory in `reports/structural_fixes/` so previous audit evidence is not overwritten.
 
-### 4. Metadata-driven filename standardization (audit only)
+### 4. Metadata-driven filename standardization and review
 
 ```bash
 python scripts/standardize_filenames.py --audit-only
 ```
 
-Run after structural repairs have completed with zero unresolved defects. This command is read-only by design; omitting `--audit-only` has the same behavior. It requires the three nonredundant source directories and fresh successful full ETL (inventory through population analysis, phases 2–9). It refuses unreadable XML, binary/extension mismatches, incomplete inventory coverage and changed source snapshots. It does not build or alter a benchmark, reuse stale checkpoints, or rename files. Each execution has a separate ETL output root and a separate audit report folder. Review the proposed paths before any future apply implementation. See [filename standardization policy and reports](docs/filename_standardization.md).
+Run after structural repairs have zero unresolved defects. The default is read-only and invokes the full ETL (inventory through population). It verifies all three nonredundant source roots. Existing v0.4 or later audit reports can be reused without a new ETL: every source path, file size and SHA-256 is rechecked. Generate the two JPEG review cohorts from an existing report before renaming:
+
+```bash
+AUDIT="reports/filename_standardization/run-tuf041_0"  # use your actual audit directory
+python scripts/standardize_filenames.py --from-audit "$AUDIT" --review-jpegs
+```
+
+The command writes new compact reports and paginated native-aspect grayscale JPEG/TIFF pairs (actual local pixels, shared 0–255 scale). For a verified, unchanged, same-code ETL checkpoint set, add `--reuse-etl` to `--from-audit`. Old-code checkpoints are deliberately not reused as current results; prior source audits can still support a reviewed rename transaction.
+
+Apply only after reviewing the audit and closing notebooks/other writers. Copy the approved full **gzip audit** SHA-256 (not the compact proposal CSV hash) from the new summary or compute it with `sha256sum "$AUDIT/filename_audit.csv.gz"` and compare to the reviewed copy. Supply the exact hash:
+
+```bash
+python scripts/standardize_filenames.py --apply --from-audit "$AUDIT" \
+  --approve-sha256 YOUR_REVIEWED_AUDIT_SHA256 --scope all \
+  --include-inferred-review --consolidate-readme
+```
+
+`--scope acquisition`, `--scope uint8`, `--scope documentation` and `--scope all` separate approval scopes. Without `--include-inferred-review`, inferred suffixes with a native-content review flag are deferred (30 in the supplied audit); class-variation flags do not block spelling-only changes. `--consolidate-readme` optionally retains one identical ReadMe per source root, with duplicate provenance. No images are deleted or re-encoded. Original files are staged outside `dataset/`; all selected changes are published exclusively and a fresh full ETL verifies the actual path/hash population, image identifiers, original observation and XML record associations and source-image links before commit. Ordinary errors roll back the transaction. After a hard interruption, preserve `rename_work/`; after verifying there are no concurrent writers, `python scripts/standardize_filenames.py --recover-rollback` restores a recorded uncommitted transaction. A verified transaction is already committed. See [filename standardization policy and reports](docs/filename_standardization.md).
+
+Exit code 2 indicates review/deferred records, not a failed audit. Use the post-rename audit from a successful transaction for subsequent scopes; the pre-rename audit no longer matches current paths. Original downloads, setup baseline and all old repair reports remain immutable.
 
 ### 5. Research library and notebooks
 
@@ -71,17 +90,17 @@ python -m pytest -q
 jupyter lab
 ```
 
-Open `notebooks/01_ETL_and_Static_Benchmark.ipynb`. Defaults use the repository's `dataset/` and `outputs/consolidated_v4/`; edit paths if launched elsewhere. All three nonredundant sources are required for the original research ETL and benchmark. The setup script's subset option is not a promise that a subset supports this full research workflow. `RunConfig` auto-detects the complete normalized underscore layout or falls back to the legacy hyphen layout; explicit `dataset_paths` is supported. The previous canonical dataset keys remain unchanged. The uint8 directory capitalization/underscore changes are reversed only when reading the known source class labels, not as a new taxonomy.
+Open `notebooks/Finalize_Dataset_Split.ipynb`. Defaults use the repository's `dataset/` and `outputs/consolidated_v5/`; edit paths if launched elsewhere. All three nonredundant sources are required for the original research ETL and benchmark. The setup script's subset option is not a promise that a subset supports this full research workflow. `RunConfig` auto-detects the complete normalized underscore layout or falls back to the legacy hyphen layout; explicit `dataset_paths` is supported. The previous canonical dataset keys remain unchanged. The uint8 directory capitalization/underscore changes are reversed only when reading the known source class labels, not as a new taxonomy.
 
 ```python
 from pathlib import Path
 from opensarship import RunConfig, run_etl, build_benchmark
-cfg = RunConfig(data_root=Path("dataset"), output_root=Path("outputs/consolidated_v4"))
+cfg = RunConfig(data_root=Path("dataset"), output_root=Path("outputs/consolidated_v5"))
 compiled = run_etl(cfg)
 benchmark = build_benchmark(cfg, seed=42, test_observations=1212)
 ```
 
-Open `notebooks/02_Exploratory_Data_Analysis.ipynb` using the same output root. Do not reuse the old checkpoint root after fixing XML or changing image extensions. The former in-memory XML repair flags now describe the current on-disk input; physically repaired XML may parse strictly and reference counts will differ. Original repair provenance remains in the external audit and backup. The original reference comparisons are advisory by default (`reference_policy="warn"`); mandatory structural checks are unchanged. Re-evaluate association/observation counts and the new split against the prior research results rather than claiming the split is identical. No new taxonomy, metadata enrichment, publication pipelines or benchmark methods are introduced in this release.
+Open `notebooks/Exploratory_Data_Analysis.ipynb` using the same output root. Do not reuse the old checkpoint root after fixing XML or changing image extensions. The former in-memory XML repair flags now describe the current on-disk input; physically repaired XML may parse strictly and reference counts will differ. Original repair provenance remains in the external audit and backup. The original reference comparisons are advisory by default (`reference_policy="warn"`); mandatory structural checks are unchanged. Re-evaluate association/observation counts and the new split against the prior research results rather than claiming the split is identical. No new taxonomy, metadata enrichment, publication pipelines or benchmark optimization methods are introduced in this release. The phase-8 research eligibility table records low-information/single-pixel exclusions and conditionally excludes a shape-mismatch JPEG when its associated acquisition chip passes the quality checks. `load_research_images(cfg)` returns the explicitly filtered catalog; `load_compiled(cfg)` retains all physical records. Benchmark `flag_image_usable` incorporates these exclusions; default Parquet image/dual-view exports contain usable rows only (`include_unusable=True` retains the diagnostic population). Set the notebook output root to the successful transaction’s `etl_output_root` to reuse its newly verified ETL.
 
 ## Setup and repair artifacts
 
@@ -108,14 +127,19 @@ reports/
     fix_summary.json
   filename_standardization/run-.../
     filename_summary.json
-    filename_proposals.csv
-    filename_audit.csv.gz
+    filename_proposals.csv           # compact review
+    filename_proposals_acquisition.csv
+    filename_proposals_uint8_jpegs.csv
+    filename_audit.csv.gz            # full authoritative audit
+    jpeg_review/                     # optional comparison sheets and manifest
+    post_rename_audit/                # apply runs, after full ETL
+    applied_image_mapping.csv.gz     # actual old/new IDs and associations
     class_variation_review.csv
 ```
 
 The old per-archive receipt folder made resumable extraction possible after nested ZIP/RAR deletion. It also stored each original archive member path, normalized path, size and SHA-256. Those details are valuable for reproducibility, but individual JSON files are no longer necessary because the new setup rebuilds transactionally. One compressed `extraction_manifest.csv.gz` preserves the same core lineage. Keep this file and the repair reports for research; they are not runtime data products for ordinary consumers. The original baseline is not overwritten by the repair script.
 
-Repository version: **0.4.0**. This package is based on the last delivered 0.3.0 ZIP plus the dependency-discovery patch; live GitHub source/HEAD was inaccessible. Keep any locally renamed notebooks and other checked-in files when merging. The supplied notebook names are the last verified archive names; the only notebook change is the default `consolidated_v4` output directory. stable script names, version in `pyproject.toml` and package metadata. Commit the source changes into your existing Git history; generated downloads, dataset, reports, work and output directories are ignored. The archive contains source and tests, not the downloaded data or a replacement `.git` history.
+Repository version: **0.5.0**. Source baseline: GitHub `main` commit `ad33421d9eb40085d1c1993b0abd956720a98845`, reconciled with the researcher-tested v0.4.0 package. The checked-in branch predates v0.4.0. Preserve the checked-in notebook names, VS Code settings, and legacy master stage. This ZIP is a local-test release, not a remote commit or a replacement Git history. Generated downloads, dataset, reports, work and output directories are ignored.
 
 ## Version 0.2.0 — Notebook 1 usability revision
 

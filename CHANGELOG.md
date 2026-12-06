@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0 — Controlled filename publication and research-quality exclusions
+
+- Reconciled GitHub main at `ad33421d9eb40085d1c1993b0abd956720a98845` with the locally tested v0.4.0 code; preserve checked-in notebook filenames and settings.
+- Recognize fullwidth-hyphen and legacy lossy callsign placeholders as missing with explicit repaired-placeholder provenance; preserve XML bytes.
+- Split compact acquisition/JPEG proposals and preserve complete compressed audit. Add literal JPEG integer fields, independent filename and association confidence, source paths, and optional paired review PNG sheets.
+- Reuse prior metadata-backed audits after complete path/size/hash verification; optional same-code ETL checkpoint reuse.
+- Add explicitly approved, scoped case-safe rename transactions, verified post-rename ETL, actual ID mapping, rollback and interruption recovery.
+- Optional checksum-identical ReadMe consolidation with provenance and population accounting.
+- Phase-8 research eligibility and benchmark filtering exclude low-information/single-pixel images and shape-mismatch JPEGs with usable acquisition alternatives; no physical image deletion.
+- Shared tqdm-style progress for script operations; fresh notebook output root `consolidated_v5`.
+
 ## 0.4.0 — Lossless XML completion and filename audit
 
 - Added exact, reversible GB2312 callsign placeholder repair with strict validation and existing byte-level provenance.

@@ -12,6 +12,7 @@ import re
 import unicodedata
 
 import pandas as pd
+from .runtime import progress
 
 ACQUISITION_IMAGE_PATTERN = re.compile(
     r'^(?P<visual_prefix>Visual_)?(?P<filename_ship_type>.+?)'
@@ -157,7 +158,7 @@ def plan_filenames(inventory, images, observations, xml_audit, documentation, oc
         if r['image_representation'] != 'Standalone_Uint8':
             variants[r['observation_id']].add(r['filename_ship_type'])
     rows = []
-    for k,f in sorted(files.items()):
+    for k,f in progress(sorted(files.items()),desc="Planning filenames"):
         ds, rel = k; path = PurePosixPath(rel)
         if path.is_absolute() or '..' in path.parts or '\\' in rel or path.name != f['filename']:
             raise ValueError(f'Unsafe or inconsistent inventory path: {rel}')

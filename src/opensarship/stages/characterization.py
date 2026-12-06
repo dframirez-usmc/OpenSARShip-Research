@@ -423,7 +423,10 @@ display(df_phase8_readiness); display(df_phase8_review_metrics)
 print('Readiness checks:',int(df_phase8_readiness.flag_matches_target.sum()),'/',len(df_phase8_readiness))
 
 # Original notebook cell 18
-PRIMARY=['df_image_characteristics','df_image_channel_statistics','df_image_geometry','df_observation_sampling_geometry','df_observation_image_characteristics','df_jpeg_characterization_review']
+from opensarship.image_eligibility import image_eligibility
+df_image_research_eligibility=image_eligibility(M,C)
+print('Research image exclusions:', int(df_image_research_eligibility.flag_research_excluded.sum()))
+PRIMARY=['df_image_research_eligibility','df_image_characteristics','df_image_channel_statistics','df_image_geometry','df_observation_sampling_geometry','df_observation_image_characteristics','df_jpeg_characterization_review']
 REPORTS=['df_image_characterization_summary','df_native_layout_summary','df_radiometry_summary','df_geometry_characterization_summary','df_sampling_geometry_summary','df_jpeg_characterization_summary','df_crop_target_correlation','df_image_characterization_anomalies','df_phase8_readiness','df_phase8_review_metrics']
 PHASE8_TABLES={name:globals()[name] for name in PRIMARY+REPORTS}
 PHASE8_TABLES["df_image_reference"]=df_image_reference

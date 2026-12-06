@@ -224,7 +224,7 @@ def normalize_value(raw, state, rule):
     s = str(raw).strip(); kind=rule['kind']
     if s.casefold() in MISSING_TOKENS: return None,'missing_token'
     if kind == 'text':
-        if rule['name']=='ais_callsign' and s=='\ufffd\ufffd \ufffd\ufffd': return None,'repaired_placeholder'
+        if rule['name']=='ais_callsign' and s in ('\ufffd\ufffd \ufffd\ufffd', '\uff0d \uff0d'): return None,'repaired_placeholder'
         if '\ufffd' in s: return None,'replacement_character'
         if rule['name'] in ('ais_vessel_name','ais_callsign') and all(c in '-－@ ' for c in s): return None,'missing_token'
         return s,'valid'
@@ -260,7 +260,7 @@ assert normalize_value(None,'absent',rule_by_name['noise_interference'])==(None,
 assert normalize_value('Inf','present',rule_by_name['match_length_error_rate'])==(None,'nonfinite')
 assert normalize_value('000123456','present',rule_by_name['ais_mmsi'])==('000123456','valid')
 assert normalize_value('�� ��','present',rule_by_name['ais_callsign'])==(None,'repaired_placeholder')
-assert normalize_value('－ －','present',rule_by_name['ais_callsign'])==(None,'missing_token')
+assert normalize_value('－ －','present',rule_by_name['ais_callsign'])==(None,'repaired_placeholder')
 assert AIS_TYPES[70]=='Cargo' and AIS_TYPES[84]=='Tanker' and AIS_TYPES[33]=='Dredging or underwater ops'
 df_ship_normalization_rules=pd.DataFrame([{**r,'paths':json.dumps(r['paths'])} for r in RULES])
 print(f'Ship normalization rules: {len(RULES)}; original fields covered: {len({p for r in RULES for p in r["paths"]})}')

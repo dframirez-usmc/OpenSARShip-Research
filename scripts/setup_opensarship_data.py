@@ -28,6 +28,10 @@ import urllib.request
 import zipfile
 from collections import Counter
 from pathlib import Path, PurePosixPath, PureWindowsPath
+from tqdm.auto import tqdm
+
+def progress(iterable, **kwargs):
+    return tqdm(iterable, unit="item", mininterval=1, leave=True, **kwargs)
 
 BASE_URL = "https://opensar.sjtu.edu.cn/openSAR/"
 ARCHIVES = (
@@ -37,7 +41,7 @@ ARCHIVES = (
     "OpenSARShip_uint8.zip",
 )
 CHUNK_SIZE = 1024 * 1024
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 # Empirical local reference, not publisher-authenticated hashes.
 REFERENCE = {'OpenSARShip_1.zip': {'sha256': '26dc49802b25a9ef3a07b0c52a1f9d5634788b3908c2ee9df8cbc8caf282531b', 'files': 34161, 'nested': 41}, 'OpenSARShip_2.zip': {'sha256': '79d6746ae31bc34284064737d3347597962c77a31e83cf8d1936421f801433d8', 'files': 58860, 'nested': 46}, 'OpenSARShip_uint8.zip': {'sha256': '8f1e2dcfa4d40cd3a1b24491d0713a9a4b1e09804b9ed1ca6095eef315204fcf', 'files': 26679, 'nested': 0}, 'OpenSARShip_original_zip.zip': {'sha256': 'c55e5596788bff619723b94ed7b717277d9e7883e3366c400a53503cf4eaa276', 'files': 93021, 'nested': 87}}
 
@@ -122,18 +126,14 @@ def download(name, downloads, offline=False, attempts=3):
                 length = response.headers.get("Content-Length")
                 total = int(length) if length and length.isdigit() else None
                 received = 0
-                last = time.monotonic()
-                with partial.open("wb") as f:
+                with partial.open("wb") as f, tqdm(total=total,unit="B",unit_scale=True,desc=name,mininterval=1) as bar:
                     while True:
                         block = response.read(CHUNK_SIZE)
                         if not block:
                             break
                         f.write(block)
                         received += len(block)
-                        if time.monotonic() - last >= 10:
-                            progress = f" ({received / total:.1%})" if total else ""
-                            log(f"Downloaded: {received:,} bytes{progress}")
-                            last = time.monotonic()
+                        bar.update(len(block))
                 if total is not None and received != total:
                     raise IOError(f"Incomplete response: {received:,} of {total:,} bytes")
             check_zip(partial)
@@ -261,7 +261,7 @@ def write_inventory(dataset, reports, final_dataset=None):
             "size_bytes", "depth", "source_archive", "status", "absolute_path_utf16_units",
         ])
         writer.writeheader()
-        for folder, dirs, files in walk_sorted(dataset, walk_error, exclude_root_temp=False):
+        for folder, dirs, files in progress(walk_sorted(dataset, walk_error, exclude_root_temp=False), desc="Inventory directories"):
             for name in dirs + files:
                 path = folder / name
                 rel = path.relative_to(dataset)
@@ -304,8 +304,6 @@ def write_inventory(dataset, reports, final_dataset=None):
                     if ext in (".rar", ".zip"):
                         (rar_archives if ext == ".rar" else zip_archives).append({"relative_path": rel.as_posix(), "size_bytes": size})
                 entries = sum(counts[k] for k in ("file", "directory", "symlink", "other", "unknown"))
-                if entries % 25000 == 0:
-                    log(f"Inventory entries recorded: {entries:,}")
             # Prune Windows directory junctions/reparse points as well as symlinks.
             for name in dirs[:]:
                 try:
@@ -579,8 +577,7 @@ class Setup:
                 target.mkdir(exist_ok=False)
                 owned = True
                 files = []
-                last_progress = time.monotonic()
-                for i, (info, raw, out, is_dir, size, crc) in enumerate(planned, 1):
+                for i, (info, raw, out, is_dir, size, crc) in enumerate(progress(planned, desc=f"Extracting {source.name}"), 1):
                     dest = target.joinpath(*out)
                     if is_dir:
                         dest.mkdir(parents=True, exist_ok=True)
@@ -597,9 +594,6 @@ class Setup:
                         if written != size or dest.stat().st_size != size or (crc is not None and checksum & 0xffffffff != crc):
                             raise IOError(f'Extracted member size/CRC mismatch: {raw}')
                         files.append({'member': raw, 'path': '/'.join(out), 'size_bytes': size, 'sha256': digest.hexdigest()})
-                    if i % 5000 == 0 or time.monotonic() - last_progress >= 10:
-                        log(f'Entries processed: {i:,} of {len(planned):,}')
-                        last_progress = time.monotonic()
             if fingerprint(source) != signature or hashed['size_bytes'] != signature['size_bytes'] or hashed['mtime_ns'] != signature['mtime_ns']:
                 raise IOError('Source archive changed during extraction')
             record = {'layout': LAYOUT, 'source': self.rel(source), 'target': self.rel(target),

@@ -35,6 +35,7 @@ def _fingerprint(phase):
     if phase==2: files.append(PACKAGE_ROOT/'products.py')
     if phase in (2,5,7): files.append(PACKAGE_ROOT/'filenames.py')
     if phase in (3,4) and (PACKAGE_ROOT/'xml.py').is_file(): files.append(PACKAGE_ROOT/'xml.py')
+    if phase in (8,10): files.append(PACKAGE_ROOT/'image_eligibility.py')
     if phase==10: files.extend([PACKAGE_ROOT/'quality.py',PACKAGE_ROOT/'selection.py'])
     return {p.name:sha256_file(p) for p in files}
 
@@ -198,6 +199,18 @@ def load_compiled(config:RunConfig):
     _verify_checkpoint(config,7)
     return read_checkpoint(config.checkpoint(7))['dataframes']
 
+def load_research_images(config:RunConfig, *, include_excluded=False):
+    """Image catalog with explicit phase-8 research exclusions (not task eligibility).
+
+    All physical files remain accessible through load_compiled. For finalized
+    task-specific samples, use build_benchmark/select_samples.
+    """
+    images=load_compiled(config)['df_compiled_images']
+    policy=load_tables(config,8,['df_image_research_eligibility'])['df_image_research_eligibility']
+    merged=images.merge(policy,on='image_id',validate='one_to_one')
+    if len(merged)!=len(images) or len(policy)!=len(images): raise ValueError('Research eligibility coverage mismatch')
+    return merged if include_excluded else merged.loc[~merged.flag_research_excluded].reset_index(drop=True)
+
 def load_master(config:RunConfig):
     """Deprecated compatibility alias; use load_compiled for new code."""
     return {name.replace('df_compiled','df_master'):frame for name,frame in load_compiled(config).items()}
@@ -235,9 +248,12 @@ def show_prior_figures(config:RunConfig,phases=(9,10)):
                 if sha256_file(path)!=row.sha256: raise ValueError(f'Figure hash mismatch: {path}')
                 display(Image(filename=str(path)))
 
-def export_benchmark_parquet(config:RunConfig,folder=None):
+def export_benchmark_parquet(config:RunConfig,folder=None,*,include_unusable=False):
     """Optional standalone Parquet analytics files (requires pyarrow)."""
     tables=load_benchmark(config); folder=Path(folder) if folder else config.output_root/'parquet'
+    if not include_unusable:
+        tables['df_experimental_images']=tables['df_experimental_images'].loc[lambda d:d.flag_image_usable].copy()
+        tables['df_experimental_dual_views']=tables['df_experimental_dual_views'].loc[lambda d:d.flag_view_usable].copy()
     return {name:export_parquet(tables[name],folder/f'{name}.parquet') for name in ('df_experimental_observations','df_experimental_images','df_experimental_dual_views','df_experimental_splits')}
 
 def select_samples(tables,*,split='train',task='mt_subtype_supported',representation='Patch_Uint8',polarization='VV'):

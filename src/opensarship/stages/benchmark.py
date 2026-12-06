@@ -67,6 +67,7 @@ for p in range(3,10):
     if p==8:
         assert cp.get('implementation_revision')=='2_signature_dispatch','Use image characterization v2'
         C=cp['dataframes']['df_image_characteristics']
+        exclusions=cp['dataframes']['df_image_research_eligibility']
     if p==9:
         X=cp['dataframes']['df_phase9_observation_eda']; T=cp['dataframes']['df_mt_taxonomy']; prior_class=cp['dataframes']['df_phase9_class_support']
     parent_hashes[f'phase{p}_sha256']=sha256_file(path); del cp; gc.collect()
@@ -149,6 +150,8 @@ I['flag_image_usable']=I.decode_status.eq('ok')&I.source_hash_status.eq('match')
 if CONFIG['exclude_constant_images']: I.flag_image_usable &= ~mask(I.flag_all_channels_constant)
 if CONFIG['exclude_gray_low_information']: I.flag_image_usable &= ~mask(I.flag_gray_low_information)
 I['flag_image_usable'] &= ~I.band_count_status.eq('review')
+I=I.merge(exclusions,on='image_id',validate='one_to_one')
+I['flag_image_usable'] &= ~I.flag_research_excluded
 I['flag_jpeg_review']=I.image_representation.eq('Standalone_Uint8')&~I.content_status.isin(['exact_native_grayscale','high_native_similarity'])
 I['image_view']=I.image_representation+'|'+I.resolved_polarization.astype('string').fillna('native_multiband')
 # Native numerical files are single file multiband views, not split into assumed polarization bands.
@@ -522,6 +525,7 @@ check('required_constraint_violations',df_split_leakage_audit.loc[df_split_leaka
 check('active_protocols_nonempty_partitions',sum(set(df_experimental_splits.loc[df_experimental_splits.protocol.eq(p),'split'])>=set(SPLITS) for p in ACTIVE),len(ACTIVE))
 check('unknown_split_values',(~df_experimental_splits.split.isin(SPLITS)).sum(),0)
 check('image_observation_coverage',I.observation_id.isin(D.observation_id).sum(),len(I))
+check('explicit_research_exclusions_in_usable_images',(I.flag_image_usable&I.flag_research_excluded).sum(),0)
 check('degenerate_observations_in_usable_images',(I.flag_image_usable&~I.flag_experiment_observation_usable).sum(),0)
 # Each image source reference inherits the same observation and all global split assignments.
 lookup=I.set_index('image_id').observation_id

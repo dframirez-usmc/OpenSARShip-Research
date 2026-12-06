@@ -408,7 +408,7 @@ from opensarship.products import parse_sentinel1_product
 # Original notebook cell 34
 # Select acquisition-centric dataset files
 df_scene_files = df_files[
-    df_files["dataset"].isin(SCENE_DATASETS)
+    df_files["dataset"].isin(SCENE_DATASETS) & df_files["directory_depth"].gt(0)
 ].copy()
 
 # Extract unique product directories
