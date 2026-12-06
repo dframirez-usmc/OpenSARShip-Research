@@ -103,7 +103,8 @@ def inspect_xml(raw, allow_lossy=False):
         root=None; audit={'final_error':f'{type(exc).__name__}: {exc}'}
     # A declared Chinese encoding may be perfectly decodable even when Expat
     # does not support it. Recover only an explicit, recognized declaration.
-    # Do NOT guess encodings from undeclared/mixed byte fragments.
+    # Unknown mixed byte fragments remain unresolved; the shared parser has
+    # one exact, audited exception for the legacy callsign placeholder.
     transcoded=None; encoding_event=None
     if root is None:
         decl=re.match(rb'\s*<\?xml\s+[^?]*?encoding\s*=\s*([\'\"])([A-Za-z0-9_.-]+)\1[^?]*?\?>',raw,re.I)
@@ -140,6 +141,14 @@ def inspect_xml(raw, allow_lossy=False):
     candidate=audit.get('repaired_bytes',transcoded); row['repaired_sha256']=digest(candidate)
     if row['lossy_replacement_count'] and not allow_lossy:
         row['error']='Ambiguous or illegal text bytes: explicit --allow-lossy-xml required; original preserved'
+        return row,None
+    # Independently verify the candidate is UTF-8 and strictly parseable.
+    import xml.etree.ElementTree as ET
+    try:
+        candidate.decode('utf-8', errors='strict')
+        ET.fromstring(candidate)
+    except (UnicodeError, ET.ParseError) as exc:
+        row['error']=f'Candidate strict validation failed: {exc}'
         return row,None
     row.update(status='repairable',action='repair_xml')
     return row,candidate

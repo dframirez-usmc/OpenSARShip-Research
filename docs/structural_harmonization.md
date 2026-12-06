@@ -1,4 +1,4 @@
-# Structural harmonization release notes (0.3.0)
+# Structural harmonization release notes (0.3.0–0.4.0)
 
 ## Observed input baseline
 
@@ -8,7 +8,7 @@ The supplied successful v1.4 extraction reports record 3 primary archives, 85 ne
 
 - Setup stages every selected source outside the dataset destination, verifies member sizes and CRCs where available, compares all retained paths/sizes, and only publishes after all operations succeed. The optional full rehash rereads all retained files. SHA-256 and original member names remain in one compressed manifest. A failed run does not remove original downloads or an existing nonempty dataset.
 - Image repairs change only incorrect extensions. Exact SHA-256 is verified before and after each move; names used by the original filename parser are preserved. Portable case/Unicode collision detection prevents accidental merges. Both native TIFF precision and original compressed JPEG/PNG bytes are retained. No pixel-level scientific correction is attempted.
-- XML repairs reuse the bounded prior rules, with byte-level edits rather than whole-document reserialization. Known explicit Chinese encodings can be recovered losslessly. Ambiguous bytes require opt-in for the prior textual replacement policy. Original XML bytes are archived and the repair journal records hashes. XML originals are outside dataset. No annotation schema changes.
+- XML repairs reuse the bounded prior rules, with byte-level edits rather than whole-document reserialization. Known explicit Chinese encodings can be recovered losslessly. The exact observed callsign placeholder `A3 AD 20 A3 AD` is reversibly transcoded as GB2312 within the `Callsign` field. All other ambiguous bytes require opt-in for the prior textual replacement policy. Original XML bytes are archived and the repair journal records hashes. XML originals are outside dataset. No annotation schema changes.
 - The original ETL must be rebuilt from the normalized/fixed dataset using a new checkpoint directory. The historical raw-reference counts are retained, and repair counts may change because the same repairs are now physical rather than in-memory. The current repair audit is the authoritative historical record of physical corrections. All existing research structural gates remain in force.
 
 ## Validation and limitations
@@ -17,4 +17,4 @@ The test suite includes synthetic nested ZIP and genuine stored RAR4 fixtures, s
 
 ## Intentional deferrals
 
-No filename stem standardization, vessel taxonomy changes, new metadata fields, observation-centric reconstruction changes, Sentinel-1 metadata enrichment, OSSDD transfer, new benchmark objectives or HuggingFace/Kaggle packaging. Investigate unresolved defects and verify association integrity before extending the dataset.
+Filename standardization is now a separate read-only audit; no actual stem renames are applied. No vessel taxonomy changes, new metadata fields, observation-centric reconstruction changes, Sentinel-1 metadata enrichment, OSSDD transfer, new benchmark objectives or HuggingFace/Kaggle packaging. Investigate unresolved defects and verify association integrity before extending the dataset.

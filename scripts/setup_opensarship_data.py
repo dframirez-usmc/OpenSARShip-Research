@@ -37,7 +37,7 @@ ARCHIVES = (
     "OpenSARShip_uint8.zip",
 )
 CHUNK_SIZE = 1024 * 1024
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 # Empirical local reference, not publisher-authenticated hashes.
 REFERENCE = {'OpenSARShip_1.zip': {'sha256': '26dc49802b25a9ef3a07b0c52a1f9d5634788b3908c2ee9df8cbc8caf282531b', 'files': 34161, 'nested': 41}, 'OpenSARShip_2.zip': {'sha256': '79d6746ae31bc34284064737d3347597962c77a31e83cf8d1936421f801433d8', 'files': 58860, 'nested': 46}, 'OpenSARShip_uint8.zip': {'sha256': '8f1e2dcfa4d40cd3a1b24491d0713a9a4b1e09804b9ed1ca6095eef315204fcf', 'files': 26679, 'nested': 0}, 'OpenSARShip_original_zip.zip': {'sha256': 'c55e5596788bff619723b94ed7b717277d9e7883e3366c400a53503cf4eaa276', 'files': 93021, 'nested': 87}}
 

@@ -19,6 +19,9 @@ STRUCTURAL_FIELDS = {"ShipList", "ship", "SARShipInformation", "AISShipInformati
 LEAF_LINE = re.compile(r"^([ \t]*<([A-Za-z_][A-Za-z0-9_.-]*)>)(.*)(</\2>[ \t]*)$")
 ENTITY_PATTERN = re.compile(r"&(?:amp;|lt;|gt;|apos;|quot;|#[0-9]+;|#x[0-9A-Fa-f]+;)")
 MAX_REPAIR_PASSES = 2000
+LEGACY_CALLSIGN_PLACEHOLDER = b"\xa3\xad \xa3\xad"
+# Observed in 14 fields across five UTF-8-declared source documents.
+# GB2312/GBK interpretation is reversible, not proof of the historical codec.
 
 
 def xml_char_allowed(codepoint):
@@ -56,7 +59,9 @@ def ship_tag_counts(raw):
 def repair_leaf_line(line_bytes):
     """Repair only a known scalar leaf on the parser-reported line.
 
-    XML escaping is lossless for literal text. Invalid Unicode bytes or XML 1.0
+    XML escaping is lossless for literal text. The exact observed GB2312
+    callsign placeholder is reversibly transcoded before any lossy fallback.
+    Other invalid Unicode bytes or XML 1.0
     characters are replaced by U+FFFD ONLY in textual fields, with original
     bytes preserved in the audit. Do not repair malformed numeric values by
     guessing their content. Return None for unsupported structures.
@@ -73,6 +78,14 @@ def repair_leaf_line(line_bytes):
     if any(token in value for token in ("<![CDATA[", "<!--", "<?", "<!DOCTYPE")):
         return None
     repairs = Counter()
+    # Only this exact observed value is eligible. Never guess a codec for
+    # unknown byte sequences, other fields, or already valid Unicode text.
+    if field == "Callsign" and value.encode("utf-8", errors="surrogateescape") == LEGACY_CALLSIGN_PLACEHOLDER:
+        decoded = LEGACY_CALLSIGN_PLACEHOLDER.decode("gb2312", errors="strict")
+        if decoded.encode("gb2312", errors="strict") != LEGACY_CALLSIGN_PLACEHOLDER:
+            raise UnicodeError("Legacy callsign repair is not reversible")
+        value = decoded
+        repairs["legacy_gb2312_callsign_transcoded"] += 1
     pieces = []
     i = 0
     while i < len(value):

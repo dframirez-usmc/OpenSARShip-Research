@@ -260,6 +260,7 @@ assert normalize_value(None,'absent',rule_by_name['noise_interference'])==(None,
 assert normalize_value('Inf','present',rule_by_name['match_length_error_rate'])==(None,'nonfinite')
 assert normalize_value('000123456','present',rule_by_name['ais_mmsi'])==('000123456','valid')
 assert normalize_value('�� ��','present',rule_by_name['ais_callsign'])==(None,'repaired_placeholder')
+assert normalize_value('－ －','present',rule_by_name['ais_callsign'])==(None,'missing_token')
 assert AIS_TYPES[70]=='Cargo' and AIS_TYPES[84]=='Tanker' and AIS_TYPES[33]=='Dredging or underwater ops'
 df_ship_normalization_rules=pd.DataFrame([{**r,'paths':json.dumps(r['paths'])} for r in RULES])
 print(f'Ship normalization rules: {len(RULES)}; original fields covered: {len({p for r in RULES for p in r["paths"]})}')

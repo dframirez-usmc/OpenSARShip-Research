@@ -40,46 +40,55 @@ Known source SHA-256 matches additionally require the observed reference populat
 ### 3. Structural repairs
 
 ```bash
-python scripts/fix_opensarship.py --audit-only  # optional preview, no dataset changes
-python scripts/fix_opensarship.py               # apply safe corrections
+python scripts/bugfix_opensarship_files.py --audit-only  # optional preview, no dataset changes
+python scripts/bugfix_opensarship_files.py               # apply safe corrections
 ```
 
 Run only after complete setup, before opening the notebooks. The script audits every TIFF/PNG/JPEG candidate and XML document before applying changes. It identifies TIFF/BigTIFF, PNG and JPEG using binary signatures, validates decoding with native TIFF arrays or Pillow, and fixes only mismatched extensions when the destination is unoccupied. Image stems, pixels, byte hashes, class labels and directory structure are unchanged. Unknown/corrupt/oversized images, missing codecs and path collisions are flagged; files are never dropped or re-encoded. No semantic taxonomy or observation reconstruction is added here.
 
-The XML stage reuses the previously vetted ShipList repair logic: terminal `<\ShipList>` correction, bounded escaping of malformed scalar leaf text, strict reparsing and ship-record count conservation. Explicitly declared Chinese encodings (GB2312/GBK/GB18030/Big5 variants) can be transcoded losslessly if normal parsing fails and decoding round-trips exactly. Valid XML is not rewritten. Ambiguous malformed text bytes are preserved for review by default; `--allow-lossy-xml` explicitly authorizes the old targeted U+FFFD substitutions only in known textual fields. It never guesses a numeric value, invents fields, translates Chinese text, changes filenames, or uses a recovery-mode parser. Original modified XML files are backed up in one ZIP outside the dataset; exact before/after hashes and repair events are reported. Changes are individually safe, not an all-or-nothing transaction across the repair pass. Interrupted repairs can leave already-applied fixes; see the operation journal and rerun after reviewing. No concurrent writers.
+The XML stage reuses the previously vetted ShipList repair logic: terminal `<\ShipList>` correction, bounded escaping of malformed scalar leaf text, strict reparsing and ship-record count conservation. Explicitly declared Chinese encodings (GB2312/GBK/GB18030/Big5 variants) can be transcoded losslessly if normal parsing fails and decoding round-trips exactly. Valid XML is not rewritten. The exact observed legacy callsign byte sequence `A3 AD 20 A3 AD` is reversibly transcoded from GB2312 to UTF-8 within `Callsign` only; the selected interpretation and exact byte edits are recorded. Other ambiguous malformed text bytes are preserved for review by default; `--allow-lossy-xml` explicitly authorizes the old targeted U+FFFD substitutions only in known textual fields. It never guesses a numeric value, invents fields, translates Chinese text, changes filenames, or uses a recovery-mode parser. Original modified XML files are backed up in one ZIP outside the dataset; exact before/after hashes and repair events are reported. Changes are individually safe, not an all-or-nothing transaction across the repair pass. Interrupted repairs can leave already-applied fixes; see the operation journal and rerun after reviewing. No concurrent writers.
 
 Exit status: `0` means processing completed without unresolved defects; `2` means inspection completed but at least one defect remains for review; other failures raise an exception. Read `fix_summary.json`, `xml_audit.csv` and `image_audit.csv.gz` before continuing. A preview may return 2. If you deliberately authorize the prior lossy XML behavior after reviewing the audit:
 
 ```bash
-python scripts/fix_opensarship.py --allow-lossy-xml
+python scripts/bugfix_opensarship_files.py --allow-lossy-xml
 ```
 
 No new XML fields or dataset JSON metadata are created. Reports are external audit artifacts. Each fix invocation gets its own compact run directory in `reports/structural_fixes/` so previous audit evidence is not overwritten.
 
-### 4. Research library and notebooks
+### 4. Metadata-driven filename standardization (audit only)
+
+```bash
+python scripts/standardize_filenames.py --audit-only
+```
+
+Run after structural repairs have completed with zero unresolved defects. This command is read-only by design; omitting `--audit-only` has the same behavior. It requires the three nonredundant source directories and fresh successful full ETL (inventory through population analysis, phases 2–9). It refuses unreadable XML, binary/extension mismatches, incomplete inventory coverage and changed source snapshots. It does not build or alter a benchmark, reuse stale checkpoints, or rename files. Each execution has a separate ETL output root and a separate audit report folder. Review the proposed paths before any future apply implementation. See [filename standardization policy and reports](docs/filename_standardization.md).
+
+### 5. Research library and notebooks
 
 ```bash
 python -m pytest -q
 jupyter lab
 ```
 
-Open `notebooks/01_ETL_and_Static_Benchmark.ipynb`. Defaults use the repository's `dataset/` and `outputs/consolidated_v3/`; edit paths if launched elsewhere. All three nonredundant sources are required for the original research ETL and benchmark. The setup script's subset option is not a promise that a subset supports this full research workflow. `RunConfig` auto-detects the complete normalized underscore layout or falls back to the legacy hyphen layout; explicit `dataset_paths` is supported. The previous canonical dataset keys remain unchanged. The uint8 directory capitalization/underscore changes are reversed only when reading the known source class labels, not as a new taxonomy.
+Open `notebooks/01_ETL_and_Static_Benchmark.ipynb`. Defaults use the repository's `dataset/` and `outputs/consolidated_v4/`; edit paths if launched elsewhere. All three nonredundant sources are required for the original research ETL and benchmark. The setup script's subset option is not a promise that a subset supports this full research workflow. `RunConfig` auto-detects the complete normalized underscore layout or falls back to the legacy hyphen layout; explicit `dataset_paths` is supported. The previous canonical dataset keys remain unchanged. The uint8 directory capitalization/underscore changes are reversed only when reading the known source class labels, not as a new taxonomy.
 
 ```python
 from pathlib import Path
 from opensarship import RunConfig, run_etl, build_benchmark
-cfg = RunConfig(data_root=Path("dataset"), output_root=Path("outputs/consolidated_v3"))
+cfg = RunConfig(data_root=Path("dataset"), output_root=Path("outputs/consolidated_v4"))
 compiled = run_etl(cfg)
 benchmark = build_benchmark(cfg, seed=42, test_observations=1212)
 ```
 
-Open `notebooks/02_Exploratory_Data_Analysis.ipynb` using the same output root. Do not reuse the old checkpoint root after fixing XML or changing image extensions. The former in-memory XML repair flags now describe the current on-disk input; physically repaired XML may parse strictly and reference counts will differ. Original repair provenance remains in the external audit and backup. The original reference comparisons are advisory by default (`reference_policy="warn"`); mandatory structural checks are unchanged. Re-evaluate association/observation counts and the new split against the prior research results rather than claiming the split is identical. No new research methods, taxonomy, metadata enrichment or publication pipelines are introduced in this release.
+Open `notebooks/02_Exploratory_Data_Analysis.ipynb` using the same output root. Do not reuse the old checkpoint root after fixing XML or changing image extensions. The former in-memory XML repair flags now describe the current on-disk input; physically repaired XML may parse strictly and reference counts will differ. Original repair provenance remains in the external audit and backup. The original reference comparisons are advisory by default (`reference_policy="warn"`); mandatory structural checks are unchanged. Re-evaluate association/observation counts and the new split against the prior research results rather than claiming the split is identical. No new taxonomy, metadata enrichment, publication pipelines or benchmark methods are introduced in this release.
 
 ## Setup and repair artifacts
 
 ```text
 scripts/setup_opensarship_data.py
-scripts/fix_opensarship.py
+scripts/bugfix_opensarship_files.py
+scripts/standardize_filenames.py
 src/opensarship/                     # prior research library
 notebooks/                           # two prior research notebooks
 reports/
@@ -97,11 +106,16 @@ reports/
     applied_repairs.csv              # apply runs, not audit-only runs
     dataset_inventory.csv            # post-repair inventory
     fix_summary.json
+  filename_standardization/run-.../
+    filename_summary.json
+    filename_proposals.csv
+    filename_audit.csv.gz
+    class_variation_review.csv
 ```
 
 The old per-archive receipt folder made resumable extraction possible after nested ZIP/RAR deletion. It also stored each original archive member path, normalized path, size and SHA-256. Those details are valuable for reproducibility, but individual JSON files are no longer necessary because the new setup rebuilds transactionally. One compressed `extraction_manifest.csv.gz` preserves the same core lineage. Keep this file and the repair reports for research; they are not runtime data products for ordinary consumers. The original baseline is not overwritten by the repair script.
 
-Repository version: **0.3.0**; stable script names, version in `pyproject.toml` and package metadata. Commit the source changes into your existing Git history; generated downloads, dataset, reports, work and output directories are ignored. The archive contains source and tests, not the downloaded data or a replacement `.git` history.
+Repository version: **0.4.0**. This package is based on the last delivered 0.3.0 ZIP plus the dependency-discovery patch; live GitHub source/HEAD was inaccessible. Keep any locally renamed notebooks and other checked-in files when merging. The supplied notebook names are the last verified archive names; the only notebook change is the default `consolidated_v4` output directory. stable script names, version in `pyproject.toml` and package metadata. Commit the source changes into your existing Git history; generated downloads, dataset, reports, work and output directories are ignored. The archive contains source and tests, not the downloaded data or a replacement `.git` history.
 
 ## Version 0.2.0 — Notebook 1 usability revision
 

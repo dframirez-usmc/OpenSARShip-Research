@@ -583,16 +583,7 @@ IMAGE_REPRESENTATIONS = {
     "patch_uint8": "Patch_Uint8",
 }
 
-ACQUISITION_IMAGE_PATTERN = re.compile(
-    r"^"
-    r"(?P<visual_prefix>Visual_)?"
-    r"(?P<filename_ship_type>.+?)"
-    r"_x(?P<center_x>\d+)"
-    r"_y(?P<center_y>\d+)"
-    r"(?:_(?P<filename_polarization>vv|vh|hh|hv))?"
-    r"$",
-    re.IGNORECASE,
-)
+from opensarship.filenames import ACQUISITION_IMAGE_PATTERN, UINT8_FILENAME_PATTERN, FORMATTED_LABELS
 
 # Original notebook cell 38
 # Select acquisition-centric image files
@@ -645,6 +636,9 @@ parsed_filenames = df_images["file_stem"].str.extract(
 
 # Append decomposed filename attributes
 df_images = df_images.join(parsed_filenames)
+# Preserve the literal on-disk label and reverse only exact formatting aliases.
+df_images["filename_ship_type_raw"] = df_images["filename_ship_type"]
+df_images["filename_ship_type"] = df_images["filename_ship_type"].replace(FORMATTED_LABELS)
 
 # Parsing status
 df_images["filename_parse_success"] = (
@@ -912,17 +906,6 @@ display(
 
 # Original notebook cell 48
 UINT8_DATASET = "OpenSARShip-uint8"
-
-UINT8_FILENAME_PATTERN = re.compile(
-    r"^"
-    r"(?P<filename_int_1_raw>\d+)_"
-    r"(?P<filename_int_2_raw>\d+)_"
-    r"(?P<filename_int_3_raw>\d+)_"
-    r"(?P<filename_int_4_raw>\d+)_"
-    r"(?P<filename_suffix>.+)"
-    r"$",
-    re.IGNORECASE,
-)
 
 VALID_POLARIZATIONS = {
     "VV",
@@ -1274,6 +1257,10 @@ def classify_uint8_filename_group(row):
     ):
         return "Single_Unknown"
 
+    if row.image_count == 1 and row.polarizations == ("VV",):
+        return "Single_VV"
+    if row.image_count == 1 and row.polarizations == ("HH",):
+        return "Single_HH"
     return "Unexpected_Group"
 
 
@@ -1818,6 +1805,8 @@ GROUP_POLARIZATION_MAP = {
     "Dual_VV_VH": ("DV",),
     "Dual_HH_HV": ("DH",),
     "Single_Unknown": ("SV", "SH"),
+    "Single_VV": ("SV",),
+    "Single_HH": ("SH",),
 }
 
 df_uint8_associations["flag_polarization_configuration_agreement"] = [

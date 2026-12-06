@@ -7,7 +7,7 @@ import numpy as np
 import tifffile
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
 import setup_opensarship_data as setup
-import fix_opensarship as fix
+import bugfix_opensarship_files as fix
 
 SCENE='S1A_IW_SLC__1SDV_20150914T102506_20150914T102536_007710_00AB4B_29F8'
 
@@ -225,3 +225,13 @@ def test_invalid_path_candidate_falls_back(tmp_path,monkeypatch):
     monkeypatch.setattr(rarfile,'SEVENZIP_TOOL',rarfile.SEVENZIP_TOOL)
     assert setup.check_sevenzip()==str(good.resolve())
     assert os.environ['PATH']==str(good.parent)+os.pathsep+str(bad.parent)
+
+
+def test_bugfix_lossless_callsign_default_and_idempotent():
+    raw=b'<ShipList>\n<ship>\n<Callsign>\xa3\xad \xa3\xad</Callsign>\n</ship>\n</ShipList>'
+    row,candidate=fix.inspect_xml(raw)
+    assert row['status']=='repairable' and row['lossy_replacement_count']==0
+    assert candidate==raw.replace(b'\xa3\xad \xa3\xad','－ －'.encode())
+    assert fix.inspect_xml(candidate)[0]['status']=='valid'
+    assert fix.inspect_xml(candidate)[1] is None
+    assert fix.inspect_xml(raw.replace(b'Callsign',b'Name'))[0]['status']=='review'

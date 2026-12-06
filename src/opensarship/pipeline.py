@@ -33,6 +33,7 @@ def sha256_file(path):
 def _fingerprint(phase):
     files=[PACKAGE_ROOT/'stages'/f'{STAGES[phase]}.py',PACKAGE_ROOT/'storage.py',PACKAGE_ROOT/'validation.py']
     if phase==2: files.append(PACKAGE_ROOT/'products.py')
+    if phase in (2,5,7): files.append(PACKAGE_ROOT/'filenames.py')
     if phase in (3,4) and (PACKAGE_ROOT/'xml.py').is_file(): files.append(PACKAGE_ROOT/'xml.py')
     if phase==10: files.extend([PACKAGE_ROOT/'quality.py',PACKAGE_ROOT/'selection.py'])
     return {p.name:sha256_file(p) for p in files}

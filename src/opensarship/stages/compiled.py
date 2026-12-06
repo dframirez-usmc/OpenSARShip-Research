@@ -158,7 +158,8 @@ meta_cols=['observation_id','dataset','scene_id','product_type','data_take_group
 lookup=df_compiled[meta_cols].rename(columns={'dataset':'source_dataset'})
 cat=attach_checked(cat,lookup,['observation_id'],'catalog/compiled metadata')
 # Deterministic ID independent of absolute Windows root.
-cat['image_id']=['image|'+hashlib.sha256(json.dumps([a,b],ensure_ascii=False,separators=(',',':')).encode('utf-8')).hexdigest() for a,b in zip(cat.dataset,cat.relative_path)]
+from opensarship.filenames import image_id
+cat['image_id']=[image_id(a,b) for a,b in zip(cat.dataset,cat.relative_path)]
 require_key(cat,['image_id'],'catalog image IDs')
 # Check against the redundancy analysis grouping tables, not merely the new compiled merge.
 for frame in [df_phase6_image_groups,df_phase6_uint8_groups]:
