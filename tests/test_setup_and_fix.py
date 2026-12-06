@@ -6,7 +6,7 @@ from PIL import Image
 import numpy as np
 import tifffile
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
-import setup_opensarship as setup
+import setup_opensarship_data as setup
 import fix_opensarship as fix
 
 SCENE='S1A_IW_SLC__1SDV_20150914T102506_20150914T102536_007710_00AB4B_29F8'
@@ -87,6 +87,7 @@ def test_rar_failure_rolls_back_earlier_zip(tmp_path,monkeypatch):
 
 def test_dependency_preflight(tmp_path,monkeypatch):
     monkeypatch.setattr(setup.shutil,'which',lambda *a:None)
+    monkeypatch.setattr(setup,'sevenzip_install_candidates',lambda:[])
     with pytest.raises(RuntimeError,match='7-Zip'): run(tmp_path,'--sources','2')
     assert not (tmp_path/'dataset').exists()
     put(tmp_path,'1',[('x',b'x')]); assert run(tmp_path,'--sources','1')==0
@@ -95,6 +96,8 @@ def test_dependency_preflight(tmp_path,monkeypatch):
 def test_dependency_probe(monkeypatch,tmp_path):
     import rarfile
     exe=tmp_path/'7zz'; exe.touch()
+    monkeypatch.setenv('PATH','')
+    monkeypatch.setattr(setup,'sevenzip_install_candidates',lambda:[])
     monkeypatch.setattr(setup.shutil,'which',lambda n:str(exe) if n=='7zz' else None)
     monkeypatch.setattr(setup.subprocess,'run',lambda *a,**k:Mock(returncode=0,stdout='  CK Rar rar  Rar!'))
     monkeypatch.setattr(rarfile,'tool_setup',lambda **k:None)
@@ -180,3 +183,45 @@ def test_xml_declared_chinese_encoding_preserved():
     assert b'encoding="UTF-8"' in candidate
     assert '中文船' in candidate.decode('utf-8')
     assert row['repair_type']=='declared_encoding_transcoded'
+
+
+@pytest.mark.parametrize('already_on_path',[False,True])
+def test_standard_install_fallback_and_process_path(tmp_path, monkeypatch, already_on_path):
+    import rarfile, os
+    exe=tmp_path/'Program Files'/'7-Zip'/'7z.exe'
+    exe.parent.mkdir(parents=True); exe.touch()
+    monkeypatch.setenv('PATH',str(exe.parent) if already_on_path else '')
+    monkeypatch.setattr(setup.shutil,'which',lambda *a:None)
+    monkeypatch.setattr(setup,'sevenzip_install_candidates',lambda:[tmp_path/'missing',exe])
+    probe=Mock(return_value=Mock(returncode=0,stdout='  CK Rar rar Rar!'))
+    backend=Mock()
+    monkeypatch.setattr(setup.subprocess,'run',probe)
+    monkeypatch.setattr(rarfile,'tool_setup',backend)
+    monkeypatch.setattr(rarfile,'SEVENZIP_TOOL',rarfile.SEVENZIP_TOOL)
+    assert setup.check_sevenzip()==str(exe.resolve())
+    assert os.environ['PATH']==str(exe.parent)
+    assert probe.call_args.args[0]==[str(exe.resolve()),'i']
+    assert rarfile.SEVENZIP_TOOL==str(exe.resolve())
+    backend.assert_called_once()
+
+
+def test_explicit_override_failure_does_not_fallback(tmp_path,monkeypatch):
+    fallback=Mock(return_value=[])
+    monkeypatch.setattr(setup,'sevenzip_install_candidates',fallback)
+    with pytest.raises(RuntimeError,match='executable not found'):
+        setup.check_sevenzip(str(tmp_path/'missing.exe'))
+    fallback.assert_not_called()
+
+
+def test_invalid_path_candidate_falls_back(tmp_path,monkeypatch):
+    import rarfile, os
+    bad=tmp_path/'bad'/'7z'; good=tmp_path/'good'/'7z'
+    for p in (bad,good): p.parent.mkdir(); p.touch()
+    monkeypatch.setenv('PATH',str(bad.parent))
+    monkeypatch.setattr(setup.shutil,'which',lambda name:str(bad) if name=='7z' else None)
+    monkeypatch.setattr(setup,'sevenzip_install_candidates',lambda:[good])
+    monkeypatch.setattr(setup.subprocess,'run',Mock(side_effect=[Mock(returncode=0,stdout='ZIP only'),Mock(returncode=0,stdout='  CK Rar rar Rar!')]))
+    monkeypatch.setattr(rarfile,'tool_setup',Mock())
+    monkeypatch.setattr(rarfile,'SEVENZIP_TOOL',rarfile.SEVENZIP_TOOL)
+    assert setup.check_sevenzip()==str(good.resolve())
+    assert os.environ['PATH']==str(good.parent)+os.pathsep+str(bad.parent)

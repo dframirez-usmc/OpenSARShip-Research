@@ -2,7 +2,7 @@
 
 ## Observed input baseline
 
-The supplied successful v1.4 extraction reports record 3 primary archives, 85 nested ZIPs, 2 nested RARs, 119,700 files, 452 directories and 3,615,669,653 bytes. Extension-based counts: 73,446 `.tif`, 19,360 `.png`, 26,679 `.jpg`, 174 `.xml`, 41 `.pdf`. The RARs add 728 and 764 files. Maximum path length 202 UTF-16 units, no remaining ZIP/RAR archives and no reported errors. These are observed on the user's workstation, not from running this release. Source reference hashes are in `scripts/setup_opensarship.py`.
+The supplied successful v1.4 extraction reports record 3 primary archives, 85 nested ZIPs, 2 nested RARs, 119,700 files, 452 directories and 3,615,669,653 bytes. Extension-based counts: 73,446 `.tif`, 19,360 `.png`, 26,679 `.jpg`, 174 `.xml`, 41 `.pdf`. The RARs add 728 and 764 files. Maximum path length 202 UTF-16 units, no remaining ZIP/RAR archives and no reported errors. These are observed on the user's workstation, not from running this release. Source reference hashes are in `scripts/setup_opensarship_data.py`.
 
 ## Scope and invariants
 

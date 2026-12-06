@@ -472,31 +472,73 @@ def csv_report(path, fields, rows):
     temp.replace(path)
 
 
+def sevenzip_install_candidates():
+    """Known CLI installation locations; never install software or edit user PATH."""
+    if os.name == 'nt':
+        system_drive = os.environ.get('SystemDrive', 'C:')
+        roots = [os.environ.get(k) for k in ('ProgramW6432', 'ProgramFiles', 'ProgramFiles(x86)')]
+        roots += [system_drive + r'\Program Files', system_drive + r'\Program Files (x86)']
+        if os.environ.get('LOCALAPPDATA'):
+            roots.append(str(Path(os.environ['LOCALAPPDATA']) / 'Programs'))
+        for root in filter(None, roots):
+            yield Path(root) / '7-Zip' / '7z.exe'
+    else:
+        # Homebrew (Apple Silicon and Intel), MacPorts, and common Linux locations.
+        for root in ('/opt/homebrew/bin', '/usr/local/bin', '/opt/local/bin', '/usr/bin', '/bin'):
+            for name in ('7zz', '7z'):
+                yield Path(root) / name
+
+
 def check_sevenzip(explicit=None):
-    """Require a PATH-visible CLI (or an explicitly supplied executable) with RAR support."""
+    """Discover a RAR-capable CLI, validate it, and register it for this process."""
     try:
         import rarfile
     except ImportError as exc:
         raise RuntimeError('Install repository dependencies: python -m pip install -r requirements.txt') from exc
-    candidates = [explicit] if explicit else [shutil.which(n) for n in ('7z', '7zz', '7z.exe')]
-    errors = []
-    for candidate in filter(None, candidates):
+    if explicit:
+        candidates = [('explicit --sevenzip', explicit)]
+    else:
+        candidates = [('PATH', shutil.which(n)) for n in ('7z', '7zz', '7z.exe')]
+        candidates += [('standard installation', p) for p in sevenzip_install_candidates()]
+    checked, errors = set(), []
+    for origin, candidate in candidates:
+        if not candidate:
+            continue
         try:
-            exe = str(Path(candidate).expanduser().resolve())
+            path = Path(candidate).expanduser().resolve()
+            exe = str(path)
+            key = os.path.normcase(exe)
+            if key in checked:
+                continue
+            checked.add(key)
+            if not path.is_file():
+                errors.append(f'{exe}: executable not found')
+                continue
+            log(f'Checking 7-Zip ({origin}): {exe}')
             result = subprocess.run([exe, 'i'], capture_output=True, text=True, errors='replace', timeout=30)
-            if result.returncode or not re.search(r'(?im)^.*\bRar(?:5)?\b.*$', result.stdout):
+            if result.returncode:
+                raise RuntimeError(f'7-Zip information command returned exit code {result.returncode}')
+            if not re.search(r'(?im)^.*\bRar(?:5)?\b.*$', result.stdout):
                 raise RuntimeError('7-Zip does not advertise RAR support')
             rarfile.SEVENZIP_TOOL = exe
             rarfile.tool_setup(unrar=False, unar=False, bsdtar=False, sevenzip=True, sevenzip2=False, force=True)
+            # Modify only this Python process (and its children). No shell/profile/registry edits.
+            directory = str(path.parent)
+            current_path = os.environ.get('PATH', '')
+            path_entries = {os.path.normcase(os.path.normpath(x.strip('"'))) for x in current_path.split(os.pathsep) if x}
+            if os.path.normcase(os.path.normpath(directory)) not in path_entries:
+                os.environ['PATH'] = directory + (os.pathsep + current_path if current_path else '')
+                log(f'Added 7-Zip directory to process PATH: {directory}')
             log(f'7-Zip RAR backend: {exe} — PASSED')
             return exe
         except Exception as exc:
             errors.append(f'{candidate}: {exc}')
-    raise RuntimeError('7-Zip with RAR support is required. Install from https://www.7-zip.org/, '
-                       'add its executable directory to PATH, restart the terminal, and run '
-                       'python scripts/setup_opensarship.py --check-dependencies. '
-                       'Alternatively supply --sevenzip /absolute/path/to/7z. '
-                       + '; '.join(errors))
+    detail = '\n'.join('  - ' + error for error in errors) or '  - No executable found on PATH or in standard locations.'
+    raise RuntimeError('7-Zip with RAR support is required. Install from https://www.7-zip.org/; '
+                       'standard installation locations are searched automatically. '
+                       'For custom locations, supply --sevenzip /absolute/path/to/7z or add its directory to PATH. '
+                       'Then run python scripts/setup_opensarship_data.py --check-dependencies.\n'
+                       'Discovery/validation results:\n' + detail)
 
 
 class Setup:
@@ -679,7 +721,7 @@ def main(argv=None):
     p.add_argument('--hash-nested',action='store_true',help='Compatibility flag; always enabled')
     p.add_argument('--keep-nested',action='store_true',help='Keep all verified nested archives (debugging only)')
     p.add_argument('--verify-hashes','--verify-existing',dest='verify_existing',action='store_true',help='Reread and hash staged output before publication; does not reuse existing datasets')
-    p.add_argument('--sevenzip',help='Explicit absolute path to 7z/7zz executable')
+    p.add_argument('--sevenzip',help='Override automatic PATH and standard-location discovery with an absolute 7z/7zz path')
     args=p.parse_args(argv)
     for value in (args.dataset_dir,args.reports_dir):
         if len(safe_parts(value))!=1 or value.casefold() in ('downloads','scripts','src','notebooks','tests','docs','temp','.git','.github','setup_work'):

@@ -15,27 +15,20 @@ python -m pip check
 
 `requirements.txt` installs this package in editable mode plus notebook, Parquet and test extras. All Python dependency declarations are centralized in `pyproject.toml`, including `rarfile`, Pillow, tifffile, imagecodecs, numpy, pandas, scipy, matplotlib, tqdm and Jupyter dependencies. The external 7-Zip executable is not a pip package.
 
-### 1. Install 7-Zip and verify PATH
+### 1. Install 7-Zip and verify the backend
 
-Download a RAR-capable 7-Zip command-line build from <https://www.7-zip.org/> or install it with your platform's package manager. On Windows, install 7-Zip, add the installation directory (usually `C:\Program Files\7-Zip`) to the Windows user PATH and restart the terminal. In Git Bash, for the current session only:
-
-```bash
-export PATH="$PATH:/c/Program Files/7-Zip"
-```
-
-On macOS, install the official command-line 7-Zip build or a package-manager build (for example `brew install sevenzip`); on Linux, use a distribution package such as `7zip` and ensure its RAR handler is present. Some distributions package RAR support separately or omit it; the script checks the actual executable, not the package name. If a package does not provide RAR support, use the official compatible CLI binary and add its directory to PATH.
+Install a RAR-capable CLI from <https://www.7-zip.org/> or a platform package manager. Windows normally installs to `C:\Program Files\7-Zip\7z.exe`; manual PATH configuration is unnecessary for this location. On macOS, the official CLI or `brew install sevenzip` may be used. On Linux, choose a `7zip` package or official CLI with RAR support (some distribution builds omit the RAR handler).
 
 ```bash
-python -c "import shutil; print(shutil.which('7z') or shutil.which('7zz') or shutil.which('7z.exe'))"
-python scripts/setup_opensarship.py --check-dependencies
+python scripts/setup_opensarship_data.py --check-dependencies
 ```
 
-The preflight uses `shutil.which`, runs `7z i` (or `7zz i`), checks advertised RAR support, and initializes `rarfile` with that exact executable. An explicit `--sevenzip "C:/Program Files/7-Zip/7z.exe"` override is supported. ZIP-only source selections do not require the RAR backend. RAR sources fail before dataset extraction if the backend is missing or unusable; extraction itself checks real archive data.
+The preflight searches PATH and common installation directories on Windows, macOS and Linux, runs the candidate's `i` information command, checks advertised RAR support, and initializes `rarfile` with the exact executable. It adds the verified executable directory to the Python process PATH if missing; no registry, user PATH or shell profile is modified. Each invocation repeats discovery. If installed elsewhere, specify `--sevenzip "C:/Program Files/7-Zip/7z.exe"` (or the appropriate absolute path). An explicit override is authoritative. Failed checks list attempted paths and reasons. Normal ZIP-only extraction does not require the backend; the explicit `--check-dependencies` command tests RAR support. Actual extraction also verifies the archive members. Missing/unusable RAR support prevents publication of a partial dataset.
 
 ### 2. Acquire and extract
 
 ```bash
-python scripts/setup_opensarship.py --offline  # omit --offline for missing downloads
+python scripts/setup_opensarship_data.py --offline  # omit --offline for missing downloads
 ```
 
 Default selection: `OpenSARShip_1.zip`, `OpenSARShip_2.zip`, and `OpenSARShip_uint8.zip`. The combined distribution is omitted based on prior ZIP SHA-256 analysis and the researcher's confirmation of RAR checksums. `--sources 1 2`, `--sources uint8`, `--sources original`, or `--sources all` are supported. Explicitly selecting both the combined distribution and split distributions duplicates products. `--checksum-only` only acquires/hashes selected downloads; `--verify-hashes` (legacy alias `--verify-existing`) performs a full on-disk hash reread of the new staged output before publication. `--keep-nested` is a debugging option that retains successfully extracted compressed archives; omit it for the repair workflow.
@@ -85,7 +78,7 @@ Open `notebooks/02_Exploratory_Data_Analysis.ipynb` using the same output root. 
 ## Setup and repair artifacts
 
 ```text
-scripts/setup_opensarship.py
+scripts/setup_opensarship_data.py
 scripts/fix_opensarship.py
 src/opensarship/                     # prior research library
 notebooks/                           # two prior research notebooks
