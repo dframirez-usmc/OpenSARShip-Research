@@ -21,6 +21,10 @@ DATASET_PATHS = _run_config.dataset_paths
 OUTPUT_ROOT = _run_config.output_root
 OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
 
+if _run_config.canonical_inventory:
+    from opensarship.preparation import load_preparation_manifest
+    _canonical_manifest = load_preparation_manifest(CODE_ROOT)
+
 # Original notebook cell 9
 def inventory_dataset(dataset_name, root_path):
 
@@ -34,11 +38,13 @@ def inventory_dataset(dataset_name, root_path):
     def handle_error(error):
         raise error
 
-    for current_dir, subdirs, filenames in progress(os.walk(
-        root_path,
-        onerror=handle_error,
-        followlinks=False,
-    ), desc=f"Scanning directories in {dataset_name}"):
+    if _run_config.canonical_inventory:
+        from opensarship.source_inventory import canonical_walk
+        entries = canonical_walk(_run_config, dataset_name, manifest=_canonical_manifest)
+    else:
+        entries = os.walk(root_path, onerror=handle_error, followlinks=False)
+
+    for current_dir, subdirs, filenames in progress(entries, desc=f"Scanning directories in {dataset_name}"):
 
         current_dir = Path(current_dir)
 
@@ -3836,6 +3842,7 @@ phase2_checkpoint = {
 
         "reference_policy": _run_config.reference_policy,
         "reference_profile": _run_config.reference_profile,
+        "canonical_inventory": _run_config.canonical_inventory,
         "export_csv": _run_config.export_csv,
         "dataset_paths": {
             name: str(path)

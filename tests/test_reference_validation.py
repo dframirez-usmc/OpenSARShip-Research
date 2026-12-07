@@ -137,3 +137,25 @@ def test_reference_profile_checkpoint(tmp_path):
     assert RunConfig.from_output(cfg.output_root).reference_profile=='repaired'
     with pytest.raises(ValueError,match='configuration/code changed'):
         _run_stage(RunConfig(cfg.data_root,cfg.output_root,reference_profile='standardized'),2)
+
+
+def test_real_inventory_stage_manifest_scope(tmp_path,monkeypatch):
+    from opensarship import preparation as prep
+    import hashlib
+    data=tmp_path/'data'
+    cfg=RunConfig(data,tmp_path/'output',canonical_inventory=True,progress_bars=False,color_logs=False)
+    fixture_inventory(cfg)
+    paths={p.relative_to(data).as_posix():(p.stat().st_size,hashlib.sha256(p.read_bytes()).hexdigest())
+           for p in data.rglob('*') if p.is_file()}
+    m=prep.PreparationManifest((),{},paths,paths)
+    monkeypatch.setattr(prep,'load_preparation_manifest',lambda root:m)
+    extra=next(cfg.dataset_paths['OpenSARShip-1'].glob('*/Patch'))/'unexpected.tif'
+    extra.write_bytes(b'extra')
+    (cfg.dataset_paths['OpenSARShip-1']/'additional.xml').write_bytes(b'malformed')
+    _run_stage(cfg,2)
+    tables=load_tables(cfg,2,['df_files','df_inventory_readiness'])
+    assert len(tables['df_files'])==len(paths)
+    assert not tables['df_files'].filename.isin(['unexpected.tif','additional.xml']).any()
+    assert tables['df_inventory_readiness'].flag_matches_target.all()
+    assert RunConfig.from_output(cfg.output_root).canonical_inventory
+    _run_stage(cfg,2)

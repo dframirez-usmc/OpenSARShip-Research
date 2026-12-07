@@ -2,7 +2,8 @@
 
 Only trusted archives and the reviewed, content-addressed transformation are
 accepted. Reports/outputs are disposable; the pinned manifest lives in Git.
-The dataset directory is managed exclusively by this workflow.
+Only manifest-defined source files enter scientific processing. User additions
+are preserved and excluded from canonical source validation.
 """
 from __future__ import annotations
 import csv
@@ -17,7 +18,7 @@ from . import acquisition as acq
 from .structural_repair import repair_dataset
 from .filename_transaction import run_transaction, exact_path, read_audit
 from .standardization import make_audit, save_reports, snapshot
-from .reference_capture import digest_rows, snapshot_manifest, compare_reference, FILE_COLUMNS
+from .reference_capture import digest_rows, snapshot_manifest, compare_reference, expected_counts, FILE_COLUMNS
 from .pipeline import RunConfig, load_tables, sha256_file, _verify_checkpoint, _identity, build_benchmark
 from .runtime import progress, log
 
@@ -71,6 +72,12 @@ def load_preparation_manifest(root):
     file_rows=[dict(dataset=ROOT_NAMES[r['destination'].split('/')[0]],original_relative_path=r['destination'].split('/',1)[1],size_bytes=r['size_bytes'],sha256=r['sha256'],file_kind=r['file_kind']) for r in rows if r['destination']]
     if digest_rows(pd.DataFrame(file_rows),FILE_COLUMNS,['dataset','original_relative_path'])!=meta['expected_file_inventory']:
         raise ValueError('Preparation manifest file fingerprint mismatch')
+    reference=json.loads((Path(root)/REFERENCE).read_text(encoding='utf-8'))
+    if (reference.get('schema')!='opensarship-standardized-reference-v1'
+            or reference.get('reference_profile')!='standardized_consolidated'
+            or reference.get('file_inventory')!=meta['expected_file_inventory']
+            or reference.get('counts')!={**expected_counts('standardized_consolidated'),'repaired_callsign_placeholders':14}):
+        raise ValueError('Approved reference and preparation manifest disagree')
     return PreparationManifest(rows,meta,before,after)
 
 
@@ -110,38 +117,59 @@ def verify_archives(root, *, assume_yes=False, offline=False):
     return records
 
 
-def scan_dataset(dataset, expected):
-    """Exact path, byte size, SHA-256 and directory population comparison.
+def scan_dataset(dataset, expected, *, allow_extras=False):
+    """Inventory first, then verify every expected file, regardless of counts.
 
-    Do not follow symlinks/junctions or attempt to repair special files.
-    Missing or extra paths are reported without reading unexpected file bytes.
+    Extra regular files/directories do not satisfy missing manifest entries.
+    With allow_extras they are recorded but cannot invalidate a complete corpus.
+    Staged construction retains the default strict, exact-tree verification.
     """
-    if not dataset.exists() and not dataset.is_symlink():
-        return {'missing':sorted(expected),'unexpected':[],'changed':[],'missing_directories':[],'unexpected_directories':[],'matches':False}
-    acq.check_plain(dataset)
-    if not dataset.is_dir(): raise ValueError('Managed dataset path is not a directory')
+    dataset=Path(dataset)
     files={}; dirs=set()
-    def fail(exc): raise exc
-    for folder,subdirs,names in acq.walk_sorted(dataset,fail):
-        for name in subdirs+names:
-            p=folder/name; acq.check_plain(p); rel=p.relative_to(dataset).as_posix()
-            if name in subdirs: dirs.add(rel)
-            elif p.is_file(): files[rel]=p
-            else: raise ValueError(f'Nonregular file in managed dataset: {p}')
+    if dataset.exists() or dataset.is_symlink():
+        acq.check_plain(dataset)
+        if not dataset.is_dir(): raise ValueError('Managed dataset path is not a directory')
+        def fail(exc): raise exc
+        for folder,subdirs,names in acq.walk_sorted(dataset,fail):
+            for name in subdirs+names:
+                p=folder/name; acq.check_plain(p); rel=p.relative_to(dataset).as_posix()
+                if name in subdirs: dirs.add(rel)
+                elif p.is_file(): files[rel]=p
+                else: raise ValueError(f'Nonregular file in managed dataset: {p}')
     expected_dirs={p.as_posix() for r in expected for p in PurePosixPath(r).parents if p.as_posix()!='.'}
     missing=sorted(expected.keys()-files.keys()); unexpected=sorted(files.keys()-expected.keys()); changed=[]
+    log(f'File count: {len(files):,} present; {len(expected):,} canonical expected')
+    if len(files)!=len(expected):
+        log('Count differs — checking canonical membership and bytes independently.')
     common=sorted(expected.keys()&files.keys())
-    for rel in progress(common,desc='Verify dataset file SHA-256'):
+    for rel in progress(common,desc='Verify canonical file SHA-256'):
         p=files[rel]; size,digest=expected[rel]; before=acq.fingerprint(p)
         if before['size_bytes']!=size or acq.hash_file(p)!=digest or acq.fingerprint(p)!=before: changed.append(rel)
-    result={'missing':missing,'unexpected':unexpected,'changed':changed,'missing_directories':sorted(expected_dirs-dirs),'unexpected_directories':sorted(dirs-expected_dirs)}
-    return {**result,'matches':not any(result.values())}
+    missing_dirs=sorted(expected_dirs-dirs); extra_dirs=sorted(dirs-expected_dirs)
+    complete=not (missing or changed or missing_dirs)
+    exact=complete and not (unexpected or extra_dirs)
+    result={'missing':missing,'unexpected':unexpected,'changed':changed,
+            'missing_directories':missing_dirs,'unexpected_directories':extra_dirs,
+            'expected_files':len(expected),'observed_files':len(files),
+            'verified_expected_files':len(common)-len(changed),
+            'canonical_complete':complete,'exact_matches':exact,
+            'matches':complete if allow_extras else exact}
+    return result
 
 
-def require_dataset(dataset,expected):
-    result=scan_dataset(dataset,expected)
+def audit_dataset(root):
+    """Read-only canonical physical verification, including an extra-file report.
+
+    This does not acquire archives, mutate data or run the scientific ETL.
+    """
+    root=Path(root).expanduser().resolve()
+    return scan_dataset(root/'dataset',load_preparation_manifest(root).after,allow_extras=True)
+
+
+def require_dataset(dataset,expected,*,allow_extras=False):
+    result=scan_dataset(dataset,expected,allow_extras=allow_extras)
     if not result['matches']:
-        counts={k:len(v) for k,v in result.items() if k!='matches'}
+        counts={k:len(v) for k,v in result.items() if isinstance(v,list)}
         raise ValueError(f'Dataset does not match pinned manifest: {counts}')
     return result
 
@@ -187,7 +215,7 @@ def replay_standardization(stage, manifest, work, report):
 
 
 def validate_scientific_audit(cfg,audit,manifest,root):
-    """Strict aggregate counts plus pinned stable links and optional approved reference."""
+    """Strict aggregate counts plus pinned stable links and approved reference."""
     if not audit.original_relative_path.eq(audit.proposed_relative_path).all() or audit.status.eq('blocked').any():
         raise ValueError('Final filename audit is not idempotent')
     compiled=load_tables(cfg,7,['df_compiled','df_compiled_images'])
@@ -203,13 +231,9 @@ def validate_scientific_audit(cfg,audit,manifest,root):
     if digest_rows(audit.loc[audit.file_kind.eq('image')],stable['columns'],['dataset','original_relative_path'])!=stable:
         raise ValueError('Final image links differ from previously approved associations')
     ref=Path(root)/REFERENCE
-    if ref.is_file():
-        differences=compare_reference(json.loads(ref.read_text(encoding='utf-8')),observed)
-        if differences: raise ValueError('Approved scientific reference mismatch: '+', '.join(differences))
-        observed['approved_reference_status']='PASSED'
-    else:
-        log('Approved full scientific fingerprint not yet committed; pinned inventory, stable image links and strict population checks passed.')
-        observed['approved_reference_status']='PENDING_APPROVED_REFERENCE'
+    differences=compare_reference(json.loads(ref.read_text(encoding='utf-8')),observed)
+    if differences: raise ValueError('Approved scientific reference mismatch: '+', '.join(differences))
+    observed['approved_reference_status']='PASSED'
     return observed
 
 
@@ -222,7 +246,7 @@ def latest_prepared(root):
     if not path.resolve().is_relative_to((root/'outputs/prepared').resolve()) or not report.resolve().is_relative_to((root/'reports/preparation').resolve()):
         raise ValueError('Prepared receipt paths escape their expected roots')
     cfg=RunConfig.from_output(path)
-    if cfg.data_root!=root/'dataset' or cfg.reference_policy!='strict' or cfg.reference_profile!='standardized_consolidated': raise ValueError('Prepared checkpoint configuration differs')
+    if cfg.data_root!=root/'dataset' or cfg.reference_policy!='strict' or cfg.reference_profile!='standardized_consolidated' or not cfg.canonical_inventory: raise ValueError('Prepared checkpoint configuration differs')
     for phase in range(2,10):
         receipt=_verify_checkpoint(cfg,phase)
         if receipt['identity']!=_identity(cfg,phase,{}): raise ValueError('Prepared ETL code/configuration changed; run setup_data.py')
@@ -246,16 +270,19 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None):
     work=root/'prepare_work'; work.mkdir(); dataset=root/'dataset'
     report=None; backup=work/'previous_dataset'; stage=work/'dataset'; verified=False; publication_started=False; preserve_work=False
     try:
-        for name in ('reports','outputs'):
+        for name in ('reports','outputs','labels'):
             p=root/name; p.mkdir(exist_ok=True); acq.check_plain(p)
         parent=root/'reports/preparation'; parent.mkdir(exist_ok=True); acq.check_plain(parent)
         report=Path(tempfile.mkdtemp(prefix='run-',dir=parent))
         log('\nStep 1 of 4: Verify all three required original ZIPs')
         records=verify_archives(root,assume_yes=assume_yes,offline=offline)
         log('\nStep 2 of 4: Validate canonical dataset')
-        diff=scan_dataset(dataset,manifest.after); acq.atomic_json(report/'initial_dataset_validation.json',diff)
+        diff=scan_dataset(dataset,manifest.after,allow_extras=True); acq.atomic_json(report/'initial_dataset_validation.json',diff)
+        log(f"Canonical files verified: {diff['verified_expected_files']:,}/{diff['expected_files']:,}; additional files: {len(diff['unexpected']):,}")
         if diff['matches']:
             log('Existing dataset matches every approved path and content hash. No extraction or renaming needed.')
+            if diff['unexpected'] or diff['unexpected_directories']:
+                log('Additional files/directories preserved in place; excluded from canonical ETL.')
             try: cfg,audit,receipt=latest_prepared(root)
             except (FileNotFoundError,ValueError,KeyError,RuntimeError): cfg=None
             if cfg is not None:
@@ -272,6 +299,14 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None):
             # Preserve structural provenance independently of disposable staging.
             extraction.rename(report/'build_reports')
             had_original=dataset.exists()
+            # Preserve the entire old tree, including arbitrary user additions
+            # and modified expected files, by a same-volume directory rename.
+            # The backup remains outside the canonical source roots permanently
+            # on success, and is restored by the existing rollback on failure.
+            if had_original:
+                recovery=root/'labels/recovered_datasets'
+                recovery.mkdir(exist_ok=True); acq.check_plain(recovery)
+                backup=Path(tempfile.mkdtemp(prefix='run-',dir=recovery))/'dataset'
             acq.atomic_json(work/'publication.json',{'dataset':str(dataset),'backup':str(backup),'stage':str(stage),'report':str(report),'had_original':had_original,'state':'prepared'})
             publication_started=True
             if had_original:
@@ -280,7 +315,7 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None):
         log('\nStep 3 of 4: Run the final scientific ETL on canonical paths')
         out_parent=root/'outputs/prepared'; out_parent.mkdir(exist_ok=True); acq.check_plain(out_parent)
         output=Path(tempfile.mkdtemp(prefix='run-',dir=out_parent))
-        cfg=RunConfig(dataset,output,code_root=root,reference_policy='strict',reference_profile='standardized_consolidated')
+        cfg=RunConfig(dataset,output,code_root=root,reference_policy='strict',reference_profile='standardized_consolidated',canonical_inventory=True)
         initial,dirs=snapshot(cfg,check_xml=True)
         audit,details=make_audit(cfg,initial,dirs)
         audit_dir=report/'final_audit'; audit_dir.mkdir()
@@ -289,8 +324,18 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None):
         log('\nStep 4 of 4: Validate final scientific reference')
         observed=validate_scientific_audit(cfg,audit,manifest,root)
         acq.atomic_json(report/'scientific_validation.json',observed)
-        # Mark the validated publication before discarding any old data. A hard
-        # interruption can leave work/ but never requires guessing which tree is valid.
+        if backup.exists():
+            preservation={
+                'backup':backup.relative_to(root).as_posix(),
+                'original_files':diff['observed_files'],
+                'unexpected_files':len(diff['unexpected']),
+                'changed_expected_files':len(diff['changed']),
+                'note':'Entire prior dataset preserved; not automatically ingested as labels.'}
+            acq.atomic_json(backup.parent/'preservation.json',preservation)
+            acq.atomic_json(report/'preserved_dataset.json',preservation)
+            log(f'Previous dataset preserved at: {backup}')
+        # Mark the validated publication. Previous datasets are retained outside
+        # work/; a hard interruption still requires inspecting the journal.
         acq.atomic_json(work/'verified.json',{'complete':True,'audit_sha256':sha})
         verified=True
         acq.atomic_json(root/'outputs/latest_prepared.json',{'complete':True,'manifest_sha256':MANIFEST_SHA256,'output_root':output.relative_to(root).as_posix(),'audit_root':audit_dir.relative_to(root).as_posix(),'audit_sha256':sha})

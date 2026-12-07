@@ -41,5 +41,5 @@
     ],
     "sha256": "c8cc8e3aa5b10eceae568141ed0ab3ae146c2d8c6a66bc7abc56cbc68eff06d5"
   },
-  "provenance": "Derived from researcher-approved v0.4 audit and successful v0.5 transaction logs; verify against forthcoming approved reference JSON."
+  "provenance": "Derived from researcher-approved v0.4 audit and successful v0.5 transaction logs; canonical file inventory fingerprint cross-checked against the approved standardized_consolidated.json committed at fe8c95d0ac1da6011c5dc520d5446df65e1ae79c."
 }

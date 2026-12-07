@@ -154,3 +154,93 @@ def test_split_uses_shared_api(tmp_path,monkeypatch):
         return {'benchmark':True}
     monkeypatch.setattr(prep,'build_benchmark',build)
     assert prep.split_dataset(tmp_path)==(cfg,{'benchmark':True})
+
+
+def test_committed_reference_matches_pinned_manifest():
+    root=Path(__file__).resolve().parents[1]
+    m=prep.load_preparation_manifest(root)
+    reference=json.loads((root/prep.REFERENCE).read_text())
+    assert m.metadata['expected_file_inventory']==reference['file_inventory']
+    assert reference['counts']['eligible_images']==119479
+    assert reference['counts']['eligible_observations']==15697
+
+
+def test_extra_files_do_not_mask_missing_or_corrupt_expected(tmp_path):
+    expected={'a/x':identity(b'x'),'a/y':identity(b'y')}
+    (tmp_path/'a').mkdir(); (tmp_path/'a/x').write_bytes(b'x')
+    (tmp_path/'a/extra.json').write_bytes(b'y')
+    r=prep.scan_dataset(tmp_path,expected,allow_extras=True)
+    assert r['observed_files']==r['expected_files']==2
+    assert r['missing']==['a/y'] and not r['matches']
+    (tmp_path/'a/y').write_bytes(b'z')  # same byte count, wrong SHA
+    r=prep.scan_dataset(tmp_path,expected,allow_extras=True)
+    assert r['changed']==['a/y'] and not r['matches']
+    (tmp_path/'a/y').write_bytes(b'y'); (tmp_path/'empty').mkdir()
+    r=prep.scan_dataset(tmp_path,expected,allow_extras=True)
+    assert r['matches'] and r['canonical_complete'] and not r['exact_matches']
+    assert r['unexpected']==['a/extra.json'] and r['unexpected_directories']==['empty']
+    assert r['verified_expected_files']==2
+    assert not prep.scan_dataset(tmp_path,expected)['matches']
+
+
+def test_reuse_with_extras_in_place_and_filtered_snapshot(tmp_path,monkeypatch):
+    m,pairs,calls=fixture_pipeline(monkeypatch,tmp_path)
+    ds=tmp_path/'dataset'; materialize(ds,pairs,True)
+    # Extra root, nested, XML and same-extension image, including malformed XML.
+    extras={'notes.json':b'{}','OpenSARShip_1/Patch_RGB/bonus.png':b'not png',
+            'OpenSARShip_2/extra.xml':b'not xml','OpenSARShip_1/new_folder/a.jpg':b'extra'}
+    for rel,raw in extras.items():
+        p=ds/rel; p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(raw)
+    # Complete legacy alias roots must not displace the canonical roots.
+    for name in ('OpenSARShip-1','OpenSARShip-2','OpenSARShip-uint8'): (ds/name).mkdir()
+    from opensarship.standardization import snapshot
+    monkeypatch.setattr(prep,'snapshot',snapshot)
+    def audit(cfg,initial,dirs):
+        assert cfg.canonical_inventory
+        assert {cfg.dataset_paths[d].name+'/'+r for d,r in initial}==set(m.after)
+        assert ('OpenSARShip-1','new_folder') not in dirs
+        calls.append(cfg.data_root); return pd.DataFrame(),{}
+    monkeypatch.setattr(prep,'make_audit',audit)
+    monkeypatch.setattr(prep,'extract_verified',lambda *a,**k:pytest.fail('Do not rebuild complete canonical data'))
+    cfg=prep.prepare_dataset(tmp_path)
+    assert calls==[ds] and all((ds/r).read_bytes()==b for r,b in extras.items())
+    assert (tmp_path/'labels').is_dir()
+    receipt=json.loads((tmp_path/'outputs/latest_prepared.json').read_text())
+    monkeypatch.setattr(prep,'latest_prepared',lambda root:(cfg,pd.DataFrame(),receipt))
+    (ds/'later.txt').write_text('later')
+    assert prep.prepare_dataset(tmp_path)==cfg and calls==[ds]
+
+
+def test_rebuild_preserves_entire_original_tree_in_labels(tmp_path,monkeypatch):
+    m,pairs,calls=fixture_pipeline(monkeypatch,tmp_path)
+    ds=tmp_path/'dataset'; materialize(ds,pairs,True)
+    changed=next(iter(m.after)); (ds/changed).write_bytes(b'custom modification')
+    (ds/'custom').mkdir(); (ds/'custom/annotation.json').write_text('{"label":"custom"}')
+    (ds/'custom/empty').mkdir()
+    original={p.relative_to(ds).as_posix():p.read_bytes() for p in ds.rglob('*') if p.is_file()}
+    prep.prepare_dataset(tmp_path)
+    backup,=list((tmp_path/'labels/recovered_datasets').glob('run-*/dataset'))
+    assert {p.relative_to(backup).as_posix():p.read_bytes() for p in backup.rglob('*') if p.is_file()}==original
+    assert (backup/'custom/empty').is_dir()
+    assert prep.scan_dataset(ds,m.after)['matches']
+    assert (backup.parent/'preservation.json').is_file()
+    assert not (tmp_path/'prepare_work').exists()
+
+
+def test_unsafe_extra_symlink_is_not_followed(tmp_path):
+    (tmp_path/'x').write_bytes(b'x')
+    try: (tmp_path/'unsafe').symlink_to(tmp_path/'x')
+    except (OSError,NotImplementedError): pytest.skip('Symlink unavailable')
+    with pytest.raises(ValueError,match='Symbolic link or reparse point'):
+        prep.scan_dataset(tmp_path,{'x':identity(b'x')},allow_extras=True)
+    assert (tmp_path/'unsafe').is_symlink()
+
+
+def test_read_only_audit_dataset(tmp_path,monkeypatch):
+    m,pairs=tiny_manifest()
+    monkeypatch.setattr(prep,'load_preparation_manifest',lambda root:m)
+    materialize(tmp_path/'dataset',pairs,True)
+    (tmp_path/'dataset/notes.json').write_text('{}')
+    r=prep.audit_dataset(tmp_path)
+    assert r['canonical_complete'] and r['unexpected']==['notes.json']
+    assert not (tmp_path/'reports').exists() and not (tmp_path/'downloads').exists()

@@ -31,3 +31,7 @@ datasets/
 rename_work/
 
 /prepare_work/
+
+# User-owned supplementary research data and recovered datasets
+/labels/*
+!/labels/README.md

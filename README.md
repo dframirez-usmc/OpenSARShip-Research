@@ -21,9 +21,11 @@ python scripts/split_dataset.py
 
 The first command always checks all three required original ZIPs against pinned SHA-256 hashes. It prompts before downloading missing or corrupt archives, retains the ZIPs under `downloads/`, and writes `downloads/download_checksums.csv` and `downloads/download_checksums.sha256`. A rejected download leaves the existing dataset unchanged. These checksums were measured on the researcher's original downloads, not independently published by the institution.
 
-The command then verifies the complete canonical dataset against a checked-in preparation manifest. A matching dataset is reused without extraction or renaming; incomplete or noncanonical data are replaced only after a private, verified build. Do not store personal files or unregistered metadata additions in `dataset/`: it is a managed directory, and a successful replacement removes unrecognized files. Back up unique data before using the command. Use exclusive access; close notebooks and other dataset writers. Preserve `prepare_work/` after abrupt interruptions and inspect its publication journal before recovery.
+The command then counts the physical files and verifies every expected relative path, byte size and SHA-256 against the checked-in preparation manifest. A complete canonical corpus is reused without extraction or renaming even if additional regular files or directories exist. Extras are listed separately in `reports/preparation/run-*/initial_dataset_validation.json`, left in place, and excluded from the scientific source inventory. Counts alone never establish integrity: an extra file could conceal a missing or corrupted expected file.
 
-The workflow repairs binary extensions and XML, replays the already-approved filename and README operations against exact verified source bytes, and runs one final eight-stage scientific ETL on canonical paths. It verifies all 119,660 file paths/hashes, stable image associations, strict population checks and, when available, the reviewed scientific reference JSON. It reuses compatible final ETL checkpoints only after verifying the actual dataset and checkpoint lineage. A missing approved full reference is explicitly reported as pending, not as an exact-reference pass.
+If an expected path is missing or altered, build a complete replacement privately. Preserve the entire previous tree (including modified files, new annotations, and unrecognized files) under `labels/recovered_datasets/run-*/dataset/` on successful replacement; roll it back on ordinary scientific-validation failure. The backup is not an active label dataset, and is never automatically deleted. This may require space for a second complete corpus. Use exclusive access; close notebooks and other dataset writers. Preserve `prepare_work/` after abrupt interruptions and inspect its publication journal before recovery. Symbolic links, junctions, and nonregular entries encountered during the complete physical audit cause a safe failure instead of being followed or deleted.
+
+The workflow repairs binary extensions and XML, replays the already-approved filename and README operations against exact verified source bytes, and runs one final eight-stage scientific ETL on canonical paths. It verifies all 119,660 file paths/hashes, stable image associations, strict population checks and the committed scientific reference JSON. It reuses compatible final ETL checkpoints only after verifying the actual canonical dataset and checkpoint lineage. The reviewed reference is required and cross-checked against the preparation manifest.
 
 The second command invokes the same preparation library if needed and creates/reuses the existing fixed 1,212-observation TEST benchmark (seed 42, solver limit 120 seconds). It does not alter the original experimental methods. Related representations stay in protected observation/vessel/content groups. A full acquisition-disjoint split remains infeasible under the previously observed strict grouping; the existing benchmark protocol is not an acquisition-disjoint guarantee.
 
@@ -54,13 +56,23 @@ The physical catalog includes 119,485 images and 15,697 observations. The image-
 
 ## Reference capture and reset
 
-For the first reviewed scientific reference, capture from the successful full audit using `--output`, not `--compare`:
+The reviewed reference `docs/reference_snapshots/standardized_consolidated.json` is included and must not be overwritten. The exact canonical file inventory matches the pinned preparation manifest. For a fresh preparation run, the final scientific comparison is in `reports/preparation/run-*/scientific_validation.json`; `initial_dataset_validation.json` records canonical verification and all extra paths. See [reference capture](docs/reference_snapshot.md) for provenance and explicit comparison.
 
-```bash
-python scripts/capture_reference.py --audit reports/filename_standardization/run-fj16bfq8 --output docs/reference_snapshots/standardized_consolidated.json
+`reports/` and `outputs/` are reproducible work products, but archive the original repair and rename provenance, approved audit/checkpoints, and any existing frozen split lock and benchmark outputs before deleting them if exact historical reproducibility matters. Keep all three original ZIPs, the canonical dataset, the reviewed reference files and `labels/`. Never discard unfinished transaction workspaces blindly.
+
+## User additions and labels
+
+`labels/` is a separate local workspace for future supplementary metadata and task-specific annotations. Its contents (except its README) are ignored by Git and are not automatically ingested. Prefer this directory for new JSON, CSV, Parquet, and related data products. Arbitrary additional files in `dataset/` are tolerated when all expected files are intact; these additions do not enter the canonical ETL or alter the approved fingerprints. See [labels/README.md](labels/README.md) for the storage convention.
+
+For a read-only physical verification from Python, without downloads or ETL:
+
+```python
+from opensarship.preparation import audit_dataset
+result = audit_dataset(root)
+assert result['canonical_complete']
 ```
 
-For a new preparation run, use its `reports/preparation/run-.../final_audit` directory instead. Review and commit the resulting JSON; comparison never creates or overwrites an approved reference. See [reference capture](docs/reference_snapshot.md) for provenance and explicit comparison. Preserve the original transaction and ETL evidence until this succeeds. The preparation manifest and its JSON companion are source-controlled; do not delete them. `reports/` and `outputs/` are reproducible work products, but an existing frozen split lock and benchmark outputs should be archived before deleting them if exact split membership matters. Keep all three original ZIPs and the reviewed reference JSON.
+This checks the expected file paths and byte hashes and lists extras, but does not validate the original ZIPs or scientific ETL. The normal `setup_data.py` workflow validates all of those.
 
 ## Repository layout
 
@@ -68,7 +80,8 @@ For a new preparation run, use its `reports/preparation/run-.../final_audit` dir
 scripts/                     # thin CLI entry points
 src/opensarship/              # shared preparation, ETL, benchmark and diagnostics
 notebooks/                   # same public library entry points
-docs/                                      # scientific methods and versioned references
+docs/                        # scientific methods and versioned references
+labels/                      # local supplementary data and recovered datasets
 ```
 
 The primary setup API is `opensarship.preparation.prepare_dataset`. The earlier repair and filename-audit scripts remain developer diagnostics; normal setup no longer depends on previous reports or manually selected stages. Do not use them to change the already canonical dataset.

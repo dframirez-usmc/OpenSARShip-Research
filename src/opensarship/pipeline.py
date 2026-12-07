@@ -32,7 +32,7 @@ def sha256_file(path):
 
 def _fingerprint(phase):
     files=[PACKAGE_ROOT/'stages'/f'{STAGES[phase]}.py',PACKAGE_ROOT/'storage.py',PACKAGE_ROOT/'validation.py']
-    if phase==2: files.append(PACKAGE_ROOT/'products.py')
+    if phase==2: files.extend([PACKAGE_ROOT/'products.py', PACKAGE_ROOT/'source_inventory.py'])
     if phase in (2,5,7): files.append(PACKAGE_ROOT/'filenames.py')
     if phase in (3,4) and (PACKAGE_ROOT/'xml.py').is_file(): files.append(PACKAGE_ROOT/'xml.py')
     if phase in (8,10): files.append(PACKAGE_ROOT/'image_eligibility.py')
@@ -51,21 +51,24 @@ class RunConfig:
     progress_bars: bool = True
     color_logs: bool = True
     reference_profile: str = 'standardized_consolidated'
+    canonical_inventory: bool = False
     def _validate_policy(self):
         from .validation import REFERENCE_PROFILES
         if self.reference_profile not in REFERENCE_PROFILES: raise ValueError(f'reference_profile must be one of {REFERENCE_PROFILES}')
         if self.reference_policy not in ('warn','strict','off'): raise ValueError('reference_policy must be warn, strict or off')
     def __post_init__(self):
         self._validate_policy()
+        if self.canonical_inventory and self.reference_profile != 'standardized_consolidated':
+            raise ValueError('Canonical inventory requires standardized_consolidated profile')
         for name in ('data_root','output_root','code_root'):
             object.__setattr__(self,name,Path(getattr(self,name)).expanduser().resolve())
         # Prefer the normalized setup layout when present; preserve legacy keys.
         if self.dataset_paths is None:
             normalized={n:self.data_root/n.replace('-', '_') for n in DATASETS}
             legacy={n:self.data_root/n for n in DATASETS}
-            if all(p.is_dir() for p in normalized.values()) and all(p.is_dir() for p in legacy.values()):
+            if not self.canonical_inventory and all(p.is_dir() for p in normalized.values()) and all(p.is_dir() for p in legacy.values()):
                 raise ValueError('Both legacy and normalized source directories exist; supply dataset_paths explicitly')
-            paths=normalized if all(p.is_dir() for p in normalized.values()) else legacy
+            paths=normalized if self.canonical_inventory or all(p.is_dir() for p in normalized.values()) else legacy
         else:
             paths=self.dataset_paths
         if set(paths)!=set(DATASETS): raise ValueError(f'dataset_paths must have keys {DATASETS}')
@@ -90,13 +93,14 @@ class RunConfig:
         if Path(meta['output_root']).resolve()!=root: raise ValueError('Output directory moved; use original root or rebuild ETL')
         return cls(meta['data_root'],root,meta['code_root'],meta['dataset_paths'],
                    reference_policy=meta.get('reference_policy','warn'),export_csv=meta.get('export_csv',False),
-                   reference_profile=meta.get('reference_profile','original'))
+                   reference_profile=meta.get('reference_profile','original'),
+                   canonical_inventory=meta.get('canonical_inventory',False))
 
 def _receipt(config,phase): return config.checkpoint(phase).with_suffix('.receipt.json')
 
 def _identity(config,phase,options):
     import numpy, scipy, matplotlib, PIL, tifffile
-    return {'phase':phase,'reference_policy':config.reference_policy,'reference_profile':config.reference_profile,'export_csv':config.export_csv,'source_code':_fingerprint(phase),'options':options,
+    return {'phase':phase,'reference_policy':config.reference_policy,'reference_profile':config.reference_profile,'canonical_inventory':config.canonical_inventory,'export_csv':config.export_csv,'source_code':_fingerprint(phase),'options':options,
             'dataset_paths':{k:str(v) for k,v in config.dataset_paths.items()},'output_root':str(config.output_root),
             'class_allowlist':dict(config.class_allowlist) if phase==10 else {},
             'versions':{'python':sys.version.split()[0],'pandas':pd.__version__,'numpy':numpy.__version__,'scipy':scipy.__version__,

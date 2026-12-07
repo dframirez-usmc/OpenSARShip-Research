@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0 — Canonical validation with preserved user additions
+
+- Include the researcher's committed scientific reference without changing its values. Require it and cross-check against the pinned preparation manifest.
+- Count all physical files, then always verify exact expected paths, sizes and SHA-256 hashes. Extra regular entries are separately reported and not a reason to rebuild.
+- Scope inventory and canonical filename audits to manifest-listed source files. Persist the scope in the ETL checkpoint configuration.
+- Preserve the entire prior dataset under a unique `labels/recovered_datasets/` location on a necessary rebuild; restore it on ordinary failure.
+- Add the separate local `labels/` workspace and read-only `audit_dataset()` helper. No supplementary label schemas or scientific split changes are introduced.
+
 ## 0.7.0 — Canonical preparation and corrected reference capture
 
 - Add one convergent preparation API, thin setup/split scripts and shared notebook entry points; require all three pinned original archives.

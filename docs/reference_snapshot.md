@@ -76,3 +76,9 @@ The first command performs a fresh complete ETL, source hash verification, and f
 - ETL checkpoint receipts and compressed checkpoints, especially compiled observation/image tables and characterization/eligibility data.
 
 The full scientific reference is generated only from the user's actual successful run. v0.7 additionally includes a pinned preparation manifest derived from the approved pre-rename audit. Cross-check that manifest against the newly captured final reference before publication. For the first capture from the fresh audit, use `--audit reports/filename_standardization/run-fj16bfq8 --output docs/reference_snapshots/standardized_consolidated.json`. The `--compare` mode requires an existing reviewed JSON.
+
+## v0.8 approved reference and user additions
+
+The researcher supplied the final captured `standardized_consolidated.json` and committed it in `fe8c95d0ac1da6011c5dc520d5446df65e1ae79c`. Its file inventory fingerprint is identical to the canonical preparation manifest fingerprint (`3d6ff2b5d51f0a3d8b67682b468f8e75f9e8c9d29fcbe78b56d644bc18ee60aa`). The approved reference contains six excluded images, 119,479 eligible images, 15,697 observations with at least one eligible representation and zero shape-mismatch exclusions. No reference values have been changed. The normal setup now requires the committed reference and compares all scientific blocks.
+
+Additional regular files in a complete dataset are preserved but excluded from the canonical source inventory and hence from all approved counts/fingerprints. The physical audit lists their paths separately. A missing or altered canonical file is still an integrity failure requiring a private rebuild. The prior tree is retained in `labels/recovered_datasets/` rather than deleted.

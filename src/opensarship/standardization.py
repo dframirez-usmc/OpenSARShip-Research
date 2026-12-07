@@ -33,9 +33,17 @@ def snapshot(config, *, check_xml=False):
     """Record actual paths and file stat metadata without changing the data."""
     files, dirs = {}, set()
     def fail(exc): raise exc
+    if config.canonical_inventory:
+        from .preparation import load_preparation_manifest
+        manifest = load_preparation_manifest(config.code_root)
     for ds, root in config.dataset_paths.items():
         check_plain(root)
-        for folder, subdirs, names in walk_sorted(root, fail):
+        if config.canonical_inventory:
+            from opensarship.source_inventory import canonical_walk
+            entries = canonical_walk(config, ds, manifest=manifest)
+        else:
+            entries = walk_sorted(root, fail)
+        for folder, subdirs, names in entries:
             for name in subdirs + names:
                 path = folder / name; check_plain(path)
                 rel = path.relative_to(root).as_posix()
@@ -187,11 +195,11 @@ def main(argv=None):
     check_plain(dataset); reports.mkdir(exist_ok=True); check_plain(reports)
     if args.recover_rollback:
         if args.from_audit or args.review_jpegs or args.reuse_etl: p.error('Recovery is a separate operation')
-        if (root/'fix_work').exists() or (root/'setup_work').exists(): raise RuntimeError('Another dataset operation may be active')
+        if any((root/name).exists() for name in ('fix_work','setup_work','prepare_work')): raise RuntimeError('Another dataset operation may be active')
         recover_interrupted_transaction(dataset,reports,root/'rename_work')
         log('Interrupted transaction rolled back. Original filenames restored.')
         return 0
-    for name in ('rename_work','fix_work','setup_work'):
+    for name in ('rename_work','fix_work','setup_work','prepare_work'):
         if (root/name).exists(): raise RuntimeError(f'Existing {name}; ensure no concurrent operation or unfinished recovery')
     report_root=reports/'filename_standardization'; report_root.mkdir(parents=True,exist_ok=True); check_plain(report_root)
     out=Path(tempfile.mkdtemp(prefix='run-',dir=report_root))
@@ -199,15 +207,21 @@ def main(argv=None):
     def fresh_config(profile=None):
         return RunConfig(dataset,output_parent/out.name,code_root=root,
                          reference_policy=args.reference_policy,reference_profile=profile or args.reference_profile,
-                         export_csv=False,color_logs=True)
+                         export_csv=False,color_logs=True,
+                         canonical_inventory=(not args.apply and (profile or args.reference_profile)=='standardized_consolidated'
+                                              and (root/'docs/reference_snapshots/preparation_manifest.csv.gz').is_file()))
     cfg=fresh_config(); cfg.verify_sources()
-    if {x.resolve() for x in dataset.iterdir()}!=set(cfg.dataset_paths.values()):
+    if not cfg.canonical_inventory and {x.resolve() for x in dataset.iterdir()}!=set(cfg.dataset_paths.values()):
         raise ValueError('Filename audit requires exactly the three default source distributions')
     try:
         log('Step 1 of 3: Validate source snapshot and strict XML parsing')
+        if cfg.canonical_inventory:
+            from .preparation import load_preparation_manifest, require_dataset
+            validation=require_dataset(dataset,load_preparation_manifest(root).after,allow_extras=True)
+            atomic_json(out/'canonical_dataset_validation.json',validation)
         initial,dirs=snapshot(cfg,check_xml=True)
         setup_path=reports/'dataset_inventory_summary.json'
-        if setup_path.is_file():
+        if not cfg.canonical_inventory and setup_path.is_file():
             baseline=json.loads(setup_path.read_text(encoding='utf-8'))
             if not baseline.get('complete') or expected_file_count(baseline,reports,dataset)!=len(initial):
                 raise ValueError('Dataset differs from successful setup population')
