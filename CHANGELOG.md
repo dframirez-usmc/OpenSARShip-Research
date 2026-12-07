@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0 — Observation-centric reconstruction
+
+- Add verified observation/image/product/group relationships and original Phase 6 edge evidence in a separate immutable metadata product (schema 0.1.0).
+- Preserve both taxonomy namespaces; report remaining classification gaps, provisional AIS candidates and reported non-vessel/ambiguous structure cohorts. Do not introduce an unsupported numeric code or new split.
+- Add source-specific static measurement recovery with direct accepted identity, independent donor takes, consensus screening and full donor provenance; evaluate observed records with recipient data-take held out.
+- Add task-level observed/completed candidate masks, per-vessel measurement variation, CLI, notebook, and verified observation/image readers. Canonical ETL, reference, taxonomy policy and benchmark assignments unchanged.
+
 ## 0.10.1 — Documentation and research roadmap
 
 - Strengthen project motivation, status and quick start; add a documentation index.

@@ -3,9 +3,11 @@ from .pipeline import (RunConfig, run_etl, build_benchmark, load_compiled, load_
                        load_tables, load_benchmark, render_eda, show_prior_figures,
                        export_benchmark_parquet, select_samples)
 from .quality import metadata_quality
-__version__='0.10.1'
+__version__='0.11.0'
 
 from .preparation import prepare_dataset, split_dataset, audit_dataset
 
 from .taxonomy import load_taxonomy  # legacy v0.1.0 policy reader
 from .source_taxonomies import generate_vessel_taxonomy, load_vessel_taxonomy_labels, load_source_taxonomy
+
+from .observation_reconstruction import generate_observation_reconstruction, load_observation_reconstruction, select_reconstructed_images

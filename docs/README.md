@@ -10,7 +10,7 @@ Use the root [README](../README.md) for motivation, quick start and roadmap. Eac
 | User/developer | [Validation](validation.md) | Acceptance and regression checklist |
 | Researcher | [Research methods](research_methods.md) | Source papers, data dictionary and scientific interpretation |
 | Researcher | [Vessel taxonomy](vessel_taxonomy.md) | Implemented independent taxonomy and completion policy |
-| Researcher | [Observation reconstruction](observation_reconstruction.md) | Proposed evidence-linked observation and vessel entities |
+| Researcher | [Observation reconstruction](observation_reconstruction.md) | Implemented initial evidence-linked observation and vessel graph; planned extensions |
 | Researcher | [Sentinel-1 enrichment](sentinel1_enrichment.md) | Proposed exact source-product recovery, geometry, calibration and independent imagery |
 | Researcher | [OSSDD integration](ossdd_integration.md) | Proposed detection/segmentation annotations and association |
 | Researcher | [Research benchmarks](research_benchmarks.md) | Current fixed split, quality policy, proposed benchmark extensions |

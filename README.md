@@ -34,7 +34,7 @@ The design preserves source bytes where possible, differentiates observed from d
 
 The researcher reproduced the approved file, scientific-association, grouping and eligibility fingerprints in v0.8.0; a second run reused the final ETL. Six native single-pixel files are excluded from predictive image selection; the associated observation is additionally ineligible for the current benchmark's native-image tasks. The three valid shape-mismatch JPEGs remain in the catalog. Image-level eligibility alone is not task eligibility. See [reference snapshot](docs/reference_snapshot.md) for exact evidence and definitions.
 
-The current software is v0.10.1 (documentation maintenance; processing behavior remains v0.10.0). Independent AIS and MarineTraffic taxonomy labels, including conservative same-vessel and cross-standard completion, are implemented as supplementary policy version 0.2.0. Full-corpus acceptance of that label product remains pending. Sentinel-1 reconstruction, OSSDD transfer, new benchmark protocols, VQA generation and public dataset distribution are research plans, **not existing functionality**.
+The current software is v0.11.0. Independent AIS and MarineTraffic taxonomy labels (policy 0.2.0) were generated successfully over all 15,697 observations. The new observation reconstruction product (0.1.0) exports original relationships, task candidate masks, unusual-object review and conservative static-attribute recovery across independent data-takes. Full-corpus validation of reconstruction remains pending. Sentinel-1 reconstruction, OSSDD transfer, new benchmark protocols, VQA generation and public dataset distribution are research plans, **not existing functionality**.
 
 ## Quick start
 
@@ -46,10 +46,11 @@ python -m pip check
 python -m pytest -q
 python scripts/setup_data.py
 python scripts/harmonize_taxonomy.py --offline
+python scripts/reconstruct_observations.py --offline
 python scripts/split_dataset.py
 ```
 
-The first command after tests verifies the three original archives, prepares or verifies the canonical dataset and runs/reuses the final scientific ETL. It asks before large downloads. The taxonomy command is optional and creates a separate versioned label product. The split command constructs or reuses the existing fixed benchmark; it does not silently substitute new taxonomy labels. See the [preparation guide](docs/preparation_workflow.md) and [acceptance checklist](docs/validation.md). Preparation may take an hour or longer on a fresh machine; source checksum validation is repeated on reuse.
+The first command after tests verifies the three original archives, prepares or verifies the canonical dataset and runs/reuses the final scientific ETL. It asks before large downloads. The taxonomy command is optional and creates a separate versioned label product. The reconstruction command consumes the verified taxonomy output and publishes an independent metadata graph, without modifying split assignments. The split command constructs or reuses the existing fixed benchmark; it does not silently substitute new taxonomy labels. See the [preparation guide](docs/preparation_workflow.md) and [acceptance checklist](docs/validation.md). Preparation may take an hour or longer on a fresh machine; source checksum validation is repeated on reuse.
 
 Setup options: `--offline` prohibits downloads, `--yes` authorizes necessary downloads noninteractively, and `--sevenzip PATH` overrides discovery. There is one supported canonical destination; no source subset selection is required. Original archives remain in `downloads/` and are checked against empirical pinned hashes, not publisher-provided checksums.
 
@@ -72,6 +73,7 @@ df_images = load_research_images(config)
 | --- | --- |
 | `Setup_Data.ipynb` | Prepare and inspect the canonical catalog |
 | `Harmonize_Vessel_Taxonomy.ipynb` | Generate and inspect independent vessel taxonomies |
+| `Reconstruct_Observations.ipynb` | Generate and inspect the observation graph, metadata recovery and task masks |
 | `Finalize_Dataset_Split.ipynb` | Construct or reuse the frozen benchmark |
 | `Exploratory_Data_Analysis.ipynb` | Inspect benchmark results and render publication figures |
 
@@ -103,8 +105,8 @@ An existing canonical dataset is reused even with extra regular files. Only mani
 | Topic | Status / guide |
 | --- | --- |
 | Improvements 1–3: format, filenames, XML | [Implemented and locally validated](docs/structural_harmonization.md) |
-| Improvement 4: independent vessel taxonomies | [Implemented; local full-corpus review pending](docs/vessel_taxonomy.md) |
-| Improvement 5: observation-centric reconstruction | [Candidate grouping implemented; reconstruction planned](docs/observation_reconstruction.md) |
+| Improvement 4: independent vessel taxonomies | [Implemented; full-corpus report validation complete](docs/vessel_taxonomy.md) |
+| Improvement 5: observation-centric reconstruction | [Implemented; full-corpus reconstruction validation pending](docs/observation_reconstruction.md) |
 | Improvement 6: Sentinel-1 product enrichment | [Planned](docs/sentinel1_enrichment.md) |
 | Improvement 7: OSSDD integration | [Planned](docs/ossdd_integration.md) |
 | Research benchmarks | [Current static protocol; extensions planned](docs/research_benchmarks.md) |
