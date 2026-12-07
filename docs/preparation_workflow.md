@@ -1,4 +1,4 @@
-# Canonical preparation workflow (v0.9.0)
+# Canonical preparation workflow (v0.10.0)
 
 The normal user interface is `python scripts/setup_data.py`, or the equivalent `opensarship.prepare_dataset(root)` in a notebook. It converges on one exact preferred canonical corpus. The earlier CLI source selection, manual rename approval and repair phases are not required for ordinary use. Original downloads are retained and checked against the empirical, pinned hashes in `acquisition.py`.
 

@@ -12,5 +12,6 @@ if __name__ == '__main__':
     args=parser.parse_args()
     path,summary=generate_vessel_taxonomy(Path(__file__).resolve().parents[1],offline=args.offline,assume_yes=args.yes,sevenzip=args.sevenzip)
     print(f"Observations: {summary['observations']:,}; image associations: {summary['images']:,}; product JSONs: {summary['products']:,}")
-    print('Family statuses:',summary['status_counts'])
-    print('Review records:',summary['review_records'])
+    for source in ('ais','marinetraffic'):
+        print(source, 'completion provenance:', summary[source]['completion_provenance_counts'])
+    print('Source disagreement diagnostics:', summary['source_disagreements'])

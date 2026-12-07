@@ -1,58 +1,61 @@
-# Vessel taxonomy harmonization (codebase v0.9.0)
+# Independent AIS and MarineTraffic vessel taxonomies (v0.10.0)
 
-The initial taxonomy policy is independently versioned as **0.1.0**, with JSON schema v1. It is a provisional research crosswalk, not an official ship classification standard or verified ground truth. It is separate from the canonical source corpus and existing benchmark taxonomy, so the approved scientific reference and frozen split remain unchanged.
+The default supplementary product is taxonomy **0.2.0**, schema `opensarship-source-vessel-labels-v2`. It supersedes the provisional hybrid-first product without changing the canonical source data, eight-stage ETL, observation IDs, approved fingerprints, eligibility or frozen benchmark. The earlier v0.1.0 product and policy remain readable (`load_vessel_taxonomy_labels(root, version='0.1.0')`); see [historical hybrid proposal](taxonomy/legacy_hybrid_v1.md). Do not treat a derived classification as an original transmitted code or independently verified ground truth.
 
-## Standards and design
+## Standards
 
-* [ITU-R M.1371](https://www.itu.int/rec/R-REC-m.1371/en) and [USCG AIS static message guidance](https://www.navcen.uscg.gov/ais-class-a-reports): preserve the dataset-era AIS code and category. AIS broadcasts are reported metadata; USCG's [Vessel Information Verification Service](https://navcen.uscg.gov/ais-vivs-home) explicitly checks broadcast/registry discrepancies. Use the OpenSARShip appendix's historical interpretation, not an automatic retrospective migration to a newer standard. Cargo/tanker qualifier digits and towing code 32 are separate reporting attributes, not visual subtypes.
-* [MarineTraffic detailed vessel types](https://support.marinetraffic.com/en/articles/9552888-what-is-the-significance-of-the-marinetraffic-ship-types): source for fine-grained vessel-type vocabulary. Current provider IDs are not assigned retrospectively to historic data. See also [AIS shiptype numbers](https://support.marinetraffic.com/en/articles/9552866-what-is-the-significance-of-the-ais-shiptype-or-vessel-type-number) and [market/size categories](https://support.marinetraffic.com/en/articles/9552918-how-does-marinetraffic-categorise-commercial-market-and-commercial-size-class).
-* [IMO ship-type definitions](https://www.imo.org/en/ourwork/safety/pages/regulationsdefault.aspx): design and regulatory distinctions; explicitly no universal vessel-type definitions. The project does not certify regulatory compliance.
-* [FAO ISSCFV](https://www.fao.org/statistics/methods-and-standards/fishery-and-aquaculture/en): distinguish capture fishing from fishery-support vessels, including fish carriers. Do not infer fishing method from the generic label Fishing.
-* [EMSA CISE AIS crosswalk](https://emsa.europa.eu/cise-documentation/cise-data-model-1.5.3/model/guidelines/AIS-Message-5_687507198.html): useful precedent for explicit mappings between source vocabularies.
+`taxonomy/source_taxonomies_v2.json` pins the policy and namespaces. Its historical and current AIS codebooks each cover the full byte domain (0–255), using ITU-R M.1371-5 (2014, Table 53) and M.1371-6 (2026, Table 51) respectively. Sources: [2014 ITU recommendation](https://www.itu.int/rec/R-REC-M.1371-5-201402-S/en), [2026 ITU recommendation](https://www.itu.int/rec/R-REC-M.1371-6-202602-I/en), [MarineTraffic grouped type IDs](https://support.marinetraffic.com/en/articles/9552888-what-is-the-significance-of-the-marinetraffic-ship-types), [MarineTraffic AIS/provider summary](https://support.marinetraffic.com/en/articles/9552866-what-is-the-significance-of-the-ais-shiptype-or-vessel-type-number) (both provider articles dated 2026-10-16). Concise descriptions and selected semantic crosswalks are versioned project interpretations of the standards, not a replacement normative specification. Exact historic MarineTraffic numeric IDs have not been established. The provider summary is distinct from the current ITU codebook and does not incorporate all 2026 assignments.
 
-Three possible research views are retained: (1) source AIS family, coarse and standardized; (2) source MarineTraffic path, finer but reported and sometimes generic/ambiguous; (3) harmonized candidate based on compatibility of metadata families. Filename and directory annotations are evidence, not independent votes. Use the third view for cross-source analysis while retaining the first two for sensitivity studies. No lookup to live AIS/MarineTraffic records, credentials, vessel registry matching, or new third-party per-vessel assertions is performed.
+- **AIS:** preserve raw XML text, parsed byte, historic status, historic group and original normalized ETL fields. Preserve original cargo hazard/tow qualifiers as evidence only. Provide historical semantic type and a separately derived modern equivalent code where supported. A reserved historical detail in an informative broad group remains a broad label; e.g. historical 75 → cargo (modern generic 70), never automatically bulk carrier. A literal current lookup is stored only as a diagnostic. Historical activity labels whose modern type is narrower (e.g. code 33) need not have a modern equivalent code.
+- **MarineTraffic:** preserve historic text, raw XML and null original numeric ID; map current grouped type IDs only by explicit exact/alias/broader rules, retaining the original detailed leaf. Duplicate published names (High Speed Craft, IDs 23 and 904) retain candidate IDs rather than arbitrarily selecting one. Provider broad summary → grouped name → original detailed type is a documented hierarchy view, not a claim that MarineTraffic publishes these exact parent-child paths for every label. Unmapped nonempty source labels remain available for review. Non-vessel reported objects remain explicit, not silently turned into vessel types.
+- Acquisition filenames and standalone JPEG directory labels are retained with image IDs as provenance, not independent votes. The earlier project-defined family comparison is kept only as a diagnostic; current crosswalk disagreements are also measured at the historical code's granularity. Neither suppresses observed labels.
 
-The policy defines 12 functional families, with optional type and subtype descendants. Cargo -> Bulk carrier -> Ore carrier is an example; Cargo and hazardous-cargo labels stop at Cargo. Broad AIS 33 supports marine works but not a hopper dredger subtype. High-speed and wing-in-ground are orthogonal reported forms, not mutually exclusive functions. Non-ship reports (navigation aids, aircraft, platforms) remain explicit object kinds, not vessel classes. Generic/unknown, multi-role and ambiguous labels can remain unresolved. For a combination carrier, AIS may supply a compatible broad family but the combination label cannot independently justify a finer type. For a tug/offshore service disagreement, retain both paths and abstain rather than decide whether role or design is correct. Heavy-load and heavy-lift labels share a parent but keep different leaf identifiers. Some groupings (e.g. dry-bulk commodity carrier labels) are project research groupings, not assertions of precise IMO design definitions.
+**TODO — regional interpretation:** the base ETL still bounds its normalized AIS code at 0–99. This is deliberate for canonical reference stability. The supplementary parser recovers raw bytes 100–255 without loss and flags 100–199, 200–255 and local assignments 56–57 for investigation. Do not assign meanings until authoritative region/time-specific evidence is available. Missing or generic classification may receive an independent semantic completion, never a reinterpretation of these original codes. Original 0, unassigned/reserved groups, generic Other Type and MT Other/Reserved/unspecified are not informative completed labels. Historical reserved qualifier digits within a meaningful broad class still carry broad evidence.
 
-Resolution: `metadata_family_agreement`, `ais_family_only`, `marinetraffic_family_only`, `conflict_review`, `unmapped_review`, `unresolved`, `form_only`, `non_ship_reported`. Informative AIS/MT family disagreements or code/group inconsistencies withhold the harmonized path. Same-family agreement does not corroborate detailed type or subtype independently; those remain MarineTraffic-reported candidates. Missing/unmapped evidence and annotation disagreements are recorded, not silently deleted. Filename-only labels never assign a preferred family. This is an observation-level crosswalk, not a propagation of identities between observations. The policy does not remove physical samples or modify experimental eligibility/split assignment. `ground_truth_verified` is always false.
+## Completion policy
 
-## Versioned inputs and historical coverage
+1. Preserve informative observed evidence in each source-specific view.
+2. For an unavailable source, search the same candidate vessel group. Require accepted identity, no conflict anywhere in the group, and direct matching MMSI or IMO without contradictory known identifiers. Use only original informative peer labels; all such directly matched labels must agree. No majority vote, transitive-only donor, or imputed donor. Propagate stable AIS categories (cargo/tanker/passenger, etc.) rather than voyage-specific operations/cargo qualifiers. Preserve MarineTraffic detailed label only when directly matched donors agree exactly. One donor is allowed as a *candidate*, with explicit donor IDs, match basis, number of data-take groups and acquisition times, not certified identity. Non-vessel and unmapped types are not MT donors.
+3. Freeze stage-2 results, then translate from the alternate source if still unavailable. Use explicit semantic ITU/MT crosswalks and broad provider categories where detail is unsupported. MT Bulk Carrier → modern AIS 75 is derived; historical AIS Cargo → MT Cargo (grouped ID 7) does not imply a container ship. Preserve cross-translation input provenance and donor IDs. No circular or repeated cross-source propagation. No invented hazard qualifiers or historic numeric IDs.
+4. If no supported mapping, leave unresolved. Never overwrite informative observed labels just to reconcile sources.
 
-`docs/taxonomy/vessel_taxonomy_v1.json` holds stable path IDs, node parents, explicit source label mappings, historical AIS code lookup, references, and policy. `observed_label_profile.json` is a report-based replay of the earlier approved full filename audit (15,697 observations; 119,485 images). It includes source support, AIS/MT pairs and preliminary resolution counts. The report does not contain original raw numeric AIS codes; no numeric codes were imputed. Actual label generation checks the numeric codes in the verified compiled ETL and may differ if a code/group inconsistency is detected. The report is not an approved label reference and is not used to assign labels.
+The same-vessel leave-one-observation-out diagnostic compares predicted labels against held-out original labels in assessable cases; it is agreement, not independent accuracy. Crosswalk category agreement is descriptive, not a trained model. No statistical imputation, group merging or final hybrid taxonomy is implemented. A future observation-centric reconstruction can use the exported vessel group index, after review. When constructing task datasets, keep candidate vessel groups together and distinguish observed versus completed supervision; the diagnostics use the whole corpus, not a separately held-out experimental evaluation. The full strict acquisition/vessel/content grouping is known to be infeasible for a full-population split; use an explicit experimental policy.
 
-## Generate labels
-
-After `setup_data.py` succeeds, run:
+## Run and review
 
 ```bash
+python -m pip install -r requirements.txt
+python -m pytest -q
 python scripts/harmonize_taxonomy.py --offline
 ```
 
-The same public API is used in `notebooks/Harmonize_Vessel_Taxonomy.ipynb`:
+The script and `notebooks/Harmonize_Vessel_Taxonomy.ipynb` call the same public API. It invokes canonical preparation, full archive and file verification, and approved scientific-reference validation. Compatible ETL checkpoints are reused. Enrichment itself uses compiled observation and image tables; no image decoding, source repair or filename changes are required. The expected product is 15,697 observations, 119,485 image associations, 87 product JSONs.
+
+```text
+labels/metadata/vessel_taxonomy/v0.2.0/
+    taxonomy.json
+    manifest.json
+    summary.json
+    source_crosswalk.json
+    ais_numeric_distribution.json
+    taxonomy_source_observations.csv
+    taxonomy_numeric_crosswalk.csv
+    review.json
+    completion_audit.json
+    vessel_group_index.json
+    products/<scene_id>.json
+```
+
+The product is staged and published under an exclusive lock. Existing output is never overwritten: a byte-identical repeat verifies it; differing contents fail. Policy, source reference and generator hashes accompany the generated-file checksums. The reader validates checksums, counts, unique image IDs and scene/observation associations. Keep user edits outside generated version directories; preserve `labels/` independently of reports and outputs. The canonical source reference is not regenerated by this feature.
 
 ```python
 from opensarship import generate_vessel_taxonomy, load_vessel_taxonomy_labels
 path, summary = generate_vessel_taxonomy(REPO_ROOT, offline=True)
-labels = load_vessel_taxonomy_labels(REPO_ROOT)
+df = load_vessel_taxonomy_labels(REPO_ROOT)
+# Separate source views; code is semantic modern AIS or looked-up MT grouped ID.
+print(df[['observation_id', 'ais_taxonomy_type', 'ais_taxonomy_code',
+          'ais_taxonomy_provenance', 'marinetraffic_taxonomy_type',
+          'marinetraffic_taxonomy_code', 'marinetraffic_taxonomy_provenance']].head())
 ```
 
-The generator first invokes normal preparation (including full archive and canonical file hash verification and approved scientific-reference comparison). Existing compatible ETL is reused. It reads verified phase-7 compiled observation and image tables; no image decode or independent metadata ETL is needed for the enrichment itself. v0.8.0 -> v0.9.0 inventory code changes only affect logging. A narrowly pinned old/new exact hash transition allows reuse when every other receipt field, ancestor hash and dependency version matches; other changes require normal rebuild. No checkpoint receipt is rewritten. Fresh runs have the simplified logs.
-
-The export groups one record per observation into one JSON per Sentinel-1 product (87 products, 15,697 observations expected). All 119,485 physical image associations, including quality-excluded files, are represented by grouped image IDs. Keep each source's original parsed label, raw XML type text, normalized numeric AIS code, patch label, per-representation filename and standalone directory labels. Original physical filename spelling is also recoverable via the pinned preparation manifest and compiled relative-path/image-ID mapping. The output stores hierarchy path, stable family/type/subtype IDs, reported form, source-specific paths, resolution status, reasons, and explicit non-ground-truth flag. An unresolved label is JSON null, not a synthetic vessel type. No source XML, images or reference files are changed.
-
-```text
-labels/metadata/vessel_taxonomy/v0.1.0/
-    taxonomy.json
-    products/<scene_id>.json
-    summary.json
-    source_crosswalk.json
-    ais_mt_crosswalk.json
-    review.json
-    manifest.json
-```
-
-`manifest.json` records counts, hashes of every generated data file, canonical JSON hashes of the policy and approved reference, the source scientific fingerprints, and the normalized-text generator hash. No absolute paths or volatile timestamps enter the label product. Publication is staged, with an exclusive output lock; repeat execution verifies byte equality and leaves the existing product untouched. If files differ, fail rather than overwrite. Changes to the label policy or generator that affect the published product require a new taxonomy version or an explicit user-reviewed archive/removal of generated output before recreation. The loader checks the published manifest, reference identity, scene IDs, unique observation/image associations, and counts; this is integrity checking, not a digital signature. Preserve user edits outside the generated version directory. Interrupted label export can leave `.write_lock` and `.stage-*` inside the taxonomy directory; verify no writer remains before manual cleanup. Back up `labels/` independently of `reports/` and `outputs/`.
-
-## Use in research
-
-Join the loader's `taxonomy_*` fields by stable observation ID with `validate='one_to_one'`. Keep the source fields in the compiled frame. Select a task-specific policy explicitly (e.g. only `metadata_family_agreement`, or include `marinetraffic_family_only` with provenance). Do not assume all records are eligible for a predictive task. Respect existing single-pixel and other benchmark eligibility and split groups. No automatic substitution of taxonomy labels in the existing benchmark is implemented. Future taxonomy revisions and task-specific label generation should add a new version, not modify the canonical source reference.
+`taxonomy_source_observations.csv` and `taxonomy_numeric_crosswalk.csv` provide the requested exhaustive numeric audit on the workstation, `completion_audit.json` records all completed fields, `review.json` records unresolved/ambiguous/conflicting/regional cases, and `vessel_group_index.json` provides membership and original-source label variation for future reconstruction. The old source-specific labels remain in the canonical tables; this product is a separate join by `observation_id`. No benchmark target columns change.

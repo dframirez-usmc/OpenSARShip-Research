@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0 — Independent source taxonomies and identity-based completion
+
+- Add historical ITU-R M.1371-5 and current M.1371-6 codebooks, complete byte-domain audit, published MarineTraffic grouped IDs and explicit semantic crosswalks. Keep the 0–99 base ETL normalization unchanged; regional interpretation is a TODO.
+- Preserve independent observed AIS and MT views; generic Other/Reserved labels remain source evidence but are insufficient for completed labels. Disagreement is diagnostic, not a veto.
+- Complete missing labels from directly matched, nonconflicting candidate vessel observations with unanimous original source evidence before one-way cross-standard translation. No imputed donor, circular inference, operational qualifier propagation, or final hybrid label.
+- Publish supplementary schema v2 (taxonomy 0.2.0), numeric audit CSVs, completion and review JSONs, vessel-group index, and verified reader. Legacy v0.1.0 artifacts remain readable. Existing canonical data and split unchanged.
+
 ## 0.9.0 — Source-preserving vessel taxonomy enrichment
 
 - Add independently versioned provisional taxonomy policy (0.1.0), source-specific mapping and conservative hierarchical resolution informed by AIS/MarineTraffic/IMO/FAO/EMSA documentation.

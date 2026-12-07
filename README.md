@@ -28,7 +28,7 @@ If an expected path is missing or altered, build a complete replacement privatel
 
 The workflow repairs binary extensions and XML, replays the already-approved filename and README operations against exact verified source bytes, and runs one final eight-stage scientific ETL on canonical paths. It verifies all 119,660 file paths/hashes, stable image associations, strict population checks and the committed scientific reference JSON. It reuses compatible final ETL checkpoints only after verifying the actual canonical dataset and checkpoint lineage. The reviewed reference is required and cross-checked against the preparation manifest.
 
-The second command invokes the same preparation library if needed and creates/reuses the existing fixed 1,212-observation TEST benchmark (seed 42, solver limit 120 seconds). It does not alter the original experimental methods. Related representations stay in protected observation/vessel/content groups. A full acquisition-disjoint split remains infeasible under the previously observed strict grouping; the existing benchmark protocol is not an acquisition-disjoint guarantee.
+The split command invokes the same preparation library if needed and creates/reuses the existing fixed 1,212-observation TEST benchmark (seed 42, solver limit 120 seconds). It does not alter the original experimental methods. Related representations stay in protected observation/vessel/content groups. A full acquisition-disjoint split remains infeasible under the previously observed strict grouping; the existing benchmark protocol is not an acquisition-disjoint guarantee.
 
 Optional setup flags are limited to `--yes` (authorize missing/corrupt archive downloads without prompting), `--offline` (forbid network download) and `--sevenzip PATH` (override automatic discovery). No flags are needed to select the canonical destination. No source subset is supported by the normal workflow.
 
@@ -63,7 +63,7 @@ The reviewed reference `docs/reference_snapshots/standardized_consolidated.json`
 
 ## User additions and labels
 
-`labels/` is a separate local workspace for supplementary metadata and task-specific annotations. Its contents (except its README) are ignored by Git and are not automatically ingested. The optional v0.9.0 taxonomy enrichment creates a versioned source-preserving JSON product; see [Vessel taxonomy harmonization](docs/vessel_taxonomy.md). Prefer this directory for new JSON, CSV, Parquet, and related data products. Arbitrary additional files in `dataset/` are tolerated when all expected files are intact; these additions do not enter the canonical ETL or alter the approved fingerprints. See [labels/README.md](labels/README.md) for the storage convention.
+`labels/` is a separate local workspace for supplementary metadata and task-specific annotations. Its contents (except its README) are ignored by Git and are not automatically ingested. The optional v0.10.0 taxonomy enrichment creates a versioned source-preserving JSON product; see [Vessel taxonomy harmonization](docs/vessel_taxonomy.md). Prefer this directory for new JSON, CSV, Parquet, and related data products. Arbitrary additional files in `dataset/` are tolerated when all expected files are intact; these additions do not enter the canonical ETL or alter the approved fingerprints. See [labels/README.md](labels/README.md) for the storage convention.
 
 For a read-only physical verification from Python, without downloads or ETL:
 
@@ -94,4 +94,4 @@ The primary setup API is `opensarship.preparation.prepare_dataset`. The earlier 
 - [Research methods](docs/research_methods.md)
 - [Validation](docs/validation.md)
 
-Supplementary JSON metadata, revised taxonomy, and new task-specific label generation are intentionally not implemented in this release. They require defined schemas and approved scientific policies. Keep them separate from immutable source preparation and key them by stable observation IDs.
+Additional supplementary JSON metadata, final hybrid taxonomy, and new task-specific label generation are intentionally deferred. They require defined schemas and approved scientific policies. Keep them separate from immutable source preparation and key them by stable observation IDs.

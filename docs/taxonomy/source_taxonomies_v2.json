@@ -1,0 +1,4359 @@
+{
+  "ais_to_mt": {
+    "20": "Wing In Grnd",
+    "30": "Fishing",
+    "35": "Military Ops",
+    "36": "Sailing Vessel",
+    "37": "Pleasure Craft",
+    "40": "High Speed Craft",
+    "50": "Pilot Vessel",
+    "51": "Search & Rescue",
+    "52": "Tug",
+    "53": "Port Tender",
+    "54": "Anti-Pollution",
+    "55": "Law Enforce",
+    "60": "Passenger",
+    "70": "Cargo",
+    "80": "Tanker"
+  },
+  "ais_to_mt_category_only": {
+    "31": "Tug",
+    "33": "Special Craft",
+    "34": "Special Craft",
+    "58": "Special Craft"
+  },
+  "current_ais_codes": {
+    "0": {
+      "category": null,
+      "status": "unavailable",
+      "type": null
+    },
+    "1": {
+      "category": "Special-purpose ship",
+      "status": "assigned",
+      "type": "Science/research vessel"
+    },
+    "10": {
+      "category": "Support vessel",
+      "status": "reserved",
+      "type": null
+    },
+    "100": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "101": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "102": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "103": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "104": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "105": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "106": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "107": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "108": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "109": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "11": {
+      "category": "Support vessel",
+      "status": "assigned",
+      "type": "FPSO"
+    },
+    "110": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "111": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "112": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "113": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "114": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "115": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "116": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "117": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "118": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "119": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "12": {
+      "category": "Support vessel",
+      "status": "assigned",
+      "type": "Fish factory ship"
+    },
+    "120": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "121": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "122": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "123": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "124": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "125": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "126": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "127": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "128": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "129": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "13": {
+      "category": "Support vessel",
+      "status": "assigned",
+      "type": "Fish farm support"
+    },
+    "130": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "131": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "132": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "133": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "134": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "135": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "136": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "137": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "138": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "139": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "14": {
+      "category": "Support vessel",
+      "status": "assigned",
+      "type": "Offshore support vessel"
+    },
+    "140": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "141": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "142": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "143": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "144": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "145": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "146": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "147": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "148": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "149": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "15": {
+      "category": "Support vessel",
+      "status": "reserved",
+      "type": null
+    },
+    "150": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "151": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "152": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "153": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "154": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "155": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "156": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "157": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "158": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "159": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "16": {
+      "category": "Support vessel",
+      "status": "reserved",
+      "type": null
+    },
+    "160": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "161": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "162": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "163": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "164": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "165": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "166": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "167": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "168": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "169": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "17": {
+      "category": "Support vessel",
+      "status": "assigned",
+      "type": "Construction vessel"
+    },
+    "170": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "171": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "172": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "173": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "174": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "175": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "176": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "177": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "178": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "179": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "18": {
+      "category": "Support vessel",
+      "status": "assigned",
+      "type": "Crew boat"
+    },
+    "180": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "181": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "182": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "183": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "184": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "185": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "186": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "187": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "188": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "189": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "19": {
+      "category": "Support vessel",
+      "status": "assigned",
+      "type": "Support vessel"
+    },
+    "190": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "191": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "192": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "193": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "194": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "195": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "196": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "197": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "198": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "199": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "2": {
+      "category": "Special-purpose ship",
+      "status": "assigned",
+      "type": "Training vessel"
+    },
+    "20": {
+      "category": "Wing-in-ground vessel",
+      "qualifier": null,
+      "status": "assigned",
+      "type": "Wing-in-ground craft"
+    },
+    "200": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "201": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "202": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "203": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "204": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "205": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "206": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "207": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "208": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "209": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "21": {
+      "category": "Wing-in-ground vessel",
+      "qualifier": "X",
+      "status": "assigned",
+      "type": "Wing-in-ground craft"
+    },
+    "210": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "211": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "212": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "213": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "214": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "215": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "216": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "217": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "218": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "219": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "22": {
+      "category": "Wing-in-ground vessel",
+      "qualifier": "Y",
+      "status": "assigned",
+      "type": "Wing-in-ground craft"
+    },
+    "220": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "221": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "222": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "223": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "224": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "225": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "226": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "227": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "228": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "229": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "23": {
+      "category": "Wing-in-ground vessel",
+      "qualifier": "Z",
+      "status": "assigned",
+      "type": "Wing-in-ground craft"
+    },
+    "230": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "231": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "232": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "233": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "234": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "235": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "236": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "237": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "238": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "239": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "24": {
+      "category": "Wing-in-ground vessel",
+      "qualifier": "OS",
+      "status": "assigned",
+      "type": "Wing-in-ground craft"
+    },
+    "240": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "241": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "242": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "243": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "244": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "245": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "246": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "247": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "248": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "249": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "25": {
+      "category": "Wing-in-ground vessel",
+      "status": "reserved",
+      "type": null
+    },
+    "250": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "251": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "252": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "253": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "254": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "255": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "26": {
+      "category": "Wing-in-ground vessel",
+      "status": "reserved",
+      "type": null
+    },
+    "27": {
+      "category": "Wing-in-ground vessel",
+      "status": "reserved",
+      "type": null
+    },
+    "28": {
+      "category": "Wing-in-ground vessel",
+      "status": "reserved",
+      "type": null
+    },
+    "29": {
+      "category": "Wing-in-ground vessel",
+      "qualifier": null,
+      "status": "assigned",
+      "type": "Wing-in-ground craft"
+    },
+    "3": {
+      "category": "Special-purpose ship",
+      "status": "assigned",
+      "type": "Government ship"
+    },
+    "30": {
+      "category": "Special craft",
+      "status": "assigned",
+      "type": "Fishing vessel"
+    },
+    "31": {
+      "category": "Special craft",
+      "status": "assigned",
+      "type": "Towing"
+    },
+    "32": {
+      "category": "Special craft",
+      "status": "assigned",
+      "type": "Large tow"
+    },
+    "33": {
+      "category": "Special craft",
+      "status": "assigned",
+      "type": "Dredger"
+    },
+    "34": {
+      "category": "Special craft",
+      "status": "assigned",
+      "type": "Diving vessel"
+    },
+    "35": {
+      "category": "Special craft",
+      "status": "assigned",
+      "type": "Warship or naval auxiliary"
+    },
+    "36": {
+      "category": "Special craft",
+      "status": "assigned",
+      "type": "Sailing vessel"
+    },
+    "37": {
+      "category": "Special craft",
+      "status": "assigned",
+      "type": "Pleasure motor craft"
+    },
+    "38": {
+      "category": "Special craft",
+      "status": "assigned",
+      "type": "Trawler"
+    },
+    "39": {
+      "category": "Special craft",
+      "status": "assigned",
+      "type": "Patrol vessel"
+    },
+    "4": {
+      "category": "Special-purpose ship",
+      "status": "assigned",
+      "type": "Icebreaker"
+    },
+    "40": {
+      "category": "High-speed craft",
+      "qualifier": null,
+      "status": "assigned",
+      "type": "High-speed craft"
+    },
+    "41": {
+      "category": "High-speed craft",
+      "qualifier": "X",
+      "status": "assigned",
+      "type": "High-speed craft"
+    },
+    "42": {
+      "category": "High-speed craft",
+      "qualifier": "Y",
+      "status": "assigned",
+      "type": "High-speed craft"
+    },
+    "43": {
+      "category": "High-speed craft",
+      "qualifier": "Z",
+      "status": "assigned",
+      "type": "High-speed craft"
+    },
+    "44": {
+      "category": "High-speed craft",
+      "qualifier": "OS",
+      "status": "assigned",
+      "type": "High-speed craft"
+    },
+    "45": {
+      "category": "High-speed craft",
+      "status": "assigned",
+      "type": "Passenger high-speed craft"
+    },
+    "46": {
+      "category": "High-speed craft",
+      "status": "assigned",
+      "type": "High-speed Ro-Ro"
+    },
+    "47": {
+      "category": "High-speed craft",
+      "status": "reserved",
+      "type": null
+    },
+    "48": {
+      "category": "High-speed craft",
+      "status": "reserved",
+      "type": null
+    },
+    "49": {
+      "category": "High-speed craft",
+      "qualifier": null,
+      "status": "assigned",
+      "type": "High-speed craft"
+    },
+    "5": {
+      "category": "Special-purpose ship",
+      "status": "assigned",
+      "type": "Buoy tender"
+    },
+    "50": {
+      "category": "Special craft",
+      "status": "assigned",
+      "type": "Pilot vessel"
+    },
+    "51": {
+      "category": "Special craft",
+      "status": "assigned",
+      "type": "Search and rescue vessel"
+    },
+    "52": {
+      "category": "Special craft",
+      "status": "assigned",
+      "type": "Tug"
+    },
+    "53": {
+      "category": "Special craft",
+      "status": "assigned",
+      "type": "Port or fish tender"
+    },
+    "54": {
+      "category": "Special craft",
+      "status": "assigned",
+      "type": "Anti-pollution or firefighting responder"
+    },
+    "55": {
+      "category": "Special craft",
+      "status": "assigned",
+      "type": "Law enforcement vessel"
+    },
+    "56": {
+      "category": "Special craft",
+      "status": "local_assignment",
+      "type": "Local assignment 1"
+    },
+    "57": {
+      "category": "Special craft",
+      "status": "local_assignment",
+      "type": "Local assignment 2"
+    },
+    "58": {
+      "category": "Special craft",
+      "status": "assigned",
+      "type": "Medical transport"
+    },
+    "59": {
+      "category": "Special craft",
+      "status": "assigned",
+      "type": "Neutral-state ship"
+    },
+    "6": {
+      "category": "Special-purpose ship",
+      "status": "assigned",
+      "type": "Cable layer"
+    },
+    "60": {
+      "category": "Passenger ships",
+      "qualifier": null,
+      "status": "assigned",
+      "type": "Passenger"
+    },
+    "61": {
+      "category": "Passenger ships",
+      "qualifier": "X",
+      "status": "assigned",
+      "type": "Passenger"
+    },
+    "62": {
+      "category": "Passenger ships",
+      "qualifier": "Y",
+      "status": "assigned",
+      "type": "Passenger"
+    },
+    "63": {
+      "category": "Passenger ships",
+      "qualifier": "Z",
+      "status": "assigned",
+      "type": "Passenger"
+    },
+    "64": {
+      "category": "Passenger ships",
+      "qualifier": "OS",
+      "status": "assigned",
+      "type": "Passenger"
+    },
+    "65": {
+      "category": "Passenger ships",
+      "status": "assigned",
+      "type": "Cruise ship"
+    },
+    "66": {
+      "category": "Passenger ships",
+      "status": "assigned",
+      "type": "Passenger ferry"
+    },
+    "67": {
+      "category": "Passenger ships",
+      "status": "assigned",
+      "type": "Excursion ship"
+    },
+    "68": {
+      "category": "Passenger ships",
+      "status": "reserved",
+      "type": null
+    },
+    "69": {
+      "category": "Passenger ships",
+      "qualifier": null,
+      "status": "assigned",
+      "type": "Passenger"
+    },
+    "7": {
+      "category": "Special-purpose ship",
+      "status": "assigned",
+      "type": "Pipe layer"
+    },
+    "70": {
+      "category": "Cargo ships",
+      "qualifier": null,
+      "status": "assigned",
+      "type": "Cargo"
+    },
+    "71": {
+      "category": "Cargo ships",
+      "qualifier": "X",
+      "status": "assigned",
+      "type": "Cargo"
+    },
+    "72": {
+      "category": "Cargo ships",
+      "qualifier": "Y",
+      "status": "assigned",
+      "type": "Cargo"
+    },
+    "73": {
+      "category": "Cargo ships",
+      "qualifier": "Z",
+      "status": "assigned",
+      "type": "Cargo"
+    },
+    "74": {
+      "category": "Cargo ships",
+      "qualifier": "OS",
+      "status": "assigned",
+      "type": "Cargo"
+    },
+    "75": {
+      "category": "Cargo ships",
+      "status": "assigned",
+      "type": "Bulk carrier"
+    },
+    "76": {
+      "category": "Cargo ships",
+      "status": "assigned",
+      "type": "Container ship"
+    },
+    "77": {
+      "category": "Cargo ships",
+      "status": "assigned",
+      "type": "Ro-Ro carrier"
+    },
+    "78": {
+      "category": "Cargo ships",
+      "status": "assigned",
+      "type": "Landing craft"
+    },
+    "79": {
+      "category": "Cargo ships",
+      "qualifier": null,
+      "status": "assigned",
+      "type": "Cargo"
+    },
+    "8": {
+      "category": "Special-purpose ship",
+      "status": "reserved",
+      "type": null
+    },
+    "80": {
+      "category": "Tankers",
+      "qualifier": null,
+      "status": "assigned",
+      "type": "Tanker"
+    },
+    "81": {
+      "category": "Tankers",
+      "qualifier": "X",
+      "status": "assigned",
+      "type": "Tanker"
+    },
+    "82": {
+      "category": "Tankers",
+      "qualifier": "Y",
+      "status": "assigned",
+      "type": "Tanker"
+    },
+    "83": {
+      "category": "Tankers",
+      "qualifier": "Z",
+      "status": "assigned",
+      "type": "Tanker"
+    },
+    "84": {
+      "category": "Tankers",
+      "qualifier": "OS",
+      "status": "assigned",
+      "type": "Tanker"
+    },
+    "85": {
+      "category": "Tankers",
+      "status": "assigned",
+      "type": "Non-hazardous tanker"
+    },
+    "86": {
+      "category": "Tankers",
+      "status": "assigned",
+      "type": "Integrated tug/tank barge"
+    },
+    "87": {
+      "category": "Tankers",
+      "status": "reserved",
+      "type": null
+    },
+    "88": {
+      "category": "Tankers",
+      "status": "reserved",
+      "type": null
+    },
+    "89": {
+      "category": "Tankers",
+      "qualifier": null,
+      "status": "assigned",
+      "type": "Tanker"
+    },
+    "9": {
+      "category": "Special-purpose ship",
+      "status": "assigned",
+      "type": "Special-purpose ship"
+    },
+    "90": {
+      "category": "Other types of ship",
+      "qualifier": null,
+      "status": "assigned",
+      "type": "Other Type"
+    },
+    "91": {
+      "category": "Other types of ship",
+      "qualifier": "X",
+      "status": "assigned",
+      "type": "Other Type"
+    },
+    "92": {
+      "category": "Other types of ship",
+      "qualifier": "Y",
+      "status": "assigned",
+      "type": "Other Type"
+    },
+    "93": {
+      "category": "Other types of ship",
+      "qualifier": "Z",
+      "status": "assigned",
+      "type": "Other Type"
+    },
+    "94": {
+      "category": "Other types of ship",
+      "qualifier": "OS",
+      "status": "assigned",
+      "type": "Other Type"
+    },
+    "95": {
+      "category": "Other types of ship",
+      "status": "reserved",
+      "type": null
+    },
+    "96": {
+      "category": "Other types of ship",
+      "status": "reserved",
+      "type": null
+    },
+    "97": {
+      "category": "Other types of ship",
+      "status": "reserved",
+      "type": null
+    },
+    "98": {
+      "category": "Other types of ship",
+      "status": "reserved",
+      "type": null
+    },
+    "99": {
+      "category": "Other types of ship",
+      "qualifier": null,
+      "status": "assigned",
+      "type": "Other Type"
+    }
+  },
+  "historical_ais_codes": {
+    "0": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "unavailable",
+      "type": null
+    },
+    "1": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "unassigned_or_reserved",
+      "type": null
+    },
+    "10": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "unassigned_or_reserved",
+      "type": null
+    },
+    "100": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "101": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "102": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "103": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "104": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "105": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "106": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "107": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "108": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "109": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "11": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "unassigned_or_reserved",
+      "type": null
+    },
+    "110": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "111": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "112": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "113": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "114": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "115": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "116": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "117": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "118": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "119": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "12": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "unassigned_or_reserved",
+      "type": null
+    },
+    "120": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "121": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "122": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "123": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "124": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "125": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "126": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "127": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "128": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "129": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "13": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "unassigned_or_reserved",
+      "type": null
+    },
+    "130": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "131": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "132": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "133": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "134": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "135": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "136": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "137": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "138": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "139": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "14": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "unassigned_or_reserved",
+      "type": null
+    },
+    "140": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "141": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "142": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "143": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "144": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "145": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "146": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "147": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "148": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "149": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "15": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "unassigned_or_reserved",
+      "type": null
+    },
+    "150": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "151": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "152": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "153": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "154": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "155": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "156": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "157": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "158": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "159": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "16": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "unassigned_or_reserved",
+      "type": null
+    },
+    "160": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "161": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "162": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "163": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "164": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "165": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "166": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "167": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "168": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "169": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "17": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "unassigned_or_reserved",
+      "type": null
+    },
+    "170": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "171": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "172": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "173": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "174": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "175": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "176": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "177": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "178": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "179": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "18": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "unassigned_or_reserved",
+      "type": null
+    },
+    "180": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "181": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "182": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "183": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "184": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "185": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "186": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "187": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "188": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "189": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "19": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "unassigned_or_reserved",
+      "type": null
+    },
+    "190": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "191": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "192": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "193": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "194": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "195": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "196": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "197": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "198": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "199": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "2": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "unassigned_or_reserved",
+      "type": null
+    },
+    "20": {
+      "category": "Wing-in-ground vessel",
+      "modern_equivalent": 20,
+      "qualifier": null,
+      "semantic_code": 20,
+      "status": "assigned",
+      "type": "Wing-in-ground craft"
+    },
+    "200": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "201": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "202": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "203": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "204": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "205": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "206": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "207": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "208": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "209": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "21": {
+      "category": "Wing-in-ground vessel",
+      "modern_equivalent": 20,
+      "qualifier": "X",
+      "semantic_code": 20,
+      "status": "assigned",
+      "type": "Wing-in-ground craft"
+    },
+    "210": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "211": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "212": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "213": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "214": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "215": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "216": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "217": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "218": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "219": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "22": {
+      "category": "Wing-in-ground vessel",
+      "modern_equivalent": 20,
+      "qualifier": "Y",
+      "semantic_code": 20,
+      "status": "assigned",
+      "type": "Wing-in-ground craft"
+    },
+    "220": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "221": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "222": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "223": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "224": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "225": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "226": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "227": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "228": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "229": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "23": {
+      "category": "Wing-in-ground vessel",
+      "modern_equivalent": 20,
+      "qualifier": "Z",
+      "semantic_code": 20,
+      "status": "assigned",
+      "type": "Wing-in-ground craft"
+    },
+    "230": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "231": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "232": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "233": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "234": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "235": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "236": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "237": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "238": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "239": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "24": {
+      "category": "Wing-in-ground vessel",
+      "modern_equivalent": 20,
+      "qualifier": "OS",
+      "semantic_code": 20,
+      "status": "assigned",
+      "type": "Wing-in-ground craft"
+    },
+    "240": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "241": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "242": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "243": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "244": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "245": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "246": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "247": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "248": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "249": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "25": {
+      "category": "Wing-in-ground vessel",
+      "modern_equivalent": 20,
+      "qualifier": null,
+      "semantic_code": 20,
+      "status": "reserved_detail",
+      "type": "Wing-in-ground craft"
+    },
+    "250": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "251": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "252": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "253": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "254": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "255": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "26": {
+      "category": "Wing-in-ground vessel",
+      "modern_equivalent": 20,
+      "qualifier": null,
+      "semantic_code": 20,
+      "status": "reserved_detail",
+      "type": "Wing-in-ground craft"
+    },
+    "27": {
+      "category": "Wing-in-ground vessel",
+      "modern_equivalent": 20,
+      "qualifier": null,
+      "semantic_code": 20,
+      "status": "reserved_detail",
+      "type": "Wing-in-ground craft"
+    },
+    "28": {
+      "category": "Wing-in-ground vessel",
+      "modern_equivalent": 20,
+      "qualifier": null,
+      "semantic_code": 20,
+      "status": "reserved_detail",
+      "type": "Wing-in-ground craft"
+    },
+    "29": {
+      "category": "Wing-in-ground vessel",
+      "modern_equivalent": 20,
+      "qualifier": null,
+      "semantic_code": 20,
+      "status": "assigned",
+      "type": "Wing-in-ground craft"
+    },
+    "3": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "unassigned_or_reserved",
+      "type": null
+    },
+    "30": {
+      "category": "Special craft",
+      "flag_large_tow": false,
+      "modern_equivalent": 30,
+      "semantic_code": 30,
+      "status": "assigned",
+      "type": "Fishing"
+    },
+    "31": {
+      "category": "Special craft",
+      "flag_large_tow": false,
+      "modern_equivalent": 31,
+      "semantic_code": 31,
+      "status": "assigned",
+      "type": "Towing"
+    },
+    "32": {
+      "category": "Special craft",
+      "flag_large_tow": true,
+      "modern_equivalent": 31,
+      "semantic_code": 31,
+      "status": "assigned",
+      "type": "Large tow"
+    },
+    "33": {
+      "category": "Special craft",
+      "flag_large_tow": false,
+      "modern_equivalent": null,
+      "semantic_code": 33,
+      "status": "assigned",
+      "type": "Dredging or underwater operations"
+    },
+    "34": {
+      "category": "Special craft",
+      "flag_large_tow": false,
+      "modern_equivalent": null,
+      "semantic_code": 34,
+      "status": "assigned",
+      "type": "Diving operations"
+    },
+    "35": {
+      "category": "Special craft",
+      "flag_large_tow": false,
+      "modern_equivalent": null,
+      "semantic_code": 35,
+      "status": "assigned",
+      "type": "Military operations"
+    },
+    "36": {
+      "category": "Special craft",
+      "flag_large_tow": false,
+      "modern_equivalent": 36,
+      "semantic_code": 36,
+      "status": "assigned",
+      "type": "Sailing"
+    },
+    "37": {
+      "category": "Special craft",
+      "flag_large_tow": false,
+      "modern_equivalent": null,
+      "semantic_code": 37,
+      "status": "assigned",
+      "type": "Pleasure craft"
+    },
+    "38": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "unassigned_or_reserved",
+      "type": null
+    },
+    "39": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "unassigned_or_reserved",
+      "type": null
+    },
+    "4": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "unassigned_or_reserved",
+      "type": null
+    },
+    "40": {
+      "category": "High-speed craft",
+      "modern_equivalent": 40,
+      "qualifier": null,
+      "semantic_code": 40,
+      "status": "assigned",
+      "type": "High-speed craft"
+    },
+    "41": {
+      "category": "High-speed craft",
+      "modern_equivalent": 40,
+      "qualifier": "X",
+      "semantic_code": 40,
+      "status": "assigned",
+      "type": "High-speed craft"
+    },
+    "42": {
+      "category": "High-speed craft",
+      "modern_equivalent": 40,
+      "qualifier": "Y",
+      "semantic_code": 40,
+      "status": "assigned",
+      "type": "High-speed craft"
+    },
+    "43": {
+      "category": "High-speed craft",
+      "modern_equivalent": 40,
+      "qualifier": "Z",
+      "semantic_code": 40,
+      "status": "assigned",
+      "type": "High-speed craft"
+    },
+    "44": {
+      "category": "High-speed craft",
+      "modern_equivalent": 40,
+      "qualifier": "OS",
+      "semantic_code": 40,
+      "status": "assigned",
+      "type": "High-speed craft"
+    },
+    "45": {
+      "category": "High-speed craft",
+      "modern_equivalent": 40,
+      "qualifier": null,
+      "semantic_code": 40,
+      "status": "reserved_detail",
+      "type": "High-speed craft"
+    },
+    "46": {
+      "category": "High-speed craft",
+      "modern_equivalent": 40,
+      "qualifier": null,
+      "semantic_code": 40,
+      "status": "reserved_detail",
+      "type": "High-speed craft"
+    },
+    "47": {
+      "category": "High-speed craft",
+      "modern_equivalent": 40,
+      "qualifier": null,
+      "semantic_code": 40,
+      "status": "reserved_detail",
+      "type": "High-speed craft"
+    },
+    "48": {
+      "category": "High-speed craft",
+      "modern_equivalent": 40,
+      "qualifier": null,
+      "semantic_code": 40,
+      "status": "reserved_detail",
+      "type": "High-speed craft"
+    },
+    "49": {
+      "category": "High-speed craft",
+      "modern_equivalent": 40,
+      "qualifier": null,
+      "semantic_code": 40,
+      "status": "assigned",
+      "type": "High-speed craft"
+    },
+    "5": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "unassigned_or_reserved",
+      "type": null
+    },
+    "50": {
+      "category": "Special craft",
+      "flag_large_tow": false,
+      "modern_equivalent": 50,
+      "semantic_code": 50,
+      "status": "assigned",
+      "type": "Pilot vessel"
+    },
+    "51": {
+      "category": "Special craft",
+      "flag_large_tow": false,
+      "modern_equivalent": 51,
+      "semantic_code": 51,
+      "status": "assigned",
+      "type": "Search and rescue"
+    },
+    "52": {
+      "category": "Special craft",
+      "flag_large_tow": false,
+      "modern_equivalent": 52,
+      "semantic_code": 52,
+      "status": "assigned",
+      "type": "Tug"
+    },
+    "53": {
+      "category": "Special craft",
+      "flag_large_tow": false,
+      "modern_equivalent": 53,
+      "semantic_code": 53,
+      "status": "assigned",
+      "type": "Port tender"
+    },
+    "54": {
+      "category": "Special craft",
+      "flag_large_tow": false,
+      "modern_equivalent": 54,
+      "semantic_code": 54,
+      "status": "assigned",
+      "type": "Anti-pollution equipment"
+    },
+    "55": {
+      "category": "Special craft",
+      "flag_large_tow": false,
+      "modern_equivalent": 55,
+      "semantic_code": 55,
+      "status": "assigned",
+      "type": "Law enforcement"
+    },
+    "56": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "local_assignment",
+      "type": null
+    },
+    "57": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "local_assignment",
+      "type": null
+    },
+    "58": {
+      "category": "Special craft",
+      "flag_large_tow": false,
+      "modern_equivalent": 58,
+      "semantic_code": 58,
+      "status": "assigned",
+      "type": "Medical transport"
+    },
+    "59": {
+      "category": "Special craft",
+      "flag_large_tow": false,
+      "modern_equivalent": null,
+      "semantic_code": 59,
+      "status": "assigned",
+      "type": "Neutral-state ships or aircraft"
+    },
+    "6": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "unassigned_or_reserved",
+      "type": null
+    },
+    "60": {
+      "category": "Passenger ships",
+      "modern_equivalent": 60,
+      "qualifier": null,
+      "semantic_code": 60,
+      "status": "assigned",
+      "type": "Passenger"
+    },
+    "61": {
+      "category": "Passenger ships",
+      "modern_equivalent": 60,
+      "qualifier": "X",
+      "semantic_code": 60,
+      "status": "assigned",
+      "type": "Passenger"
+    },
+    "62": {
+      "category": "Passenger ships",
+      "modern_equivalent": 60,
+      "qualifier": "Y",
+      "semantic_code": 60,
+      "status": "assigned",
+      "type": "Passenger"
+    },
+    "63": {
+      "category": "Passenger ships",
+      "modern_equivalent": 60,
+      "qualifier": "Z",
+      "semantic_code": 60,
+      "status": "assigned",
+      "type": "Passenger"
+    },
+    "64": {
+      "category": "Passenger ships",
+      "modern_equivalent": 60,
+      "qualifier": "OS",
+      "semantic_code": 60,
+      "status": "assigned",
+      "type": "Passenger"
+    },
+    "65": {
+      "category": "Passenger ships",
+      "modern_equivalent": 60,
+      "qualifier": null,
+      "semantic_code": 60,
+      "status": "reserved_detail",
+      "type": "Passenger"
+    },
+    "66": {
+      "category": "Passenger ships",
+      "modern_equivalent": 60,
+      "qualifier": null,
+      "semantic_code": 60,
+      "status": "reserved_detail",
+      "type": "Passenger"
+    },
+    "67": {
+      "category": "Passenger ships",
+      "modern_equivalent": 60,
+      "qualifier": null,
+      "semantic_code": 60,
+      "status": "reserved_detail",
+      "type": "Passenger"
+    },
+    "68": {
+      "category": "Passenger ships",
+      "modern_equivalent": 60,
+      "qualifier": null,
+      "semantic_code": 60,
+      "status": "reserved_detail",
+      "type": "Passenger"
+    },
+    "69": {
+      "category": "Passenger ships",
+      "modern_equivalent": 60,
+      "qualifier": null,
+      "semantic_code": 60,
+      "status": "assigned",
+      "type": "Passenger"
+    },
+    "7": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "unassigned_or_reserved",
+      "type": null
+    },
+    "70": {
+      "category": "Cargo ships",
+      "modern_equivalent": 70,
+      "qualifier": null,
+      "semantic_code": 70,
+      "status": "assigned",
+      "type": "Cargo"
+    },
+    "71": {
+      "category": "Cargo ships",
+      "modern_equivalent": 70,
+      "qualifier": "X",
+      "semantic_code": 70,
+      "status": "assigned",
+      "type": "Cargo"
+    },
+    "72": {
+      "category": "Cargo ships",
+      "modern_equivalent": 70,
+      "qualifier": "Y",
+      "semantic_code": 70,
+      "status": "assigned",
+      "type": "Cargo"
+    },
+    "73": {
+      "category": "Cargo ships",
+      "modern_equivalent": 70,
+      "qualifier": "Z",
+      "semantic_code": 70,
+      "status": "assigned",
+      "type": "Cargo"
+    },
+    "74": {
+      "category": "Cargo ships",
+      "modern_equivalent": 70,
+      "qualifier": "OS",
+      "semantic_code": 70,
+      "status": "assigned",
+      "type": "Cargo"
+    },
+    "75": {
+      "category": "Cargo ships",
+      "modern_equivalent": 70,
+      "qualifier": null,
+      "semantic_code": 70,
+      "status": "reserved_detail",
+      "type": "Cargo"
+    },
+    "76": {
+      "category": "Cargo ships",
+      "modern_equivalent": 70,
+      "qualifier": null,
+      "semantic_code": 70,
+      "status": "reserved_detail",
+      "type": "Cargo"
+    },
+    "77": {
+      "category": "Cargo ships",
+      "modern_equivalent": 70,
+      "qualifier": null,
+      "semantic_code": 70,
+      "status": "reserved_detail",
+      "type": "Cargo"
+    },
+    "78": {
+      "category": "Cargo ships",
+      "modern_equivalent": 70,
+      "qualifier": null,
+      "semantic_code": 70,
+      "status": "reserved_detail",
+      "type": "Cargo"
+    },
+    "79": {
+      "category": "Cargo ships",
+      "modern_equivalent": 70,
+      "qualifier": null,
+      "semantic_code": 70,
+      "status": "assigned",
+      "type": "Cargo"
+    },
+    "8": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "unassigned_or_reserved",
+      "type": null
+    },
+    "80": {
+      "category": "Tankers",
+      "modern_equivalent": 80,
+      "qualifier": null,
+      "semantic_code": 80,
+      "status": "assigned",
+      "type": "Tanker"
+    },
+    "81": {
+      "category": "Tankers",
+      "modern_equivalent": 80,
+      "qualifier": "X",
+      "semantic_code": 80,
+      "status": "assigned",
+      "type": "Tanker"
+    },
+    "82": {
+      "category": "Tankers",
+      "modern_equivalent": 80,
+      "qualifier": "Y",
+      "semantic_code": 80,
+      "status": "assigned",
+      "type": "Tanker"
+    },
+    "83": {
+      "category": "Tankers",
+      "modern_equivalent": 80,
+      "qualifier": "Z",
+      "semantic_code": 80,
+      "status": "assigned",
+      "type": "Tanker"
+    },
+    "84": {
+      "category": "Tankers",
+      "modern_equivalent": 80,
+      "qualifier": "OS",
+      "semantic_code": 80,
+      "status": "assigned",
+      "type": "Tanker"
+    },
+    "85": {
+      "category": "Tankers",
+      "modern_equivalent": 80,
+      "qualifier": null,
+      "semantic_code": 80,
+      "status": "reserved_detail",
+      "type": "Tanker"
+    },
+    "86": {
+      "category": "Tankers",
+      "modern_equivalent": 80,
+      "qualifier": null,
+      "semantic_code": 80,
+      "status": "reserved_detail",
+      "type": "Tanker"
+    },
+    "87": {
+      "category": "Tankers",
+      "modern_equivalent": 80,
+      "qualifier": null,
+      "semantic_code": 80,
+      "status": "reserved_detail",
+      "type": "Tanker"
+    },
+    "88": {
+      "category": "Tankers",
+      "modern_equivalent": 80,
+      "qualifier": null,
+      "semantic_code": 80,
+      "status": "reserved_detail",
+      "type": "Tanker"
+    },
+    "89": {
+      "category": "Tankers",
+      "modern_equivalent": 80,
+      "qualifier": null,
+      "semantic_code": 80,
+      "status": "assigned",
+      "type": "Tanker"
+    },
+    "9": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "unassigned_or_reserved",
+      "type": null
+    },
+    "90": {
+      "category": "Other types of ship",
+      "modern_equivalent": null,
+      "qualifier": null,
+      "semantic_code": null,
+      "status": "generic_insufficient",
+      "type": "Other Type"
+    },
+    "91": {
+      "category": "Other types of ship",
+      "modern_equivalent": null,
+      "qualifier": "X",
+      "semantic_code": null,
+      "status": "generic_insufficient",
+      "type": "Other Type"
+    },
+    "92": {
+      "category": "Other types of ship",
+      "modern_equivalent": null,
+      "qualifier": "Y",
+      "semantic_code": null,
+      "status": "generic_insufficient",
+      "type": "Other Type"
+    },
+    "93": {
+      "category": "Other types of ship",
+      "modern_equivalent": null,
+      "qualifier": "Z",
+      "semantic_code": null,
+      "status": "generic_insufficient",
+      "type": "Other Type"
+    },
+    "94": {
+      "category": "Other types of ship",
+      "modern_equivalent": null,
+      "qualifier": "OS",
+      "semantic_code": null,
+      "status": "generic_insufficient",
+      "type": "Other Type"
+    },
+    "95": {
+      "category": "Other types of ship",
+      "modern_equivalent": null,
+      "qualifier": null,
+      "semantic_code": null,
+      "status": "generic_insufficient",
+      "type": "Other Type"
+    },
+    "96": {
+      "category": "Other types of ship",
+      "modern_equivalent": null,
+      "qualifier": null,
+      "semantic_code": null,
+      "status": "generic_insufficient",
+      "type": "Other Type"
+    },
+    "97": {
+      "category": "Other types of ship",
+      "modern_equivalent": null,
+      "qualifier": null,
+      "semantic_code": null,
+      "status": "generic_insufficient",
+      "type": "Other Type"
+    },
+    "98": {
+      "category": "Other types of ship",
+      "modern_equivalent": null,
+      "qualifier": null,
+      "semantic_code": null,
+      "status": "generic_insufficient",
+      "type": "Other Type"
+    },
+    "99": {
+      "category": "Other types of ship",
+      "modern_equivalent": null,
+      "qualifier": null,
+      "semantic_code": null,
+      "status": "generic_insufficient",
+      "type": "Other Type"
+    }
+  },
+  "mt_grouped_dictionary": {
+    "1": "Aggregates Carrier",
+    "10": "Container Ship",
+    "11": "Crew Boat",
+    "12": "Crude Oil Tanker",
+    "13": "Dredger",
+    "14": "Drill Ship",
+    "15": "Fire Fighting Vessel",
+    "16": "Fish Carrier",
+    "17": "Fishing",
+    "18": "Fishing Vessel",
+    "19": "Floating Crane",
+    "2": "Anchor Handling Vessel",
+    "20": "Floating Storage/Production",
+    "21": "General Cargo",
+    "22": "Heavy Load Carrier",
+    "23": "High Speed Craft",
+    "24": "Icebreaker",
+    "25": "Inland Passengers Ship",
+    "26": "Landing Craft",
+    "27": "Livestock Carrier",
+    "28": "LNG Tanker",
+    "29": "LPG Tanker",
+    "3": "Asphalt/Bitumen Tanker",
+    "30": "Military Ops",
+    "31": "Navigation Aids",
+    "32": "Obo Carrier",
+    "33": "Offshore Structure",
+    "34": "Offshore Vessel",
+    "35": "Oil Products Tanker",
+    "36": "Oil/Chemical Tanker",
+    "37": "Ore Carrier",
+    "38": "Special Craft",
+    "39": "Special Cargo",
+    "4": "Bulk Carrier",
+    "40": "Special Fishing Vessel",
+    "41": "Special Passenger Vessel",
+    "42": "Special Pleasure Craft",
+    "43": "Special Tanker",
+    "44": "Passenger",
+    "45": "Passenger/Cargo Ship",
+    "46": "Passenger Vessel",
+    "47": "Patrol Vessel",
+    "48": "Pilot Boat",
+    "49": "Platform",
+    "5": "Bunkering Tanker",
+    "50": "Pollution Control Vessel",
+    "51": "Pusher Tug",
+    "52": "Reefer",
+    "53": "Research/Survey Vessel",
+    "54": "Ro-Ro/Passenger Vessel",
+    "55": "Ro-Ro/Vehicles Carrier",
+    "56": "Sailing Vessel",
+    "57": "Search & Rescue",
+    "58": "Service Vessel",
+    "59": "Special Tug",
+    "6": "Cable Layer",
+    "60": "Supply Vessel",
+    "61": "Tanker",
+    "62": "Training Ship",
+    "63": "Trawler",
+    "64": "Tug",
+    "65": "Tug/Supply Vessel",
+    "66": "Water Tanker",
+    "67": "Yacht",
+    "68": "Barge",
+    "69": "Inland Tanker",
+    "7": "Cargo",
+    "70": "Inland Cargo",
+    "71": "Inland Tug",
+    "8": "Cement Carrier",
+    "9": "Chemical Tanker",
+    "900": "Unspecified",
+    "901": "Navigation Aids",
+    "902": "Other Fishing",
+    "903": "Other Special Craft",
+    "904": "High Speed Craft",
+    "906": "Other Passenger",
+    "907": "Other Cargo",
+    "908": "Other Tanker",
+    "909": "Other Pleasure Craft"
+  },
+  "mt_historical_label_mapping": {
+    "Accommodation Vessel": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": null,
+      "provider_family": "Passenger",
+      "status": "informative",
+      "translation_kind": null
+    },
+    "Aggregates Carrier": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 1,
+      "grouped_name": "Aggregates Carrier",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 70,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Anti-Pollution": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 50,
+      "grouped_name": "Pollution Control Vessel",
+      "mapping_kind": "alias",
+      "modern_ais_equivalent": 54,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Asphalt/Bitumen Tanker": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 3,
+      "grouped_name": "Asphalt/Bitumen Tanker",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 80,
+      "provider_family": "Tanker",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Beacon, Cardinal W": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": null,
+      "provider_family": "Navigation Aids",
+      "status": "non_vessel_reported",
+      "translation_kind": null
+    },
+    "Beacon, Port Hand": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": null,
+      "provider_family": "Navigation Aids",
+      "status": "non_vessel_reported",
+      "translation_kind": null
+    },
+    "Bulk Carrier": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 4,
+      "grouped_name": "Bulk Carrier",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 75,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "semantic_equivalent"
+    },
+    "Bulker": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 4,
+      "grouped_name": "Bulk Carrier",
+      "mapping_kind": "alias",
+      "modern_ais_equivalent": 75,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Bunkering Tanker": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 5,
+      "grouped_name": "Bunkering Tanker",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 80,
+      "provider_family": "Tanker",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Cable Layer": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 6,
+      "grouped_name": "Cable Layer",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 6,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": "semantic_equivalent"
+    },
+    "Cabu Carrier": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": null,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": null
+    },
+    "Cargo": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 7,
+      "grouped_name": "Cargo",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 70,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Cargo - Hazard A (Major)": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 7,
+      "grouped_name": "Cargo",
+      "mapping_kind": "broader",
+      "modern_ais_equivalent": 70,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Cargo - Hazard B": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 7,
+      "grouped_name": "Cargo",
+      "mapping_kind": "broader",
+      "modern_ais_equivalent": 70,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Cargo - Hazard C (Minor)": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 7,
+      "grouped_name": "Cargo",
+      "mapping_kind": "broader",
+      "modern_ais_equivalent": 70,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Cargo - Hazard D (Recognizable)": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 7,
+      "grouped_name": "Cargo",
+      "mapping_kind": "broader",
+      "modern_ais_equivalent": 70,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Cargo Barge": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 68,
+      "grouped_name": "Barge",
+      "mapping_kind": "broader",
+      "modern_ais_equivalent": 70,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Cargo/Containership": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": 70,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Cement Carrier": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 8,
+      "grouped_name": "Cement Carrier",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 70,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Chemical Tanker": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 9,
+      "grouped_name": "Chemical Tanker",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 80,
+      "provider_family": "Tanker",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Container Ship": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 10,
+      "grouped_name": "Container Ship",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 76,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "semantic_equivalent"
+    },
+    "Crude Oil Tanker": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 12,
+      "grouped_name": "Crude Oil Tanker",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 80,
+      "provider_family": "Tanker",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Deck Cargo Ship": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": 70,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Dive Vessel": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": 34,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Dredger": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 13,
+      "grouped_name": "Dredger",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 33,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Drilling Jack Up": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": null,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": null
+    },
+    "Fire Fighting Vessel": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 15,
+      "grouped_name": "Fire Fighting Vessel",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 54,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Fish Carrier": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 16,
+      "grouped_name": "Fish Carrier",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": null,
+      "provider_family": "Fishing",
+      "status": "informative",
+      "translation_kind": null
+    },
+    "Fishery Research Vessel": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": 1,
+      "provider_family": "Fishing",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Fishing": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 17,
+      "grouped_name": "Fishing",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 30,
+      "provider_family": "Fishing",
+      "status": "informative",
+      "translation_kind": "semantic_equivalent"
+    },
+    "Fishing Vessel": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 18,
+      "grouped_name": "Fishing Vessel",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 30,
+      "provider_family": "Fishing",
+      "status": "informative",
+      "translation_kind": "semantic_equivalent"
+    },
+    "Fruit Juice Tanker": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": 80,
+      "provider_family": "Tanker",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "General Cargo": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 21,
+      "grouped_name": "General Cargo",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 70,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Heavy Lift Vessel": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": null,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": null
+    },
+    "Heavy Load Carrier": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 22,
+      "grouped_name": "Heavy Load Carrier",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 70,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "High Speed Craft": {
+      "candidate_grouped_ids": [
+        23,
+        904
+      ],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "ambiguous_provider_id",
+      "modern_ais_equivalent": 40,
+      "provider_family": "High-Speed Craft",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Hopper Barge": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": 70,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Hopper Dredger": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 13,
+      "grouped_name": "Dredger",
+      "mapping_kind": "broader",
+      "modern_ais_equivalent": 33,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Inland, Motor Freighter": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": 70,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Inland, Unknown": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": null,
+      "provider_family": "Unspecified",
+      "status": "generic_insufficient",
+      "translation_kind": null
+    },
+    "Isolated Danger": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": null,
+      "provider_family": "Navigation Aids",
+      "status": "non_vessel_reported",
+      "translation_kind": null
+    },
+    "LNG Tanker": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 28,
+      "grouped_name": "LNG Tanker",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 80,
+      "provider_family": "Tanker",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "LPG Tanker": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 29,
+      "grouped_name": "LPG Tanker",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 80,
+      "provider_family": "Tanker",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "LPG/Chemical Tanker": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": 80,
+      "provider_family": "Tanker",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Landing Craft": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 26,
+      "grouped_name": "Landing Craft",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 78,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": "semantic_equivalent"
+    },
+    "Law Enforce": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": 55,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": "semantic_equivalent"
+    },
+    "Leading Light Rear": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": null,
+      "provider_family": "Navigation Aids",
+      "status": "non_vessel_reported",
+      "translation_kind": null
+    },
+    "Limestone Carrier": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": 70,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Livestock Carrier": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 27,
+      "grouped_name": "Livestock Carrier",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 70,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Local Vessel": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": null,
+      "provider_family": "Special Craft",
+      "status": "generic_insufficient",
+      "translation_kind": null
+    },
+    "Military Ops": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 30,
+      "grouped_name": "Military Ops",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": null,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": null
+    },
+    "Motor Hopper": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": null,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": null
+    },
+    "Multi Purpose Offshore Vessel": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 34,
+      "grouped_name": "Offshore Vessel",
+      "mapping_kind": "broader",
+      "modern_ais_equivalent": 14,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Obo Carrier": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 32,
+      "grouped_name": "Obo Carrier",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": null,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": null
+    },
+    "Offshore Supply Ship": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 34,
+      "grouped_name": "Offshore Vessel",
+      "mapping_kind": "broader",
+      "modern_ais_equivalent": 14,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Oil Products Tanker": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 35,
+      "grouped_name": "Oil Products Tanker",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 80,
+      "provider_family": "Tanker",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Oil/Chemical Tanker": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 36,
+      "grouped_name": "Oil/Chemical Tanker",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 80,
+      "provider_family": "Tanker",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Ore Carrier": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 37,
+      "grouped_name": "Ore Carrier",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 75,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Other": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": null,
+      "provider_family": "Unspecified",
+      "status": "generic_insufficient",
+      "translation_kind": null
+    },
+    "Passenger": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 44,
+      "grouped_name": "Passenger",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 60,
+      "provider_family": "Passenger",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Passengers Ship": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 46,
+      "grouped_name": "Passenger Vessel",
+      "mapping_kind": "alias",
+      "modern_ais_equivalent": 60,
+      "provider_family": "Passenger",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Patrol Vessel": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 47,
+      "grouped_name": "Patrol Vessel",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 39,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": "semantic_equivalent"
+    },
+    "Pilot Ship": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": 50,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Pilot Vessel": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": 50,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": "semantic_equivalent"
+    },
+    "Pipe Layer": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": 7,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": "semantic_equivalent"
+    },
+    "Pipelay Crane Vessel": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": null,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": null
+    },
+    "Platform": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 49,
+      "grouped_name": "Platform",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": null,
+      "provider_family": "Platform",
+      "status": "non_vessel_reported",
+      "translation_kind": null
+    },
+    "Pleasure Craft": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": null,
+      "provider_family": "Pleasure Craft",
+      "status": "informative",
+      "translation_kind": null
+    },
+    "Port Tender": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": 53,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Pusher Tug": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 51,
+      "grouped_name": "Pusher Tug",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 52,
+      "provider_family": "Tug",
+      "status": "informative",
+      "translation_kind": "semantic_equivalent"
+    },
+    "Reefer": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 52,
+      "grouped_name": "Reefer",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 70,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Research/Survey Vessel": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 53,
+      "grouped_name": "Research/Survey Vessel",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 1,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Reserved": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": null,
+      "provider_family": "Unspecified",
+      "status": "generic_insufficient",
+      "translation_kind": null
+    },
+    "Ro-Ro Cargo": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 55,
+      "grouped_name": "Ro-Ro/Vehicles Carrier",
+      "mapping_kind": "broader",
+      "modern_ais_equivalent": 77,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "semantic_equivalent"
+    },
+    "Ro-Ro/Passenger Ship": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 54,
+      "grouped_name": "Ro-Ro/Passenger Vessel",
+      "mapping_kind": "alias",
+      "modern_ais_equivalent": 60,
+      "provider_family": "Passenger",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "SAR Aircraft": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": null,
+      "provider_family": "Search and Rescue",
+      "status": "non_vessel_reported",
+      "translation_kind": null
+    },
+    "Sailing Vessel": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 56,
+      "grouped_name": "Sailing Vessel",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 36,
+      "provider_family": "Sailing Vessel",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Salvage/Rescue Vessel": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 57,
+      "grouped_name": "Search & Rescue",
+      "mapping_kind": "broader",
+      "modern_ais_equivalent": 51,
+      "provider_family": "Search and Rescue",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Search & Rescue": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 57,
+      "grouped_name": "Search & Rescue",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 51,
+      "provider_family": "Search and Rescue",
+      "status": "informative",
+      "translation_kind": "semantic_equivalent"
+    },
+    "Self Discharging Bulk Carrier": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": 75,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Special Craft": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 38,
+      "grouped_name": "Special Craft",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": null,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": null
+    },
+    "Standby Safety Vessel": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 57,
+      "grouped_name": "Search & Rescue",
+      "mapping_kind": "broader",
+      "modern_ais_equivalent": null,
+      "provider_family": "Search and Rescue",
+      "status": "informative",
+      "translation_kind": null
+    },
+    "Suction Dredger": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 13,
+      "grouped_name": "Dredger",
+      "mapping_kind": "broader",
+      "modern_ais_equivalent": 33,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Supply Vessel": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 60,
+      "grouped_name": "Supply Vessel",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": null,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": null
+    },
+    "Tanker": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 61,
+      "grouped_name": "Tanker",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 80,
+      "provider_family": "Tanker",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Tanker - Hazard A (Major)": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 61,
+      "grouped_name": "Tanker",
+      "mapping_kind": "broader",
+      "modern_ais_equivalent": 80,
+      "provider_family": "Tanker",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Tanker - Hazard B": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 61,
+      "grouped_name": "Tanker",
+      "mapping_kind": "broader",
+      "modern_ais_equivalent": 80,
+      "provider_family": "Tanker",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Tanker - Hazard C (Minor)": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 61,
+      "grouped_name": "Tanker",
+      "mapping_kind": "broader",
+      "modern_ais_equivalent": 80,
+      "provider_family": "Tanker",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Tanker - Hazard D (Recognizable)": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 61,
+      "grouped_name": "Tanker",
+      "mapping_kind": "broader",
+      "modern_ais_equivalent": 80,
+      "provider_family": "Tanker",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Timber Carrier": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": 70,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Trailing Suction Dredger": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 13,
+      "grouped_name": "Dredger",
+      "mapping_kind": "broader",
+      "modern_ais_equivalent": 33,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Trailing Suction Hopper Dredger": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 13,
+      "grouped_name": "Dredger",
+      "mapping_kind": "broader",
+      "modern_ais_equivalent": 33,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Training Ship": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 62,
+      "grouped_name": "Training Ship",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 2,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": "semantic_equivalent"
+    },
+    "Trawler": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 63,
+      "grouped_name": "Trawler",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 38,
+      "provider_family": "Fishing",
+      "status": "informative",
+      "translation_kind": "semantic_equivalent"
+    },
+    "Tug": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 64,
+      "grouped_name": "Tug",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": 52,
+      "provider_family": "Tug",
+      "status": "informative",
+      "translation_kind": "semantic_equivalent"
+    },
+    "Tug/Ice Breaker": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": null,
+      "provider_family": "Tug",
+      "status": "informative",
+      "translation_kind": null
+    },
+    "Tug/Supply Vessel": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 65,
+      "grouped_name": "Tug/Supply Vessel",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": null,
+      "provider_family": "Tug",
+      "status": "informative",
+      "translation_kind": null
+    },
+    "Vehicles Carrier": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 55,
+      "grouped_name": "Ro-Ro/Vehicles Carrier",
+      "mapping_kind": "broader",
+      "modern_ais_equivalent": 70,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Waste Disposal Vessel": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": null,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": null
+    },
+    "Wing In Grnd": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": 20,
+      "provider_family": "Wing in Grnd",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Wood Chips Carrier": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": 70,
+      "provider_family": "Cargo",
+      "status": "informative",
+      "translation_kind": "broader_or_compatible_category"
+    },
+    "Work Vessel": {
+      "candidate_grouped_ids": [],
+      "grouped_id": null,
+      "grouped_name": null,
+      "mapping_kind": "historical_text_only",
+      "modern_ais_equivalent": null,
+      "provider_family": "Special Craft",
+      "status": "informative",
+      "translation_kind": null
+    },
+    "Yacht": {
+      "candidate_grouped_ids": [],
+      "grouped_id": 67,
+      "grouped_name": "Yacht",
+      "mapping_kind": "exact_name",
+      "modern_ais_equivalent": null,
+      "provider_family": "Pleasure Craft",
+      "status": "informative",
+      "translation_kind": null
+    }
+  },
+  "notes": [
+    "Historical reserved detail in an assigned broad class supplies only the broad class, never a new 2026 subtype.",
+    "Provider family crosswalk is a research interpretation of published provider groupings; not a separate observed field.",
+    "Numeric MT IDs are modern lookup results, never historical observed values.",
+    "TODO: regional/local/future codes pending regional location and authoritative definitions.",
+    "No statistical or hybrid label assignment in this release.",
+    "MarineTraffic parent categories follow the provider AIS summary crosswalk where possible; legacy spellings/aliases and parent mapping are documented research interpretations. A category-only completion has no synthetic grouped ID."
+  ],
+  "reference_date": "2026-12-07",
+  "schema": "opensarship-source-taxonomies-v2",
+  "sources": {
+    "current_ais": {
+      "table": "51, section A7-3.3.2 (2026)",
+      "url": "https://www.itu.int/rec/R-REC-M.1371-6-202602-I/en"
+    },
+    "historical_ais": {
+      "table": "53, section 3.3.2 (2014)",
+      "url": "https://www.itu.int/rec/R-REC-M.1371-5-201402-S/en"
+    },
+    "mt_grouped_ids": {
+      "published": "2026-10-16",
+      "url": "https://support.marinetraffic.com/en/articles/9552888-what-is-the-significance-of-the-marinetraffic-ship-types"
+    },
+    "mt_provider_summary": {
+      "published": "2026-10-16",
+      "url": "https://support.marinetraffic.com/en/articles/9552866-what-is-the-significance-of-the-ais-shiptype-or-vessel-type-number"
+    }
+  },
+  "taxonomy_version": "0.2.0"
+}
