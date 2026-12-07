@@ -21,7 +21,7 @@ The observed transaction committed 92,677 filename changes plus 41 documentation
 | Strict XML parses | 143 | 174 |
 | In-memory XML repairs | 31 | 0 |
 
-The other 74 previously compared reference metrics matched. The physical catalog retains 119,485 images, 15,697 observations, 87 products, 26,679 standalone JPEGs, and 92,806 acquisition images. The normalized metadata log recognized 14 repaired callsign placeholders. The v0.5 run reported nine research image exclusions; the revised v0.6 policy retains three shape-mismatch JPEGs and is expected to exclude six single-pixel images, yielding 119,479 eligible images. The subsequent researcher-supplied v0.6 reference-capture exception confirmed six exclusions and 15,697 observations with at least one eligible representation. The single-pixel native observation has two 875 × 656 RGB renderings; benchmark eligibility separately excludes that observation. This corrects the earlier mistaken expected count of 15,696. Further benchmark/task-specific filters may reduce eligibility.
+The other 74 previously compared reference metrics matched. The physical catalog retains 119,485 images, 15,697 observations, 87 products, 26,679 standalone JPEGs, and 92,806 acquisition images. The normalized metadata log recognized 14 repaired callsign placeholders. The historical v0.5 run reported nine exclusions; the revised v0.6 policy retains the three shape-mismatch JPEGs. The approved reference confirms six native single-pixel exclusions, 119,479 eligible images, and 15,697 observations with at least one eligible representation. The single-pixel native observation has two 875 × 656 RGB renderings; benchmark eligibility separately excludes that observation. This corrects the earlier mistaken expected count of 15,696. Further benchmark/task-specific filters may reduce eligibility.
 
 ## Named profiles
 
@@ -34,7 +34,9 @@ The other 74 previously compared reference metrics matched. The physical catalog
 
 The setup extractor retains its raw archive references. The filename script's default input profile is `repaired`; a full approved transaction selects the intended post-operation profile. For a fully standardized dataset, explicitly pass `--reference-profile standardized_consolidated` (or `standardized` without consolidation). A partial rename is not a fully standardized reference snapshot; use advisory mode and review its deviations. `reference_policy="strict"` rejects count deviations. `warn` reports them, `off` skips only reference comparisons. Structural invariants remain mandatory in all modes. Profile selection participates in checkpoint identity; use a new output root after the code/profile change.
 
-## Capture the approved reference without rerunning the ETL
+## Historical reference capture (developer only)
+
+The committed reference already exists. The following is provenance and diagnostic guidance, not a required setup step; normal setup automatically compares against it. Never overwrite it.
 
 After installing the corrected reference capture (v0.6 hotfix or v0.7), from the repository root:
 
@@ -53,7 +55,7 @@ The generated JSON contains counts and portable, deterministically sorted SHA-25
 - observation data-take, canonical, vessel and split grouping memberships;
 - image eligibility and shape-mismatch alternative links under the v0.6 rule.
 
-It also records hashes of the approved transaction, image mapping, original audit and actual checkpoint artifacts. Inspect the JSON before committing it. The full historical reports remain local provenance and should be backed up independently. Commit the compact JSON and documentation, not the full image dataset, reports directory, or checkpoint files. Only redistribute row-level source data if dataset terms permit it.
+It also records hashes of the approved transaction, image mapping, original audit and actual checkpoint artifacts. Inspect the JSON before committing it. The full historical reports remain local provenance and should be backed up independently. Retain the compact reference and documentation in version control where permitted, not the full image dataset, reports or checkpoint files. Review rights in even row-level manifests and source-derived metadata before public distribution; see [publication](dataset_publication.md).
 
 ## Validate a future standardized run
 
@@ -75,10 +77,14 @@ The first command performs a fresh complete ETL, source hash verification, and f
 - Original approved filename audit, committed transaction result/summary, applied image mapping, documentation consolidation manifest, and post-rename audit/summary.
 - ETL checkpoint receipts and compressed checkpoints, especially compiled observation/image tables and characterization/eligibility data.
 
-The full scientific reference is generated only from the user's actual successful run. v0.7 additionally includes a pinned preparation manifest derived from the approved pre-rename audit. Cross-check that manifest against the newly captured final reference before publication. For the first capture from the fresh audit, use `--audit reports/filename_standardization/run-fj16bfq8 --output docs/reference_snapshots/standardized_consolidated.json`. The `--compare` mode requires an existing reviewed JSON.
+The full scientific reference is generated only from the user's actual successful run. v0.7 additionally includes a pinned preparation manifest derived from the approved pre-rename audit. The committed manifest has since been cross-checked against the final reference. Historically, the first successful capture from the fresh audit used `--audit reports/filename_standardization/run-fj16bfq8 --output docs/reference_snapshots/standardized_consolidated.json`. The `--compare` mode requires an existing reviewed JSON.
 
 ## v0.8 approved reference and user additions
 
 The researcher supplied the final captured `standardized_consolidated.json` and committed it in `fe8c95d0ac1da6011c5dc520d5446df65e1ae79c`. Its file inventory fingerprint is identical to the canonical preparation manifest fingerprint (`3d6ff2b5d51f0a3d8b67682b468f8e75f9e8c9d29fcbe78b56d644bc18ee60aa`). The approved reference contains six excluded images, 119,479 eligible images, 15,697 observations with at least one eligible representation and zero shape-mismatch exclusions. No reference values have been changed. The normal setup now requires the committed reference and compares all scientific blocks.
 
 Additional regular files in a complete dataset are preserved but excluded from the canonical source inventory and hence from all approved counts/fingerprints. The physical audit lists their paths separately. A missing or altered canonical file is still an integrity failure requiring a private rebuild. The prior tree is retained in `labels/recovered_datasets/` rather than deleted.
+
+## v0.8 workstation acceptance
+
+The supplied fresh run `reports/preparation/run-3uuqdona/` completed the eight-stage ETL and reported `approved_reference_status: PASSED`, all four exact fingerprint blocks and 119,660/119,660 verified canonical files. Its final audit has zero filename candidates and 1,264 preserved semantic review records. A second invocation verified the ZIPs and canonical bytes and reused the existing ETL. This is the latest supplied full scientific acceptance evidence; it does not verify the subsequently introduced v0.10 taxonomy product.

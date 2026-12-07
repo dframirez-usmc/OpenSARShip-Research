@@ -1,25 +1,21 @@
-# Verification and local acceptance checklist
+# Verification and local acceptance
 
-## Version 0.2.0 development validation
+**Current operating checklist.** The canonical reference is already approved; no need to regenerate it for routine maintenance. See [reference snapshot](reference_snapshot.md) for reference identity and [preparation](preparation_workflow.md) for reset/recovery.
 
-The migrated algorithm unit tests and new regression tests cover lossless checkpoint serialization, quality-score equivalence, XML repair, Sentinel-1 product parsing, task selection, and the MILP problem builder. The new tests exercise reference policy handling, colored/plain status output, log formatting, and actual inventory-stage execution on a synthetic two-product dataset with a different population. The latter tests check structural readiness, reference deviations, exact checkpoint restoration, CSV suppression, named output paths and checkpoint reuse. The strict-reference test rejects the alternate population. The synthetic files are filename/inventory placeholders, not real SAR imagery or XML; later stages are not validated against those placeholders.
+| Check | Procedure and expected outcome |
+| --- | --- |
+| Environment | `python -m pip check`; `python -m pytest -q`. CI is configured for Windows/macOS/Linux. Local unit tests do not establish full-corpus behavior or native RAR compatibility. |
+| Physical corpus | `python scripts/setup_data.py --offline` when all three ZIPs are present. Three pinned hashes, 119,660 verified canonical files, no missing/changed entries. Extras are allowed but excluded from ETL. |
+| Scientific ETL | All eight readiness checks pass; compare counts and four portable fingerprint blocks with the approved reference. Inspect `scientific_validation.json`, `initial_dataset_validation.json` and final audit. |
+| Reuse | Run setup again: verify archive/source bytes, reuse compatible verified checkpoints. No re-extraction or rename needed. |
+| Taxonomy | `python scripts/harmonize_taxonomy.py --offline`. Review summary, raw numeric distribution, crosswalk, completion, group index and review files. Verify 15,697 observation records, 87 products and 119,485 image associations. Repeat output must be identical. Full-corpus v0.10 acceptance is pending; do not use estimated completion counts as pass/fail thresholds. |
+| Benchmark | `python scripts/split_dataset.py`. Verify target count (1,212 TEST, 14,485 TRAIN for the current corpus), required group/content overlap zero, eligible TEST membership, solver status/gap, and class support. Compare static split lock and membership hash on repeat. See [benchmark methods](research_benchmarks.md). |
+| EDA / exports | Open `notebooks/Exploratory_Data_Analysis.ipynb`; verify figure manifest, readiness, expected layouts and no raw-image failures. Inspect optional Parquet schemas and IDs against authoritative typed checkpoints. |
 
-Full-dataset execution and rendering remain local acceptance tasks. The user's prior version was reported to work, including Parquet export; this environment has not independently retested the full dataset or Parquet export. No benchmark objective, eligibility logic or solver constraints were changed in this revision. The new reference comparisons distinguish population deviations from mandatory structural failures. All original audit tables are retained.
+## Distinguish test scope
 
-## Local acceptance
+The software regression suite checks synthetic examples, typed checkpoint round-trip, exact hash/lineage validation, structural repairs, preparation rollback, extra-file preservation, mapping and completion policies, and split constraints. It is not model performance evaluation. The supplied v0.8 execution verified all canonical scientific fingerprints and reused the ETL on the second run. New label/enrichment products require their own acceptance and versioned reference; source fingerprint agreement alone does not validate new annotations.
 
-1. Install the package into a fresh conda environment and run `python -m pytest -q`.
-2. Run Notebook 1 on a **new** output root. Inspect step-specific console output and checkpoint readiness tables. Reference observation count: 15,697; source physical files: 92,806; standalone JPEGs: 26,679. These are reference counts from the supplied vetted notebooks, not newly computed values. If different, verify the directory nesting and extracted archive versions before changing reference policy or adjusting the benchmark target.
-3. Check `df_phase3_readiness` through `df_phase10_readiness` for all-true `flag_matches_target`. Compare compiled columns and key counts with the previous notebook exports, especially annotation availability, taxonomy class counts, native decode/quality flags, candidate-vessel groups and exact-content edges.
-4. Verify exact split membership counts (1,212 TEST / 14,485 TRAIN with the reference corpus), zero required leakage constraints, zero component overlap, and all TEST members eligible. Review solver status, gap, and class support. Compare score using `test_metadata_quality_score_legacy` against the old output keyed by observation ID. Do not require the identical old TEST IDs: the optimizer may choose a different feasible incumbent even at fixed seed; this repository freezes the new result.
-5. Rerun Notebook 1 without edits; completed stages must be reused, including the static split. Record the hash of `static_split_lock.json` and ensure it is unchanged.
-6. Run Notebook 2. Confirm `df_phase11_readiness`, 16:9 PNG exports, figure hashes and the absence of raw-image read/decode failures. Compare key figure layouts with the original publication-visualization notebook. Verify the 0–10 plot axis and gallery score labels. Rerender as needed without altering any earlier checkpoint or split lock.
-7. If optional Parquet is enabled, inspect the four output schemas, numeric values, row counts, identifiers and JSON-encoded collection-column sidecars. Prefer the authoritative JSON checkpoint for exact round-trip.
+Portable reference fingerprints intentionally exclude volatile paths/timestamps from scientific comparison. Serialized checkpoint bytes and execution paths can vary. Current checkpoint receipts include local paths and dependency identities: after relocation or scientific changes, rebuild rather than reuse incompatible outputs. If a reference discrepancy occurs, inspect source/code/versions and exact affected records. Never alter the approved baseline to silence warnings. Use `warn`/`off` only for explicitly labeled exploratory diagnostics, not canonical acceptance.
 
-## Known design boundaries
-
-This is a conservative library migration, not a rewrite of the validated algorithms. Stage modules intentionally retain their original procedural sections and many local helper functions. Full-dataset memory and runtime performance have not been profiled. Absolute data paths are retained for compatibility and relocation requires rebuilding in a new root. Existing caches assume source data are unchanged. There is no automatic file downloader, cross-release adapter, model training or VQA generator. The original static protocol is not acquisition-disjoint, and candidate identities/metadata agreement do not imply independently validated ground truth.
-
-## v0.6 standardized reference
-
-See [Standardized dataset reference snapshot](reference_snapshot.md) for the verified v0.5 local-run evidence, named reference profiles, capture and comparison commands. The historical v0.2 description above is retained for provenance. The v0.6 research eligibility policy retains shape-mismatch alternate crops, and excludes single-pixel/low-information imagery. Mandatory integrity checks and physical catalog counts remain unchanged.
+Before clearing work products preserve the split lock and exact memberships, taxonomy outputs, repair/rename provenance and approved references. A fixed seed alone is not sufficient to reproduce an interrupted or differently optimized solver run. Publication additionally requires the [rights/release gate](dataset_publication.md).

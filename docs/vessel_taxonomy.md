@@ -59,3 +59,7 @@ print(df[['observation_id', 'ais_taxonomy_type', 'ais_taxonomy_code',
 ```
 
 `taxonomy_source_observations.csv` and `taxonomy_numeric_crosswalk.csv` provide the requested exhaustive numeric audit on the workstation, `completion_audit.json` records all completed fields, `review.json` records unresolved/ambiguous/conflicting/regional cases, and `vessel_group_index.json` provides membership and original-source label variation for future reconstruction. The old source-specific labels remain in the canonical tables; this product is a separate join by `observation_id`. No benchmark target columns change.
+
+## Next research steps
+
+Use the actual full-corpus summary and donor diagnostics to evaluate the policy before revising codebooks. Preserve source-code namespaces and explicit original/derived distinctions. The forthcoming [observation reconstruction](observation_reconstruction.md) will formalize relations and identity evidence; [Sentinel-1 enrichment](sentinel1_enrichment.md) can support historically grounded regional-code investigation. For benchmark use, the full-corpus completion product is descriptive: apply a split-aware donor and inference policy as specified in [research benchmarks](research_benchmarks.md) before using imputed records in evaluation. Rights to republish provider-derived records and codebooks are subject to the [publication review](dataset_publication.md).

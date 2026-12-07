@@ -34,25 +34,15 @@ Li et al. report 34,528 chips from 87 scene products, with interference labels a
 
 Important target fields: `ais_ship_type_group` (broad AIS class); `mt_elaborated_type` (original elaborated MarineTraffic label); `proposed_family`, `proposed_subtype` (research taxonomy); `ais_length_m`, `ais_width_m` (AIS); `mt_length_overall_m`, `mt_breadth_extreme_m` (MarineTraffic); `sar_manual_length_m` (manual annotation, not a width source). Missing/invalid measurements remain missing. The four standalone JPEG filename integers are not accepted as verified physical dimensions. Interference unknown is not evidence of a clean scene. Review flags preserve suspicious metadata rather than silently deleting or imputing targets.
 
-## Quality scale
+## Interpretation and planned experiments
 
-| Evidence | Points |
-|---|---:|
-| Eligible AIS length and width | +2 |
-| Eligible MarineTraffic length and width | +2 |
-| Eligible AIS class | +1 |
-| Eligible original MarineTraffic class | +1 |
-| AIS/MarineTraffic length agreement within 2 m | +1 |
-| AIS/MarineTraffic width agreement within 1 m | +1 |
-| Accepted candidate identity | +1 |
-| Composite high-quality metadata flag | +1 |
-| Known interference | −1 |
-| MarineTraffic geometry review flag | −1 |
+Use the [benchmark guide](research_benchmarks.md) for the authoritative current scoring, split constraints and proposed experiment protocols. The original exploratory `proposed_family` and `proposed_subtype` fields are not the standards-aligned taxonomy. The independently versioned [AIS/MarineTraffic label product](vessel_taxonomy.md) preserves observed and completed labels without modifying benchmark targets. Same-vessel groups, canonical observations and physical images are different units; see [observation reconstruction](observation_reconstruction.md).
 
-Display score = max(0, min(10, sum of points)). Legacy signed score = 2 × sum of points. The optimizer retains signed score/20, equivalent to unbounded points/10. No crop-size, SAR-vs-AIS error, or JPEG similarity is scored. Agreement can reflect dependent annotation sources; do not equate the score with correctness. The high-quality flag is a composite and deliberately overlaps constituent criteria, exactly as in the supplied notebook.
+The literal third/fourth JPEG integer tokens match normalized AIS length/width wherever comparable in the previous complete filename audit (26,384 length and 26,131 width comparisons). This is source annotation provenance, not independent geometry truth. Do not use numeric filename values as predictive inputs. The sensor-aware geometry estimates are conditional; actual source acquisition geometry and independently generated chips are planned in [Sentinel-1 enrichment](sentinel1_enrichment.md).
 
-## Split and experiment caveats
+## Source references
 
-The static protocol connects candidate vessels, canonical observations and informative exact-content edges into components. An entire component is assigned to TRAIN or TEST. Acquisition overlap remains possible; the strict graph including acquisition constraints is connected in the prior analysis. The MILP preserves training support for each eligible class and targets exact TEST count. It can return a feasible incumbent with nonzero optimality gap; inspect `df_split_feasibility`. The historical 1,212 and 555 TEST counts derive from 30% of 4,040 and 1,850, respectively, not the authors' unpublished sample IDs. The new benchmark has a different selection policy and should not be described as exact replication.
-
-Benchmark train-only median, chip geometry, and sensor-aware ridge baselines are retained for diagnostic comparisons, and publication visualization uses their frozen test predictions. They are not the papers' contour extraction method. The source chips' annotation-dependent extent can leak geometric information into image dimensions. Use controlled experiments, disclose resizing, padding, pixel spacing, modality and target definition, and avoid fitting transforms on TEST. The curated test selection may yield optimistic or shifted results compared with the entire operational population. Do not select hyperparameters on TEST. This repository prepares the future VQA dataset but does not generate or evaluate questions yet.
+- Huang et al. (2018), [OpenSARShip: A Dataset Dedicated to Sentinel-1 Ship Interpretation](https://doi.org/10.1109/JSTARS.2017.2755672), IEEE JSTARS 11(1), 195–208.
+- Li et al. (2017), [OpenSARShip 2.0: A large-volume dataset for deeper interpretation of ship targets in Sentinel-1 imagery](https://research.monash.edu/en/publications/opensarship-20-a-large-volume-dataset-for-deeper-interpretation-o/), BIGSARDATA.
+- [Original project website](https://opensar.sjtu.edu.cn/). Source selection and licensing must be verified separately from the paper citation.
+- `source_mapping.json` preserves the original notebook-to-module derivations and hashes.

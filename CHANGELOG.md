@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.1 — Documentation and research roadmap
+
+- Strengthen project motivation, status and quick start; add a documentation index.
+- Consolidate structural repair and filename standardization; update validation/reference and research-method guides to reflect current verified workflow.
+- Add planned observation reconstruction, Sentinel-1 enrichment, OSSDD integration, benchmark, VQA and rights-aware publication guides. Separate proposed features from implemented functionality.
+- Documentation maintenance only: no changes to processing algorithms, data manifests, taxonomy policy, checkpoint logic or benchmark membership. Software version metadata updated; no scientific reprocessing required solely for this revision.
+
 ## 0.10.0 — Independent source taxonomies and identity-based completion
 
 - Add historical ITU-R M.1371-5 and current M.1371-6 codebooks, complete byte-domain audit, published MarineTraffic grouped IDs and explicit semantic crosswalks. Keep the 0–99 base ETL normalization unchanged; regional interpretation is a TODO.

@@ -1,36 +1,46 @@
-# Canonical preparation workflow (v0.10.0)
+# Canonical preparation workflow
 
-The normal user interface is `python scripts/setup_data.py`, or the equivalent `opensarship.prepare_dataset(root)` in a notebook. It converges on one exact preferred canonical corpus. The earlier CLI source selection, manual rename approval and repair phases are not required for ordinary use. Original downloads are retained and checked against the empirical, pinned hashes in `acquisition.py`.
+**Implemented.** Use `python scripts/setup_data.py` or `opensarship.prepare_dataset(root)` from a notebook. See [README](../README.md) for installation and flags. Normal preparation requires exactly the three original ZIPs and converges to the approved canonical corpus without manual rename approval, source selection or a pre-rename scientific ETL.
 
-## Data flow
+## Data flow and safety
 
-1. Verify all three required ZIPs. Ask permission once before downloading missing or corrupt ZIPs; quarantine invalid existing ZIPs. Write checksum records in `downloads/`. Do not trust a self-generated checksum as proof of archive identity: compare to the pinned hashes.
-2. Count all regular physical files and compare each expected canonical entry by exact relative path, size and SHA-256. Extra regular files and directories are reported separately, not treated as missing data. Always verify individual expected entries even when total counts match. Rebuild privately only if an expected file or directory is missing or an expected file has changed. Refuse unsafe filesystem entries such as symlinks rather than traverse or delete them. The original dataset remains available during private extraction and repair.
-3. Extract and verify archive members, repair image extensions and XML losslessly, then verify the entire repaired input against the pinned manifest. Replay exactly the approved 92,677 filename changes and 41 README operations. One PDF is retained, 40 identical copies omitted. Verify canonical output bytes and paths before publication. No pre-rename scientific ETL is required: all decisions were previously reviewed against this exact data distribution.
-4. Publish the canonical dataset and run a single final ETL. Keep the old tree in a unique `labels/recovered_datasets/run-*/dataset/` backup. On success retain it permanently, including all user additions and modified originals; its preservation receipt is saved alongside it. This can require a second corpus worth of disk space. On a complete existing corpus do not move extras: simply exclude them from scientific discovery. On ordinary exceptions, restore the previous tree or remove the newly published tree if there was no previous dataset. Abrupt process termination is not crash-atomic; preserve `prepare_work/` and inspect its `publication.json` / `verified.json`, original backup and staging trees. No concurrent writers are supported.
-5. Verify strict reference population, pinned stable scientific associations and final file inventory; compare the required, committed full scientific reference. Store the final audit in `reports/preparation/run-*/final_audit/` and the final checkpoints in `outputs/prepared/run-*/`. `outputs/latest_prepared.json` is a checked receipt pointing to both. Reuse only if the current dataset matches, and code/config/dependency/checkpoint identities and fingerprints verify.
+1. Verify the three ZIPs against pinned empirical SHA-256 hashes. Ask permission before downloading missing/corrupt archives; quarantine invalid existing ZIPs. Write `downloads/download_checksums.csv` and `.sha256`. The original archives remain available for reproducibility.
+2. Count all regular files, then verify each canonical expected path, size and SHA-256. Counts are not a substitute for individual validation. Extra regular files/directories are reported separately and excluded from source ETL. Missing/altered canonical entries require a private rebuild. Refuse symbolic links, junctions and special entries rather than follow or delete them.
+3. On rebuild, extract/verify nested archive members, repair extensions and XML without lossy substitutions, verify the repaired input against the pinned manifest, replay 92,677 approved filename changes and 41 README operations, and verify final paths/bytes. The old dataset remains available during private construction. These are previously reviewed decisions for exact input bytes, not generic heuristics for an unseen archive revision. See [structural harmonization](structural_harmonization.md).
+4. Publish the canonical tree; preserve any old tree under `labels/recovered_datasets/run-*/dataset/` with `preservation.json`. If scientific validation fails before commit, restore the original on ordinary exceptions. Keep a complete backup on successful replacement; no automatic deletion or label ingestion. Budget space for a second corpus. No concurrent writers. For an interrupted publication preserve `prepare_work/`, `publication.json`, `verified.json`, backup and staged data; investigate before manual recovery. Hard interruption, media failure or competing writers are not crash-atomic.
+5. Run one final scientific ETL on the canonical paths, or reuse only compatible verified checkpoints. Compare the complete [approved reference](reference_snapshot.md). `outputs/latest_prepared.json` is a checked receipt pointing to the actual `outputs/prepared/run-*/` checkpoint root and `reports/preparation/run-*/final_audit/`. The source file hashes are always rechecked; checkpoint reuse does not imply trusting an unchecked local directory.
 
-## Scientific ETL responsibilities
+## ETL responsibilities
 
-| Stage | Before canonical names | After canonical names |
-|---|---|---|
-| Inventory | Physical path/hash manifest | Full product and observation inventory |
-| XML audit | Strict syntax verification and repair provenance | Verify document roles, coordinates and record counts |
-| Metadata normalization | Not required for replay | Normalize source fields |
-| Association | Pinned reviewed mapping | Recompute and validate source/observation links |
-| Redundancy/vessel identity | Not required | Content similarity and grouping |
-| Compiled tables | Do not build stale filepath catalog | Build final tables |
-| Characterization | Structural decode checks on private rebuild only | Native geometry, content and eligibility |
-| Population/taxonomy | Not required | Existing scientific summaries, no new taxonomy policy |
+| Console step | Stored phase | Scientific purpose |
+| --- | ---: | --- |
+| Inventory | 2 | Product, representation, target coordinates and file identity |
+| XML audit | 3 | Strict parsing, roles, schema/coordinate correspondence |
+| Metadata normalization | 4 | Raw fields, normalized values, provenance, invalid/missing flags |
+| Association | 5 | Observation-to-XML and standalone-JPEG links |
+| Redundancy | 6 | Content comparisons, candidate vessel and canonical groups |
+| Compiled tables | 7 | Final observation and image catalogs |
+| Characterization | 8 | Native decode, dimensions, sampling, content and eligibility |
+| Population | 9 | Source-label summaries and original exploratory taxonomy |
 
-The manifest is an intentionally versioned row-level derivation of the approved filename audit, not a replacement for the scientific ETL. It pins paths, bytes and stable scientific association fingerprints. The final full reference was captured by the researcher and committed at `fe8c95d0ac1da6011c5dc520d5446df65e1ae79c`; its file inventory fingerprint matches the pinned preparation manifest. No new data fields or labels are inferred merely to satisfy expected counts.
+These eight stages run only after canonical filenames are known. Pre-rename requirements are physical verification, repair, and pinned mapping replay. The optional standards-based taxonomy uses verified compiled tables; it does not rerun image characterization if the ETL is reusable. See [vessel taxonomy](vessel_taxonomy.md). New enrichment/task views should join via stable keys rather than replace canonical tables or write inside `dataset/`.
 
-## Supplementary metadata and future tasks
+## Reports, diagnostics and reuse
 
-The separate vessel taxonomy enrichment API now runs after final physical and scientific validation. See [vessel taxonomy](vessel_taxonomy.md). Key supplementary records by observation ID, source product ID and original-source provenance, not transient absolute paths. Generated JSON must have its own schema/version and manifest. Prefer the separate `labels/` workspace. Unregistered additions inside `dataset/` are preserved but excluded by exact manifest membership, regardless of extension. The preparation workflow does not infer or ingest a supplementary schema yet. Build research views from the already normalized/associated canonical tables and enrichment outputs rather than repeating the complete ETL for each new task. Freeze TRAIN/TEST before generating task-specific labels. The existing `split_dataset(root)` uses the previously implemented benchmark policy; additional VQA and estimation labels are future work.
+- `initial_dataset_validation.json` distinguishes `canonical_complete` from `exact_matches`, listing missing/changed/unexpected paths and directories.
+- `scientific_validation.json` records the portable reference counts and fingerprint comparison (`approved_reference_status: PASSED` on a successful fresh run).
+- `final_audit/filename_audit.csv.gz` is the complete canonical audit; zero filename candidates are expected. The 1,264 retained class-variation flags are not missing renames.
+- `outputs/latest_prepared.json` points to verified final ETL lineage; use the shared preparation and loading APIs, not an arbitrary old checkpoint.
 
-## Reset and repository cleanup
+A read-only physical check without archive downloads or ETL:
 
-Retain `downloads/`, `dataset/`, and `labels/`. Retain both `docs/reference_snapshots/preparation_manifest.*` and the reviewed `standardized_consolidated.json` once created. Archive the original repair and rename provenance, the full audit used for reference capture and referenced checkpoint directories before deleting generated reports/outputs. Keep frozen benchmark lock/checkpoints if exact split membership must be preserved. Re-running normal setup recreates the reports and final ETL from the canonical dataset without re-extraction. Never delete unfinished transaction workspaces blindly.
+```python
+from pathlib import Path
+from opensarship import audit_dataset
+result = audit_dataset(Path.cwd())
+assert result['canonical_complete']
+```
 
-The former `scripts/setup_opensarship_data.py` has moved to `src/opensarship/acquisition.py`. The older duplicate `src/opensarship/stages/master.py` has been removed; `compiled.py` is authoritative (`load_master` remains a compatibility alias). The retained debug CLIs delegate to shared source modules. Existing `research_methods.md`, `source_mapping.json` and other provenance documentation should remain under Git.
+## Safe reset
+
+Retain `downloads/`, `dataset/`, `labels/`, and the committed reference files. Archive historic extraction, repair and rename receipts (including XML originals), final approved audit/checkpoints, and exact frozen split membership before clearing generated `reports/` or `outputs/`. The ordinary workflow reconstructs reports and ETL without re-extracting an intact canonical dataset. Re-solving a benchmark is not guaranteed to reproduce the same membership; preserve its lock and parent artifacts. See [validation](validation.md). Do not clear transaction workspaces (`prepare_work/`, `setup_work/`, `fix_work/`, `rename_work/`) during an active or unresolved transaction.
