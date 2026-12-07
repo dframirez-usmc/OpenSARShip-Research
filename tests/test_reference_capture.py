@@ -3,7 +3,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
-from capture_reference import digest_rows, compare_reference
+from opensarship.reference_capture import digest_rows, compare_reference
 
 
 def test_portable_reference_digest():
@@ -28,7 +28,7 @@ def test_compare_reference_detects_semantic_change_not_receipt_hash():
 
 
 def test_snapshot_manifest_crosschecks_images_and_keeps_shape_mismatch(monkeypatch):
-    import capture_reference as cr
+    import opensarship.reference_capture as cr
     rows=[('a','a','Patch_Uint8','not_applicable'),('b','a','Standalone_Uint8','shape_mismatch_review')]
     obs=pd.DataFrame([{k:'obs' if k=='observation_id' else 'group' for k in cr.GROUP_COLUMNS}]); obs['scene_id']='scene'; obs['xml_record_id']='xml'
     im=pd.DataFrame([dict(image_id=i,source_image_id=src,image_representation=rep,content_status=content,observation_id='obs',xml_record_id='xml',resolved_polarization='VV',file_sha256='a'*64,source_image_link_status='metadata_supported_candidate' if rep=='Standalone_Uint8' else 'source_inventory') for i,src,rep,content in rows])
@@ -46,3 +46,18 @@ def test_snapshot_manifest_crosschecks_images_and_keeps_shape_mismatch(monkeypat
     im.loc[1,'source_image_id']='b'
     with pytest.raises(ValueError,match='checkpoint disagree'):
         cr.snapshot_manifest(a,obs,im,char,profile='standardized_consolidated')
+
+
+def test_catalog_eligible_observation_can_have_only_rendered_representations():
+    from opensarship.reference_capture import expected_counts
+    from opensarship.image_eligibility import image_eligibility
+    rows=[]
+    for i,rep in enumerate(['Patch','Patch_Cal','Patch_Uint8','Patch_Uint8','Standalone_Uint8','Standalone_Uint8','Patch_RGB','Patch_RGB']):
+        rows.append(dict(image_id=str(i),observation_id='same_observation',image_representation=rep,source_image_id=str(i),resolved_polarization='VV',content_status='low_information' if rep=='Standalone_Uint8' else 'not_applicable',source_image_link_status='source_inventory'))
+    images=pd.DataFrame(rows)
+    char=pd.DataFrame(dict(image_id=images.image_id,decode_status='ok',source_hash_status='match',image_area_px=[1]*6+[875*656]*2,flag_gray_low_information=False))
+    eligible=image_eligibility(images,char).merge(images[['image_id','observation_id']],on='image_id')
+    assert eligible.flag_research_excluded.sum()==6
+    assert eligible.loc[~eligible.flag_research_excluded,'observation_id'].nunique()==1
+    assert expected_counts('standardized_consolidated')['eligible_observations']==15697
+    assert expected_counts('standardized_consolidated')['excluded_images']==6

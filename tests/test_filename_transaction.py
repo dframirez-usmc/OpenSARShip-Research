@@ -8,7 +8,7 @@ from PIL import Image
 from opensarship.filename_reports import render_jpeg_review, enrich_audit, write_proposal_reports
 from opensarship.filenames import image_id
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
-from filename_transaction import (make_plan, run_transaction, expected_file_count, documentation_manifest,
+from opensarship.filename_transaction import (make_plan, run_transaction, expected_file_count, documentation_manifest,
                                   read_audit, validate_plan, publish_exclusive)
 
 
@@ -102,7 +102,7 @@ def test_pair_sheets_and_compact_report(tmp_path):
 
 
 def test_recovery_after_interruption(tmp_path):
-    from filename_transaction import recover_interrupted_transaction
+    from opensarship.filename_transaction import recover_interrupted_transaction
     ds=tmp_path/'dataset'; ds.mkdir(); reports=tmp_path/'report'; reports.mkdir(); work=tmp_path/'work'; work.mkdir()
     ops=[{**op('a_vv.tif','a_VV.tif',b'a'),'staged':'0000000.original'},
          {**op('b_vh.tif','b_VH.tif',b'b'),'staged':'0000001.original'},
@@ -116,7 +116,7 @@ def test_recovery_after_interruption(tmp_path):
 
 
 def test_post_mapping_actual_ids_and_metadata(tmp_path):
-    import standardize_filenames as cli
+    import opensarship.standardization as cli
     from test_filenames import fixture
     from opensarship.filenames import plan_filenames
     before=plan_filenames(*fixture()).astype(object)

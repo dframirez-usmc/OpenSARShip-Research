@@ -6,8 +6,8 @@ from PIL import Image
 import numpy as np
 import tifffile
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
-import setup_opensarship_data as setup
-import bugfix_opensarship_files as fix
+import opensarship.acquisition as setup
+import opensarship.structural_repair as fix
 
 SCENE='S1A_IW_SLC__1SDV_20150914T102506_20150914T102536_007710_00AB4B_29F8'
 

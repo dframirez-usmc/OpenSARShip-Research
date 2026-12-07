@@ -1,0 +1,45 @@
+{
+  "schema": "opensarship-preparation-v1",
+  "source_audit_sha256": "7d6792b02740c9d42b6aecab0bf31c713a7acc3df60b0663a18e86abb9fc37e8",
+  "source_proposal_sha256": "def1f1c9f62e170f6acb9705fe757a7114cd9ee7d5e9744d51ba1d8e2320f370",
+  "manifest_sha256": "ec0db40c1d2081ee8294c0bf4ebc8f1f0bc00308b5adae3be0df79db5ac11471",
+  "input_files": 119700,
+  "output_files": 119660,
+  "rename_operations": 92677,
+  "documentation_operations": 41,
+  "documentation_removed": 40,
+  "expected_file_inventory": {
+    "rows": 119660,
+    "columns": [
+      "dataset",
+      "original_relative_path",
+      "size_bytes",
+      "sha256",
+      "file_kind"
+    ],
+    "sha256": "3d6ff2b5d51f0a3d8b67682b468f8e75f9e8c9d29fcbe78b56d644bc18ee60aa"
+  },
+  "expected_stable_image_links": {
+    "rows": 119485,
+    "columns": [
+      "dataset",
+      "original_relative_path",
+      "original_image_id",
+      "original_source_image_id",
+      "observation_id",
+      "xml_record_id",
+      "scene_id",
+      "representation",
+      "resolved_polarization",
+      "polarization_code",
+      "content_status",
+      "filename_class",
+      "patch_class",
+      "ais_class",
+      "mt_class",
+      "observed_class_variants"
+    ],
+    "sha256": "c8cc8e3aa5b10eceae568141ed0ab3ae146c2d8c6a66bc7abc56cbc68eff06d5"
+  },
+  "provenance": "Derived from researcher-approved v0.4 audit and successful v0.5 transaction logs; verify against forthcoming approved reference JSON."
+}

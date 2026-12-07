@@ -105,7 +105,7 @@ def test_case_only_change_is_not_a_collision():
 
 def test_cli_uses_fresh_etl_and_is_read_only(tmp_path,monkeypatch):
     sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
-    import standardize_filenames as cli
+    import opensarship.standardization as cli
     frames=fixture(); inv,images,observations,xml,docs=frames
     for name in ('OpenSARShip_1','OpenSARShip_2','OpenSARShip_uint8'):
         (tmp_path/'dataset'/name).mkdir(parents=True)

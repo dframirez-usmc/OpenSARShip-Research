@@ -1,0 +1,156 @@
+import hashlib
+import json
+import zipfile
+from pathlib import Path
+from types import SimpleNamespace
+import pandas as pd
+import pytest
+from opensarship import preparation as prep
+from opensarship import acquisition as acq
+
+
+def identity(raw): return (len(raw), hashlib.sha256(raw).hexdigest())
+
+
+def tiny_manifest():
+    pairs=[('OpenSARShip_1/Patch_RGB/a_vv.png','OpenSARShip_1/Patch_RGB/a_VV.png',b'png','image'),
+           ('OpenSARShip_1/scene/ReadMe.pdf','OpenSARShip_1/ReadMe.pdf',b'doc','documentation'),
+           ('OpenSARShip_1/scene2/ReadMe.pdf','',b'doc','documentation'),
+           ('OpenSARShip_2/Ship.xml','OpenSARShip_2/Ship.xml',b'<ShipList/>','xml'),
+           ('OpenSARShip_uint8/Cargo/1_2_3_4_y2.jpg','OpenSARShip_uint8/Cargo/1_2_3_4_VV.jpg',b'jpeg','image')]
+    rows=tuple(dict(original=a,destination=b,size_bytes=str(len(raw)),sha256=identity(raw)[1],file_kind=k) for a,b,raw,k in pairs)
+    return prep.PreparationManifest(rows,{}, {a:identity(raw) for a,b,raw,k in pairs},{b:identity(raw) for a,b,raw,k in pairs if b}), pairs
+
+
+def materialize(root,pairs,canonical=False):
+    root.mkdir(parents=True,exist_ok=True)
+    # README consolidation keeps its original scene folders, just as the real
+    # corpus has image/XML files in every scene. Empty dirs aren't in manifest.
+    for a,b,raw,k in pairs:
+        key=b if canonical else a
+        if not key: continue
+        p=root/key; p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(raw)
+
+
+def test_real_pinned_preparation_manifest():
+    root=Path(__file__).resolve().parents[1]
+    m=prep.load_preparation_manifest(root)
+    assert len(m.before)==119700 and len(m.after)==119660
+    assert sum(r['original']!=r['destination'] and r['file_kind']!='documentation' for r in m.rows)==92677
+    assert sum(not r['destination'] for r in m.rows)==40
+    jpegs=[r for r in m.rows if r['original'].startswith('OpenSARShip_uint8/')]
+    assert len(jpegs)==26679
+    assert all(Path(r['original']).stem.split('_')[:4]==Path(r['destination']).stem.split('_')[:4] for r in jpegs)
+    assert sum(Path(r['original']).stem.split('_')[-1].startswith('y') for r in jpegs)==585
+
+
+def test_exact_scan_detects_missing_extra_and_modified(tmp_path):
+    expected={'a/x':identity(b'x'),'a/y':identity(b'y')}
+    (tmp_path/'a').mkdir(); (tmp_path/'a/x').write_bytes(b'z'); (tmp_path/'a/Z').write_bytes(b'y')
+    result=prep.scan_dataset(tmp_path,expected)
+    assert result['changed']==['a/x'] and result['missing']==['a/y'] and result['unexpected']==['a/Z'] and not result['matches']
+    (tmp_path/'a/x').write_bytes(b'x'); (tmp_path/'a/Z').rename(tmp_path/'a/y')
+    assert prep.scan_dataset(tmp_path,expected)['matches']
+
+
+def test_pinned_archive_verification_and_replacement(tmp_path,monkeypatch):
+    downloads=tmp_path/'downloads'; downloads.mkdir()
+    import io
+    sources={}
+    for name in prep.REQUIRED_ARCHIVES:
+        b=io.BytesIO()
+        with zipfile.ZipFile(b,'w') as z: z.writestr('a',name)
+        sources[name]=b.getvalue()
+        monkeypatch.setitem(acq.REFERENCE,name,{'sha256':identity(sources[name])[1]})
+    (downloads/prep.REQUIRED_ARCHIVES[0]).write_bytes(sources[prep.REQUIRED_ARCHIVES[0]])
+    (downloads/prep.REQUIRED_ARCHIVES[1]).write_bytes(b'bad zip')
+    calls=[]
+    monkeypatch.setattr(acq,'confirm_download',lambda names,assume_yes: calls.append(names) or True)
+    def get(name,folder,*,expected_sha256):
+        assert expected_sha256==identity(sources[name])[1]; p=folder/name; p.write_bytes(sources[name]); return p
+    monkeypatch.setattr(acq,'download',get)
+    with pytest.raises(ValueError,match='Missing or invalid'): prep.verify_archives(tmp_path,offline=True)
+    assert (downloads/prep.REQUIRED_ARCHIVES[1]).read_bytes()==b'bad zip'
+    assert len(prep.verify_archives(tmp_path))==3 and calls==[list(prep.REQUIRED_ARCHIVES[1:])]
+    assert len(list(downloads.glob('invalid-archives-*')))==1
+    assert len((downloads/'download_checksums.sha256').read_text().splitlines())==3
+    calls.clear(); prep.verify_archives(tmp_path,offline=True); assert not calls
+
+
+def test_download_decline_keeps_invalid_archive(tmp_path,monkeypatch):
+    downloads=tmp_path/'downloads'; downloads.mkdir(); p=downloads/prep.REQUIRED_ARCHIVES[0]; p.write_bytes(b'bad')
+    monkeypatch.setattr(acq,'confirm_download',lambda *a,**k:False)
+    monkeypatch.setattr(acq,'download',lambda *a,**k:pytest.fail('Network not authorized'))
+    with pytest.raises(RuntimeError,match='cancelled'): prep.verify_archives(tmp_path)
+    assert p.read_bytes()==b'bad'
+
+
+def fixture_pipeline(monkeypatch, root):
+    m,pairs=tiny_manifest()
+    # Add genuine files under scene dirs so they are not empty after consolidation.
+    for name in ('scene','scene2'):
+        rel=f'OpenSARShip_1/{name}/Ship.xml'; raw=b'<ShipList/>'
+        row=dict(original=rel,destination=rel,size_bytes=str(len(raw)),sha256=identity(raw)[1],file_kind='xml')
+        m=prep.PreparationManifest(m.rows+(row,),m.metadata,{**m.before,rel:identity(raw)},{**m.after,rel:identity(raw)})
+        pairs.append((rel,rel,raw,'xml'))
+    monkeypatch.setattr(prep,'load_preparation_manifest',lambda root:m)
+    monkeypatch.setattr(prep,'verify_archives',lambda *a,**k:[])
+    def extract(root,stage,report,records,sevenzip=None):
+        materialize(stage,pairs); report.mkdir()
+    monkeypatch.setattr(prep,'extract_verified',extract)
+    monkeypatch.setattr(prep,'repair_dataset',lambda *a,**k:0)
+    # Expensive scientific stages are stubbed; real file scan, rename engine,
+    # reports and publication/rollback are exercised.
+    monkeypatch.setattr(prep,'snapshot',lambda *a,**k:({},set()))
+    calls=[]
+    def audit(cfg,initial,dirs):
+        assert prep.scan_dataset(cfg.data_root,m.after)['matches']; calls.append(cfg.data_root); return pd.DataFrame(),{}
+    monkeypatch.setattr(prep,'make_audit',audit)
+    monkeypatch.setattr(prep,'save_reports',lambda *a,**k:None)
+    monkeypatch.setattr(prep,'read_audit',lambda *a,**k:(pd.DataFrame(),{},'hash'))
+    monkeypatch.setattr(prep,'validate_scientific_audit',lambda *a,**k:{'passed':True})
+    return m,pairs,calls
+
+
+@pytest.mark.parametrize('state',['absent','incomplete','canonical'])
+def test_unified_preparation_states(tmp_path,monkeypatch,state):
+    m,pairs,calls=fixture_pipeline(monkeypatch,tmp_path)
+    ds=tmp_path/'dataset'
+    if state=='incomplete':
+        ds.mkdir(); (ds/'unrecognized_file').write_bytes(b'old')
+    elif state=='canonical': materialize(ds,pairs,True)
+    cfg=prep.prepare_dataset(tmp_path)
+    assert calls==[ds] and cfg.data_root==ds and prep.scan_dataset(ds,m.after)['matches']
+    assert not (tmp_path/'prepare_work').exists()
+    receipt=json.loads((tmp_path/'outputs/latest_prepared.json').read_text())
+    assert receipt['complete'] and receipt['manifest_sha256']==prep.MANIFEST_SHA256
+    # Reuse without rerunning ETL after exact dataset verification.
+    monkeypatch.setattr(prep,'latest_prepared',lambda root:(cfg,pd.DataFrame(),receipt))
+    assert prep.prepare_dataset(tmp_path)==cfg and calls==[ds]
+
+
+def test_rebuild_rolls_back_on_failed_final_validation(tmp_path,monkeypatch):
+    m,pairs,calls=fixture_pipeline(monkeypatch,tmp_path)
+    ds=tmp_path/'dataset'; ds.mkdir(); (ds/'old.txt').write_bytes(b'keep')
+    def fail(*a,**k): raise ValueError('injected scientific failure')
+    monkeypatch.setattr(prep,'validate_scientific_audit',fail)
+    with pytest.raises(ValueError,match='injected'): prep.prepare_dataset(tmp_path)
+    assert {p.name:p.read_bytes() for p in ds.iterdir()}=={'old.txt':b'keep'}
+    assert not (tmp_path/'outputs/latest_prepared.json').exists() and not (tmp_path/'prepare_work').exists()
+
+
+def test_no_dataset_published_on_failed_validation(tmp_path,monkeypatch):
+    fixture_pipeline(monkeypatch,tmp_path)
+    monkeypatch.setattr(prep,'validate_scientific_audit',lambda *a,**k: (_ for _ in ()).throw(ValueError('fail')))
+    with pytest.raises(ValueError,match='fail'): prep.prepare_dataset(tmp_path)
+    assert not (tmp_path/'dataset').exists()
+
+
+def test_split_uses_shared_api(tmp_path,monkeypatch):
+    cfg=SimpleNamespace(output_root=tmp_path/'output')
+    monkeypatch.setattr(prep,'prepare_dataset',lambda root:cfg)
+    def build(config,**kw):
+        assert config is cfg and kw['seed']==42 and kw['test_observations']==1212
+        return {'benchmark':True}
+    monkeypatch.setattr(prep,'build_benchmark',build)
+    assert prep.split_dataset(tmp_path)==(cfg,{'benchmark':True})

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0 — Canonical preparation and corrected reference capture
+
+- Add one convergent preparation API, thin setup/split scripts and shared notebook entry points; require all three pinned original archives.
+- Replay reviewed exact-byte filename and documentation mapping from a source-controlled manifest, avoiding the pre-rename scientific ETL.
+- Validate/reuse the canonical dataset after deleting generated reports/outputs; rebuild noncanonical data privately and rollback ordinary publication/ETL failures.
+- Move implementation into shared source modules and remove the duplicate legacy master stage.
+- Correct catalog-eligible observation count to 15,697 based on the v0.6 run; six native single-pixel exclusions remain, and the benchmark excludes the degenerate native observation. Report only mismatching reference fields and distinguish capture from comparison.
+- Preserve the existing experimental split and eligibility policy. New supplementary JSON/task labels are deferred pending schema and requirements.
+- GitHub base remains `3882a6c`; this release includes the locally delivered v0.6 changes. The full scientific reference remains pending local capture.
+
 ## 0.6.0 — Standardized reference profiles and image-retention policy
 
 - Verified every tracked v0.5.0 ZIP file against GitHub `main` commit `3882a6ceb08c0bf341291b1fc8b54a548a74cb01`.

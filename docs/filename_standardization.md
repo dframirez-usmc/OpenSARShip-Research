@@ -1,3 +1,5 @@
+> Historical diagnostic workflow: v0.7 normal setup uses `scripts/setup_data.py` and a pinned replay manifest. The commands below are for developer investigation of pre-standardized datasets, not routine preparation.
+
 # Filename standardization — v0.5.0
 
 ## Scope and provenance

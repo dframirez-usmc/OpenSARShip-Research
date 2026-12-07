@@ -1,0 +1,328 @@
+"""Canonical three-archive preparation workflow shared by scripts and notebooks.
+
+Only trusted archives and the reviewed, content-addressed transformation are
+accepted. Reports/outputs are disposable; the pinned manifest lives in Git.
+The dataset directory is managed exclusively by this workflow.
+"""
+from __future__ import annotations
+import csv
+import gzip
+import json
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+from types import SimpleNamespace
+import pandas as pd
+from . import acquisition as acq
+from .structural_repair import repair_dataset
+from .filename_transaction import run_transaction, exact_path, read_audit
+from .standardization import make_audit, save_reports, snapshot
+from .reference_capture import digest_rows, snapshot_manifest, compare_reference, FILE_COLUMNS
+from .pipeline import RunConfig, load_tables, sha256_file, _verify_checkpoint, _identity, build_benchmark
+from .runtime import progress, log
+
+REQUIRED_ARCHIVES = tuple(acq.SOURCE_NAMES[k] for k in acq.DEFAULT_SOURCES)
+MANIFEST = 'docs/reference_snapshots/preparation_manifest.csv.gz'
+REFERENCE = 'docs/reference_snapshots/standardized_consolidated.json'
+MANIFEST_SHA256 = 'ec0db40c1d2081ee8294c0bf4ebc8f1f0bc00308b5adae3be0df79db5ac11471'
+ROOT_NAMES = {'OpenSARShip_1':'OpenSARShip-1','OpenSARShip_2':'OpenSARShip-2','OpenSARShip_uint8':'OpenSARShip-uint8'}
+
+@dataclass(frozen=True)
+class PreparationManifest:
+    rows: tuple
+    metadata: dict
+    before: dict
+    after: dict
+
+
+def load_preparation_manifest(root):
+    """Pinned map from the repaired original distribution to the final layout."""
+    p=Path(root)/MANIFEST
+    meta=json.loads(p.with_name('preparation_manifest.json').read_text(encoding='utf-8'))
+    if meta['schema']!='opensarship-preparation-v1' or sha256_file(p)!=MANIFEST_SHA256 or meta['manifest_sha256']!=MANIFEST_SHA256:
+        raise ValueError('Preparation manifest does not match the reviewed release')
+    with gzip.open(p,'rt',encoding='utf-8',newline='') as f:
+        rows=tuple(csv.DictReader(f))
+    before={}; after={}; folded=set(); old_folded=set()
+    import re, unicodedata
+    def safe(rel):
+        parts=acq.safe_parts(rel)
+        if '/'.join(parts)!=rel or parts[0] not in ROOT_NAMES or len(parts)<2:
+            raise ValueError(f'Invalid manifest path: {rel}')
+        return unicodedata.normalize('NFC',rel).casefold()
+    for r in rows:
+        old,new=r['original'],r['destination']; value=(int(r['size_bytes']),r['sha256'])
+        if value[0]<0 or not re.fullmatch(r'[a-f0-9]{64}',value[1]): raise ValueError('Invalid manifest file identity')
+        k=safe(old)
+        if k in old_folded: raise ValueError('Duplicate manifest input')
+        old_folded.add(k); before[old]=value
+        if new:
+            k=safe(new)
+            if k in folded: raise ValueError('Duplicate manifest output')
+            folded.add(k); after[new]=value
+        elif r['file_kind']!='documentation' or PurePosixPath(old).name.casefold()!='readme.pdf':
+            raise ValueError('Only duplicate README files may be removed')
+    for r in rows:
+        if not r['destination'] and after.get(r['original'].split('/')[0]+'/ReadMe.pdf')!=before[r['original']]:
+            raise ValueError('Duplicate README does not match canonical copy')
+    if len(before)!=meta['input_files'] or len(after)!=meta['output_files'] or len(before)!=119700 or len(after)!=119660:
+        raise ValueError('Preparation manifest population mismatch')
+    # Recompute the canonical file digest, not just the container hash.
+    file_rows=[dict(dataset=ROOT_NAMES[r['destination'].split('/')[0]],original_relative_path=r['destination'].split('/',1)[1],size_bytes=r['size_bytes'],sha256=r['sha256'],file_kind=r['file_kind']) for r in rows if r['destination']]
+    if digest_rows(pd.DataFrame(file_rows),FILE_COLUMNS,['dataset','original_relative_path'])!=meta['expected_file_inventory']:
+        raise ValueError('Preparation manifest file fingerprint mismatch')
+    return PreparationManifest(rows,meta,before,after)
+
+
+def verify_archives(root, *, assume_yes=False, offline=False):
+    """Validate all cached originals; ask once for missing/corrupt replacements."""
+    downloads=acq.filesystem_root(Path(root))/'downloads'
+    downloads.mkdir(exist_ok=True); acq.check_plain(downloads)
+    verified={}; invalid=[]; missing=[]
+    for name in REQUIRED_ARCHIVES:
+        p=downloads/name
+        if p.exists() or p.is_symlink():
+            acq.check_plain(p)
+            if not p.is_file(): raise ValueError(f'Archive path is not a regular file: {p}')
+            record=acq.sha256_archive(p)
+            if record['sha256']==acq.REFERENCE[name]['sha256']:
+                acq.check_zip(p); verified[name]=record
+            else:
+                log(f'Checksum mismatch: {name} — replacement required'); invalid.append(name)
+        else: missing.append(name)
+    needed=[n for n in REQUIRED_ARCHIVES if n in invalid+missing]
+    if needed:
+        if offline: raise ValueError('Missing or invalid required local ZIPs: '+', '.join(needed))
+        if not acq.confirm_download(needed,assume_yes=assume_yes): raise RuntimeError('Download cancelled; dataset unchanged')
+        quarantine=None
+        if invalid:
+            quarantine=Path(tempfile.mkdtemp(prefix='invalid-archives-',dir=downloads))
+        for name in needed:
+            if name in invalid:
+                (downloads/name).rename(quarantine/name)
+            p=acq.download(name,downloads,expected_sha256=acq.REFERENCE[name]['sha256'])
+            record=acq.sha256_archive(p)
+            if record['sha256']!=acq.REFERENCE[name]['sha256']: raise ValueError(f'Archive checksum mismatch: {name}')
+            verified[name]=record
+    records=[verified[n] for n in REQUIRED_ARCHIVES]
+    acq.write_checksums(downloads,records)
+    log('Required original archives: 3/3 SHA-256 verified')
+    return records
+
+
+def scan_dataset(dataset, expected):
+    """Exact path, byte size, SHA-256 and directory population comparison.
+
+    Do not follow symlinks/junctions or attempt to repair special files.
+    Missing or extra paths are reported without reading unexpected file bytes.
+    """
+    if not dataset.exists() and not dataset.is_symlink():
+        return {'missing':sorted(expected),'unexpected':[],'changed':[],'missing_directories':[],'unexpected_directories':[],'matches':False}
+    acq.check_plain(dataset)
+    if not dataset.is_dir(): raise ValueError('Managed dataset path is not a directory')
+    files={}; dirs=set()
+    def fail(exc): raise exc
+    for folder,subdirs,names in acq.walk_sorted(dataset,fail):
+        for name in subdirs+names:
+            p=folder/name; acq.check_plain(p); rel=p.relative_to(dataset).as_posix()
+            if name in subdirs: dirs.add(rel)
+            elif p.is_file(): files[rel]=p
+            else: raise ValueError(f'Nonregular file in managed dataset: {p}')
+    expected_dirs={p.as_posix() for r in expected for p in PurePosixPath(r).parents if p.as_posix()!='.'}
+    missing=sorted(expected.keys()-files.keys()); unexpected=sorted(files.keys()-expected.keys()); changed=[]
+    common=sorted(expected.keys()&files.keys())
+    for rel in progress(common,desc='Verify dataset file SHA-256'):
+        p=files[rel]; size,digest=expected[rel]; before=acq.fingerprint(p)
+        if before['size_bytes']!=size or acq.hash_file(p)!=digest or acq.fingerprint(p)!=before: changed.append(rel)
+    result={'missing':missing,'unexpected':unexpected,'changed':changed,'missing_directories':sorted(expected_dirs-dirs),'unexpected_directories':sorted(dirs-expected_dirs)}
+    return {**result,'matches':not any(result.values())}
+
+
+def require_dataset(dataset,expected):
+    result=scan_dataset(dataset,expected)
+    if not result['matches']:
+        counts={k:len(v) for k,v in result.items() if k!='matches'}
+        raise ValueError(f'Dataset does not match pinned manifest: {counts}')
+    return result
+
+
+def extract_verified(root, stage, report, records, sevenzip=None):
+    """Reuse original safe extractor, with strict pinned archive hashes."""
+    root=acq.filesystem_root(root); stage=acq.filesystem_root(stage); report=acq.filesystem_root(report)
+    stage.mkdir(); report.mkdir()
+    args=SimpleNamespace(sevenzip=acq.check_sevenzip(sevenzip),keep_nested=False,verify_existing=True)
+    run=acq.Setup(root,stage,stage,report,args)
+    for name in REQUIRED_ARCHIVES:
+        p=root/'downloads'/name
+        if acq.hash_file(p)!=acq.REFERENCE[name]['sha256']: raise ValueError(f'Archive changed before extraction: {name}')
+        run.process(p,stage/p.stem,primary=True)
+    for r in run.results:
+        if r['primary'] and r['sha256']!=acq.REFERENCE[PurePosixPath(r['archive']).name]['sha256']:
+            raise ValueError('Primary archive changed during extraction')
+    hashes=run.write_reports(); inv=acq.write_inventory(stage,report)
+    nested=[r for r in run.results if not r['primary']]
+    if inv['inventory_errors'] or inv['remaining_rar_archives'] or inv['remaining_zip_archives'] or inv['counts'].get('file')!=119700 or len(nested)!=87:
+        raise ValueError('Extracted dataset differs from known source population')
+    for name in REQUIRED_ARCHIVES:
+        ref=acq.REFERENCE[name]; stem=Path(name).stem
+        if inv['by_source_archive'].get(stem,{}).get('file')!=ref['files']: raise ValueError(f'Unexpected extracted population: {stem}')
+    acq.atomic_json(report/'dataset_inventory_summary.json',{'complete':True,'all_archive_formats_processed':True,'selected_archives':list(REQUIRED_ARCHIVES),'keep_nested':False,'download_checksums':records,'nested_archive_hash_summary':hashes,**inv})
+
+
+def replay_standardization(stage, manifest, work, report):
+    """Only replay an already approved byte-identical input. No new inference."""
+    require_dataset(stage,manifest.before)
+    plan=[]
+    for r in manifest.rows:
+        old,new=r['original'],r['destination']; size,digest=manifest.before[old]
+        if old==new: continue
+        if new:
+            op='readme_consolidation' if r['file_kind']=='documentation' else 'rename'
+        else: new=old.split('/')[0]+'/ReadMe.pdf'; op='readme_duplicate'
+        plan.append(dict(original=old,destination=new,sha256=digest,size_bytes=size,operation=op,publish=bool(r['destination'])))
+    # The existing transaction engine handles case-only renames and rollback.
+    # Work on the private build, not the current user's published dataset.
+    report.mkdir()
+    run_transaction(stage,work,plan,lambda:require_dataset(stage,manifest.after),report)
+
+
+def validate_scientific_audit(cfg,audit,manifest,root):
+    """Strict aggregate counts plus pinned stable links and optional approved reference."""
+    if not audit.original_relative_path.eq(audit.proposed_relative_path).all() or audit.status.eq('blocked').any():
+        raise ValueError('Final filename audit is not idempotent')
+    compiled=load_tables(cfg,7,['df_compiled','df_compiled_images'])
+    char=load_tables(cfg,8,['df_image_characteristics'])['df_image_characteristics']
+    observed=snapshot_manifest(audit,compiled['df_compiled'],compiled['df_compiled_images'],char,profile='standardized_consolidated')
+    ships=load_tables(cfg,4,['df_ships'])['df_ships']
+    n=int(ships.flag_callsign_repaired_placeholder.sum())
+    if n!=14: raise ValueError(f'Expected 14 repaired callsigns, found {n}')
+    observed['counts']['repaired_callsign_placeholders']=n
+    if observed['file_inventory']!=manifest.metadata['expected_file_inventory']:
+        raise ValueError('Final scientific inventory differs from pinned file manifest')
+    stable=manifest.metadata['expected_stable_image_links']
+    if digest_rows(audit.loc[audit.file_kind.eq('image')],stable['columns'],['dataset','original_relative_path'])!=stable:
+        raise ValueError('Final image links differ from previously approved associations')
+    ref=Path(root)/REFERENCE
+    if ref.is_file():
+        differences=compare_reference(json.loads(ref.read_text(encoding='utf-8')),observed)
+        if differences: raise ValueError('Approved scientific reference mismatch: '+', '.join(differences))
+        observed['approved_reference_status']='PASSED'
+    else:
+        log('Approved full scientific fingerprint not yet committed; pinned inventory, stable image links and strict population checks passed.')
+        observed['approved_reference_status']='PENDING_APPROVED_REFERENCE'
+    return observed
+
+
+def latest_prepared(root):
+    """Read a committed prepared output pointer, validating checkpoint lineage."""
+    root=Path(root).resolve(); pointer=root/'outputs/latest_prepared.json'
+    record=json.loads(pointer.read_text(encoding='utf-8'))
+    if not record.get('complete') or record['manifest_sha256']!=MANIFEST_SHA256: raise ValueError('Prepared dataset receipt is not current')
+    path=root/record['output_root']; report=root/record['audit_root']
+    if not path.resolve().is_relative_to((root/'outputs/prepared').resolve()) or not report.resolve().is_relative_to((root/'reports/preparation').resolve()):
+        raise ValueError('Prepared receipt paths escape their expected roots')
+    cfg=RunConfig.from_output(path)
+    if cfg.data_root!=root/'dataset' or cfg.reference_policy!='strict' or cfg.reference_profile!='standardized_consolidated': raise ValueError('Prepared checkpoint configuration differs')
+    for phase in range(2,10):
+        receipt=_verify_checkpoint(cfg,phase)
+        if receipt['identity']!=_identity(cfg,phase,{}): raise ValueError('Prepared ETL code/configuration changed; run setup_data.py')
+    audit,info,sha=read_audit(report)
+    if sha!=record['audit_sha256'] or Path(info['etl_output_root']).resolve()!=cfg.output_root: raise ValueError('Prepared audit lineage mismatch')
+    for phase in range(2,10):
+        if sha256_file(cfg.checkpoint(phase))!=info['etl_checkpoint_sha256'][str(phase)]: raise ValueError('Prepared audit checkpoint differs')
+    return cfg,audit,record
+
+
+def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None):
+    """Converge on the canonical corpus, then create/reuse one final ETL.
+
+    No source selection or apply flags. Never overwrite a previous dataset until
+    a fully verified replacement exists. Roll back publication on ordinary
+    failures; interrupted work is retained for inspection.
+    """
+    root=Path(root).expanduser().resolve(); manifest=load_preparation_manifest(root)
+    for name in ('setup_work','fix_work','rename_work','prepare_work'):
+        if (root/name).exists() or (root/name).is_symlink(): raise RuntimeError(f'Unfinished or concurrent operation: {root/name}; preserve for recovery')
+    work=root/'prepare_work'; work.mkdir(); dataset=root/'dataset'
+    report=None; backup=work/'previous_dataset'; stage=work/'dataset'; verified=False; publication_started=False; preserve_work=False
+    try:
+        for name in ('reports','outputs'):
+            p=root/name; p.mkdir(exist_ok=True); acq.check_plain(p)
+        parent=root/'reports/preparation'; parent.mkdir(exist_ok=True); acq.check_plain(parent)
+        report=Path(tempfile.mkdtemp(prefix='run-',dir=parent))
+        log('\nStep 1 of 4: Verify all three required original ZIPs')
+        records=verify_archives(root,assume_yes=assume_yes,offline=offline)
+        log('\nStep 2 of 4: Validate canonical dataset')
+        diff=scan_dataset(dataset,manifest.after); acq.atomic_json(report/'initial_dataset_validation.json',diff)
+        if diff['matches']:
+            log('Existing dataset matches every approved path and content hash. No extraction or renaming needed.')
+            try: cfg,audit,receipt=latest_prepared(root)
+            except (FileNotFoundError,ValueError,KeyError,RuntimeError): cfg=None
+            if cfg is not None:
+                observed=validate_scientific_audit(cfg,audit,manifest,root)
+                acq.atomic_json(report/'scientific_validation.json',observed)
+                log('Verified existing final ETL; no image reprocessing necessary.')
+                return cfg
+        else:
+            log('Dataset differs from canonical layout. Building a complete verified replacement in private staging.')
+            extraction=work/'reports'
+            extract_verified(root,stage,extraction,records,sevenzip=sevenzip)
+            if repair_dataset(work)!=0: raise RuntimeError('Structural repair left unresolved defects; dataset unchanged')
+            replay_standardization(stage,manifest,work/'rename_work',extraction/'standardization')
+            # Preserve structural provenance independently of disposable staging.
+            extraction.rename(report/'build_reports')
+            had_original=dataset.exists()
+            acq.atomic_json(work/'publication.json',{'dataset':str(dataset),'backup':str(backup),'stage':str(stage),'report':str(report),'had_original':had_original,'state':'prepared'})
+            publication_started=True
+            if had_original:
+                acq.publish_directory(dataset,backup)
+            acq.publish_directory(stage,dataset)
+        log('\nStep 3 of 4: Run the final scientific ETL on canonical paths')
+        out_parent=root/'outputs/prepared'; out_parent.mkdir(exist_ok=True); acq.check_plain(out_parent)
+        output=Path(tempfile.mkdtemp(prefix='run-',dir=out_parent))
+        cfg=RunConfig(dataset,output,code_root=root,reference_policy='strict',reference_profile='standardized_consolidated')
+        initial,dirs=snapshot(cfg,check_xml=True)
+        audit,details=make_audit(cfg,initial,dirs)
+        audit_dir=report/'final_audit'; audit_dir.mkdir()
+        save_reports(audit,audit_dir,details)
+        audit,info,sha=read_audit(audit_dir)
+        log('\nStep 4 of 4: Validate final scientific reference')
+        observed=validate_scientific_audit(cfg,audit,manifest,root)
+        acq.atomic_json(report/'scientific_validation.json',observed)
+        # Mark the validated publication before discarding any old data. A hard
+        # interruption can leave work/ but never requires guessing which tree is valid.
+        acq.atomic_json(work/'verified.json',{'complete':True,'audit_sha256':sha})
+        verified=True
+        acq.atomic_json(root/'outputs/latest_prepared.json',{'complete':True,'manifest_sha256':MANIFEST_SHA256,'output_root':output.relative_to(root).as_posix(),'audit_root':audit_dir.relative_to(root).as_posix(),'audit_sha256':sha})
+        log(f'Canonical dataset ready. Reports: {report}; ETL: {output}')
+        return cfg
+    except BaseException as exc:
+        # Report failures best-effort; an unavailable report directory must not
+        # prevent rollback. Infer rename state from surviving filesystem paths.
+        if report is not None:
+            try: acq.atomic_json(report/'preparation_failure.json',{'complete':False,'error':str(exc)})
+            except OSError: pass
+        if publication_started and not verified:
+            preserve_work=True
+            try:
+                if not stage.exists() and dataset.exists():
+                    acq.publish_directory(dataset,work/'failed_dataset')
+                if backup.exists():
+                    acq.publish_directory(backup,dataset)
+                preserve_work=False
+            except BaseException as rollback:
+                raise RuntimeError(f'Publication rollback incomplete; preserve {work}') from rollback
+        raise
+    finally:
+        if not preserve_work and (not backup.exists() or verified):
+            acq.cleanup_owned(work)
+        else:
+            log(f'WARNING: preserve {work}; publication recovery is required')
+
+
+def split_dataset(root):
+    """Same frozen benchmark builder for notebook and CLI; no new split policy."""
+    root=Path(root).expanduser().resolve()
+    # prepare_dataset verifies archive and dataset hashes even on reuse.
+    cfg=prepare_dataset(root)
+    return cfg,build_benchmark(cfg,seed=42,test_observations=1212,solver_time_limit_sec=120.)

@@ -21,7 +21,7 @@ The observed transaction committed 92,677 filename changes plus 41 documentation
 | Strict XML parses | 143 | 174 |
 | In-memory XML repairs | 31 | 0 |
 
-The other 74 previously compared reference metrics matched. The physical catalog retains 119,485 images, 15,697 observations, 87 products, 26,679 standalone JPEGs, and 92,806 acquisition images. The normalized metadata log recognized 14 repaired callsign placeholders. The v0.5 run reported nine research image exclusions; the revised v0.6 policy retains three shape-mismatch JPEGs and is expected to exclude six single-pixel images, yielding 119,479 eligible images and 15,696 eligible observations. These eligibility expectations need confirmation from the actual characterization tables; they are not a newly observed full-corpus result. Further benchmark/task-specific filters may reduce eligibility.
+The other 74 previously compared reference metrics matched. The physical catalog retains 119,485 images, 15,697 observations, 87 products, 26,679 standalone JPEGs, and 92,806 acquisition images. The normalized metadata log recognized 14 repaired callsign placeholders. The v0.5 run reported nine research image exclusions; the revised v0.6 policy retains three shape-mismatch JPEGs and is expected to exclude six single-pixel images, yielding 119,479 eligible images. The subsequent researcher-supplied v0.6 reference-capture exception confirmed six exclusions and 15,697 observations with at least one eligible representation. The single-pixel native observation has two 875 × 656 RGB renderings; benchmark eligibility separately excludes that observation. This corrects the earlier mistaken expected count of 15,696. Further benchmark/task-specific filters may reduce eligibility.
 
 ## Named profiles
 
@@ -36,7 +36,7 @@ The setup extractor retains its raw archive references. The filename script's de
 
 ## Capture the approved reference without rerunning the ETL
 
-After installing v0.6, from the repository root:
+After installing the corrected reference capture (v0.6 hotfix or v0.7), from the repository root:
 
 ```bash
 python scripts/capture_reference.py \
@@ -75,4 +75,4 @@ The first command performs a fresh complete ETL, source hash verification, and f
 - Original approved filename audit, committed transaction result/summary, applied image mapping, documentation consolidation manifest, and post-rename audit/summary.
 - ETL checkpoint receipts and compressed checkpoints, especially compiled observation/image tables and characterization/eligibility data.
 
-The compact reference is generated only from the user's actual successful run; no unobserved portable hash is embedded in this release.
+The full scientific reference is generated only from the user's actual successful run. v0.7 additionally includes a pinned preparation manifest derived from the approved pre-rename audit. Cross-check that manifest against the newly captured final reference before publication. For the first capture from the fresh audit, use `--audit reports/filename_standardization/run-fj16bfq8 --output docs/reference_snapshots/standardized_consolidated.json`. The `--compare` mode requires an existing reviewed JSON.
