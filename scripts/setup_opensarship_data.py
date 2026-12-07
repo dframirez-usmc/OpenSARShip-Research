@@ -41,7 +41,7 @@ ARCHIVES = (
     "OpenSARShip_uint8.zip",
 )
 CHUNK_SIZE = 1024 * 1024
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 # Empirical local reference, not publisher-authenticated hashes.
 REFERENCE = {'OpenSARShip_1.zip': {'sha256': '26dc49802b25a9ef3a07b0c52a1f9d5634788b3908c2ee9df8cbc8caf282531b', 'files': 34161, 'nested': 41}, 'OpenSARShip_2.zip': {'sha256': '79d6746ae31bc34284064737d3347597962c77a31e83cf8d1936421f801433d8', 'files': 58860, 'nested': 46}, 'OpenSARShip_uint8.zip': {'sha256': '8f1e2dcfa4d40cd3a1b24491d0713a9a4b1e09804b9ed1ca6095eef315204fcf', 'files': 26679, 'nested': 0}, 'OpenSARShip_original_zip.zip': {'sha256': 'c55e5596788bff619723b94ed7b717277d9e7883e3366c400a53503cf4eaa276', 'files': 93021, 'nested': 87}}
 
@@ -101,6 +101,24 @@ def check_zip(path):
     # Validate the central directory. Member CRCs are checked while extracting.
     with zipfile.ZipFile(path) as zf:
         zf.infolist()
+
+
+def confirm_download(names, *, assume_yes=False):
+    """Confirm once for the selected missing archives, never for cached/offline runs."""
+    if not names:
+        return True
+    log('\nWARNING: You are about to download original OpenSARShip data from the Shanghai Jiao Tong University website.')
+    log(f'Source: {BASE_URL}')
+    log('Archives to download: ' + ', '.join(names))
+    log('This is a large download which may take an hour or more, depending on your connection.')
+    if assume_yes:
+        log('Download explicitly authorized by --yes.')
+        return True
+    try:
+        return input('Proceed with download? [y/N]: ').strip().casefold() in ('y', 'yes')
+    except EOFError:
+        log('No interactive confirmation received. Use --yes for an authorized unattended download.')
+        return False
 
 
 def download(name, downloads, offline=False, attempts=3):
@@ -710,6 +728,7 @@ def main(argv=None):
     p.add_argument('--dataset-dir',default='dataset')
     p.add_argument('--reports-dir',default='reports')
     p.add_argument('--offline',action='store_true')
+    p.add_argument('--yes',action='store_true',help='Explicitly authorize downloading missing archives without an interactive prompt')
     p.add_argument('--checksum-only',action='store_true')
     p.add_argument('--check-dependencies',action='store_true')
     p.add_argument('--hash-nested',action='store_true',help='Compatibility flag; always enabled')
@@ -742,6 +761,12 @@ def main(argv=None):
         permitted={'download_checksums.csv','download_checksums.sha256','setup_failure.json'}
         if any(p.name not in permitted or p.is_dir() or is_link(p) for p in reports.iterdir()):
             raise FileExistsError('Use a fresh reports directory; old successful reports are not overwritten.')
+    missing=[name for name in names if not (downloads/name).exists()]
+    if args.offline and missing:
+        raise FileNotFoundError('Required local archive missing: ' + ', '.join(missing))
+    if missing and not confirm_download(missing, assume_yes=args.yes):
+        log('Download cancelled. No network requests or dataset extraction performed.')
+        return 1
     start=time.monotonic(); checksums=[]; available=[]
     log('Step 1 of 4: Acquire and hash selected original archives')
     # Keep original downloads on any failure; no extracted files exist yet.

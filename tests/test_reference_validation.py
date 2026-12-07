@@ -3,12 +3,12 @@ import pytest
 from opensarship import RunConfig, load_tables
 from opensarship.pipeline import _run_stage
 from opensarship.runtime import COLOR, log, status
-from opensarship.validation import REFERENCE, reference_audit, require_checks
+from opensarship.validation import REFERENCE, reference_audit, require_checks, expected_reference
 
 
 def test_reference_policy_and_colored_status(tmp_path, capsys):
     observed=dict(REFERENCE['inventory']); observed['total_files']-=1
-    cfg=RunConfig(tmp_path/'data',tmp_path/'output')
+    cfg=RunConfig(tmp_path/'data',tmp_path/'output',reference_profile='original')
     report=reference_audit(cfg,'inventory',observed)
     assert report.loc[report.metric.eq('total_files'),'delta'].item()==-1
     assert 'REVIEW' in capsys.readouterr().out
@@ -113,3 +113,27 @@ def test_root_readme_not_interpreted_as_scene(tmp_path):
     assert len(t['df_scenes'])==2
     assert t['df_files'].filename.eq('ReadMe.pdf').sum()==2
     assert t['df_inventory_readiness'].flag_matches_target.all()
+
+
+def test_standardized_reference_profiles(tmp_path, capsys):
+    old=dict(REFERENCE['inventory'])
+    new=expected_reference('standardized_consolidated','inventory')
+    assert new['total_files']==119660 and new['files_OpenSARShip-1']==34121
+    assert new['inferred_polarizations']==0
+    assert old==REFERENCE['inventory'] and old['total_files']==119700
+    assert expected_reference('repaired','xml_audit')['strict_xml_parses']==174
+    assert expected_reference('standardized','xml_audit')['readme_files']==41
+    cfg=RunConfig(tmp_path/'data',tmp_path/'out',reference_policy='strict')
+    assert reference_audit(cfg,'inventory',new).flag_matches_reference.all()
+    new['total_files']-=1
+    with pytest.raises(ValueError,match='reference snapshot counts differ'):
+        reference_audit(cfg,'inventory',new)
+
+
+def test_reference_profile_checkpoint(tmp_path):
+    cfg=RunConfig(tmp_path/'data',tmp_path/'out',reference_profile='repaired',progress_bars=False,color_logs=False)
+    fixture_inventory(cfg)
+    _run_stage(cfg,2)
+    assert RunConfig.from_output(cfg.output_root).reference_profile=='repaired'
+    with pytest.raises(ValueError,match='configuration/code changed'):
+        _run_stage(RunConfig(cfg.data_root,cfg.output_root,reference_profile='standardized'),2)

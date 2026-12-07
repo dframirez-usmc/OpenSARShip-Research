@@ -235,3 +235,21 @@ def test_bugfix_lossless_callsign_default_and_idempotent():
     assert fix.inspect_xml(candidate)[0]['status']=='valid'
     assert fix.inspect_xml(candidate)[1] is None
     assert fix.inspect_xml(raw.replace(b'Callsign',b'Name'))[0]['status']=='review'
+
+
+@pytest.mark.parametrize('answer,expected',[('yes',True),('Y',True),('n',False),('',False),('anything',False)])
+def test_download_confirmation(monkeypatch,answer,expected):
+    monkeypatch.setattr('builtins.input',lambda prompt:answer)
+    assert setup.confirm_download(['OpenSARShip_1.zip']) is expected
+
+
+def test_download_confirmation_blocks_network(tmp_path,monkeypatch):
+    monkeypatch.setattr('builtins.input',lambda prompt:'no')
+    fetch=Mock(side_effect=AssertionError('No network on declined download'))
+    monkeypatch.setattr(setup,'download',fetch)
+    assert setup.main(['--root',str(tmp_path),'--sources','1'])==1
+    fetch.assert_not_called()
+    assert not (tmp_path/'dataset').exists()
+    assert not (tmp_path/'reports'/'download_checksums.csv').exists()
+    assert setup.confirm_download([],assume_yes=False)
+    assert setup.confirm_download(['x.zip'],assume_yes=True)

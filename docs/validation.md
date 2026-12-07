@@ -19,3 +19,7 @@ Full-dataset execution and rendering remain local acceptance tasks. The user's p
 ## Known design boundaries
 
 This is a conservative library migration, not a rewrite of the validated algorithms. Stage modules intentionally retain their original procedural sections and many local helper functions. Full-dataset memory and runtime performance have not been profiled. Absolute data paths are retained for compatibility and relocation requires rebuilding in a new root. Existing caches assume source data are unchanged. There is no automatic file downloader, cross-release adapter, model training or VQA generator. The original static protocol is not acquisition-disjoint, and candidate identities/metadata agreement do not imply independently validated ground truth.
+
+## v0.6 standardized reference
+
+See [Standardized dataset reference snapshot](reference_snapshot.md) for the verified v0.5 local-run evidence, named reference profiles, capture and comparison commands. The historical v0.2 description above is retained for provenance. The v0.6 research eligibility policy retains shape-mismatch alternate crops, and excludes single-pixel/low-information imagery. Mandatory integrity checks and physical catalog counts remain unchanged.

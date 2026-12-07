@@ -20,6 +20,7 @@ from opensarship.filenames import plan_filenames, image_id
 from opensarship.pipeline import sha256_file
 from opensarship.filename_reports import write_proposal_reports, render_jpeg_review
 from opensarship.runtime import progress
+from opensarship.validation import REFERENCE_PROFILES
 from setup_opensarship_data import check_plain, walk_sorted, safe_parts, atomic_json, log, path_units
 from filename_transaction import (read_audit, validate_snapshot, make_plan, validate_plan, run_transaction,
                                   documentation_manifest, expected_file_count, recover_interrupted_transaction)
@@ -101,7 +102,7 @@ def make_audit(cfg,initial,dirs,*,resume=False):
     audit.loc[long & audit.status.ne('blocked'),'status']='review'
     audit.loc[long,'review_reasons']=audit.loc[long,'review_reasons'].map(lambda s:';'.join(filter(None,[s,'legacy_windows_path_length'])))
     if snapshot(cfg)!=(initial,dirs): raise RuntimeError('Dataset changed during audit; do not use proposed paths')
-    info={'images':len(im),'observations':len(obs),'xml_files':len(xml['df_xml_parse_audit']),
+    info={'reference_profile':cfg.reference_profile,'images':len(im),'observations':len(obs),'xml_files':len(xml['df_xml_parse_audit']),
           'dataset_paths':{k:str(v) for k,v in cfg.dataset_paths.items()},'etl_output_root':str(cfg.output_root),
           'etl_checkpoint_sha256':{str(i):sha256_file(cfg.checkpoint(i)) for i in range(2,10)}}
     return audit,info
@@ -165,6 +166,7 @@ def main(argv=None):
     p.add_argument('--dataset-dir',default='dataset'); p.add_argument('--reports-dir',default='reports')
     mode=p.add_mutually_exclusive_group(); mode.add_argument('--audit-only',action='store_true'); mode.add_argument('--apply',action='store_true'); mode.add_argument('--recover-rollback',action='store_true',help='Restore original paths after an interrupted uncommitted transaction')
     p.add_argument('--reference-policy',choices=['warn','strict','off'],default='warn')
+    p.add_argument('--reference-profile',choices=REFERENCE_PROFILES,default='repaired',help='Reference for input ETL; use standardized_consolidated for a fully standardized dataset with consolidated README')
     p.add_argument('--from-audit',type=Path,help='Successful audit report directory (v0.4 or later); verify current source bytes and reuse report')
     p.add_argument('--reuse-etl',action='store_true',help='With --from-audit, also reuse same-code validated ETL checkpoints; incompatible checkpoints fail')
     p.add_argument('--review-jpegs',action='store_true',help='Render local side-by-side PNG sheets for flagged cohorts')
@@ -194,9 +196,10 @@ def main(argv=None):
     report_root=reports/'filename_standardization'; report_root.mkdir(parents=True,exist_ok=True); check_plain(report_root)
     out=Path(tempfile.mkdtemp(prefix='run-',dir=report_root))
     output_parent=root/'outputs'/'filename_audit'; output_parent.mkdir(parents=True,exist_ok=True); check_plain(output_parent)
-    def fresh_config():
+    def fresh_config(profile=None):
         return RunConfig(dataset,output_parent/out.name,code_root=root,
-                         reference_policy=args.reference_policy,export_csv=False,color_logs=True)
+                         reference_policy=args.reference_policy,reference_profile=profile or args.reference_profile,
+                         export_csv=False,color_logs=True)
     cfg=fresh_config(); cfg.verify_sources()
     if {x.resolve() for x in dataset.iterdir()}!=set(cfg.dataset_paths.values()):
         raise ValueError('Filename audit requires exactly the three default source distributions')
@@ -233,7 +236,12 @@ def main(argv=None):
                 post_info={}
                 def verify():
                     new_initial,new_dirs=snapshot(cfg,check_xml=True)
-                    new_cfg=fresh_config()
+                    # Full approved transaction has a known planned target layout.
+                    profile=args.reference_profile
+                    if args.scope=='all' and not skipped:
+                        consolidated=args.consolidate_readme or profile=='standardized_consolidated'
+                        profile='standardized_consolidated' if consolidated else 'standardized'
+                    new_cfg=fresh_config(profile)
                     post_audit,details=make_audit(new_cfg,new_initial,new_dirs)
                     # Fill missing scalar values exactly as the on-disk CSV representation does.
                     post_audit=post_audit.astype(object).where(pd.notna(post_audit),'')

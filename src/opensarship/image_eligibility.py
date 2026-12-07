@@ -25,9 +25,11 @@ def image_eligibility(images, characteristics):
     alternate=alternate.fillna(False)
     shape=jpeg & data.content_status.eq('shape_mismatch_review')
     reason=pd.Series('',index=data.index,dtype='object')
-    reason.loc[pd.to_numeric(data.image_area_px,errors='coerce').eq(1)]='single_pixel_image'
     reason.loc[low]='low_information_jpeg'
-    reason.loc[shape & alternate]='shape_mismatch_valid_alternate'
+    reason.loc[pd.to_numeric(data.image_area_px,errors='coerce').eq(1)]='single_pixel_image'
+    # Shape alone is not a quality failure. Retain alternate crops and their source links.
+    reason.loc[~data.decode_status.eq('ok').fillna(False)]='image_decode_failed'
+    reason.loc[~data.source_hash_status.eq('match').fillna(False)]='source_hash_not_verified'
     review=shape & ~alternate
     return pd.DataFrame({'image_id':data.image_id,'flag_research_excluded':reason.ne(''),
                          'research_exclusion_reason':reason,'flag_shape_mismatch_no_valid_alternate':review,

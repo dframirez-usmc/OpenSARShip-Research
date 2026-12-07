@@ -13,9 +13,15 @@ def test_policy_preserves_physical_catalog_and_requires_alternate():
     c=pd.DataFrame(dict(image_id=images.image_id,decode_status='ok',source_hash_status='match',image_area_px=[100,81,1,1,100,100],flag_gray_low_information=[False,False,True,True,False,False]))
     p=image_eligibility(images,c).set_index('image_id')
     assert len(p)==len(images)
-    assert set(p.index[p.flag_research_excluded])=={'j','tiny','low'}
+    assert set(p.index[p.flag_research_excluded])=={'tiny','low'}
+    assert not p.loc['j','flag_research_excluded']
+    assert not p.loc['bad','flag_research_excluded']
+    assert p.loc['low','research_exclusion_reason']=='single_pixel_image'
     assert p.loc['j','alternate_source_image_id']=='t'
     assert p.loc['bad','flag_shape_mismatch_no_valid_alternate']
     assert not p.loc['review','flag_research_excluded']
     c.loc[c.image_id.eq('t'),'decode_status']='failed'
-    assert not image_eligibility(images,c).set_index('image_id').loc['j','flag_research_excluded']
+    result=image_eligibility(images,c).set_index('image_id')
+    assert not result.loc['j','flag_research_excluded']
+    assert result.loc['j','flag_shape_mismatch_no_valid_alternate']
+    assert result.loc['t','flag_research_excluded']

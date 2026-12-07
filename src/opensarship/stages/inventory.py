@@ -158,9 +158,7 @@ level_columns = sorted(
 
 for dataset_name in DATASET_PATHS:
 
-    print("\n" + "=" * 100)
-    print(dataset_name)
-    print("=" * 100)
+    print(f"\nDataset: {dataset_name}")
 
     subset = df_files[
         df_files["dataset"] == dataset_name
@@ -303,9 +301,7 @@ df_image_files = df_files[
 
 for dataset_name in DATASET_PATHS:
 
-    print("\n" + "=" * 100)
-    print(dataset_name)
-    print("=" * 100)
+    print(f"\nDataset: {dataset_name}")
 
     subset = df_image_files[
         df_image_files["dataset"] == dataset_name
@@ -3839,6 +3835,7 @@ phase2_checkpoint = {
         "output_root": str(OUTPUT_ROOT),
 
         "reference_policy": _run_config.reference_policy,
+        "reference_profile": _run_config.reference_profile,
         "export_csv": _run_config.export_csv,
         "dataset_paths": {
             name: str(path)

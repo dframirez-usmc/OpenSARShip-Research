@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0 — Standardized reference profiles and image-retention policy
+
+- Verified every tracked v0.5.0 ZIP file against GitHub `main` commit `3882a6ceb08c0bf341291b1fc8b54a548a74cb01`.
+- Preserve shape-mismatch alternate crops and source associations; retain single-pixel/low-information exclusions and explicit decode/hash eligibility gates.
+- Add interactive confirmation before missing original archives are downloaded; `--yes` authorizes unattended downloads, `--offline` forbids downloading.
+- Replace inventory separator banners with whitespace-separated dataset labels.
+- Preserve original reference counts and add explicit repaired, standardized and standardized-consolidated profiles with checkpoint identity tracking.
+- Capture reviewed portable file/hash, association, grouping and eligibility fingerprints from verified completed audits/checkpoints; compare without modifying a committed reference.
+- Use a new notebook output root `consolidated_v6`; no actual full-corpus v0.6 run yet.
+
 ## 0.5.0 — Controlled filename publication and research-quality exclusions
 
 - Reconciled GitHub main at `ad33421d9eb40085d1c1993b0abd956720a98845` with the locally tested v0.4.0 code; preserve checked-in notebook filenames and settings.

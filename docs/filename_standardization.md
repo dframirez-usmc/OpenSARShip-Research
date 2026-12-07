@@ -156,3 +156,9 @@ failure injection. The full SAR image binaries, native Windows filesystem and
 actual post-rename full ETL are available only on the researcher's workstation;
 no claim that they were exercised locally in this release. Use local testing
 before pushing the ZIP contents to the checked-in branch.
+
+For the fully standardized and README-consolidated corpus, use
+`--reference-profile standardized_consolidated --reference-policy strict` for a
+fresh acceptance audit. The default pre-rename profile is `repaired`. See
+[reference capture](reference_snapshot.md) to preserve the verified association
+and grouping fingerprints separately from serialized audit/checkpoint hashes.

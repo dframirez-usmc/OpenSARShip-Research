@@ -50,7 +50,10 @@ class RunConfig:
     export_csv: bool = False
     progress_bars: bool = True
     color_logs: bool = True
+    reference_profile: str = 'standardized_consolidated'
     def _validate_policy(self):
+        from .validation import REFERENCE_PROFILES
+        if self.reference_profile not in REFERENCE_PROFILES: raise ValueError(f'reference_profile must be one of {REFERENCE_PROFILES}')
         if self.reference_policy not in ('warn','strict','off'): raise ValueError('reference_policy must be warn, strict or off')
     def __post_init__(self):
         self._validate_policy()
@@ -86,13 +89,14 @@ class RunConfig:
         meta=read_checkpoint(root/'inventory/checkpoints/opensarship_inventory.json.gz',names=[])['configuration']
         if Path(meta['output_root']).resolve()!=root: raise ValueError('Output directory moved; use original root or rebuild ETL')
         return cls(meta['data_root'],root,meta['code_root'],meta['dataset_paths'],
-                   reference_policy=meta.get('reference_policy','warn'),export_csv=meta.get('export_csv',False))
+                   reference_policy=meta.get('reference_policy','warn'),export_csv=meta.get('export_csv',False),
+                   reference_profile=meta.get('reference_profile','original'))
 
 def _receipt(config,phase): return config.checkpoint(phase).with_suffix('.receipt.json')
 
 def _identity(config,phase,options):
     import numpy, scipy, matplotlib, PIL, tifffile
-    return {'phase':phase,'reference_policy':config.reference_policy,'export_csv':config.export_csv,'source_code':_fingerprint(phase),'options':options,
+    return {'phase':phase,'reference_policy':config.reference_policy,'reference_profile':config.reference_profile,'export_csv':config.export_csv,'source_code':_fingerprint(phase),'options':options,
             'dataset_paths':{k:str(v) for k,v in config.dataset_paths.items()},'output_root':str(config.output_root),
             'class_allowlist':dict(config.class_allowlist) if phase==10 else {},
             'versions':{'python':sys.version.split()[0],'pandas':pd.__version__,'numpy':numpy.__version__,'scipy':scipy.__version__,

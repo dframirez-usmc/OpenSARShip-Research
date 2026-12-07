@@ -11,12 +11,37 @@ REFERENCE={
 
 REFERENCE.update({'association': {'standalone_groups_metadata_supported': 13632, 'standalone_jpegs_metadata_supported': 26679, 'standalone_jpegs_unresolved': 0, 'observations_filename_ais_class_mismatch': 0, 'observations_filename_ais_class_unassessable': 1736, 'observations_outside_nominal_source_bounds': 0, 'observations_missing_ais_geometry': 1449, 'observations_missing_mt_geometry': 1273}, 'redundancy': {'jpeg_metadata_links': 26679, 'jpeg_high_native_similarity': 22412, 'jpeg_low_information': 2, 'jpeg_other_review': 4265, 'identity_conflict_groups': 17, 'observations_without_accepted_identity': 332, 'canonical_candidate_groups': 12731, 'canonical_component_conflict_observations': 0}, 'population': {'observations': 15697, 'physical_files': 119485, 'original_mt_labels': 101, 'proposed_families': 11, 'proposed_subtypes': 72, 'unmapped_review_observations': 0, 'non_vessel_or_fixed_structure_observations': 11, 'ambiguous_or_unspecified_observations': 214, 'missing_mt_label_observations': 1413, 'single_pixel_patch_observations': 1}})
 
+# The original counts describe the pre-harmonization distribution. These named
+# profiles are selected independently of observed metric values. Never silently
+# choose the closest matching profile, which would mask population regressions.
+REFERENCE_PROFILES = ('original', 'repaired', 'standardized', 'standardized_consolidated')
+DEFAULT_REFERENCE_PROFILE = 'standardized_consolidated'
+
+
+def expected_reference(profile, stage):
+    if profile not in REFERENCE_PROFILES:
+        raise ValueError(f'Unknown reference profile: {profile}')
+    expected = dict(REFERENCE[stage])
+    if profile != 'original' and stage == 'xml_audit':
+        expected.update(strict_xml_parses=174, repaired_xml_parses=0)
+    if profile in ('standardized', 'standardized_consolidated') and stage == 'inventory':
+        expected['inferred_polarizations'] = 0
+    if profile == 'standardized_consolidated':
+        if stage == 'inventory':
+            expected.update({'files_OpenSARShip-1': 34121, 'total_files': 119660})
+        if stage == 'xml_audit':
+            expected['readme_files'] = 1
+    return expected
+
+
 def reference_audit(config, stage, observed, *, report_metrics=False):
-    expected=REFERENCE[stage]
+    profile = config.reference_profile
+    expected=expected_reference(profile, stage)
     rows=[]
     if config.reference_policy=='off':
         status('Reference snapshot comparison','SKIPPED')
     else:
+        log(f'Reference profile: {profile}')
         for metric,target in expected.items():
             value=int(observed[metric]); matches=value==target
             rows.append(dict(metric=metric,observed=value,expected=target,delta=value-target,flag_matches_reference=matches))
