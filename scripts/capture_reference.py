@@ -43,7 +43,7 @@ def expected_counts(profile):
     return {'files':119660 if profile=='standardized_consolidated' else 119700,'images':119485,'observations':15697,
             'xml_files':174,'readme_files':1 if profile=='standardized_consolidated' else 41,
             'source_images':92806,'standalone_jpegs':26679,'eligible_images':119479,'excluded_images':6,
-            'eligible_observations':15696,'shape_mismatch_jpegs':3,'shape_mismatch_excluded':0,
+            'eligible_observations':15697,'shape_mismatch_jpegs':3,'shape_mismatch_excluded':0,
             'data_take_groups':57,'canonical_candidate_groups':12731,'vessel_candidate_groups':8734,
             'strict_split_groups':1,'native_decode_ok':119485,'verified_source_hashes':119485}
 

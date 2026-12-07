@@ -1,0 +1,111 @@
+{
+  "counts": {
+    "canonical_candidate_groups": 12731,
+    "data_take_groups": 57,
+    "eligible_images": 119479,
+    "eligible_observations": 15697,
+    "excluded_images": 6,
+    "files": 119660,
+    "images": 119485,
+    "native_decode_ok": 119485,
+    "observations": 15697,
+    "readme_files": 1,
+    "repaired_callsign_placeholders": 14,
+    "shape_mismatch_excluded": 0,
+    "shape_mismatch_jpegs": 3,
+    "source_images": 92806,
+    "standalone_jpegs": 26679,
+    "strict_split_groups": 1,
+    "verified_source_hashes": 119485,
+    "vessel_candidate_groups": 8734,
+    "xml_files": 174
+  },
+  "evidence": {
+    "audit_sha256": "914b2c464b568cd35b8771f375ad209c76cb2c384f4b56c9a0ffc3bbc21205ea",
+    "checkpoint_reported_exclusions": 6,
+    "checkpoint_sha256": {
+      "2": "bb48c54677ed274e82471a5c97bc5ebd7dc4e3011300d5b9c64a2a293ffc5703",
+      "3": "9291375871a36fa53e1e5dc0d9e83876c2e27a18e426483fae00d8193db05c33",
+      "4": "d1648d2b4bee3fc29c8addd863ca4cd3a90d968766e8c11f99659e95d1705232",
+      "5": "b26154ff40ab7a617f92e98609cb3db5eaa7384089ffc6124a257bf2c5710347",
+      "6": "f49d2694e9e4e09150f38d0da066a2b0909556d853396d5f89ad0f9c742d9423",
+      "7": "8266e9893e52e63db215716b9589ffbd80ea6b3d0e682f6b3df01da53f218eb2",
+      "8": "93f9633d73eb473ffa1e374137082b0223c819ff16aed7582a5c59ae866d8640",
+      "9": "881462a9f74ff4cbdb99d3997cee7b0926eb873b85d119d7c571996e9116e38e"
+    },
+    "eligibility_policy": "v0.6.0 recomputed from verified characterization"
+  },
+  "file_inventory": {
+    "columns": [
+      "dataset",
+      "original_relative_path",
+      "size_bytes",
+      "sha256",
+      "file_kind"
+    ],
+    "rows": 119660,
+    "sha256": "3d6ff2b5d51f0a3d8b67682b468f8e75f9e8c9d29fcbe78b56d644bc18ee60aa"
+  },
+  "image_associations": {
+    "columns": [
+      "dataset",
+      "original_relative_path",
+      "original_image_id",
+      "original_source_image_id",
+      "observation_id",
+      "xml_record_id",
+      "scene_id",
+      "representation",
+      "resolved_polarization",
+      "polarization_source",
+      "polarization_code",
+      "content_status",
+      "filename_class",
+      "patch_class",
+      "ais_class",
+      "mt_class",
+      "observed_class_variants",
+      "center_x",
+      "center_y",
+      "sar_manual_length_m",
+      "ais_length_m",
+      "ais_width_m",
+      "mt_length_overall_m",
+      "mt_breadth_extreme_m",
+      "jpeg_integer_1",
+      "jpeg_integer_2",
+      "jpeg_integer_3",
+      "jpeg_integer_4"
+    ],
+    "rows": 119485,
+    "sha256": "117f63854f0ca693d90309ae169677c6cd0b713f22760667bf09ea3dfeb8fae0"
+  },
+  "observation_groups": {
+    "columns": [
+      "observation_id",
+      "scene_id",
+      "xml_record_id",
+      "data_take_group_id",
+      "canonical_observation_id",
+      "vessel_candidate_group_id",
+      "split_group_acquisition_id",
+      "split_group_vessel_id",
+      "split_group_id"
+    ],
+    "rows": 15697,
+    "sha256": "a737e0f25321dea1c4f007cedb61ebc3914c4bd573ead3aed65dc7dd37305f0e"
+  },
+  "reference_profile": "standardized_consolidated",
+  "research_eligibility": {
+    "columns": [
+      "image_id",
+      "flag_research_excluded",
+      "research_exclusion_reason",
+      "alternate_source_image_id",
+      "flag_shape_mismatch_no_valid_alternate"
+    ],
+    "rows": 119485,
+    "sha256": "0994d55899ea8eb7c9a00f3ac344c7132818923cac5951db2d41c050f9142500"
+  },
+  "schema": "opensarship-standardized-reference-v1"
+}
