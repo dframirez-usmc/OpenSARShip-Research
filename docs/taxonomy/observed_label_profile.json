@@ -1,0 +1,2865 @@
+{
+  "ais_mt_crosswalk": [
+    {
+      "ais_label": "Anti-pollution equipment",
+      "family_id": "public_service",
+      "mt_label": "Anti-Pollution",
+      "observations": 1,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Aggregates Carrier",
+      "observations": 4,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": null,
+      "mt_label": "Beacon, Cardinal W",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Bulk Carrier",
+      "observations": 2046,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Bulker",
+      "observations": 1,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": null,
+      "mt_label": "Bunkering Tanker",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Cabu Carrier",
+      "observations": 1,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Cargo",
+      "observations": 4135,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Cargo - Hazard A (Major)",
+      "observations": 31,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Cargo - Hazard B",
+      "observations": 1,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Cargo - Hazard C (Minor)",
+      "observations": 1,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Cargo - Hazard D (Recognizable)",
+      "observations": 4,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Cargo/Containership",
+      "observations": 15,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Cement Carrier",
+      "observations": 38,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Container Ship",
+      "observations": 1759,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": null,
+      "mt_label": "Crude Oil Tanker",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Deck Cargo Ship",
+      "observations": 2,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": null,
+      "mt_label": "Dredger",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": null,
+      "mt_label": "Fish Carrier",
+      "observations": 3,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": null,
+      "mt_label": "Fishing",
+      "observations": 9,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": null,
+      "mt_label": "Fruit Juice Tanker",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "General Cargo",
+      "observations": 682,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Heavy Lift Vessel",
+      "observations": 10,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Heavy Load Carrier",
+      "observations": 14,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Inland, Motor Freighter",
+      "observations": 1,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Inland, Unknown",
+      "observations": 1,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": null,
+      "mt_label": "LPG Tanker",
+      "observations": 3,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": null,
+      "mt_label": "Landing Craft",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Limestone Carrier",
+      "observations": 4,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Livestock Carrier",
+      "observations": 1,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Motor Hopper",
+      "observations": 18,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": null,
+      "mt_label": "Multi Purpose Offshore Vessel",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": null,
+      "observations": 771,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Ore Carrier",
+      "observations": 64,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Other",
+      "observations": 24,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": null,
+      "mt_label": "Passenger",
+      "observations": 4,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": null,
+      "mt_label": "Pipe Layer",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": null,
+      "mt_label": "Pleasure Craft",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Reefer",
+      "observations": 13,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": null,
+      "mt_label": "Research/Survey Vessel",
+      "observations": 4,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Reserved",
+      "observations": 1,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Ro-Ro Cargo",
+      "observations": 20,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Self Discharging Bulk Carrier",
+      "observations": 1,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": null,
+      "mt_label": "Tanker",
+      "observations": 5,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Timber Carrier",
+      "observations": 7,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": null,
+      "mt_label": "Training Ship",
+      "observations": 3,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": null,
+      "mt_label": "Tug",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Vehicles Carrier",
+      "observations": 137,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": null,
+      "mt_label": "Waste Disposal Vessel",
+      "observations": 5,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Wing In Grnd",
+      "observations": 3,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Cargo",
+      "family_id": "cargo",
+      "mt_label": "Wood Chips Carrier",
+      "observations": 12,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Diving ops",
+      "family_id": null,
+      "mt_label": "Fishing",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Dredging or underwater ops",
+      "family_id": null,
+      "mt_label": "Cable Layer",
+      "observations": 2,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Dredging or underwater ops",
+      "family_id": null,
+      "mt_label": "Cargo",
+      "observations": 4,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Dredging or underwater ops",
+      "family_id": "marine_works",
+      "mt_label": "Dredger",
+      "observations": 92,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Dredging or underwater ops",
+      "family_id": null,
+      "mt_label": "Heavy Load Carrier",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Dredging or underwater ops",
+      "family_id": "marine_works",
+      "mt_label": "Hopper Barge",
+      "observations": 1,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Dredging or underwater ops",
+      "family_id": "marine_works",
+      "mt_label": "Hopper Dredger",
+      "observations": 28,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Dredging or underwater ops",
+      "family_id": "marine_works",
+      "mt_label": "Motor Hopper",
+      "observations": 1,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Dredging or underwater ops",
+      "family_id": "marine_works",
+      "mt_label": null,
+      "observations": 15,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Dredging or underwater ops",
+      "family_id": "marine_works",
+      "mt_label": "Suction Dredger",
+      "observations": 1,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Dredging or underwater ops",
+      "family_id": "marine_works",
+      "mt_label": "Trailing Suction Dredger",
+      "observations": 5,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Dredging or underwater ops",
+      "family_id": "marine_works",
+      "mt_label": "Trailing Suction Hopper Dredger",
+      "observations": 37,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Fishing",
+      "family_id": null,
+      "mt_label": "Cargo",
+      "observations": 8,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Fishing",
+      "family_id": null,
+      "mt_label": "Dredger",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Fishing",
+      "family_id": null,
+      "mt_label": "Fish Carrier",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Fishing",
+      "family_id": "fishing",
+      "mt_label": "Fishing",
+      "observations": 169,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Fishing",
+      "family_id": "fishing",
+      "mt_label": "Fishing Vessel",
+      "observations": 3,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Fishing",
+      "family_id": "fishing",
+      "mt_label": "Inland, Unknown",
+      "observations": 1,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Fishing",
+      "family_id": "fishing",
+      "mt_label": null,
+      "observations": 24,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Fishing",
+      "family_id": "fishing",
+      "mt_label": "Reserved",
+      "observations": 1,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Fishing",
+      "family_id": "fishing",
+      "mt_label": "Trawler",
+      "observations": 1,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Fishing",
+      "family_id": null,
+      "mt_label": "Tug",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "High speed craft",
+      "family_id": "cargo",
+      "mt_label": "Bulk Carrier",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "High speed craft",
+      "family_id": null,
+      "mt_label": "High Speed Craft",
+      "observations": 11,
+      "status": "form_only"
+    },
+    {
+      "ais_label": "High speed craft",
+      "family_id": "offshore_service",
+      "mt_label": "Offshore Supply Ship",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Law Enforcement",
+      "family_id": null,
+      "mt_label": "Cable Layer",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Law Enforcement",
+      "family_id": "public_service",
+      "mt_label": "Law Enforce",
+      "observations": 26,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Law Enforcement",
+      "family_id": "public_service",
+      "mt_label": null,
+      "observations": 3,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Law Enforcement",
+      "family_id": "public_service",
+      "mt_label": "Patrol Vessel",
+      "observations": 7,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Law Enforcement",
+      "family_id": null,
+      "mt_label": "Tug",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": null,
+      "family_id": null,
+      "mt_label": "Beacon, Cardinal W",
+      "observations": 1,
+      "status": "non_ship_reported"
+    },
+    {
+      "ais_label": null,
+      "family_id": "cargo",
+      "mt_label": "Cargo",
+      "observations": 24,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": null,
+      "family_id": "cargo",
+      "mt_label": "Container Ship",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": null,
+      "family_id": "fishing",
+      "mt_label": "Fishing",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": null,
+      "family_id": "cargo",
+      "mt_label": "General Cargo",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": null,
+      "family_id": null,
+      "mt_label": "Isolated Danger",
+      "observations": 3,
+      "status": "non_ship_reported"
+    },
+    {
+      "ais_label": null,
+      "family_id": null,
+      "mt_label": null,
+      "observations": 17,
+      "status": "unresolved"
+    },
+    {
+      "ais_label": null,
+      "family_id": "tanker",
+      "mt_label": "Oil Products Tanker",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": null,
+      "family_id": null,
+      "mt_label": "Other",
+      "observations": 3,
+      "status": "unresolved"
+    },
+    {
+      "ais_label": null,
+      "family_id": "tanker",
+      "mt_label": "Tanker",
+      "observations": 4,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "offshore_service",
+      "mt_label": "Accommodation Vessel",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "cargo",
+      "mt_label": "Aggregates Carrier",
+      "observations": 3,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "cargo",
+      "mt_label": "Bulk Carrier",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "offshore_service",
+      "mt_label": "Cable Layer",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "cargo",
+      "mt_label": "Cargo",
+      "observations": 10,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "cargo",
+      "mt_label": "Container Ship",
+      "observations": 13,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "tanker",
+      "mt_label": "Crude Oil Tanker",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "marine_works",
+      "mt_label": "Dredger",
+      "observations": 5,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "public_service",
+      "mt_label": "Fire Fighting Vessel",
+      "observations": 5,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "research_training",
+      "mt_label": "Fishery Research Vessel",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "fishing",
+      "mt_label": "Fishing",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "cargo",
+      "mt_label": "General Cargo",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "cargo",
+      "mt_label": "Heavy Lift Vessel",
+      "observations": 5,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "cargo",
+      "mt_label": "Heavy Load Carrier",
+      "observations": 5,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": null,
+      "mt_label": "Hopper Barge",
+      "observations": 1,
+      "status": "unresolved"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "marine_works",
+      "mt_label": "Hopper Dredger",
+      "observations": 16,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "cargo",
+      "mt_label": "Inland, Motor Freighter",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "tanker",
+      "mt_label": "LPG Tanker",
+      "observations": 2,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": null,
+      "mt_label": "Motor Hopper",
+      "observations": 5,
+      "status": "unresolved"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "offshore_service",
+      "mt_label": "Multi Purpose Offshore Vessel",
+      "observations": 18,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": null,
+      "mt_label": null,
+      "observations": 22,
+      "status": "unresolved"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "offshore_service",
+      "mt_label": "Offshore Supply Ship",
+      "observations": 32,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "cargo",
+      "mt_label": "Ore Carrier",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": null,
+      "mt_label": "Other",
+      "observations": 103,
+      "status": "unresolved"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "offshore_service",
+      "mt_label": "Pipe Layer",
+      "observations": 4,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "offshore_service",
+      "mt_label": "Pipelay Crane Vessel",
+      "observations": 3,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "cargo",
+      "mt_label": "Reefer",
+      "observations": 3,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "research_training",
+      "mt_label": "Research/Survey Vessel",
+      "observations": 18,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "cargo",
+      "mt_label": "Ro-Ro Cargo",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "passenger",
+      "mt_label": "Ro-Ro/Passenger Ship",
+      "observations": 2,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": null,
+      "mt_label": "SAR Aircraft",
+      "observations": 1,
+      "status": "non_ship_reported"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "public_service",
+      "mt_label": "Salvage/Rescue Vessel",
+      "observations": 4,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "public_service",
+      "mt_label": "Standby Safety Vessel",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "offshore_service",
+      "mt_label": "Supply Vessel",
+      "observations": 3,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "tanker",
+      "mt_label": "Tanker",
+      "observations": 3,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "marine_works",
+      "mt_label": "Trailing Suction Dredger",
+      "observations": 6,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "marine_works",
+      "mt_label": "Trailing Suction Hopper Dredger",
+      "observations": 5,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "research_training",
+      "mt_label": "Training Ship",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "tug_tow",
+      "mt_label": "Tug",
+      "observations": 8,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": null,
+      "mt_label": "Tug/Supply Vessel",
+      "observations": 5,
+      "status": "unresolved"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "cargo",
+      "mt_label": "Vehicles Carrier",
+      "observations": 2,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": null,
+      "mt_label": "Wing In Grnd",
+      "observations": 1,
+      "status": "form_only"
+    },
+    {
+      "ais_label": "Other Type",
+      "family_id": "offshore_service",
+      "mt_label": "Work Vessel",
+      "observations": 2,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Passenger",
+      "family_id": null,
+      "mt_label": "Cargo",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Passenger",
+      "family_id": "passenger",
+      "mt_label": null,
+      "observations": 15,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Passenger",
+      "family_id": "passenger",
+      "mt_label": "Passenger",
+      "observations": 36,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Passenger",
+      "family_id": "passenger",
+      "mt_label": "Passengers Ship",
+      "observations": 36,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Passenger",
+      "family_id": null,
+      "mt_label": "Ro-Ro Cargo",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Passenger",
+      "family_id": "passenger",
+      "mt_label": "Ro-Ro/Passenger Ship",
+      "observations": 9,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Pilot Vessel",
+      "family_id": "public_service",
+      "mt_label": null,
+      "observations": 8,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Pilot Vessel",
+      "family_id": null,
+      "mt_label": "Oil Products Tanker",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Pilot Vessel",
+      "family_id": "public_service",
+      "mt_label": "Pilot Ship",
+      "observations": 1,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Pilot Vessel",
+      "family_id": "public_service",
+      "mt_label": "Pilot Vessel",
+      "observations": 19,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Pleasure Craft",
+      "family_id": null,
+      "mt_label": "Cargo",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Pleasure Craft",
+      "family_id": "recreation",
+      "mt_label": null,
+      "observations": 1,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Pleasure Craft",
+      "family_id": "recreation",
+      "mt_label": "Pleasure Craft",
+      "observations": 3,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Pleasure Craft",
+      "family_id": "recreation",
+      "mt_label": "Yacht",
+      "observations": 1,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Port Tender",
+      "family_id": null,
+      "mt_label": "Offshore Supply Ship",
+      "observations": 3,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Port Tender",
+      "family_id": "public_service",
+      "mt_label": "Port Tender",
+      "observations": 9,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Reserved",
+      "family_id": "offshore_service",
+      "mt_label": "Pipe Layer",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Reserved",
+      "family_id": null,
+      "mt_label": "Reserved",
+      "observations": 1,
+      "status": "unresolved"
+    },
+    {
+      "ais_label": "Search and Rescue vessel",
+      "family_id": null,
+      "mt_label": "Cable Layer",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Search and Rescue vessel",
+      "family_id": "public_service",
+      "mt_label": "Fire Fighting Vessel",
+      "observations": 4,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Search and Rescue vessel",
+      "family_id": "public_service",
+      "mt_label": "Salvage/Rescue Vessel",
+      "observations": 10,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Search and Rescue vessel",
+      "family_id": null,
+      "mt_label": "Tug/Ice Breaker",
+      "observations": 3,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Search and Rescue vessel",
+      "family_id": null,
+      "mt_label": "Tug/Supply Vessel",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Tanker",
+      "family_id": null,
+      "mt_label": "Anti-Pollution",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Tanker",
+      "family_id": "tanker",
+      "mt_label": "Asphalt/Bitumen Tanker",
+      "observations": 35,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Tanker",
+      "family_id": "tanker",
+      "mt_label": "Bunkering Tanker",
+      "observations": 47,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Tanker",
+      "family_id": null,
+      "mt_label": "Cargo",
+      "observations": 3,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Tanker",
+      "family_id": "tanker",
+      "mt_label": "Chemical Tanker",
+      "observations": 121,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Tanker",
+      "family_id": "tanker",
+      "mt_label": "Crude Oil Tanker",
+      "observations": 176,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Tanker",
+      "family_id": null,
+      "mt_label": "Fishing",
+      "observations": 3,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Tanker",
+      "family_id": "tanker",
+      "mt_label": "LNG Tanker",
+      "observations": 27,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Tanker",
+      "family_id": "tanker",
+      "mt_label": "LPG Tanker",
+      "observations": 201,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Tanker",
+      "family_id": "tanker",
+      "mt_label": "LPG/Chemical Tanker",
+      "observations": 2,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Tanker",
+      "family_id": "tanker",
+      "mt_label": null,
+      "observations": 152,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Tanker",
+      "family_id": "tanker",
+      "mt_label": "Obo Carrier",
+      "observations": 2,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Tanker",
+      "family_id": "tanker",
+      "mt_label": "Oil Products Tanker",
+      "observations": 573,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Tanker",
+      "family_id": "tanker",
+      "mt_label": "Oil/Chemical Tanker",
+      "observations": 585,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Tanker",
+      "family_id": null,
+      "mt_label": "Reefer",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Tanker",
+      "family_id": "tanker",
+      "mt_label": "Reserved",
+      "observations": 1,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Tanker",
+      "family_id": "tanker",
+      "mt_label": "Tanker",
+      "observations": 935,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Tanker",
+      "family_id": "tanker",
+      "mt_label": "Tanker - Hazard A (Major)",
+      "observations": 33,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Tanker",
+      "family_id": "tanker",
+      "mt_label": "Tanker - Hazard B",
+      "observations": 38,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Tanker",
+      "family_id": "tanker",
+      "mt_label": "Tanker - Hazard C (Minor)",
+      "observations": 23,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Tanker",
+      "family_id": "tanker",
+      "mt_label": "Tanker - Hazard D (Recognizable)",
+      "observations": 2,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Tanker",
+      "family_id": "tanker",
+      "mt_label": "Wing In Grnd",
+      "observations": 1,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Towing",
+      "family_id": null,
+      "mt_label": "Offshore Supply Ship",
+      "observations": 7,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Towing",
+      "family_id": null,
+      "mt_label": "Tanker",
+      "observations": 1,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Towing",
+      "family_id": "tug_tow",
+      "mt_label": "Tug",
+      "observations": 10,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Tug",
+      "family_id": null,
+      "mt_label": "Multi Purpose Offshore Vessel",
+      "observations": 42,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Tug",
+      "family_id": "tug_tow",
+      "mt_label": null,
+      "observations": 4,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Tug",
+      "family_id": null,
+      "mt_label": "Offshore Supply Ship",
+      "observations": 38,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Tug",
+      "family_id": null,
+      "mt_label": "Standby Safety Vessel",
+      "observations": 5,
+      "status": "conflict_review"
+    },
+    {
+      "ais_label": "Tug",
+      "family_id": "tug_tow",
+      "mt_label": "Tug",
+      "observations": 54,
+      "status": "metadata_family_agreement"
+    },
+    {
+      "ais_label": "Tug",
+      "family_id": "tug_tow",
+      "mt_label": "Tug/Supply Vessel",
+      "observations": 18,
+      "status": "ais_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "public_service",
+      "mt_label": "Anti-Pollution",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": null,
+      "mt_label": "Beacon, Port Hand",
+      "observations": 1,
+      "status": "non_ship_reported"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "cargo",
+      "mt_label": "Bulk Carrier",
+      "observations": 18,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "tanker",
+      "mt_label": "Bunkering Tanker",
+      "observations": 3,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "cargo",
+      "mt_label": "Cargo",
+      "observations": 363,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "cargo",
+      "mt_label": "Cargo - Hazard A (Major)",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "cargo",
+      "mt_label": "Cargo - Hazard C (Minor)",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "cargo",
+      "mt_label": "Cargo Barge",
+      "observations": 5,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "cargo",
+      "mt_label": "Cement Carrier",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "tanker",
+      "mt_label": "Chemical Tanker",
+      "observations": 7,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "cargo",
+      "mt_label": "Container Ship",
+      "observations": 45,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "tanker",
+      "mt_label": "Crude Oil Tanker",
+      "observations": 7,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "marine_works",
+      "mt_label": "Dive Vessel",
+      "observations": 2,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "marine_works",
+      "mt_label": "Dredger",
+      "observations": 37,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": null,
+      "mt_label": "Drilling Jack Up",
+      "observations": 1,
+      "status": "unresolved"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "public_service",
+      "mt_label": "Fire Fighting Vessel",
+      "observations": 2,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "fishing",
+      "mt_label": "Fishing",
+      "observations": 466,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "cargo",
+      "mt_label": "General Cargo",
+      "observations": 29,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "cargo",
+      "mt_label": "Heavy Lift Vessel",
+      "observations": 3,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": null,
+      "mt_label": "High Speed Craft",
+      "observations": 4,
+      "status": "form_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "marine_works",
+      "mt_label": "Hopper Dredger",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "tanker",
+      "mt_label": "LPG Tanker",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "special_vessel",
+      "mt_label": "Landing Craft",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "public_service",
+      "mt_label": "Law Enforce",
+      "observations": 8,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": null,
+      "mt_label": "Leading Light Rear",
+      "observations": 2,
+      "status": "non_ship_reported"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": null,
+      "mt_label": "Local Vessel",
+      "observations": 3,
+      "status": "unresolved"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "offshore_service",
+      "mt_label": "Multi Purpose Offshore Vessel",
+      "observations": 10,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": null,
+      "mt_label": null,
+      "observations": 375,
+      "status": "unresolved"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "offshore_service",
+      "mt_label": "Offshore Supply Ship",
+      "observations": 10,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "tanker",
+      "mt_label": "Oil Products Tanker",
+      "observations": 6,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "tanker",
+      "mt_label": "Oil/Chemical Tanker",
+      "observations": 2,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": null,
+      "mt_label": "Other",
+      "observations": 30,
+      "status": "unresolved"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "passenger",
+      "mt_label": "Passenger",
+      "observations": 22,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "passenger",
+      "mt_label": "Passengers Ship",
+      "observations": 2,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "public_service",
+      "mt_label": "Pilot Vessel",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": null,
+      "mt_label": "Platform",
+      "observations": 2,
+      "status": "non_ship_reported"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "recreation",
+      "mt_label": "Pleasure Craft",
+      "observations": 3,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "public_service",
+      "mt_label": "Port Tender",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "tug_tow",
+      "mt_label": "Pusher Tug",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "cargo",
+      "mt_label": "Reefer",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "research_training",
+      "mt_label": "Research/Survey Vessel",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": null,
+      "mt_label": "Reserved",
+      "observations": 8,
+      "status": "unresolved"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "recreation",
+      "mt_label": "Sailing Vessel",
+      "observations": 2,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "public_service",
+      "mt_label": "Salvage/Rescue Vessel",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": null,
+      "mt_label": "Special Craft",
+      "observations": 1,
+      "status": "unresolved"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "offshore_service",
+      "mt_label": "Supply Vessel",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "tanker",
+      "mt_label": "Tanker",
+      "observations": 74,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "tanker",
+      "mt_label": "Tanker - Hazard A (Major)",
+      "observations": 2,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "tanker",
+      "mt_label": "Tanker - Hazard B",
+      "observations": 3,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "tanker",
+      "mt_label": "Tanker - Hazard C (Minor)",
+      "observations": 7,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "tanker",
+      "mt_label": "Tanker - Hazard D (Recognizable)",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "marine_works",
+      "mt_label": "Trailing Suction Hopper Dredger",
+      "observations": 4,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "fishing",
+      "mt_label": "Trawler",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": "tug_tow",
+      "mt_label": "Tug",
+      "observations": 46,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": null,
+      "mt_label": "Tug/Supply Vessel",
+      "observations": 1,
+      "status": "unresolved"
+    },
+    {
+      "ais_label": "Unknown",
+      "family_id": null,
+      "mt_label": "Wing In Grnd",
+      "observations": 9,
+      "status": "form_only"
+    },
+    {
+      "ais_label": "Unmapped",
+      "family_id": "cargo",
+      "mt_label": "Aggregates Carrier",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unmapped",
+      "family_id": "cargo",
+      "mt_label": "Bulk Carrier",
+      "observations": 2,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unmapped",
+      "family_id": "offshore_service",
+      "mt_label": "Cable Layer",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unmapped",
+      "family_id": "cargo",
+      "mt_label": "Cargo",
+      "observations": 7,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unmapped",
+      "family_id": "cargo",
+      "mt_label": "Container Ship",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unmapped",
+      "family_id": "tanker",
+      "mt_label": "Crude Oil Tanker",
+      "observations": 2,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unmapped",
+      "family_id": null,
+      "mt_label": null,
+      "observations": 6,
+      "status": "unresolved"
+    },
+    {
+      "ais_label": "Unmapped",
+      "family_id": "tanker",
+      "mt_label": "Oil Products Tanker",
+      "observations": 3,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unmapped",
+      "family_id": null,
+      "mt_label": "Reserved",
+      "observations": 7,
+      "status": "unresolved"
+    },
+    {
+      "ais_label": "Unmapped",
+      "family_id": "tanker",
+      "mt_label": "Tanker",
+      "observations": 4,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Unmapped",
+      "family_id": null,
+      "mt_label": "Wing In Grnd",
+      "observations": 3,
+      "status": "form_only"
+    },
+    {
+      "ais_label": "Wing in ground",
+      "family_id": "research_training",
+      "mt_label": "Research/Survey Vessel",
+      "observations": 1,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Wing in ground",
+      "family_id": "tanker",
+      "mt_label": "Tanker",
+      "observations": 2,
+      "status": "marinetraffic_family_only"
+    },
+    {
+      "ais_label": "Wing in ground",
+      "family_id": null,
+      "mt_label": "Wing In Grnd",
+      "observations": 8,
+      "status": "form_only"
+    }
+  ],
+  "basis": "Historical v0.4.0 full filename audit: source label replay only; not a fresh v0.9.0 ETL. Numeric AIS codes/raw XML fields are not in this audit. No codes were imputed.",
+  "family_counts": {
+    "cargo": 10373,
+    "fishing": 668,
+    "marine_works": 256,
+    "offshore_service": 88,
+    "passenger": 122,
+    "public_service": 112,
+    "recreation": 10,
+    "research_training": 22,
+    "special_vessel": 1,
+    "tanker": 3089,
+    "tug_tow": 141,
+    "unresolved": 815
+  },
+  "form_counts": {
+    "high_speed_craft": 17,
+    "unavailable": 15652,
+    "wing_in_ground": 28
+  },
+  "images": 119485,
+  "observations": 15697,
+  "review_reason_counts": {
+    "ais_ambiguous": 2007,
+    "ais_missing": 56,
+    "detail_is_marinetraffic_reported_not_independently_verified": 7349,
+    "marinetraffic_ambiguous": 243,
+    "marinetraffic_missing": 1413,
+    "reported_family_or_object_conflict": 180,
+    "reported_non_ship_not_ground_truth": 10
+  },
+  "schema": "opensarship-historical-taxonomy-profile-v1",
+  "source_audit_sha256": "7d6792b02740c9d42b6aecab0bf31c713a7acc3df60b0663a18e86abb9fc37e8",
+  "source_label_support": [
+    {
+      "label": null,
+      "observations": 56,
+      "source": "ais",
+      "status": "missing"
+    },
+    {
+      "label": "Anti-pollution equipment",
+      "observations": 1,
+      "source": "ais",
+      "status": "coarse"
+    },
+    {
+      "label": "Cargo",
+      "observations": 9868,
+      "source": "ais",
+      "status": "coarse"
+    },
+    {
+      "label": "Diving ops",
+      "observations": 1,
+      "source": "ais",
+      "status": "coarse"
+    },
+    {
+      "label": "Dredging or underwater ops",
+      "observations": 187,
+      "source": "ais",
+      "status": "coarse"
+    },
+    {
+      "label": "Fishing",
+      "observations": 210,
+      "source": "ais",
+      "status": "coarse"
+    },
+    {
+      "label": "High speed craft",
+      "observations": 13,
+      "source": "ais",
+      "status": "form_only"
+    },
+    {
+      "label": "Law Enforcement",
+      "observations": 38,
+      "source": "ais",
+      "status": "coarse"
+    },
+    {
+      "label": "Other Type",
+      "observations": 327,
+      "source": "ais",
+      "status": "ambiguous"
+    },
+    {
+      "label": "Passenger",
+      "observations": 98,
+      "source": "ais",
+      "status": "coarse"
+    },
+    {
+      "label": "Pilot Vessel",
+      "observations": 29,
+      "source": "ais",
+      "status": "coarse"
+    },
+    {
+      "label": "Pleasure Craft",
+      "observations": 6,
+      "source": "ais",
+      "status": "coarse"
+    },
+    {
+      "label": "Port Tender",
+      "observations": 12,
+      "source": "ais",
+      "status": "coarse"
+    },
+    {
+      "label": "Reserved",
+      "observations": 2,
+      "source": "ais",
+      "status": "ambiguous"
+    },
+    {
+      "label": "Search and Rescue vessel",
+      "observations": 19,
+      "source": "ais",
+      "status": "coarse"
+    },
+    {
+      "label": "Tanker",
+      "observations": 2962,
+      "source": "ais",
+      "status": "coarse"
+    },
+    {
+      "label": "Towing",
+      "observations": 18,
+      "source": "ais",
+      "status": "coarse"
+    },
+    {
+      "label": "Tug",
+      "observations": 161,
+      "source": "ais",
+      "status": "coarse"
+    },
+    {
+      "label": "Unknown",
+      "observations": 1641,
+      "source": "ais",
+      "status": "ambiguous"
+    },
+    {
+      "label": "Unmapped",
+      "observations": 37,
+      "source": "ais",
+      "status": "ambiguous"
+    },
+    {
+      "label": "Wing in ground",
+      "observations": 11,
+      "source": "ais",
+      "status": "form_only"
+    },
+    {
+      "label": "Anti-pollution equipment",
+      "observations": 1,
+      "source": "filename",
+      "status": "coarse"
+    },
+    {
+      "label": "Cargo",
+      "observations": 9868,
+      "source": "filename",
+      "status": "coarse"
+    },
+    {
+      "label": "Diving ops",
+      "observations": 1,
+      "source": "filename",
+      "status": "coarse"
+    },
+    {
+      "label": "Dredging",
+      "observations": 187,
+      "source": "filename",
+      "status": "coarse"
+    },
+    {
+      "label": "Dredging or underwater ops",
+      "observations": 151,
+      "source": "filename",
+      "status": "coarse"
+    },
+    {
+      "label": "Fishing",
+      "observations": 210,
+      "source": "filename",
+      "status": "coarse"
+    },
+    {
+      "label": "High speed craft",
+      "observations": 13,
+      "source": "filename",
+      "status": "form_only"
+    },
+    {
+      "label": "Law Enforcement",
+      "observations": 38,
+      "source": "filename",
+      "status": "coarse"
+    },
+    {
+      "label": "Other Type",
+      "observations": 2061,
+      "source": "filename",
+      "status": "ambiguous"
+    },
+    {
+      "label": "Passenger",
+      "observations": 98,
+      "source": "filename",
+      "status": "coarse"
+    },
+    {
+      "label": "Pilot Vessel",
+      "observations": 29,
+      "source": "filename",
+      "status": "coarse"
+    },
+    {
+      "label": "Pleasure Craft",
+      "observations": 6,
+      "source": "filename",
+      "status": "coarse"
+    },
+    {
+      "label": "Port Tender",
+      "observations": 12,
+      "source": "filename",
+      "status": "coarse"
+    },
+    {
+      "label": "Reserved",
+      "observations": 2,
+      "source": "filename",
+      "status": "ambiguous"
+    },
+    {
+      "label": "Search",
+      "observations": 19,
+      "source": "filename",
+      "status": "coarse"
+    },
+    {
+      "label": "Search and Rescue vessel",
+      "observations": 7,
+      "source": "filename",
+      "status": "coarse"
+    },
+    {
+      "label": "Tanker",
+      "observations": 2962,
+      "source": "filename",
+      "status": "coarse"
+    },
+    {
+      "label": "Towing",
+      "observations": 18,
+      "source": "filename",
+      "status": "coarse"
+    },
+    {
+      "label": "Tug",
+      "observations": 161,
+      "source": "filename",
+      "status": "coarse"
+    },
+    {
+      "label": "Wing in ground",
+      "observations": 11,
+      "source": "filename",
+      "status": "form_only"
+    },
+    {
+      "label": "Cargo",
+      "observations": 9868,
+      "source": "jpeg_directory",
+      "status": "coarse"
+    },
+    {
+      "label": "Dredging or underwater ops",
+      "observations": 187,
+      "source": "jpeg_directory",
+      "status": "coarse"
+    },
+    {
+      "label": "Fishing",
+      "observations": 210,
+      "source": "jpeg_directory",
+      "status": "coarse"
+    },
+    {
+      "label": "High speed craft",
+      "observations": 13,
+      "source": "jpeg_directory",
+      "status": "form_only"
+    },
+    {
+      "label": "Law Enforcement",
+      "observations": 38,
+      "source": "jpeg_directory",
+      "status": "coarse"
+    },
+    {
+      "label": "Passenger",
+      "observations": 98,
+      "source": "jpeg_directory",
+      "status": "coarse"
+    },
+    {
+      "label": "Pilot Vessel",
+      "observations": 29,
+      "source": "jpeg_directory",
+      "status": "coarse"
+    },
+    {
+      "label": "Pleasure Craft",
+      "observations": 6,
+      "source": "jpeg_directory",
+      "status": "coarse"
+    },
+    {
+      "label": "Port Tender",
+      "observations": 12,
+      "source": "jpeg_directory",
+      "status": "coarse"
+    },
+    {
+      "label": "Search and Rescue vessel",
+      "observations": 19,
+      "source": "jpeg_directory",
+      "status": "coarse"
+    },
+    {
+      "label": "Tanker",
+      "observations": 2962,
+      "source": "jpeg_directory",
+      "status": "coarse"
+    },
+    {
+      "label": "Towing",
+      "observations": 18,
+      "source": "jpeg_directory",
+      "status": "coarse"
+    },
+    {
+      "label": "Tug",
+      "observations": 161,
+      "source": "jpeg_directory",
+      "status": "coarse"
+    },
+    {
+      "label": "Wing in ground",
+      "observations": 11,
+      "source": "jpeg_directory",
+      "status": "form_only"
+    },
+    {
+      "label": null,
+      "observations": 1413,
+      "source": "marinetraffic",
+      "status": "missing"
+    },
+    {
+      "label": "Accommodation Vessel",
+      "observations": 1,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Aggregates Carrier",
+      "observations": 8,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Anti-Pollution",
+      "observations": 3,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Asphalt/Bitumen Tanker",
+      "observations": 35,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Beacon, Cardinal W",
+      "observations": 2,
+      "source": "marinetraffic",
+      "status": "non_ship_reported"
+    },
+    {
+      "label": "Beacon, Port Hand",
+      "observations": 1,
+      "source": "marinetraffic",
+      "status": "non_ship_reported"
+    },
+    {
+      "label": "Bulk Carrier",
+      "observations": 2068,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Bulker",
+      "observations": 1,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Bunkering Tanker",
+      "observations": 51,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Cable Layer",
+      "observations": 6,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Cabu Carrier",
+      "observations": 1,
+      "source": "marinetraffic",
+      "status": "ambiguous"
+    },
+    {
+      "label": "Cargo",
+      "observations": 4556,
+      "source": "marinetraffic",
+      "status": "coarse"
+    },
+    {
+      "label": "Cargo - Hazard A (Major)",
+      "observations": 32,
+      "source": "marinetraffic",
+      "status": "coarse"
+    },
+    {
+      "label": "Cargo - Hazard B",
+      "observations": 1,
+      "source": "marinetraffic",
+      "status": "coarse"
+    },
+    {
+      "label": "Cargo - Hazard C (Minor)",
+      "observations": 2,
+      "source": "marinetraffic",
+      "status": "coarse"
+    },
+    {
+      "label": "Cargo - Hazard D (Recognizable)",
+      "observations": 4,
+      "source": "marinetraffic",
+      "status": "coarse"
+    },
+    {
+      "label": "Cargo Barge",
+      "observations": 5,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Cargo/Containership",
+      "observations": 15,
+      "source": "marinetraffic",
+      "status": "coarse"
+    },
+    {
+      "label": "Cement Carrier",
+      "observations": 39,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Chemical Tanker",
+      "observations": 128,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Container Ship",
+      "observations": 1819,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Crude Oil Tanker",
+      "observations": 187,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Deck Cargo Ship",
+      "observations": 2,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Dive Vessel",
+      "observations": 2,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Dredger",
+      "observations": 136,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Drilling Jack Up",
+      "observations": 1,
+      "source": "marinetraffic",
+      "status": "ambiguous"
+    },
+    {
+      "label": "Fire Fighting Vessel",
+      "observations": 11,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Fish Carrier",
+      "observations": 4,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Fishery Research Vessel",
+      "observations": 1,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Fishing",
+      "observations": 650,
+      "source": "marinetraffic",
+      "status": "coarse"
+    },
+    {
+      "label": "Fishing Vessel",
+      "observations": 3,
+      "source": "marinetraffic",
+      "status": "coarse"
+    },
+    {
+      "label": "Fruit Juice Tanker",
+      "observations": 1,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "General Cargo",
+      "observations": 713,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Heavy Lift Vessel",
+      "observations": 18,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Heavy Load Carrier",
+      "observations": 20,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "High Speed Craft",
+      "observations": 15,
+      "source": "marinetraffic",
+      "status": "form_only"
+    },
+    {
+      "label": "Hopper Barge",
+      "observations": 2,
+      "source": "marinetraffic",
+      "status": "ambiguous"
+    },
+    {
+      "label": "Hopper Dredger",
+      "observations": 45,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Inland, Motor Freighter",
+      "observations": 2,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Inland, Unknown",
+      "observations": 2,
+      "source": "marinetraffic",
+      "status": "ambiguous"
+    },
+    {
+      "label": "Isolated Danger",
+      "observations": 3,
+      "source": "marinetraffic",
+      "status": "non_ship_reported"
+    },
+    {
+      "label": "LNG Tanker",
+      "observations": 27,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "LPG Tanker",
+      "observations": 207,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "LPG/Chemical Tanker",
+      "observations": 2,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Landing Craft",
+      "observations": 2,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Law Enforce",
+      "observations": 34,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Leading Light Rear",
+      "observations": 2,
+      "source": "marinetraffic",
+      "status": "non_ship_reported"
+    },
+    {
+      "label": "Limestone Carrier",
+      "observations": 4,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Livestock Carrier",
+      "observations": 1,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Local Vessel",
+      "observations": 3,
+      "source": "marinetraffic",
+      "status": "ambiguous"
+    },
+    {
+      "label": "Motor Hopper",
+      "observations": 24,
+      "source": "marinetraffic",
+      "status": "ambiguous"
+    },
+    {
+      "label": "Multi Purpose Offshore Vessel",
+      "observations": 71,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Obo Carrier",
+      "observations": 2,
+      "source": "marinetraffic",
+      "status": "ambiguous"
+    },
+    {
+      "label": "Offshore Supply Ship",
+      "observations": 91,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Oil Products Tanker",
+      "observations": 584,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Oil/Chemical Tanker",
+      "observations": 587,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Ore Carrier",
+      "observations": 65,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Other",
+      "observations": 160,
+      "source": "marinetraffic",
+      "status": "ambiguous"
+    },
+    {
+      "label": "Passenger",
+      "observations": 62,
+      "source": "marinetraffic",
+      "status": "coarse"
+    },
+    {
+      "label": "Passengers Ship",
+      "observations": 38,
+      "source": "marinetraffic",
+      "status": "coarse"
+    },
+    {
+      "label": "Patrol Vessel",
+      "observations": 7,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Pilot Ship",
+      "observations": 1,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Pilot Vessel",
+      "observations": 20,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Pipe Layer",
+      "observations": 6,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Pipelay Crane Vessel",
+      "observations": 3,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Platform",
+      "observations": 2,
+      "source": "marinetraffic",
+      "status": "non_ship_reported"
+    },
+    {
+      "label": "Pleasure Craft",
+      "observations": 7,
+      "source": "marinetraffic",
+      "status": "coarse"
+    },
+    {
+      "label": "Port Tender",
+      "observations": 10,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Pusher Tug",
+      "observations": 1,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Reefer",
+      "observations": 18,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Research/Survey Vessel",
+      "observations": 24,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Reserved",
+      "observations": 19,
+      "source": "marinetraffic",
+      "status": "ambiguous"
+    },
+    {
+      "label": "Ro-Ro Cargo",
+      "observations": 22,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Ro-Ro/Passenger Ship",
+      "observations": 11,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "SAR Aircraft",
+      "observations": 1,
+      "source": "marinetraffic",
+      "status": "non_ship_reported"
+    },
+    {
+      "label": "Sailing Vessel",
+      "observations": 2,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Salvage/Rescue Vessel",
+      "observations": 15,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Self Discharging Bulk Carrier",
+      "observations": 1,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Special Craft",
+      "observations": 1,
+      "source": "marinetraffic",
+      "status": "ambiguous"
+    },
+    {
+      "label": "Standby Safety Vessel",
+      "observations": 6,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Suction Dredger",
+      "observations": 1,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Supply Vessel",
+      "observations": 4,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Tanker",
+      "observations": 1028,
+      "source": "marinetraffic",
+      "status": "coarse"
+    },
+    {
+      "label": "Tanker - Hazard A (Major)",
+      "observations": 35,
+      "source": "marinetraffic",
+      "status": "coarse"
+    },
+    {
+      "label": "Tanker - Hazard B",
+      "observations": 41,
+      "source": "marinetraffic",
+      "status": "coarse"
+    },
+    {
+      "label": "Tanker - Hazard C (Minor)",
+      "observations": 30,
+      "source": "marinetraffic",
+      "status": "coarse"
+    },
+    {
+      "label": "Tanker - Hazard D (Recognizable)",
+      "observations": 3,
+      "source": "marinetraffic",
+      "status": "coarse"
+    },
+    {
+      "label": "Timber Carrier",
+      "observations": 7,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Trailing Suction Dredger",
+      "observations": 11,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Trailing Suction Hopper Dredger",
+      "observations": 46,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Training Ship",
+      "observations": 4,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Trawler",
+      "observations": 2,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Tug",
+      "observations": 121,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Tug/Ice Breaker",
+      "observations": 3,
+      "source": "marinetraffic",
+      "status": "ambiguous"
+    },
+    {
+      "label": "Tug/Supply Vessel",
+      "observations": 25,
+      "source": "marinetraffic",
+      "status": "ambiguous"
+    },
+    {
+      "label": "Vehicles Carrier",
+      "observations": 139,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Waste Disposal Vessel",
+      "observations": 5,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Wing In Grnd",
+      "observations": 25,
+      "source": "marinetraffic",
+      "status": "form_only"
+    },
+    {
+      "label": "Wood Chips Carrier",
+      "observations": 12,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Work Vessel",
+      "observations": 2,
+      "source": "marinetraffic",
+      "status": "mapped"
+    },
+    {
+      "label": "Yacht",
+      "observations": 1,
+      "source": "marinetraffic",
+      "status": "mapped"
+    }
+  ],
+  "status_counts": {
+    "ais_family_only": 1067,
+    "conflict_review": 180,
+    "form_only": 36,
+    "marinetraffic_family_only": 1452,
+    "metadata_family_agreement": 12363,
+    "non_ship_reported": 10,
+    "unresolved": 589
+  },
+  "subtype_counts": {
+    "cargo/bulk_carrier/aggregates_carrier": 8,
+    "cargo/bulk_carrier/cement_carrier": 39,
+    "cargo/bulk_carrier/limestone_carrier": 4,
+    "cargo/bulk_carrier/ore_carrier": 65,
+    "cargo/bulk_carrier/self_discharging_bulk_carrier": 1,
+    "cargo/bulk_carrier/wood_chips_carrier": 12,
+    "cargo/heavy_cargo_carrier/heavy_lift_vessel": 18,
+    "cargo/heavy_cargo_carrier/heavy_load_carrier": 19,
+    "marine_works/dredger/hopper_dredger": 45,
+    "marine_works/dredger/suction_dredger": 1,
+    "marine_works/dredger/trailing_suction_dredger": 11,
+    "marine_works/dredger/trailing_suction_hopper_dredger": 46,
+    "tug_tow/tug/pusher_tug": 1,
+    "unresolved": 15427
+  },
+  "taxonomy_policy_sha256": "fb5feae971896cfaf4434adbc297b00ad7cf4a41b7cc27e03e060103d043a57b",
+  "taxonomy_version": "0.1.0",
+  "type_counts": {
+    "cargo/bulk_carrier": 2198,
+    "cargo/cargo_barge": 5,
+    "cargo/container_ship": 1819,
+    "cargo/deck_cargo_ship": 2,
+    "cargo/general_cargo": 713,
+    "cargo/heavy_cargo_carrier": 37,
+    "cargo/inland_motor_freighter": 2,
+    "cargo/livestock_carrier": 1,
+    "cargo/refrigerated_cargo": 17,
+    "cargo/ro_ro_cargo": 21,
+    "cargo/timber_carrier": 7,
+    "cargo/vehicle_carrier": 139,
+    "fishing/trawler": 2,
+    "marine_works/dive_vessel": 2,
+    "marine_works/dredger": 237,
+    "offshore_service/accommodation_vessel": 1,
+    "offshore_service/cable_layer": 2,
+    "offshore_service/multipurpose_offshore_vessel": 28,
+    "offshore_service/offshore_supply_ship": 43,
+    "offshore_service/pipe_layer": 5,
+    "offshore_service/pipelay_crane_vessel": 3,
+    "offshore_service/supply_vessel": 4,
+    "offshore_service/work_vessel": 2,
+    "passenger/ro_ro_passenger": 11,
+    "public_service/firefighting": 11,
+    "public_service/law_enforcement": 34,
+    "public_service/patrol_vessel": 7,
+    "public_service/pilot_vessel": 21,
+    "public_service/pollution_control": 2,
+    "public_service/port_tender": 10,
+    "public_service/salvage_rescue": 15,
+    "public_service/standby_safety": 1,
+    "recreation/sailing_vessel": 2,
+    "recreation/yacht": 1,
+    "research_training/fishery_research": 1,
+    "research_training/research_survey": 20,
+    "research_training/training_ship": 1,
+    "special_vessel/landing_craft": 1,
+    "tanker/asphalt_bitumen_tanker": 35,
+    "tanker/bunkering_tanker": 50,
+    "tanker/chemical_tanker": 128,
+    "tanker/crude_oil_tanker": 186,
+    "tanker/lng_tanker": 27,
+    "tanker/lpg_chemical_tanker": 2,
+    "tanker/lpg_tanker": 204,
+    "tanker/oil_chemical_tanker": 587,
+    "tanker/oil_products_tanker": 583,
+    "tug_tow/tug": 119,
+    "unresolved": 8348
+  }
+}

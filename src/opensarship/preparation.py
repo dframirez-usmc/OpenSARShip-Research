@@ -19,7 +19,7 @@ from .structural_repair import repair_dataset
 from .filename_transaction import run_transaction, exact_path, read_audit
 from .standardization import make_audit, save_reports, snapshot
 from .reference_capture import digest_rows, snapshot_manifest, compare_reference, expected_counts, FILE_COLUMNS
-from .pipeline import RunConfig, load_tables, sha256_file, _verify_checkpoint, _identity, build_benchmark
+from .pipeline import RunConfig, load_tables, sha256_file, _verify_checkpoint, _identity, build_benchmark, checkpoint_identity_matches
 from .runtime import progress, log
 
 REQUIRED_ARCHIVES = tuple(acq.SOURCE_NAMES[k] for k in acq.DEFAULT_SOURCES)
@@ -249,7 +249,7 @@ def latest_prepared(root):
     if cfg.data_root!=root/'dataset' or cfg.reference_policy!='strict' or cfg.reference_profile!='standardized_consolidated' or not cfg.canonical_inventory: raise ValueError('Prepared checkpoint configuration differs')
     for phase in range(2,10):
         receipt=_verify_checkpoint(cfg,phase)
-        if receipt['identity']!=_identity(cfg,phase,{}): raise ValueError('Prepared ETL code/configuration changed; run setup_data.py')
+        if not checkpoint_identity_matches(receipt['identity'],_identity(cfg,phase,{})): raise ValueError('Prepared ETL code/configuration changed; run setup_data.py')
     audit,info,sha=read_audit(report)
     if sha!=record['audit_sha256'] or Path(info['etl_output_root']).resolve()!=cfg.output_root: raise ValueError('Prepared audit lineage mismatch')
     for phase in range(2,10):

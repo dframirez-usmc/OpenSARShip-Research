@@ -107,6 +107,25 @@ def _identity(config,phase,options):
                         'matplotlib':matplotlib.__version__,'pillow':PIL.__version__,'tifffile':tifffile.__version__},
             'parent_hashes':{str(p):sha256_file(config.checkpoint(p)) for p in range(2,phase)}}
 
+# v0.8.0 -> v0.9.0 inventory change affects print statements only.
+_INVENTORY_LOG_ONLY_TRANSITION=('2896cd669560177519605645b05e2bfb87d22585a891beef751f8dbc96d1c4a5','d5927a5312566f5713d91404e546f26c41654e45d4f5915a2b3d2eeec6584bae')
+
+
+_INVENTORY_LOG_ONLY_CRLF_TRANSITION=('4361e006b8f53ade1cf11d03dc674d4d2d70c8534bfba8dd3399a78babc780f2','d062b4aa1d57a22c3253ae601153442d3fc0a5c43de81dd3fa7d92853f75d7ae')
+
+
+def checkpoint_identity_matches(previous,current):
+    if previous==current: return True
+    if previous.get('phase')!=2 or current.get('phase')!=2: return False
+    old_set={_INVENTORY_LOG_ONLY_TRANSITION[0],_INVENTORY_LOG_ONLY_CRLF_TRANSITION[0]}
+    new_set={_INVENTORY_LOG_ONLY_TRANSITION[1],_INVENTORY_LOG_ONLY_CRLF_TRANSITION[1]}
+    old=previous.get('source_code',{}).get('inventory.py')
+    new=current.get('source_code',{}).get('inventory.py')
+    if old not in old_set or new not in new_set: return False
+    migrated={**previous,'source_code':{**previous['source_code'],'inventory.py':new}}
+    return migrated==current
+
+
 def _verify_checkpoint(config,phase):
     path=config.checkpoint(phase); receipt=_receipt(config,phase)
     if not receipt.is_file(): raise FileNotFoundError(f'No completed stage receipt: {receipt}')
@@ -126,7 +145,7 @@ def _run_stage(config,phase,options=None,*,resume=True,show_tables=False):
     identity=_identity(config,phase,options)
     if resume and receipt.is_file():
         previous=_verify_checkpoint(config,phase)
-        if previous['identity']!=identity:
+        if not checkpoint_identity_matches(previous['identity'],identity):
             raise ValueError(f'{STAGE_NAMES[phase]} configuration/code changed. Use a fresh output root to rebuild without altering a frozen benchmark.')
         print(f'{STAGE_NAMES[phase]}: verified existing checkpoint',flush=True)
         t=COLOR.set(config.color_logs)

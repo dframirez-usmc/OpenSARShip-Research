@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0 — Source-preserving vessel taxonomy enrichment
+
+- Add independently versioned provisional taxonomy policy (0.1.0), source-specific mapping and conservative hierarchical resolution informed by AIS/MarineTraffic/IMO/FAO/EMSA documentation.
+- Preserve raw XML type values, filename/directory labels and image associations; abstain on conflicts and keep reported forms separate. Export verified per-product JSON, support/crosswalk/review and provenance manifest under labels/.
+- Add shared generator and verified reader, thin harmonize_taxonomy CLI, matching notebook, historical audit replay profile, and regression tests. No changes to canonical reference, source files or benchmark.
+- Remove periodic elapsed-time heartbeats that interrupt tqdm; compact inventory logging. Narrow exact-hash compatibility transition for the v0.8.0 inventory logging-only change; all other checkpoint integrity checks remain strict.
+- Features increment minor version; fixes and minor enhancements increment patch version. No v1.0.0 software release until planned features are implemented.
+
 ## 0.8.0 — Canonical validation with preserved user additions
 
 - Include the researcher's committed scientific reference without changing its values. Require it and cross-check against the pinned preparation manifest.

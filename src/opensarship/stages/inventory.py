@@ -164,7 +164,7 @@ level_columns = sorted(
 
 for dataset_name in DATASET_PATHS:
 
-    print(f"\nDataset: {dataset_name}")
+    print(f"Dataset: {dataset_name}")
 
     subset = df_files[
         df_files["dataset"] == dataset_name
@@ -177,8 +177,7 @@ for dataset_name in DATASET_PATHS:
         if counts.empty:
             continue
 
-        print(f"\n{column}")
-        print(f"Unique directory names: {len(counts):,}")
+        print(f"  {column}: {len(counts):,} unique directory names")
 
         display(counts.head(10).to_frame("file_count"))
 
@@ -307,7 +306,7 @@ df_image_files = df_files[
 
 for dataset_name in DATASET_PATHS:
 
-    print(f"\nDataset: {dataset_name}")
+    print(f"Dataset: {dataset_name}")
 
     subset = df_image_files[
         df_image_files["dataset"] == dataset_name
@@ -321,8 +320,7 @@ for dataset_name in DATASET_PATHS:
             subset["parent_folder"] == folder_name
         ]
 
-        print(f"\nFolder: {folder_name}")
-        print(f"Image count: {len(folder_subset):,}")
+        print(f"  {folder_name}: {len(folder_subset):,} images")
 
 
 # Original notebook cell 25

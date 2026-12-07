@@ -1,7 +1,6 @@
 """Concise, notebook-friendly diagnostics and real progress reporting."""
 from contextvars import ContextVar
 from contextlib import contextmanager
-from threading import Event, Thread
 from time import monotonic
 import builtins
 import re
@@ -21,15 +20,14 @@ def status(label, state):
     builtins.print(f'{label}: {value}',flush=True)
 
 @contextmanager
-def timed_operation(label, interval=30, *, heartbeat=True):
-    """Report real elapsed time, never a fabricated percent complete."""
-    start=monotonic(); done=Event()
-    def monitor():
-        while not done.wait(interval):
-            builtins.print(f'{label} still running: {(monotonic()-start)/60:.1f} min elapsed',flush=True)
+def timed_operation(label, interval=30, *, heartbeat=False):
+    """Report start and completion only; leave active tqdm bars uninterrupted.
+
+    The old heartbeat arguments are accepted for compatibility but intentionally
+    do not start a background logging thread.
+    """
+    start=monotonic()
     builtins.print(f'Starting: {label}',flush=True)
-    worker=Thread(target=monitor,daemon=True) if heartbeat else None
-    if worker: worker.start()
     try:
         yield
     except BaseException:
@@ -37,9 +35,6 @@ def timed_operation(label, interval=30, *, heartbeat=True):
         raise
     else:
         builtins.print(f'Completed: {label} ({monotonic()-start:.1f} s elapsed)',flush=True)
-    finally:
-        done.set()
-        if worker: worker.join()
 
 # Existing notebook diagnostics are normalized without changing processing logic.
 _NOTES={

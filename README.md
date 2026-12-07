@@ -16,6 +16,7 @@ python -m pytest -q
 
 ```bash
 python scripts/setup_data.py
+python scripts/harmonize_taxonomy.py  # optional supplementary vessel labels
 python scripts/split_dataset.py
 ```
 
@@ -62,7 +63,7 @@ The reviewed reference `docs/reference_snapshots/standardized_consolidated.json`
 
 ## User additions and labels
 
-`labels/` is a separate local workspace for future supplementary metadata and task-specific annotations. Its contents (except its README) are ignored by Git and are not automatically ingested. Prefer this directory for new JSON, CSV, Parquet, and related data products. Arbitrary additional files in `dataset/` are tolerated when all expected files are intact; these additions do not enter the canonical ETL or alter the approved fingerprints. See [labels/README.md](labels/README.md) for the storage convention.
+`labels/` is a separate local workspace for supplementary metadata and task-specific annotations. Its contents (except its README) are ignored by Git and are not automatically ingested. The optional v0.9.0 taxonomy enrichment creates a versioned source-preserving JSON product; see [Vessel taxonomy harmonization](docs/vessel_taxonomy.md). Prefer this directory for new JSON, CSV, Parquet, and related data products. Arbitrary additional files in `dataset/` are tolerated when all expected files are intact; these additions do not enter the canonical ETL or alter the approved fingerprints. See [labels/README.md](labels/README.md) for the storage convention.
 
 For a read-only physical verification from Python, without downloads or ETL:
 

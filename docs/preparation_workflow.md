@@ -1,4 +1,4 @@
-# Canonical preparation workflow (v0.8.0)
+# Canonical preparation workflow (v0.9.0)
 
 The normal user interface is `python scripts/setup_data.py`, or the equivalent `opensarship.prepare_dataset(root)` in a notebook. It converges on one exact preferred canonical corpus. The earlier CLI source selection, manual rename approval and repair phases are not required for ordinary use. Original downloads are retained and checked against the empirical, pinned hashes in `acquisition.py`.
 
@@ -27,7 +27,7 @@ The manifest is an intentionally versioned row-level derivation of the approved 
 
 ## Supplementary metadata and future tasks
 
-Introduce a separate enrichment API after final physical validation when schemas have been agreed. Key supplementary records by observation ID, source product ID and original-source provenance, not transient absolute paths. Generated JSON must have its own schema/version and manifest. Prefer the separate `labels/` workspace. Unregistered additions inside `dataset/` are preserved but excluded by exact manifest membership, regardless of extension. The preparation workflow does not infer or ingest a supplementary schema yet. Build research views from the already normalized/associated canonical tables and enrichment outputs rather than repeating the complete ETL for each new task. Freeze TRAIN/TEST before generating task-specific labels. The existing `split_dataset(root)` uses the previously implemented benchmark policy; additional VQA and estimation labels are future work.
+The separate vessel taxonomy enrichment API now runs after final physical and scientific validation. See [vessel taxonomy](vessel_taxonomy.md). Key supplementary records by observation ID, source product ID and original-source provenance, not transient absolute paths. Generated JSON must have its own schema/version and manifest. Prefer the separate `labels/` workspace. Unregistered additions inside `dataset/` are preserved but excluded by exact manifest membership, regardless of extension. The preparation workflow does not infer or ingest a supplementary schema yet. Build research views from the already normalized/associated canonical tables and enrichment outputs rather than repeating the complete ETL for each new task. Freeze TRAIN/TEST before generating task-specific labels. The existing `split_dataset(root)` uses the previously implemented benchmark policy; additional VQA and estimation labels are future work.
 
 ## Reset and repository cleanup
 
