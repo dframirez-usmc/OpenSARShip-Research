@@ -8,3 +8,45 @@
 - Use shared library implementations for CLI and notebook entry points. Add synthetic regression tests and documentation; run pytest and compileall. Local full-corpus acceptance is separate from CI.
 - Version software, scientific references, metadata schemas and benchmark policies independently. New research features increment the minor software version; v1.0.0 requires all intended acceptance gates.
 - Do not modify main without explicit authorization; use a feature branch and review.
+
+## Human-Directed Development Policy
+
+The researcher retains final authority over all scientific, architectural, implementation, and release decisions.
+
+### Feature Development
+
+- Do not introduce unsolicited features or unrelated architectural changes.
+- Before substantial implementation, explain the proposed design, affected modules, data contracts, dependencies, scientific assumptions, and alternatives.
+- Identify any decisions that require researcher approval.
+- Implement only the explicitly approved scope.
+- Preserve established scientific invariants and backwards compatibility unless a change has been approved.
+
+### Implementation Transparency
+
+For every implemented feature, provide:
+
+- A description of the implementation architecture.
+- A list of added, modified, and removed files.
+- An explanation of important functions, classes, algorithms, and data structures.
+- A description of the data flow and generated artifacts.
+- Scientific assumptions, limitations, and unresolved uncertainties.
+- Regression tests and local acceptance procedures.
+
+### Execution and Data Protection
+
+- Do not modify the canonical dataset outside the approved dataset preparation workflow.
+- Do not alter approved scientific reference fingerprints or frozen experimental memberships.
+- Do not delete or overwrite existing research artifacts without explicit authorization.
+- Execute substantial pipeline runs only when requested.
+- Preserve execution logs and validation evidence.
+
+### Git and Release Management
+
+- Develop on feature or release branches.
+- Do not commit, push, merge, or publish without authorization.
+- Associate validation evidence with the exact tested commit.
+- Do not automatically accept a release based solely on successful software tests.
+
+### Development Completion
+
+A feature is not considered accepted until the researcher has reviewed its implementation, understood its scientific implications, and approved its validation results.
