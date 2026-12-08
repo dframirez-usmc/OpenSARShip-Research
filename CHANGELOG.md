@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.1 — Deterministic local development validation
+
+- Add six fixed local validation profiles with command preview, explicit approval, live stdout/stderr, silence heartbeat, fail-fast execution, and durable local JSON/Markdown reports and raw logs.
+- Bind evidence to a clean exact Git commit and checkout-specific Python environment. No automatic Git writes, dependency installation, or remote execution triggers.
+- Verify canonical reference, enhancement manifests and baseline counts, frozen membership preflight, Phase 10 readiness and required leakage constraints. Fresh optimization requires explicit authorization; conflicting locks fail closed.
+- Add native VS Code Tasks and optional GitHub CLI publication of strictly allowlisted aggregate evidence to issue #1 and commit status. Raw data, paths, IDs, logs and credentials remain local.
+- Preserve scientific code, source references, enhancement versions, checkpoint identities and benchmark policy.
+
 ## 0.12.0 — Golden dataset and consolidated enhancement workflows
 
 - Fix the final benchmark membership audit after a fresh solve: validate the published split lock on disk rather than a variable initialized only during reuse/import. Regression coverage exercises fresh, reused and imported lock publication and exact-ID mismatch detection.

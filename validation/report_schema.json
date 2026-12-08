@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OpenSARShip local validation report v1",
+  "type": "object",
+  "required": [
+    "schema",
+    "run_id",
+    "commit",
+    "branch",
+    "profile",
+    "state",
+    "commit_verified",
+    "origin_matches",
+    "started_utc",
+    "steps"
+  ],
+  "properties": {
+    "schema": {
+      "const": "opensarship-local-validation-v1"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}$"
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "branch": {
+      "type": "string"
+    },
+    "profile": {
+      "enum": [
+        "unit",
+        "integrity",
+        "setup",
+        "enhancements",
+        "benchmark",
+        "full"
+      ]
+    },
+    "state": {
+      "enum": [
+        "PENDING",
+        "RUNNING",
+        "PASSED",
+        "FAILED",
+        "BLOCKED",
+        "CANCELLED"
+      ]
+    },
+    "commit_verified": {
+      "type": "boolean"
+    },
+    "origin_matches": {
+      "type": "boolean"
+    },
+    "started_utc": {
+      "type": "string"
+    },
+    "ended_utc": {
+      "type": "string"
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "argv",
+          "state"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "argv": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state": {
+            "enum": [
+              "PENDING",
+              "RUNNING",
+              "PASSED",
+              "FAILED",
+              "BLOCKED",
+              "CANCELLED"
+            ]
+          },
+          "exit_code": {
+            "type": "integer"
+          },
+          "seconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "metrics": {
+            "type": "object"
+          },
+          "digests": {
+            "type": "object"
+          },
+          "local": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}

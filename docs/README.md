@@ -37,3 +37,5 @@ Documentation consolidation (v0.10.1): the former `filename_standardization.md` 
 For the current XML and table naming migration, see [Width schema migration](width_migration.md).
 
 - [v0.12.0 layout migration and local acceptance](layout_migration.md)
+
+- [Development Strategy: deterministic local validation and GitHub evidence](development_strategy.md)

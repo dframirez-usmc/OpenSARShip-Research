@@ -1,0 +1,138 @@
+"""Opt-in publication of allowlisted aggregate validation evidence via GitHub CLI."""
+from __future__ import annotations
+import argparse
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+REPOSITORY = "dframirez-usmc/OpenSARShip-Research"
+ISSUE = 1
+ISSUE_URL = f"https://github.com/{REPOSITORY}/issues/{ISSUE}"
+PROFILES = {"unit", "integrity", "setup", "enhancements", "benchmark", "full"}
+STATES = {"PASSED", "FAILED", "BLOCKED", "CANCELLED"}
+STEP_NAMES = {"pip-check", "pytest", "compile", "setup", "setup-evidence", "integrity-evidence",
+              "enhancements", "enhancements-evidence", "benchmark-plan", "benchmark",
+              "benchmark-evidence", "benchmark-repeat", "benchmark-repeat-evidence"}
+METRIC_KEYS = {"canonical_files_verified", "physical_images", "observations", "xml_files",
+               "scientific_reference_verified", "products", "ais_completions", "mt_completions",
+               "classification_disagreements", "static_values_recovered", "mt_width_recovered",
+               "enhancement_manifests_verified", "train_observations", "test_observations",
+               "required_leakage_violations", "readiness_passed", "readiness_total",
+               "lock_exact_test_ids", "membership_preserved", "phase10_receipt_verified",
+               "usable_images", "solver_status", "solver_gap", "tests", "passed", "failed",
+               "errors", "skipped"}
+DIGEST_KEYS = {"file_inventory", "image_associations", "observation_groups", "research_eligibility",
+               "taxonomy_manifest", "reconstruction_manifest", "test_membership", "split_lock",
+               "phase10_checkpoint"}
+
+
+def public_markdown(report):
+    """Build a public payload from explicit keys/types, never arbitrary local strings."""
+    import math
+    sha, profile, state, run_id = (report[k] for k in ("commit", "profile", "state", "run_id"))
+    if not (re.fullmatch(r"[0-9a-f]{40}", sha) and profile in PROFILES and state in STATES
+            and re.fullmatch(r"\d{8}T\d{6}Z-[0-9a-f]{8}", run_id)):
+        raise ValueError("Invalid publication identity/state")
+    if report.get("schema") != "opensarship-local-validation-v1" or report.get("commit_verified") is not True or report.get("origin_matches") is not True:
+        raise ValueError("Only a verified, clean checkout of the intended repository can be published")
+    lines = [f"### Local validation — {profile}: {state}", "",
+             f"Commit: `{sha}`", f"Run: `{run_id}`", "",
+             "| Step | State | Exit code | Seconds |", "|---|---|---:|---:|"]
+    for step in report.get("steps", []):
+        name, status = step["name"], step["state"]
+        if name not in STEP_NAMES or status not in STATES | {"RUNNING", "PENDING"}:
+            raise ValueError("Unknown step in publication report")
+        code = step.get("exit_code")
+        seconds = step.get("seconds")
+        if code is not None and type(code) is not int:
+            raise ValueError("Invalid exit code")
+        if seconds is not None and (type(seconds) not in (int, float) or not math.isfinite(seconds) or seconds < 0):
+            raise ValueError("Invalid elapsed time")
+        lines.append(f"| {name} | {status} | {code if code is not None else '—'} | {seconds if seconds is not None else '—'} |")
+        for key, value in sorted(step.get("metrics", {}).items()):
+            if key in METRIC_KEYS and type(value) in (int, float, bool) and math.isfinite(value):
+                lines.append(f"| ↳ {key} | {value} | | |")
+        for key, value in sorted(step.get("digests", {}).items()):
+            if key in DIGEST_KEYS and isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value):
+                lines.append(f"| ↳ {key} | `{value}` | | |")
+    lines += ["", "Aggregate evidence only. Raw logs and data remain local. Researcher acceptance is separate."]
+    return "\n".join(lines)
+
+
+def gh_post(endpoint, payload):
+    gh = shutil.which("gh")
+    if not gh:
+        raise RuntimeError("GitHub CLI not found. Install gh and authenticate before publishing.")
+    cmd = [gh, "api", "--hostname", "github.com", "--method", "POST", endpoint, "--input", "-"]
+    print("GitHub request: POST", endpoint, flush=True)
+    result = subprocess.run(cmd, input=json.dumps(payload), text=True, encoding="utf-8",
+                            capture_output=True, shell=False, cwd=ROOT)
+    if result.returncode:
+        # Diagnostics stay local. Do not put stderr or credential output in a public comment.
+        raise RuntimeError("GitHub CLI publication failed: " + result.stderr.strip())
+    return json.loads(result.stdout)
+
+
+def publish(report_path, *, yes=False, dry_run=False):
+    report_path = Path(report_path).resolve()
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    body = public_markdown(report)
+    print("Public destination:", ISSUE_URL, "\n\n" + body, flush=True)
+    if dry_run:
+        return False
+    if not yes and input("\nPublish this aggregate report publicly? [y/N] ").strip().lower() != "y":
+        print("Publication declined. Local evidence retained.")
+        return False
+    receipt_path = report_path.with_name("publication_receipt.json")
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8")) if receipt_path.is_file() else {}
+    import hashlib
+    body_hash = hashlib.sha256(body.encode("utf-8")).hexdigest()
+    if receipt and receipt.get("body_sha256") != body_hash:
+        raise ValueError("Existing publication receipt refers to different evidence")
+    if receipt.get("complete"):
+        print("Already published:", receipt["comment_url"])
+        return True
+    def save():
+        tmp = receipt_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(receipt_path)
+    if not receipt.get("comment_url"):
+        posted = gh_post(f"repos/{REPOSITORY}/issues/{ISSUE}/comments", {"body": body})
+        url = posted["html_url"]
+        if not re.fullmatch(re.escape(ISSUE_URL) + r"#issuecomment-\d+", url):
+            raise ValueError("Unexpected GitHub comment URL")
+        receipt.update(body_sha256=body_hash, comment_url=url, complete=False)
+        save()
+    if not re.fullmatch(re.escape(ISSUE_URL) + r"#issuecomment-\d+", receipt["comment_url"]):
+        raise ValueError("Invalid existing publication receipt")
+    state = {"PASSED": "success", "FAILED": "failure", "BLOCKED": "error", "CANCELLED": "error"}[report["state"]]
+    gh_post(f"repos/{REPOSITORY}/statuses/{report['commit']}",
+            {"state": state, "context": "local/opensarship/" + report["profile"],
+             "description": "Local validation " + report["state"].lower(),
+             "target_url": receipt["comment_url"]})
+    receipt["complete"] = True
+    save()
+    print("Published:", receipt["comment_url"], flush=True)
+    return True
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--report", type=Path, help="Default: latest local validation report")
+    p.add_argument("--dry-run", action="store_true", help="Print exact public payload; no network call")
+    p.add_argument("--yes", action="store_true", help="Explicitly authorize public publication without prompt")
+    args = p.parse_args()
+    path = args.report
+    if path is None:
+        latest = json.loads((ROOT / "reports/validation/latest.json").read_text(encoding="utf-8"))
+        path = ROOT / latest["report"]
+    if not path.resolve().is_relative_to((ROOT / "reports/validation").resolve()):
+        p.error("Report must reside under reports/validation")
+    publish(path, yes=args.yes, dry_run=args.dry_run)
+
+
+if __name__ == "__main__":
+    main()

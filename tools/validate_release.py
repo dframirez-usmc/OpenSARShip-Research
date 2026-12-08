@@ -1,0 +1,321 @@
+"""Human-authorized local validation; fixed commands, live terminal, local receipts."""
+from __future__ import annotations
+import argparse
+from datetime import datetime, timezone
+import importlib.util
+import json
+import os
+from pathlib import Path
+import platform
+import queue
+import re
+import shlex
+import subprocess
+import sys
+import threading
+import time
+import traceback
+import uuid
+import xml.etree.ElementTree as ET
+
+from validation_evidence import read_json, write_json
+
+ROOT = Path(__file__).resolve().parents[1]
+PROFILES = ("unit", "integrity", "setup", "enhancements", "benchmark", "full")
+
+
+def utc():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def git(*args, root=ROOT):
+    return subprocess.check_output(["git", *args], cwd=root, text=True, encoding="utf-8",
+                                   errors="replace", shell=False).strip()
+
+
+def checkout(root=ROOT):
+    sha = git("rev-parse", "HEAD", root=root)
+    branch = git("rev-parse", "--abbrev-ref", "HEAD", root=root)
+    dirty = git("status", "--porcelain", "--untracked-files=normal", root=root)
+    try:
+        origin = git("remote", "get-url", "origin", root=root).lower().removesuffix(".git").rstrip("/")
+    except subprocess.CalledProcessError:
+        origin = ""
+    accepted = ("https://github.com/dframirez-usmc/opensarship-research",
+                "git@github.com:dframirez-usmc/opensarship-research",
+                "ssh://git@github.com/dframirez-usmc/opensarship-research")
+    return sha, branch, dirty, origin in accepted
+
+
+def command_text(argv):
+    return subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
+
+
+def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False):
+    """No command is read from remote metadata or evaluated as a shell string."""
+    py = [sys.executable, "-u"]
+    def step(name, args, evidence=None):
+        return {"name": name, "argv": py + args, "evidence": str(evidence) if evidence else None}
+    def collect(name, kind, extra=()):
+        dest = run / (name + ".json")
+        return step(name, ["tools/validation_evidence.py", kind, "--output", str(dest), *extra], dest)
+    plan = []
+    if profile in ("unit", "full"):
+        plan += [step("pip-check", ["-m", "pip", "check"]),
+                 step("pytest", ["-m", "pytest", "-q", "--junitxml", str(run / "pytest.xml")]),
+                 step("compile", ["-m", "compileall", "-q", "src", "scripts", "tools"])]
+    if profile in ("setup", "full"):
+        plan += [step("setup", ["scripts/setup_dataset.py", "--offline"]),
+                 collect("setup-evidence", "integrity")]
+    if profile == "integrity":
+        plan += [collect("integrity-evidence", "integrity")]
+    if profile in ("enhancements", "full"):
+        plan += [step("enhancements", ["scripts/build_enhancements.py", "--offline"]),
+                 collect("enhancements-evidence", "enhancements")]
+    if profile in ("benchmark", "full"):
+        args = ["--import-lock", str(explicit)] if explicit else []
+        pre = args + (["--allow-new-split"] if allow_new else [])
+        plan += [collect("benchmark-plan", "benchmark-plan", pre),
+                 step("benchmark", ["scripts/experimental_split.py", *args]),
+                 collect("benchmark-evidence", "benchmark", ["--plan", str(run / "benchmark-plan.json")])]
+        if verify_reuse:
+            # Verify completed receipt reuse against the same frozen membership.
+            plan += [step("benchmark-repeat", ["scripts/experimental_split.py", *args]),
+                     collect("benchmark-repeat-evidence", "benchmark", ["--plan", str(run / "benchmark-plan.json")])]
+    return plan
+
+
+def child_environment():
+    env = dict(os.environ)
+    # Avoid passing explicit GitHub tokens to scientific subprocesses.
+    # This is not a sandbox; local credentials may still be accessible to code.
+    for key in ("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN", "GH_DEBUG"):
+        env.pop(key, None)
+    env.update(PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
+    return env
+
+
+def emit(data):
+    if hasattr(sys.stdout, "buffer"):
+        sys.stdout.buffer.write(data)
+        sys.stdout.buffer.flush()
+    else:
+        sys.stdout.write(data.decode("utf-8", errors="replace"))
+        sys.stdout.flush()
+
+
+def run_command(argv, log, *, root=ROOT, silence_seconds=30):
+    """Tee child output immediately, retaining carriage returns and stderr."""
+    with Path(log).open("xb") as sink:
+        with subprocess.Popen(argv, cwd=root, shell=False, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0,
+                              env=child_environment()) as child:
+            chunks = queue.Queue(maxsize=128)
+            def reader():
+                try:
+                    while True:
+                        data = child.stdout.read(8192)
+                        if not data:
+                            break
+                        chunks.put(data)
+                finally:
+                    chunks.put(None)
+            threading.Thread(target=reader, daemon=True).start()
+            started = time.monotonic()
+            try:
+                while True:
+                    try:
+                        data = chunks.get(timeout=silence_seconds)
+                    except queue.Empty:
+                        # Only display a heartbeat during silence, not over active progress bars.
+                        data = f"\n[RUNNING — no new output; {time.monotonic()-started:.0f}s elapsed]\n".encode("utf-8")
+                    if data is None:
+                        break
+                    sink.write(data)
+                    sink.flush()
+                    emit(data)
+                return child.wait()
+            except BaseException:
+                if child.poll() is None:
+                    child.terminate()
+                    try:
+                        child.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        child.kill()
+                        child.wait()
+                raise
+
+
+def pytest_counts(path):
+    root = ET.parse(path).getroot()
+    suites = [s for s in root.iter("testsuite") if not s.findall("testsuite")]
+    if not suites:
+        raise ValueError("Missing pytest JUnit results")
+    counts = {k: sum(int(s.get(k, "0")) for s in suites) for k in ("tests", "failures", "errors", "skipped")}
+    return {"tests": counts["tests"], "failed": counts["failures"], "errors": counts["errors"],
+            "skipped": counts["skipped"], "passed": counts["tests"]-counts["failures"]-counts["errors"]-counts["skipped"]}
+
+
+def markdown(report):
+    lines = ["# OpenSARShip local validation", "", f"State: **{report['state']}**",
+             f"Commit: `{report['commit']}`", f"Profile: {report['profile']}", f"Run: {report['run_id']}",
+             f"Python: {report['python']}", f"OS: {report['platform']}", ""]
+    for s in report["steps"]:
+        lines += [f"## {s['name']} — {s['state']}", "", f"Command: `{command_text(s['argv'])}`",
+                  f"Exit code: {s.get('exit_code')}; seconds: {s.get('seconds')}", f"Log: {s.get('log', 'not run')}", ""]
+        for key, value in {**s.get("metrics", {}), **s.get("digests", {})}.items():
+            lines.append(f"- {key}: {value}")
+        if s.get("error"):
+            lines += ["", "Local diagnostic:", "", "~~~text", s["error"], "~~~"]
+    lines += ["", "Researcher acceptance: pending. This is execution evidence, not a release approval."]
+    return "\n".join(lines) + "\n"
+
+
+def save(run, report):
+    write_json(run / "validation_report.json", report)
+    dest = run / "validation_report.md"
+    tmp = dest.with_suffix(".tmp")
+    tmp.write_text(markdown(report), encoding="utf-8")
+    tmp.replace(dest)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--profile", choices=PROFILES, required=True)
+    p.add_argument("--expect-commit", help="Require this exact 40-character Git SHA")
+    p.add_argument("--dry-run", action="store_true", help="Show commands and exit without creating reports or executing pipeline")
+    p.add_argument("--yes", action="store_true", help="Explicitly approve displayed execution plan")
+    p.add_argument("--publish", action="store_true", help="Publish only allowlisted aggregate evidence to public GitHub issue #1 and commit status")
+    p.add_argument("--import-lock", type=Path, help="Explicit previously approved frozen lock")
+    p.add_argument("--allow-new-split", action="store_true", help="Explicitly authorize new optimization only if no lock exists")
+    p.add_argument("--verify-reuse", action="store_true", help="Run benchmark twice and compare checkpoint and lock hashes")
+    a = p.parse_args()
+    if (a.import_lock or a.allow_new_split or a.verify_reuse) and a.profile not in ("benchmark", "full"):
+        p.error("Split options require benchmark or full profile")
+    if a.import_lock and a.allow_new_split:
+        p.error("Choose an explicit prior lock or allow a new split, not both")
+    if a.import_lock:
+        a.import_lock = a.import_lock.resolve()
+        if not a.import_lock.is_file():
+            p.error("Explicit lock does not exist")
+    sha, branch, dirty, origin_matches = checkout()
+    if dirty:
+        p.error("Working tree is not clean; review git status. No commands executed.")
+    if a.expect_commit and sha != a.expect_commit:
+        p.error(f"Expected commit {a.expect_commit}; checked out {sha}")
+    if a.publish and not origin_matches:
+        p.error("Publication is restricted to the OpenSARShip-Research origin")
+    spec = importlib.util.find_spec("opensarship")
+    if spec is None or not spec.origin or not Path(spec.origin).resolve().is_relative_to(ROOT / "src/opensarship"):
+        p.error("Select the existing environment with this checkout installed editable (python -m pip install -e .)")
+    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
+    base = ROOT / "reports/validation"
+    run = base / run_id
+    plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split, verify_reuse=a.verify_reuse)
+    print(f"OpenSARShip Local Validation\nBranch: {branch}\nCommit: {sha}\nPython: {sys.executable}\nWorking directory: {ROOT}\nProfile: {a.profile}\n")
+    for i, step in enumerate(plan, 1):
+        print(f"{i}. {step['name']}: {command_text(step['argv'])}")
+    print("\nNo automatic fetch, pull, install, commit, push or merge.")
+    print("Canonical writes:", "setup may perform verified staged recovery" if a.profile in ("setup", "full") else "not requested")
+    print("New split:", "explicitly authorized if no lock exists" if a.allow_new_split else "prohibited")
+    print("GitHub publication:", "aggregate public issue #1 + commit status" if a.publish else "OFF")
+    if a.dry_run:
+        return 0
+    if not a.yes and input("\nExecute this plan? [y/N] ").strip().lower() != "y":
+        print("Cancelled before execution.")
+        return 2
+    base.mkdir(parents=True, exist_ok=True)
+    guard = base / ".run_lock"
+    try:
+        guard.mkdir()
+    except FileExistsError:
+        print("Another validation run or stale lock exists. Inspect before removing:", guard)
+        return 2
+    try:
+        run.mkdir()
+        report = {"schema": "opensarship-local-validation-v1", "run_id": run_id,
+                  "commit": sha, "branch": branch, "profile": a.profile, "state": "RUNNING",
+                  "python": platform.python_version(), "python_executable": sys.executable,
+                  "platform": platform.platform(), "origin_matches": origin_matches,
+                  "commit_verified": False, "started_utc": utc(), "steps": [
+                      {**s, "state": "PENDING"} for s in plan]}
+        save(run, report)
+        write_json(base / "latest.json", {"report": str((run / "validation_report.json").relative_to(ROOT).as_posix())})
+        result = 0
+        current = None
+        try:
+            for i, step in enumerate(report["steps"], 1):
+                current = step
+                step.update(state="RUNNING", started_utc=utc(), log=str(run / (step["name"] + ".log")))
+                save(run, report)
+                print(f"\n[{i}/{len(plan)}] RUNNING: {step['name']}\n{command_text(step['argv'])}", flush=True)
+                t = time.monotonic()
+                try:
+                    code = run_command(step["argv"], step["log"])
+                    step["exit_code"] = code
+                    if step["name"] == "pytest" and (run / "pytest.xml").exists():
+                        step["metrics"] = pytest_counts(run / "pytest.xml")
+                    if code != 0:
+                        raise RuntimeError(f"Command exited with status {code}; inspect {step['log']}")
+                    if step["name"] == "pytest":
+                        if step.get("metrics", {}).get("tests", 0) <= 0:
+                            raise RuntimeError("No JUnit test results")
+                    if step["name"] == "benchmark-plan":
+                        step["local"] = read_json(step["evidence"])
+                    elif step["evidence"]:
+                        evidence = read_json(step["evidence"])
+                        step.update({k: evidence[k] for k in ("metrics", "digests", "local")})
+                    if step["name"] == "benchmark-repeat-evidence":
+                        prior = next(s for s in report["steps"] if s["name"] == "benchmark-evidence")
+                        if step["digests"] != prior["digests"]:
+                            raise RuntimeError("Repeated benchmark changed checkpoint or lock hashes")
+                    step["state"] = "PASSED"
+                except KeyboardInterrupt:
+                    step["state"] = "CANCELLED"
+                    raise
+                except Exception:
+                    step["state"] = "BLOCKED" if step["name"] == "benchmark-plan" else "FAILED"
+                    step["error"] = traceback.format_exc()
+                    raise
+                finally:
+                    step.update(seconds=round(time.monotonic() - t, 3), ended_utc=utc())
+                    save(run, report)
+                    print(f"\n[{i}/{len(plan)}] {step['state']}: {step['name']} ({step['seconds']:.1f}s)", flush=True)
+            report["state"] = "PASSED"
+        except KeyboardInterrupt:
+            report["state"], result = "CANCELLED", 130
+        except Exception:
+            report["state"] = current["state"] if current and current["state"] in ("FAILED", "BLOCKED") else "FAILED"
+            report["error"] = traceback.format_exc()
+            result = 2 if report["state"] == "BLOCKED" else 1
+        finally:
+            try:
+                end_sha, _, end_dirty, end_origin = checkout()
+                report["commit_verified"] = end_sha == sha and not end_dirty and end_origin == origin_matches
+            except Exception:
+                report["commit_verified"] = False
+            if not report["commit_verified"]:
+                report["state"], result = "BLOCKED", 2
+                report["identity_error"] = "Git commit or clean working tree could not be verified after execution"
+            report["ended_utc"] = utc()
+            save(run, report)
+            print(f"\nVALIDATION {report['state']}\nLocal report: {run / 'validation_report.json'}\nMarkdown: {run / 'validation_report.md'}", flush=True)
+        if a.publish and report["commit_verified"]:
+            from publish_validation import publish
+            try:
+                # --publish authorized the destination; --yes explicitly approves
+                # the payload without a second prompt, otherwise preview it.
+                published = publish(run / "validation_report.json", yes=a.yes)
+                if not published:
+                    print("Publication skipped; local report available.")
+            except Exception as exc:
+                print("PUBLICATION FAILED (local validation result retained):", exc, file=sys.stderr)
+                if result == 0:
+                    result = 3
+        return result
+    finally:
+        guard.rmdir()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
