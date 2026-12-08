@@ -50,3 +50,16 @@ For every implemented feature, provide:
 ### Development Completion
 
 A feature is not considered accepted until the researcher has reviewed its implementation, understood its scientific implications, and approved its validation results.
+
+## Terminal Execution Transparency
+
+- Prefer simple, conventional, human-readable terminal commands.
+- Execute commands from the repository root unless an alternative working directory is explicitly authorized.
+- Explain the purpose, working directory, and exact command before executing nontrivial operations.
+- Do not construct encoded commands, dynamically evaluated shell expressions, or unnecessary nested shell invocations.
+- Do not attempt alternative execution mechanisms to circumvent denied permissions.
+- If an operation is blocked by the sandbox or approval policy, stop and explain the restriction.
+- Use the established local validation utility for routine software and scientific testing.
+- Do not substitute alternative validation commands without approval.
+- Clearly report command completion, exit status, failures, and generated artifacts.
+- Do not hide or suppress diagnostic errors.
