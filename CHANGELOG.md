@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.2 — Offline geographic-to-raster geometry candidate enhancement
+
+- Add a local pixel-to-east/north Jacobian estimator using author-provided SAR center coordinates, held-out local control residuals and independent scene-corner orientation checks; do not use vessel heading, course or manual bow annotations in fitting.
+- Generate versioned observation-level geometry and candidate AIS directional labels, with conservative spatial support, scale, residual, stability and raster-shape gates. SLC remains withheld pending swath/burst registration. All candidates are separate from accepted VQA outputs.
+- Add an opt-in geometry validation profile publishing only aggregate availability, residual and rejection metrics. No source downloads, split changes or VQA regeneration required.
+
 ## 0.13.1 — VQA language, collection geometry and metadata coverage
 
 - Standardize vessel terminology, length/width wording, manual annotation prompts, tonnage explanations and chip-aware collection context.

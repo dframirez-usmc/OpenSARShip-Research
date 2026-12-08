@@ -36,6 +36,7 @@
         "setup",
         "enhancements",
         "benchmark",
+        "geometry",
         "vqa",
         "full"
       ]

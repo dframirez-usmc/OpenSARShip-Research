@@ -11,11 +11,11 @@ ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "dframirez-usmc/OpenSARShip-Research"
 ISSUE = 1
 ISSUE_URL = f"https://github.com/{REPOSITORY}/issues/{ISSUE}"
-PROFILES = {"unit", "integrity", "setup", "enhancements", "benchmark", "vqa", "full"}
+PROFILES = {"unit", "integrity", "setup", "enhancements", "benchmark", "geometry", "vqa", "full"}
 STATES = {"PASSED", "FAILED", "BLOCKED", "CANCELLED"}
 STEP_NAMES = {"pip-check", "pytest", "compile", "setup", "setup-evidence", "integrity-evidence",
               "enhancements", "enhancements-evidence", "benchmark-plan", "benchmark",
-              "benchmark-evidence", "benchmark-repeat", "benchmark-repeat-evidence", "vqa", "vqa-evidence"}
+              "benchmark-evidence", "benchmark-repeat", "benchmark-repeat-evidence", "geometry-evidence", "vqa", "vqa-evidence"}
 METRIC_KEYS = {"canonical_files_verified", "physical_images", "observations", "xml_files",
                "scientific_reference_verified", "products", "ais_completions", "mt_completions",
                "classification_disagreements", "static_values_recovered", "mt_width_recovered",
@@ -34,9 +34,14 @@ METRIC_KEYS |= {f"{s}_vqa_metadata_{k}_null_fields" for s in ("train","test") fo
 METRIC_KEYS |= {f"{s}_vqa_null_{parent}_{field.name}" for s in ("train","test") for parent in ("image","collection_metadata") for field in _schema().field(parent).type}
 METRIC_KEYS |= {f"{s}_vqa_null_short_label_numeric" for s in ("train","test")}
 METRIC_KEYS |= {f"{s}_vqa_orientation_{p}_{k}" for s in ("train","test") for p in ("GRD","SLC") for k in ("observations","north_available","manual_available","heading_available","course_available","square_grd_comparisons","plus_median_circular_error_deg","minus_median_circular_error_deg")}
+from opensarship.image_geometry import FIELDS, STAT_KEYS, REASONS
+METRIC_KEYS |= {"geometry_scenes","geometry_corner_models_resolved","geometry_corner_controls_available"}
+METRIC_KEYS |= {"geometry_available_"+field for field in FIELDS}
+METRIC_KEYS |= {f"{s}_geometry_{k}" for s in ("train","test") for k in STAT_KEYS}
+METRIC_KEYS |= {f"{s}_geometry_status_{reason}" for s in ("train","test") for reason in REASONS}
 DIGEST_KEYS = {"file_inventory", "image_associations", "observation_groups", "research_eligibility",
                "taxonomy_manifest", "reconstruction_manifest", "test_membership", "split_lock",
-               "phase10_checkpoint", "vqa_manifest", "split_input_manifest"}
+               "phase10_checkpoint", "vqa_manifest", "split_input_manifest", "geometry_manifest"}
 
 
 def public_markdown(report):

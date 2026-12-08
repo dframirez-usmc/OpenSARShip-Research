@@ -254,9 +254,41 @@ def vqa_evidence(root, split_version):
             "local":{"vqa_directory":str(directory),"coverage":cover,"metadata_coverage":metadata}}
 
 
+def geometry_evidence(root,split_version):
+    from opensarship.image_geometry import build_geometry, SCHEMA, STAT_KEYS, REASONS, FIELDS
+    from opensarship.split_exports import latest_partition, verify_manifest, read_json
+    from opensarship.pipeline import sha256_file
+    import pyarrow.parquet as pq
+    inputs=latest_partition(root,split_version)
+    directory=build_geometry(root,inputs)
+    manifest=verify_manifest(directory,SCHEMA)
+    require(manifest["candidate_only"] is True,"Geometry is not an approved label product")
+    summary=read_json(directory/"summary.json")
+    metrics={"geometry_scenes":summary["scene_count"],
+             "geometry_corner_models_resolved":summary["corner_models_resolved"],
+             "geometry_corner_controls_available":summary["corner_controls_available"]}
+    for field,count in summary["field_coverage"].items():
+        require(field in FIELDS,"Unexpected geometry field")
+        metrics["geometry_available_"+field]=count
+    total=0
+    for split,report in summary["partitions"].items():
+        n=report["metrics"]["observations"];total+=n
+        require(sum(report["reasons"].values())==n,"Geometry status accounting differs")
+        for key,value in report["metrics"].items():
+            require(key in STAT_KEYS,"Unexpected geometry metric")
+            metrics[f"{split}_geometry_{key}"]=value
+        for reason,count in report["reasons"].items():
+            require(reason in REASONS,"Unexpected geometry rejection reason")
+            metrics[f"{split}_geometry_status_{reason}"]=count
+    require(pq.ParquetFile(directory/"geometry_candidates.parquet").metadata.num_rows==total,"Geometry record count differs")
+    return {"metrics":metrics,"digests":{"geometry_manifest":sha256_file(directory/"manifest.json"),
+             "split_input_manifest":sha256_file(inputs/"manifest.json")},
+             "local":{"geometry_directory":str(directory),"summary":summary}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "vqa"])
+    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "vqa"])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--import-lock", type=Path)
@@ -271,6 +303,8 @@ def main():
     elif args.kind == "benchmark":
         require(args.plan is not None, "Benchmark plan required")
         result = benchmark(ROOT, read_json(args.plan))
+    elif args.kind=="geometry":
+        result=geometry_evidence(ROOT,args.split_version)
     elif args.kind=="vqa":
         result=vqa_evidence(ROOT,args.split_version)
     else:

@@ -186,3 +186,9 @@ def test_vqa_profile_and_versioned_benchmark(tmp_path):
     assert '--allow-new-split' in plan[1]['argv']
     assert '--allow-new-split' not in plan[3]['argv']
     assert [s['name'] for s in vr.make_plan('full',tmp_path)][-2:]==['vqa','vqa-evidence']
+
+
+def test_geometry_profile_is_offline_and_separate(tmp_path):
+    plan=vr.make_plan('geometry',tmp_path,split_version='v2')
+    assert [s['name'] for s in plan]==['geometry-evidence']
+    assert plan[0]['argv'][-2:]==['--split-version','v2']

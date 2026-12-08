@@ -34,7 +34,7 @@ The design preserves source bytes where possible, differentiates observed from d
 
 The researcher reproduced the approved file, scientific-association, grouping and eligibility fingerprints in v0.8.0; a second run reused the final ETL. Six native single-pixel files are excluded from predictive image selection; the associated observation is additionally ineligible for the current benchmark's native-image tasks. The three valid shape-mismatch JPEGs remain in the catalog. Image-level eligibility alone is not task eligibility. See [reference snapshot](docs/reference_snapshot.md) for exact evidence and definitions.
 
-The current software is v0.13.1 (VQA question/context refinement and metadata audit; local acceptance pending). v0.12.2 passed full scientific validation; the approved canonical reference remains unchanged. Sentinel-1 download and OSSDD are deferred.
+The current software is v0.13.2 (offline image geometry candidates; local acceptance pending). v0.12.2 passed full scientific validation; the approved canonical reference remains unchanged. Sentinel-1 download and OSSDD are deferred.
 
 ## Quick start
 
