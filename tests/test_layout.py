@@ -95,6 +95,7 @@ def test_benchmark_audits_published_lock_for_every_execution_path(tmp_path,mode)
             lock_signature=signature,reused=mode!='fresh',imported=mode=='import',
             test_ids={'a','b'},solver_status=0,solver_message='optimal',solver_gap=0.,
             scipy=SimpleNamespace(__version__='test'),json=json,sha256_file=sha256_file,
+            read_split_lock=read_split_lock,
             D=pd.DataFrame({'observation_id':['a','b','c'],'split':['test','test','train']}),
             check=lambda name,actual,expected:checks.append((name,actual,expected)))
     if mode!='fresh':
