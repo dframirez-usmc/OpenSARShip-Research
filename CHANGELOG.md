@@ -2,6 +2,8 @@
 
 ## 0.12.0 — Golden dataset and consolidated enhancement workflows
 
+- Fix the final benchmark membership audit after a fresh solve: validate the published split lock on disk rather than a variable initialized only during reuse/import. Regression coverage exercises fresh, reused and imported lock publication and exact-ID mismatch detection.
+
 - Consolidate user entry points into setup_dataset, build_enhancements and experimental_split; merge taxonomy and reconstruction notebooks.
 - Only setup may prepare or repair canonical source data. Later workflows validate exact paths, hashes and scientific lineage and fail without repairing source data.
 - Store generated metadata, ETL, benchmarks and figures under enhancements/; retain previous datasets under archived/recovered_datasets/. Preserve historical products and old ETL in place until explicitly archived.
