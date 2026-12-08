@@ -270,9 +270,17 @@ print('Benchmark step 3 of 4: solve or reuse the frozen TEST assignment')
 lock_path=PHASE10_OUTPUT_ROOT/'static_split_lock.json'
 lock_payload=dict(revision='3_static_train_test_score10',parents=parent_hashes,config=CONFIG,class_allowlist=CLASS_ALLOWLIST)
 lock_signature=hashlib.sha256(json.dumps(lock_payload,sort_keys=True).encode()).hexdigest()
-if lock_path.exists():
-    lock=json.loads(lock_path.read_text(encoding='utf-8'))
-    assert lock['signature']==lock_signature, 'Static split lock differs from current lineage/config. Archive it before intentionally rebuilding.'
+import_path=PHASE10_OUTPUT_ROOT/'import_split_lock.json'
+imported=False
+if lock_path.exists() or import_path.exists():
+    if lock_path.exists():
+        lock=json.loads(lock_path.read_text(encoding='utf-8'))
+        assert lock['signature']==lock_signature, 'Static split lock differs from current lineage/config. Preserve it before intentionally rebuilding.'
+    else:
+        from opensarship.layout import read_split_lock
+        lock=read_split_lock(import_path)
+        assert lock['revision']==lock_payload['revision'] and lock['config']==CONFIG and lock['class_allowlist']==CLASS_ALLOWLIST, 'Imported split policy differs'
+        imported=True
     test_ids=set(lock['test_observation_ids']); assert len(test_ids)==N and test_ids<=set(ids)
     locked_groups=set(D.loc[D.observation_id.isin(test_ids),'protocol_component_id'])
     x=np.array([int(g in locked_groups) for g in group_ids],dtype=int)
@@ -297,9 +305,12 @@ assert int(sizes.to_numpy()@x)==N,'Exact test count not achieved'
 assert all(int(counts@x)<=limit for counts,limit in class_constraints),'Class would be absent from training'
 assignment=np.where(x[gi]==1,'test','train')
 test_ids=set(D.loc[assignment=='test','observation_id'])
-if not reused:
-    lock=dict(signature=lock_signature,**lock_payload,test_observation_ids=sorted(test_ids),solver_status=solver_status,solver_message=solver_message,solver_gap=solver_gap,scipy_version=scipy.__version__)
-    temp=lock_path.with_suffix('.tmp');temp.write_text(json.dumps(lock,indent=2),encoding='utf-8');temp.replace(lock_path)
+if not reused or imported:
+    new_lock=dict(signature=lock_signature,**lock_payload,test_observation_ids=sorted(test_ids),solver_status=solver_status,solver_message=solver_message,solver_gap=solver_gap,scipy_version=scipy.__version__)
+    if imported:
+        new_lock['imported_lock_sha256']=sha256_file(import_path)
+        new_lock['imported_solver_scipy_version']=lock.get('scipy_version')
+    temp=lock_path.with_suffix('.tmp');temp.write_text(json.dumps(new_lock,indent=2),encoding='utf-8');temp.replace(lock_path)
 D['split']=assignment
 print(f'TRAIN observations: {int((assignment=="train").sum()):,}')
 print(f'TEST observations: {int((assignment=="test").sum()):,}')

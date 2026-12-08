@@ -229,7 +229,7 @@ def write_labels(root, records, policy, provenance):
     """
     root=Path(root).resolve()
     parent=root
-    for name in ('labels','metadata','vessel_taxonomy'):
+    for name in ('enhancements','metadata','vessel_taxonomy'):
         parent=parent/name; parent.mkdir(exist_ok=True); acq.check_plain(parent)
     final=parent/('v'+policy['taxonomy_version'])
     lock=parent/'.write_lock'; lock.mkdir()
@@ -267,9 +267,9 @@ def write_labels(root, records, policy, provenance):
 
 def generate_vessel_taxonomy(root, *, assume_yes=False, offline=False, sevenzip=None):
     """Verify/prepare canonical data, then export supplementary taxonomy JSON."""
-    from .preparation import prepare_dataset, REFERENCE
+    from .preparation import require_finalized_dataset, REFERENCE
     root=Path(root).resolve(); policy=load_taxonomy(root)
-    cfg=prepare_dataset(root,assume_yes=assume_yes,offline=offline,sevenzip=sevenzip)
+    cfg=require_finalized_dataset(root,assume_yes=assume_yes,offline=offline,sevenzip=sevenzip)
     tables=load_tables(cfg,7,['df_compiled','df_compiled_images'])
     records=build_records(policy,tables['df_compiled'],tables['df_compiled_images'])
     ref=json.loads((root/REFERENCE).read_text(encoding='utf-8'))
@@ -296,7 +296,7 @@ def load_vessel_taxonomy_labels(root, *, version='0.1.0'):
     if not re.fullmatch(r'\d+\.\d+\.\d+',version): raise ValueError('Invalid taxonomy version')
     root=Path(root).resolve()
     directory=root
-    for part in ('labels','metadata','vessel_taxonomy','v'+version):
+    for part in ('enhancements','metadata','vessel_taxonomy','v'+version):
         directory=directory/part; acq.check_plain(directory)
         if not directory.is_dir(): raise FileNotFoundError(directory)
     manifest=json.loads((directory/'manifest.json').read_text(encoding='utf-8'))

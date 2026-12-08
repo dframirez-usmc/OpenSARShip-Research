@@ -80,14 +80,14 @@ def test_migration_setup_states(tmp_path,monkeypatch,state):
         assert f'<{WIDTH_TAG}>' .encode() in (ds/rel).read_bytes()
     assert prep.audit_dataset(tmp_path)['canonical_complete']
     if state!='absent':assert (ds/'custom.json').read_text()=='{}'
-    backups=list((tmp_path/'labels/recovered_datasets').glob('run-*/dataset'))
+    backups=list((tmp_path/'archived/recovered_datasets').glob('run-*/dataset'))
     assert len(backups)==int(state in ('old','mixed'))
     if backups:assert any(LEGACY_TAG.encode() in (backups[0]/r).read_bytes() for r in changed)
     assert len(calls)==1 and not (tmp_path/'prepare_work').exists()
-    receipt=json.loads((tmp_path/'outputs/latest_prepared.json').read_text())
+    receipt=json.loads((tmp_path/'enhancements/outputs/latest_prepared.json').read_text())
     monkeypatch.setattr(prep,'latest_prepared',lambda root:(cfg,pd.DataFrame(),receipt))
     prep.prepare_dataset(tmp_path,offline=True)
-    assert len(calls)==1 and len(list((tmp_path/'labels/recovered_datasets').glob('run-*/dataset')))==len(backups)
+    assert len(calls)==1 and len(list((tmp_path/'archived/recovered_datasets').glob('run-*/dataset')))==len(backups)
 
 
 def test_xml_migration_rolls_back_after_failed_scientific_validation(tmp_path,monkeypatch):
@@ -98,7 +98,7 @@ def test_xml_migration_rolls_back_after_failed_scientific_validation(tmp_path,mo
     with pytest.raises(ValueError,match='scientific mismatch'):prep.prepare_dataset(tmp_path,offline=True)
     assert all(identity((ds/r).read_bytes())==legacy.after[r] for r in changed)
     assert (ds/'custom.json').read_text()=='{}'
-    assert not (tmp_path/'outputs/latest_prepared.json').exists()
+    assert not (tmp_path/'enhancements/outputs/latest_prepared.json').exists()
     assert not (tmp_path/'prepare_work').exists()
 
 

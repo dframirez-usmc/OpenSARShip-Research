@@ -34,7 +34,7 @@ The design preserves source bytes where possible, differentiates observed from d
 
 The researcher reproduced the approved file, scientific-association, grouping and eligibility fingerprints in v0.8.0; a second run reused the final ETL. Six native single-pixel files are excluded from predictive image selection; the associated observation is additionally ineligible for the current benchmark's native-image tasks. The three valid shape-mismatch JPEGs remain in the catalog. Image-level eligibility alone is not task eligibility. See [reference snapshot](docs/reference_snapshot.md) for exact evidence and definitions.
 
-The current software is v0.11.1. The researcher validated independent AIS and MarineTraffic taxonomy (0.2.0) and observation reconstruction (0.1.0) on all 15,697 observations. This patch standardizes MarineTraffic width terminology throughout the active XML, ETL, task labels and documentation without changing the measurements. It establishes a new derived reference and publishes taxonomy 0.2.1 and reconstruction 0.1.1. The new schema requires one fresh scientific ETL and local acceptance; historical results remain preserved. Sentinel-1 reconstruction, OSSDD transfer, new benchmark protocols, VQA generation and public dataset distribution are research plans, **not existing functionality**.
+The current software is v0.12.0 (layout consolidation; local acceptance pending). The researcher approved v0.11.1 including width migration, taxonomy 0.2.1 and reconstruction 0.1.1. The canonical reference is unchanged. Current products are taxonomy 0.2.2 and reconstruction 0.1.2, with unchanged scientific policy but updated generator provenance. Sentinel-1, OSSDD, new benchmarks, VQA and public distribution remain planned.
 
 ## Quick start
 
@@ -44,15 +44,14 @@ Use Python 3.10+ (3.11 recommended) in a fresh environment, and install a RAR-ca
 python -m pip install -r requirements.txt
 python -m pip check
 python -m pytest -q
-python scripts/setup_data.py
-python scripts/harmonize_taxonomy.py --offline
-python scripts/reconstruct_observations.py --offline
-python scripts/split_dataset.py
+python scripts/setup_dataset.py
+python scripts/build_enhancements.py --offline
+python scripts/experimental_split.py
 ```
 
-The first command after tests verifies the three original archives, prepares or verifies the canonical dataset and runs/reuses the final scientific ETL. It asks before large downloads. The taxonomy command is optional and creates a separate versioned label product. The reconstruction command consumes the verified taxonomy output and publishes an independent metadata graph, without modifying split assignments. The split command constructs or reuses the existing fixed benchmark; it does not silently substitute new taxonomy labels. See the [preparation guide](docs/preparation_workflow.md) and [acceptance checklist](docs/validation.md). Preparation may take an hour or longer on a fresh machine; source checksum validation is repeated on reuse.
+Setup is the sole canonical writer. It verifies the three original archives, prepares the golden corpus, and builds or reuses scientific ETL. Subsequent commands require successful setup, validate source hashes and ETL lineage, and never repair or download source archives. The enhancement command builds independent AIS/MT classifications followed by observation reconstruction. The split command preserves historical TEST membership where available.
 
-For an existing v0.11.0 dataset, follow the [width schema migration guide](docs/width_migration.md) before resetting reports or outputs. The migration is automatic in `setup_data.py` and `Setup_Data.ipynb`; original ZIPs are never edited.
+For an existing v0.11.0 dataset, follow the [width schema migration guide](docs/width_migration.md) before resetting reports or outputs. The migration is automatic in `setup_dataset.py` and `Setup_Dataset.ipynb`; original ZIPs are never edited.
 
 Setup options: `--offline` prohibits downloads, `--yes` authorizes necessary downloads noninteractively, and `--sevenzip PATH` overrides discovery. There is one supported canonical destination; no source subset selection is required. Original archives remain in `downloads/` and are checked against empirical pinned hashes, not publisher-provided checksums.
 
@@ -73,10 +72,9 @@ df_images = load_research_images(config)
 
 | Notebook | Purpose |
 | --- | --- |
-| `Setup_Data.ipynb` | Prepare and inspect the canonical catalog |
-| `Harmonize_Vessel_Taxonomy.ipynb` | Generate and inspect independent vessel taxonomies |
-| `Reconstruct_Observations.ipynb` | Generate and inspect the observation graph, metadata recovery and task masks |
-| `Finalize_Dataset_Split.ipynb` | Construct or reuse the frozen benchmark |
+| `Setup_Dataset.ipynb` | Prepare and inspect the canonical catalog |
+| `Build_Enhancements.ipynb` | Generate and inspect source classifications, observation graph and recovered metadata |
+| `Experimental_Split.ipynb` | Construct or reuse the frozen benchmark |
 | `Exploratory_Data_Analysis.ipynb` | Inspect benchmark results and render publication figures |
 
 ## Data architecture
@@ -92,13 +90,14 @@ Verified original archives -> canonical dataset -> validated scientific ETL
 | --- | --- |
 | `downloads/` | Three pinned source ZIPs and checksum receipts |
 | `dataset/` | Canonical source imagery, XML and documentation |
-| `labels/` | Versioned supplementary data, research annotations, recovered dataset trees |
-| `outputs/` | Generated ETL checkpoints, benchmark, figures |
+| `enhancements/` | Versioned supplementary metadata, source-scene enrichment (planned), ETL and research products |
+| `archived/` | Preserved prior dataset trees |
+| `enhancements/outputs/` | Generated ETL checkpoints, benchmark, figures |
 | `reports/` | Audits and validation evidence |
 | `src/opensarship/`, `scripts/`, `notebooks/` | Shared library and interfaces |
 | `docs/` | Methods, policies, immutable references and development plans |
 
-An existing canonical dataset is reused even with extra regular files. Only manifest-listed files enter the source ETL. On a required rebuild, the entire previous dataset is preserved; it is not silently deleted. See [preparation](docs/preparation_workflow.md) and [labels](labels/README.md). Retain the three ZIPs, canonical dataset, reference manifests, label products, and original transaction evidence. Before deleting `outputs/` or `reports/`, archive any frozen benchmark lock, important checkpoints and provenance. Never discard an unfinished transaction workspace blindly.
+A finalized dataset must match the exact canonical file tree and hashes. Extras in an otherwise verified tree are refused rather than deleted. Setup can recover a damaged tree through verified staged replacement and archive the old tree; no downstream workflow repairs it. Preserve historical ETL and split locks until the new split has been verified. See [layout migration](docs/layout_migration.md).
 
 ## Documentation and development roadmap
 
@@ -123,4 +122,4 @@ The original imagery, extracted annotations, third-party data and our independen
 
 ## Versioning
 
-Features increment the minor version (`0.10.0` → `0.11.1`); bug fixes and minor/documentation improvements increment the patch version. Dataset references, taxonomy and other derived schemas, and benchmark membership have separate version identities. Do not change an approved reference simply because the software version changes. v1.0.0 is reserved until the intended research features and acceptance gates are complete. See [CHANGELOG.md](CHANGELOG.md).
+Features increment the minor version (`0.11.1` → `0.12.0`); bug fixes and minor/documentation improvements increment the patch version. Dataset references, taxonomy and other derived schemas, and benchmark membership have separate version identities. Do not change an approved reference simply because the software version changes. v1.0.0 is reserved until the intended research features and acceptance gates are complete. See [CHANGELOG.md](CHANGELOG.md).

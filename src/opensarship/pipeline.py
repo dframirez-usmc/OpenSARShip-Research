@@ -42,7 +42,7 @@ def _fingerprint(phase):
 @dataclass(frozen=True)
 class RunConfig:
     data_root: Path | str
-    output_root: Path | str = Path('outputs/eda')
+    output_root: Path | str = Path('enhancements/outputs/eda')
     code_root: Path | str = field(default_factory=Path.cwd)
     dataset_paths: Mapping[str,Path | str] | None = None
     class_allowlist: Mapping[str,list[str]] = field(default_factory=dict)

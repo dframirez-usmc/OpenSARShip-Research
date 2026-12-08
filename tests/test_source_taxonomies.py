@@ -92,7 +92,7 @@ def test_publish_and_read(tmp_path,policy):
     provenance={'source_fingerprints':{k:k for k in t.FINGERPRINTS},'reference_sha256':old.json_digest(v),'taxonomy_policy_sha256':old.json_digest(policy)}
     path,summary=t.write_source_labels(tmp_path,r,policy,provenance,d)
     assert summary['observations']==2 and summary['images']==2 and summary['products']==2
-    assert path.name=='v0.2.1' and (path/'taxonomy_numeric_crosswalk.csv').is_file()
+    assert path.name=='v0.2.2' and (path/'taxonomy_numeric_crosswalk.csv').is_file()
     assert t.write_source_labels(tmp_path,r,policy,provenance,d)[0]==path
     df=t.load_vessel_taxonomy_labels(tmp_path);assert df.ais_taxonomy_code.tolist()==[70,76]
     assert df.marinetraffic_taxonomy_code.tolist()==[7,10]

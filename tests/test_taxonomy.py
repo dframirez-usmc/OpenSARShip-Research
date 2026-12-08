@@ -117,7 +117,7 @@ def test_versioned_json_output_and_idempotency(tmp_path,policy):
 def test_unsafe_scene_id_is_rejected(tmp_path,policy):
     obs,images=tables(); obs.loc[0,'scene_id']='../escape'; records=t.build_records(policy,obs,images)
     with pytest.raises(ValueError,match='Unsafe scene'): t.write_labels(tmp_path,records,policy,{})
-    assert not (tmp_path/'labels/metadata/vessel_taxonomy/v0.1.0').exists()
+    assert not (tmp_path/'enhancements/metadata/vessel_taxonomy/v0.1.0').exists()
 
 
 def test_log_only_compatibility():
@@ -164,7 +164,7 @@ def test_public_generator_with_verified_input(tmp_path,policy,monkeypatch):
     d={'schema':'opensarship-standardized-reference-v1','counts':{'observations':1,'images':3},**{k:{'sha256':k} for k in keys}}
     ref.write_text(json.dumps(d)); calls=[]
     def prepare(root,**kwargs): calls.append((root,kwargs)); return object()
-    monkeypatch.setattr(prep,'prepare_dataset',prepare)
+    monkeypatch.setattr(prep,'require_finalized_dataset',prepare)
     monkeypatch.setattr(t,'load_tables',lambda cfg,phase,names:{'df_compiled':obs,'df_compiled_images':images})
     out,summary=t.generate_vessel_taxonomy(tmp_path,offline=True)
     assert calls[0][1]['offline'] is True and summary['observations']==1

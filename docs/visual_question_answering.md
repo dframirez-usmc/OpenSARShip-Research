@@ -34,7 +34,7 @@ Questions must identify the intended measurement definition and evidence view wh
 
 ## Proposed data format
 
-Store task definitions and deterministic records under `labels/tasks/vqa/v0.1.0/` (proposed). Sharded JSONL or Parquet is preferable to one file per question at scale. Keep a manifest of source and label versions, split lock hash, template version, preprocessing settings, rights lineage and all shard hashes. A flattened export for a vision-language trainer may contain only allowed input and answer text; the authoritative annotation record retains the complete audit evidence.
+Store task definitions and deterministic records under `enhancements/tasks/vqa/v0.1.0/` (proposed). Sharded JSONL or Parquet is preferable to one file per question at scale. Keep a manifest of source and label versions, split lock hash, template version, preprocessing settings, rights lineage and all shard hashes. A flattened export for a vision-language trainer may contain only allowed input and answer text; the authoritative annotation record retains the complete audit evidence.
 
 Illustrative record (fictional values, not an OpenSARShip sample):
 

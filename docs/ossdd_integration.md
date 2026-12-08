@@ -25,7 +25,7 @@ The dataset card currently identifies its annotations, metadata and code as CC B
 | Association | `observation_id` (nullable), match method, candidate IDs, registration residual, IoU/center distance, match status, clipping/truncation flags |
 | Provenance | Source split, source URL, license, source/derived hashes, transform and schema version, review evidence |
 
-Proposed output `labels/metadata/ossdd/v0.1.0/` contains patch/instance relations, transform manifests, observation links, audit summaries and contact sheets. Preserve original labels separately from derived COCO-style `[x,y,w,h]` (pixel units, explicit endpoint convention) and rotated-box exports. Pair VV/VH only after coordinate/shape verification. Do not modify canonical image filenames, existing annotations or source references.
+Proposed output `enhancements/metadata/ossdd/v0.1.0/` contains patch/instance relations, transform manifests, observation links, audit summaries and contact sheets. Preserve original labels separately from derived COCO-style `[x,y,w,h]` (pixel units, explicit endpoint convention) and rotated-box exports. Pair VV/VH only after coordinate/shape verification. Do not modify canonical image filenames, existing annotations or source references.
 
 ## Benchmark design and acceptance
 

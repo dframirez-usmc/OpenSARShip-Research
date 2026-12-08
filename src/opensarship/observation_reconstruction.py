@@ -22,7 +22,7 @@ from . import source_taxonomies as tax
 from .pipeline import load_tables
 from .runtime import progress
 
-VERSION = '0.1.1'
+VERSION = '0.1.2'
 SCHEMA = 'opensarship-observation-reconstruction-v1'
 # (absolute tolerance, relative tolerance, unit). These are conservative
 # research screening thresholds, not calibrated measurement error models.
@@ -444,7 +444,7 @@ def build_reconstruction(observations, images, characteristics, eligibility, tax
 
 def write_reconstruction(root, result, provenance):
     root=Path(root).resolve(); parent=root
-    for part in ('labels','metadata','observation_reconstruction'):
+    for part in ('enhancements','metadata','observation_reconstruction'):
         parent=parent/part;parent.mkdir(exist_ok=True);acq.check_plain(parent)
     final=parent/('v'+VERSION); lock=parent/'.write_lock';lock.mkdir();stage=None
     try:
@@ -477,8 +477,8 @@ def write_reconstruction(root, result, provenance):
 
 def _read_taxonomy(root):
     """Verify the established taxonomy product before reading full records."""
-    directory=root/'labels/metadata/vessel_taxonomy'/('v'+tax.VERSION)
-    if not directory.is_dir():raise FileNotFoundError('Run scripts/harmonize_taxonomy.py --offline first')
+    directory=root/'enhancements/metadata/vessel_taxonomy'/('v'+tax.VERSION)
+    if not directory.is_dir():raise FileNotFoundError('Run scripts/build_enhancements.py --offline first')
     tax.load_vessel_taxonomy_labels(root)
     manifest=json.loads((directory/'manifest.json').read_text(encoding='utf-8'))
     policy=tax.load_source_taxonomy(root)
@@ -493,11 +493,11 @@ def _read_taxonomy(root):
 
 
 def generate_observation_reconstruction(root,*,offline=False,assume_yes=False,sevenzip=None):
-    """Verify source dataset and reuse its scientific ETL; require taxonomy v0.2.1."""
-    from .preparation import prepare_dataset,REFERENCE
+    """Verify source dataset and reuse its scientific ETL; require taxonomy v0.2.2."""
+    from .preparation import require_finalized_dataset,REFERENCE
     root=Path(root).resolve()
     taxonomy,policy,manifest=_read_taxonomy(root)
-    cfg=prepare_dataset(root,offline=offline,assume_yes=assume_yes,sevenzip=sevenzip)
+    cfg=require_finalized_dataset(root,offline=offline,assume_yes=assume_yes,sevenzip=sevenzip)
     t6=load_tables(cfg,6,['df_vessel_identity_edges','df_cross_product_candidates','df_split_constraint_edges'])
     t7=load_tables(cfg,7,['df_compiled','df_compiled_images'])
     t8=load_tables(cfg,8,['df_image_characteristics','df_image_research_eligibility'])
@@ -527,7 +527,7 @@ def load_observation_reconstruction(root,*,version=VERSION):
     from .preparation import REFERENCE
     if version!=VERSION:raise ValueError('Unsupported observation reconstruction version')
     root=Path(root).resolve();directory=root
-    for part in ('labels','metadata','observation_reconstruction','v'+version):
+    for part in ('enhancements','metadata','observation_reconstruction','v'+version):
         directory=directory/part;acq.check_plain(directory)
         if not directory.is_dir():raise FileNotFoundError(directory)
     manifest=json.loads((directory/'manifest.json').read_text(encoding='utf-8'));files=io._tree_hashes(directory);files.pop('manifest.json')
@@ -564,7 +564,7 @@ def select_reconstructed_images(root, *, observation_ids=None, representation=No
     wanted=set(obs) if observation_ids is None else set([observation_ids] if isinstance(observation_ids,str) else observation_ids)
     if not wanted<=set(obs):raise ValueError('Unknown observation IDs requested')
     if task is not None and any(task not in r['task_candidates'] for r in obs.values()):raise ValueError('Unknown task candidate key')
-    directory=root/'labels/metadata/observation_reconstruction'/('v'+VERSION)
+    directory=root/'enhancements/metadata/observation_reconstruction'/('v'+VERSION)
     links=[];seen=set();source_links=[];all_polarizations={}
     with (directory/'image_links.jsonl').open(encoding='utf-8') as f:
         for line in f:
