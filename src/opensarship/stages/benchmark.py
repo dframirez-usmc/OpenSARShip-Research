@@ -18,7 +18,7 @@ import scipy
 from opensarship.runtime import display, log as print, progress, timed_operation
 
 PHASE2_CHECKPOINT_FILE = _run_config.checkpoint(2)
-CONFIG=dict(seed=42, test_observations=1212, solver_time_limit_sec=600.,
+CONFIG=dict(seed=42, test_observations=1212, solver_time_limit_sec=1000.,
     require_test_identity=True, require_test_grayscale=True,
     quality_length_agreement_m=2., quality_width_agreement_m=1., min_class_observations=30, min_class_vessel_groups=10,
     min_class_acquisitions=3, min_image_area=16, exclude_gray_low_information=True,

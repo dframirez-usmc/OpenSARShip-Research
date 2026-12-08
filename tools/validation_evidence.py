@@ -215,9 +215,23 @@ def vqa_evidence(root, split_version):
     directory=matches[0]
     m=verify_manifest(directory,SCHEMA)
     cover=read_json(directory/"coverage.json")
+    metadata=read_json(directory/"metadata_coverage.json")
     require(set(cover)=={"train","test"},"Both VQA partitions required")
-    metrics={}
+    metrics={"vqa_metadata_fields_removed":len(metadata["removed_all_null_fields"]),
+             "vqa_metadata_fields_unavailable_omitted":len(metadata["excluded_unavailable_fields"])}
+    from publish_validation import VQA_SKIP_REASONS
     for split,c in cover.items():
+        null_counts=metadata["per_split"][split]
+        require(all(v["null"]+v["non_null"]==c["samples"] for v in null_counts.values()),"Metadata coverage count differs")
+        metrics[f"{split}_vqa_metadata_all_null_fields"]=sum(v["non_null"]==0 for v in null_counts.values())
+        metrics[f"{split}_vqa_metadata_partial_null_fields"]=sum(v["non_null"]>0 and v["null"]>0 for v in null_counts.values())
+        for name,v in null_counts.items():
+            metrics[f"{split}_vqa_null_{name.replace('.','_')}"]=v["null"]
+        for product,group in c["orientation_audit"].items():
+            if product in ("GRD","SLC"):
+                for k,v in group.items():
+                    if v is not None:
+                        metrics[f"{split}_vqa_orientation_{product}_{k}"]=v
         require(c["readback_verified"] and c["samples"]>0,"Empty or unverified VQA")
         require(c["possible_samples"]==c["samples"]+c["skipped_samples"],"VQA conservation differs")
         require(pq.ParquetFile(directory/(split+".parquet")).metadata.num_rows==c["samples"],"VQA row count differs")
@@ -226,7 +240,10 @@ def vqa_evidence(root, split_version):
             for k,v in {"possible":row["possible"],"created":row["created"],"skipped":sum(row["skipped"].values())}.items():
                 metrics[f"{split}_vqa_field_{field}_{k}"]=v
             for reason,count in row["skipped"].items():
-                metrics[f"{split}_vqa_skip_{reason}"]=metrics.get(f"{split}_vqa_skip_{reason}",0)+count
+                public_reason=reason if reason in VQA_SKIP_REASONS else "other"
+                key=f"{split}_vqa_skip_{public_reason}"
+                metrics[key]=metrics.get(key,0)+count
+        require(sum(v for k,v in metrics.items() if k.startswith(f"{split}_vqa_skip_"))==c["skipped_samples"],"Published skip reasons do not conserve counts")
         for k in ("samples","possible_samples","skipped_samples","selected_images","observations_with_samples"):
             metrics[split+"_vqa_"+k]=c[k]
     metrics["vqa_readback_verified"]=True
@@ -234,7 +251,7 @@ def vqa_evidence(root, split_version):
     return {"metrics":metrics,"digests":{"vqa_manifest":sha256_file(directory/"manifest.json"),
              "split_input_manifest":sha256_file(inputs/"manifest.json"),
              "test_membership":source["identity"]["test_membership_sha256"]},
-            "local":{"vqa_directory":str(directory),"coverage":cover}}
+            "local":{"vqa_directory":str(directory),"coverage":cover,"metadata_coverage":metadata}}
 
 
 def main():

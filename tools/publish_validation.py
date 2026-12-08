@@ -25,10 +25,15 @@ METRIC_KEYS = {"canonical_files_verified", "physical_images", "observations", "x
                "usable_images", "solver_status", "solver_gap", "tests", "passed", "failed",
                "errors", "skipped", "vqa_readback_verified", "vqa_field_count"}
 METRIC_KEYS |= {f"{s}_vqa_{k}" for s in ("train","test") for k in ("samples","possible_samples","skipped_samples","selected_images","observations_with_samples")}
-from opensarship.vqa import REGISTRY
+from opensarship.vqa import REGISTRY, _schema
 METRIC_KEYS |= {f"{s}_vqa_field_{field}_{k}" for s in ("train","test") for field in REGISTRY for k in ("possible","created","skipped")}
-VQA_SKIP_REASONS={"non_vessel_or_ambiguous_object","unobserved_or_inferred_taxonomy","unavailable_label","missing_value","invalid_numeric","outside_valid_range","task_ineligible","orientation_frame_unverified","not_same_vessel_recovery","recovery_not_train_disjoint","recovery_ineligible","missing_missing","missing_absent","missing_empty","missing_nonpositive","missing_nonfinite","missing_invalid_numeric","missing_out_of_range","missing_present"}
+VQA_SKIP_REASONS={"non_vessel_or_ambiguous_object","unobserved_or_inferred_taxonomy","unavailable_label","missing_value","invalid_numeric","outside_valid_range","task_ineligible","orientation_frame_unverified","not_same_vessel_recovery","recovery_not_train_disjoint","recovery_ineligible","missing_missing","missing_absent","missing_empty","missing_nonpositive","missing_nonfinite","missing_invalid_numeric","missing_out_of_range","missing_present","missing_missing_token","missing_repeated","missing_invalid_time","missing_invalid_identifier","geographic_to_image_frame_unverified","other"}
 METRIC_KEYS |= {f"{s}_vqa_skip_{reason}" for s in ("train","test") for reason in VQA_SKIP_REASONS}
+METRIC_KEYS |= {"vqa_metadata_fields_removed","vqa_metadata_fields_unavailable_omitted"}
+METRIC_KEYS |= {f"{s}_vqa_metadata_{k}_null_fields" for s in ("train","test") for k in ("all","partial")}
+METRIC_KEYS |= {f"{s}_vqa_null_{parent}_{field.name}" for s in ("train","test") for parent in ("image","collection_metadata") for field in _schema().field(parent).type}
+METRIC_KEYS |= {f"{s}_vqa_null_short_label_numeric" for s in ("train","test")}
+METRIC_KEYS |= {f"{s}_vqa_orientation_{p}_{k}" for s in ("train","test") for p in ("GRD","SLC") for k in ("observations","north_available","manual_available","heading_available","course_available","square_grd_comparisons","plus_median_circular_error_deg","minus_median_circular_error_deg")}
 DIGEST_KEYS = {"file_inventory", "image_associations", "observation_groups", "research_eligibility",
                "taxonomy_manifest", "reconstruction_manifest", "test_membership", "split_lock",
                "phase10_checkpoint", "vqa_manifest", "split_input_manifest"}

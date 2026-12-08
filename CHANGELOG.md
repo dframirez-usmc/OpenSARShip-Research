@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.1 — VQA language, collection geometry and metadata coverage
+
+- Standardize vessel terminology, length/width wording, manual annotation prompts, tonnage explanations and chip-aware collection context.
+- Add explicitly derived grazing angle, local ground-range sampling and native/ground sampling geometry; omit unverified squint and spatial resolution placeholders.
+- Do not label geographic AIS course/heading as image angles. Retain the source values in inputs and audit competing North_Direction rotation signs on nominally square GRD images. Defer transformed targets until the source frame is verified.
+- Audit actual serialized metadata nulls and remove globally all-null optional nested fields, retaining essential image-loading fields and a common TRAIN/TEST schema. Publish allowlisted coverage and complete aggregate skip accounting.
+- Increase the default fresh-solve MILP budget to 1,000 seconds; existing frozen split versions are unchanged. Preserve known non-vessel exclusions and the original evidence catalog. K-fold is deferred.
+
 ## 0.13.0 — Versioned split exports and SAR visual question answering
 
 - Preserve the accepted v1 benchmark; allow isolated named split variants with explicit fresh-solve authorization, a default 600-second MILP budget and elapsed-budget progress display.

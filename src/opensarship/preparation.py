@@ -511,7 +511,7 @@ def split_dataset(root, *, import_lock=None, split_version='v1', allow_new_split
             raise ValueError('No frozen split in this version; explicitly use --allow-new-split')
         prior=read_split_lock(lock if lock.exists() else staged) if lock.exists() or staged.exists() else None
         budget=float(solver_time_limit_sec if solver_time_limit_sec is not None else
-                     (prior['config']['solver_time_limit_sec'] if prior and lock.exists() else 600.))
+                     (prior['config']['solver_time_limit_sec'] if prior and lock.exists() else 1000.))
         if lock.exists() and budget!=float(prior['config']['solver_time_limit_sec']):
             raise ValueError('Existing split lock uses a different budget; use a new version')
         tables=build_benchmark(cfg,seed=42,test_observations=1212,solver_time_limit_sec=budget)

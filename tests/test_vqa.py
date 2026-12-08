@@ -37,8 +37,8 @@ def test_orientation(head,tail,expected):
     ("ais_length_m",310.44,"310.4 meters"),
     ("ais_width_m",0,None),
     ("ais_speed_over_ground_knots",0,"0.0 knots"),
-    ("ais_true_heading_deg",511,None),
-    ("ais_course_over_ground_deg",359.96,"0.0 degrees"),
+    ("derived_ais_image_heading_deg",511,None),
+    ("derived_ais_image_course_deg",359.96,"0.0 degrees"),
     ("ais_taxonomy_type","Search and rescue","Search and rescue vessel"),
     ("ais_taxonomy_type","Wing-in-ground craft","Wing-in-ground vessel"),
     ("marinetraffic_taxonomy_type","LNG Tanker","Liquefied natural gas tanker"),
@@ -83,11 +83,16 @@ def make_observation(root,oid,split,*,missing=False,other="other"):
 def test_collection_context_excludes_label_and_identity(tmp_path):
     row=make_observation(tmp_path,"a","train")
     meta=vqa.collection_metadata(row,vqa.image_metadata(row["image_records"][0]))
-    context=vqa.collection_context(meta)
+    context=vqa.collection_context(meta,vqa.image_metadata(row["image_records"][0]))
     assert "Sentinel-1A" in context and "35.5 degrees" in context
     assert "vertical transmit and vertical receive" in context
     assert "10.0 meters" in context and "310.4" not in context and SCENE not in context
-    assert meta["squint_angle_deg"] is None and meta["range_resolution_m"] is None
+    assert "squint_angle_deg" not in meta and "range_resolution_m" not in meta
+    assert context.startswith("For this synthetic aperture radar image, ")
+    assert "Patch_Uint8, PNG" in context and "in the ground range plane" not in context
+    assert meta["derived_grazing_angle_deg"]==54.5
+    assert meta["derived_ground_range_spacing_m"]==10.0
+    assert meta["derived_ground_pixel_area_m2"]==100.0
 
 
 def test_recovered_train_donor_checks(tmp_path):
@@ -138,7 +143,9 @@ def test_end_to_end_parquet_vqa(tmp_path):
         assert coverage[split]["possible_samples"]==len(rows)+coverage[split]["skipped_samples"]
         assert len(set(r["sample_id"] for r in rows))==len(rows)
         assert all(r["split"]==split and r["image"]["image_id"].endswith("-im") for r in rows)
-        assert all(r["collection_metadata"]["range_resolution_m"] is None for r in rows)
+        assert all("range_resolution_m" not in r["collection_metadata"] for r in rows)
+        assert all("metadata_radar_frequency_mhz" not in r["collection_metadata"] for r in rows)
+        assert all("ground range plane" not in r["collection_context"] for r in rows)
     assert any(r["source_field"]=="recovered_ais_width_m" for r in pq.read_table(output/"train.parquet").to_pylist())
     assert not any(r["source_field"].startswith("recovered_") for r in pq.read_table(output/"test.parquet").to_pylist())
     assert vqa.create_vqa_samples(tmp_path,source,include_recovered_train=True)==output
@@ -166,10 +173,63 @@ def test_selected_image_hash_mismatch(tmp_path):
     (tmp_path/"dataset/a.png").write_bytes(b"changed")
     with pytest.raises(ValueError,match="Selected image hash"):
         vqa.create_vqa_samples(tmp_path,source,splits=("train",))
-    assert not list((tmp_path/"enhancements/tasks/vqa/v0.1.0").glob("[0-9a-f]*"))
+    assert not list((tmp_path/"enhancements/tasks/vqa/v0.2.0").glob("[0-9a-f]*"))
 
 
 @pytest.mark.parametrize("path",["../x","/tmp/x","C:/outside.png","abc\\outside.png"])
 def test_unsafe_image_path(tmp_path,path):
     with pytest.raises(ValueError,match="Unsafe image path"):
         vqa.resolve_image_path(path,tmp_path)
+
+
+
+def test_geographic_angles_are_not_relabelled_as_image_angles(tmp_path):
+    row=make_observation(tmp_path,"a","train")
+    row.update(ais_true_heading_deg=80.,ais_course_over_ground_deg=81.,sar_north_direction_deg=10.)
+    for field in ("derived_ais_image_heading_deg","derived_ais_image_course_deg"):
+        assert vqa.target(row,field,{"a"})[-1]=="geographic_to_image_frame_unverified"
+    assert vqa.target(row,"derived_sar_image_orientation_deg",{"a"})[1]=="90.0 degrees"
+    from opensarship.vqa_audit import orientation_audit
+    audit=orientation_audit(pd.DataFrame([row]))["GRD"]
+    assert audit["square_grd_comparisons"]==1
+    assert audit["plus_median_circular_error_deg"]==0.
+    assert audit["minus_median_circular_error_deg"]==20.
+
+
+def test_slant_range_projection(tmp_path):
+    row=make_observation(tmp_path,"a","train")
+    row["scene_id"]=SCENE.replace("GRDH","SLC_")
+    row["range_pixel_spacing_m"]=2.5
+    row["azimuth_pixel_spacing_m"]=15.
+    row["sar_incidence_angle_deg"]=30.
+    im=vqa.image_metadata(row["image_records"][0])
+    im["product_type"]="SLC"
+    meta=vqa.collection_metadata(row,im)
+    assert meta["derived_ground_range_spacing_m"]==pytest.approx(5.)
+    assert meta["derived_ground_pixel_area_m2"]==pytest.approx(75.)
+    assert meta["derived_native_pixel_area_m2"]==37.5
+    assert meta["derived_native_azimuth_to_range_spacing_ratio"]==6.
+    assert "slant range pixel spacing" in vqa.collection_context(meta,im)
+
+
+def test_metadata_cleanup_and_shared_schema(tmp_path):
+    import pyarrow.parquet as pq
+    source=input_fixture(tmp_path)
+    dest=vqa.create_vqa_samples(tmp_path,source)
+    report=sx.read_json(dest/"metadata_coverage.json")
+    assert "collection_metadata.metadata_radar_frequency_mhz" in report["removed_all_null_fields"]
+    assert "image.native_axes" not in report["removed_all_null_fields"]
+    assert pq.read_schema(dest/"train.parquet")==pq.read_schema(dest/"test.parquet")
+    for split,counts in report["per_split"].items():
+        n=pq.ParquetFile(dest/(split+".parquet")).metadata.num_rows
+        assert all(c["null"]+c["non_null"]==n for c in counts.values())
+
+
+def test_vessel_questions_and_nonvessel_exclusion(tmp_path):
+    assert "specific vessel type" in vqa.REGISTRY["ais_taxonomy_type"]["question"]
+    assert "overall length" not in vqa.REGISTRY["mt_length_overall_m"]["question"]
+    assert "extreme width" not in vqa.REGISTRY["mt_width_extreme_m"]["question"]
+    assert "measured by manual annotation" in vqa.REGISTRY["sar_manual_length_m"]["question"]
+    row=make_observation(tmp_path,"a","train")
+    row["reconstruction_record"]["object_status"]="reported_non_vessel"
+    assert all(vqa.target(row,field,{"a"})[-1]=="non_vessel_or_ambiguous_object" for field in vqa.OBSERVED_FIELDS)

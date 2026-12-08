@@ -84,4 +84,4 @@ Accepted v0.11.1 enhancement counts and v0.12.0 benchmark population are used as
 
 ## v0.13.0 VQA validation
 
-The benchmark profile now also exports versioned TRAIN/TEST inputs. The new vqa profile consumes those inputs; full includes VQA. Use --split-version v2 --allow-new-split on benchmark or full to authorize a separate fresh 600-second solve; subsequent runs omit --allow-new-split. See [VQA](visual_question_answering.md). Existing historical v1 remains unchanged. The publisher allowlist includes only aggregate VQA sample counts and product digests, never labels or images.
+The benchmark profile now also exports versioned TRAIN/TEST inputs. The new vqa profile consumes those inputs; full includes VQA. Use --split-version v2 --allow-new-split on benchmark or full to authorize a separate fresh 1,000-second solve; subsequent runs omit --allow-new-split. See [VQA](visual_question_answering.md). Existing historical v1 remains unchanged. The publisher allowlist includes only aggregate VQA sample counts and product digests, never labels or images.

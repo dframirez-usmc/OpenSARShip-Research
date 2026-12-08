@@ -13,10 +13,10 @@ from .runtime import progress
 from .split_exports import (SPLITS, SCHEMA as INPUT_SCHEMA, canonical, digest, plain,
                             read_partition, verify_manifest, require, write_json, read_json)
 
-VERSION = "0.1.0"
-SCHEMA = "opensarship-vqa-parquet-v1"
-REGISTRY_VERSION = "0.1.0"
-CONTEXT_VERSION = "0.1.0"
+VERSION = "0.2.0"
+SCHEMA = "opensarship-vqa-parquet-v2"
+REGISTRY_VERSION = "0.2.0"
+CONTEXT_VERSION = "0.2.0"
 REPRESENTATIONS = ("Patch_Uint8", "Patch_RGB", "Standalone_Uint8", "Patch", "Patch_Cal")
 DEFAULT_REPRESENTATIONS = ("Patch_Uint8",)
 POLARIZATIONS = ("VV", "VH", "HH", "HV")
@@ -34,26 +34,28 @@ def _task(field, question, source, kind, unit=None, eligibility=None, **extra):
 for field, label, source, unit, flag in [
     ("ais_length_m","length",AIS,"meters","eligible_ais_length"),
     ("ais_width_m","width",AIS,"meters","eligible_ais_width"),
-    ("mt_length_overall_m","overall length",MT,"meters","eligible_mt_length"),
-    ("mt_width_extreme_m","extreme width",MT,"meters","eligible_mt_width")]:
-    _task(field,f"What is the {label} of the ship as reported by {source}?",source,"positive",unit,flag)
-    _task("recovered_"+field,f"What is the {label} of the ship inferred from same-vessel observations reported by {source}?",
+    ("mt_length_overall_m","length",MT,"meters","eligible_mt_length"),
+    ("mt_width_extreme_m","width",MT,"meters","eligible_mt_width")]:
+    _task(field,f"What is the {label} of the vessel as reported by {source}?",source,"positive",unit,flag)
+    _task("recovered_"+field,f"What is the {label} of the vessel inferred from same-vessel observations reported by {source}?",
           source,"positive",unit,recovered_static=field)
-_task("sar_manual_length_m","What is the manually annotated length of the ship in the synthetic aperture radar image?",
+_task("sar_manual_length_m","What is the length of the vessel as measured by manual annotation?",
       "OpenSARShip manual annotation","positive","meters","eligible_sar_manual_length")
 for namespace,source in (("ais",AIS),("marinetraffic",MT)):
-    for level, label in (("category","broad vessel category"),("type","ship type")):
+    for level, label in (("category","broad vessel category"),("type","specific vessel type")):
         field=f"{namespace}_taxonomy_{level}"
         _task(field,f"What is the {label} as reported by {source}?",source,"text",taxonomy=namespace,level=level)
         _task("recovered_"+field,f"What is the {label} inferred from same-vessel observations reported by {source}?",
               source,"text",taxonomy=namespace,level=level,recovered=True)
-_task("ais_speed_over_ground_knots",f"What is the speed over ground of the ship as reported by {AIS}?",AIS,"nonnegative","knots",maximum=102.2,exploratory=True)
-_task("ais_course_over_ground_deg",f"What is the course over ground of the ship as reported by {AIS}, clockwise from true north?",AIS,"angle","degrees",exploratory=True)
-_task("ais_true_heading_deg",f"What is the true heading of the ship as reported by {AIS}, clockwise from true north?",AIS,"angle","degrees",exploratory=True)
-_task("derived_sar_image_orientation_deg","What is the annotated bow direction of the ship in the source raster, clockwise from image up?",
+_task("ais_speed_over_ground_knots",f"What is the speed over ground of the vessel as reported by {AIS}?",AIS,"nonnegative","knots",maximum=102.2,exploratory=True)
+# Geographic source values remain in the split input. Do not emit a transformed
+# angle until North_Direction's sign, raster mapping, and geometry are verified.
+_task("derived_ais_image_course_deg",f"What is the direction of travel of the vessel as reported by {AIS}, in degrees clockwise from image up?",AIS,"angle","degrees",exploratory=True,frame_unverified=True,source_fields=["ais_course_over_ground_deg","sar_north_direction_deg"])
+_task("derived_ais_image_heading_deg",f"What is the bow direction of the vessel as reported by {AIS}, in degrees clockwise from image up?",AIS,"angle","degrees",exploratory=True,frame_unverified=True,source_fields=["ais_true_heading_deg","sar_north_direction_deg"])
+_task("derived_sar_image_orientation_deg","What is the bow direction of the vessel as measured by manual annotation, in degrees clockwise from image up?",
       "OpenSARShip head and tail coordinates","angle","degrees",source_fields=["sar_head_x","sar_head_y","sar_tail_x","sar_tail_y"],native_only=True)
-_task("mt_gross_tonnage",f"What is the gross tonnage of the ship as reported by {MT}?",MT,"positive","gross tonnage",exploratory=True)
-_task("mt_deadweight_t",f"What is the deadweight of the ship as reported by {MT}?",MT,"positive","metric tons",exploratory=True)
+_task("mt_gross_tonnage",f"What is the gross tonnage (enclosed volume index) of the vessel as reported by {MT}?",MT,"positive","gross tonnage",exploratory=True)
+_task("mt_deadweight_t",f"What is the deadweight (total load-carrying capacity) of the vessel as reported by {MT}?",MT,"positive","metric tons",exploratory=True)
 # No raw ROT/draught encoding guesses, identities, names, flags or coordinates
 # become questions. Gross tonnage is a dimensionless index, not a mass.
 OBSERVED_FIELDS = tuple(k for k in REGISTRY if not k.startswith("recovered_"))
@@ -120,6 +122,9 @@ def target(row, field, member_ids):
     record=row["reconstruction_record"]
     if record["object_status"]!="ship_candidate_not_independently_verified":
         return None,None,None,"non_vessel_or_ambiguous_object"
+    if task.get("frame_unverified"):
+        raw=finite(row.get(task["source_fields"][0]))
+        return None,None,None,"missing_value" if raw is None else "geographic_to_image_frame_unverified"
     provenance="observed_source"
     donors=[]
     if task.get("taxonomy"):
@@ -195,7 +200,7 @@ def collection_metadata(row,image):
     require(product==image["product_type"],"Image product differs from collection")
     pol=image["polarization"]
     require(pol is None or pol in parsed["expected_polarizations"],"Unexpected image polarization")
-    # Only actual local acquisition/XML fields; no inferred squint or resolution.
+    # Actual local acquisition/XML fields and explicitly identified geometric derivatives.
     result={"scene_id":row["scene_id"],"data_take_group_id":plain(row.get("data_take_group_id")),
             "satellite":parsed["satellite"],"acquisition_mode":parsed["acquisition_mode"],
             "acquisition_mode_description":parsed["acquisition_mode_description"],
@@ -221,10 +226,18 @@ def collection_metadata(row,image):
             "metadata_prf_hz":finite(row.get("metadata_prf_hz")),
             "metadata_srgr_flag":plain(row.get("metadata_srgr_flag")),
             "metadata_first_line_utc":plain(row.get("metadata_first_line_utc")),
-            "metadata_last_line_utc":plain(row.get("metadata_last_line_utc")),
-            "squint_angle_deg":None,"range_resolution_m":None,"azimuth_resolution_m":None}
-    # All three latter quantities are deliberately null: product resolution
-    # class is not measured spatial resolution and pixel spacing is not resolution.
+            "metadata_last_line_utc":plain(row.get("metadata_last_line_utc"))}
+    incidence=result["sar_incidence_angle_deg"]
+    r,a=result["range_pixel_spacing_m"],result["azimuth_pixel_spacing_m"]
+    valid_incidence=incidence is not None and 0<incidence<90
+    # Same local reference normal; not the spacecraft off-nadir angle.
+    result["derived_grazing_angle_deg"]=90-incidence if valid_incidence else None
+    # Flat, local surface approximation; never conflate spacing and resolution.
+    ground_r=(r if product=="GRD" else r/math.sin(math.radians(incidence)) if valid_incidence else None) if r is not None and r>0 else None
+    result["derived_ground_range_spacing_m"]=ground_r
+    result["derived_native_pixel_area_m2"]=r*a if r is not None and a is not None and r>0 and a>0 else None
+    result["derived_native_azimuth_to_range_spacing_ratio"]=a/r if r is not None and a is not None and r>0 and a>0 else None
+    result["derived_ground_pixel_area_m2"]=ground_r*a if ground_r is not None and a is not None and a>0 else None
     return result
 
 
@@ -232,22 +245,26 @@ POL_TEXT={"VV":"vertical transmit and vertical receive","VH":"vertical transmit 
           "HH":"horizontal transmit and horizontal receive","HV":"horizontal transmit and vertical receive"}
 
 
-def collection_context(meta):
+def collection_context(meta,image):
     """Fixed ordering, explicit units, only approved collection covariates."""
     satellite=meta["satellite"].replace("S1","Sentinel-1",1)
     product={"GRD":"ground range detected","SLC":"single look complex"}[meta["product_type"]]
-    parts=[f"collected by {satellite}",f"in {meta['acquisition_mode_description'].lower()} mode",
-           f"as a {product} product",f"in the {meta['plane']} plane"]
+    parts=[f"collected by {satellite} in {meta['acquisition_mode_description'].lower()} mode",f"processed as a {product} product"]
     if meta["polarization"] in POL_TEXT:
         parts.append(f"with {POL_TEXT[meta['polarization']]} polarization")
     else:
         parts.append("with native polarization channels whose band order is not verified")
     for key,text in (("sar_incidence_angle_deg","an incidence angle of {:.1f} degrees"),
-                     ("range_pixel_spacing_m","range pixel spacing of {:.1f} meters"),
+                     ("range_pixel_spacing_m",meta["plane"]+" pixel spacing of {:.1f} meters"),
                      ("azimuth_pixel_spacing_m","azimuth pixel spacing of {:.1f} meters")):
         if meta.get(key) is not None:
             parts.append("with "+text.format(meta[key]))
-    return "For this image, "+", ".join(parts)+": "
+    representation={"Patch_Uint8":"8-bit grayscale chip","Patch_RGB":"pseudocolor chip",
+                    "Patch":"native numerical chip","Patch_Cal":"radiometrically calibrated numerical chip",
+                    "Standalone_Uint8":"standalone 8-bit grayscale chip"}[image["representation"]]
+    file_format=image.get("format")
+    parts.append(f"provided as a {representation} ({image['representation']}"+(f", {file_format}" if file_format else "")+")")
+    return "For this synthetic aperture radar image, "+", ".join(parts)+": "
 
 
 def select_images(row,representations,polarizations):
@@ -278,7 +295,8 @@ def _schema():
                           "azimuth_pixel_spacing_m","metadata_incidence_near_deg","metadata_incidence_far_deg","metadata_range_looks",
                           "metadata_azimuth_looks","metadata_radar_frequency_mhz","metadata_range_bandwidth_mhz",
                           "metadata_azimuth_bandwidth_hz","metadata_range_sampling_rate_mhz","metadata_prf_hz",
-                          "squint_angle_deg","range_resolution_m","azimuth_resolution_m")])
+                          "derived_grazing_angle_deg","derived_ground_range_spacing_m","derived_native_pixel_area_m2",
+                          "derived_native_azimuth_to_range_spacing_ratio","derived_ground_pixel_area_m2")])
     return pa.schema([(k,st) for k in ("sample_id","observation_id","split","source_field","short_label","question",
                      "answer","collection_context","provenance","source","template_id","input_identity_sha256")]
                      +[("short_label_numeric",fl),("source_fields",pa.list_(st)),("donor_observation_ids",pa.list_(st)),
@@ -309,7 +327,7 @@ def generate_rows(frame,split,input_id,representations,polarizations,include_rec
             # Arrow struct has a stable scalar type even if SNAP flag was bool/int.
             if coll["metadata_srgr_flag"] is not None:
                 coll["metadata_srgr_flag"]=str(coll["metadata_srgr_flag"])
-            context=collection_context(coll)
+            context=collection_context(coll,im)
             for field in fields:
                 stat=stats["fields"][field]
                 stat["possible"]+=1
@@ -366,6 +384,7 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
         print("Verified existing VQA product:",dest,flush=True)
         return dest
     schema=_schema()
+    from .vqa_audit import orientation_audit, metadata_audit, prune_all_null
     summaries={}
     with tempfile.TemporaryDirectory(prefix=".stage-",dir=parent) as tmp:
         stage=Path(tmp)/"product";stage.mkdir()
@@ -375,6 +394,7 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
             stats={"physical_images":0,"selected_images":0,"samples":0,"image_skips":Counter(),
                    "fields":{},"evidence":Counter(),"observations_with_samples":set(),"images_with_samples":set()}
             fields=OBSERVED_FIELDS+(RECOVERED_FIELDS if include_recovered_train and split=="train" else ())
+            stats["orientation_audit"]=orientation_audit(frame)
             # Count possible and predicted rows before writing the Parquet product.
             pre_selected=0
             predicted=Counter()
@@ -424,7 +444,7 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
                     require(image_to_obs.get(sample["image"]["image_id"])==sample["observation_id"],"VQA image-observation link mismatch")
                     raw=sample["short_label"] if REGISTRY[sample["source_field"]]["kind"]=="text" else sample["short_label_numeric"]
                     require(format_answer(raw,REGISTRY[sample["source_field"]])[0]==sample["answer"],"VQA formatted answer differs")
-                    require(collection_context(sample["collection_metadata"])==sample["collection_context"],"VQA context differs")
+                    require(collection_context(sample["collection_metadata"],sample["image"])==sample["collection_context"],"VQA context differs")
                     require(set(sample["donor_observation_ids"])<=member_ids,"Cross-partition donor")
                     if split=="test":
                         require(not sample["donor_observation_ids"] and sample["provenance"] in ("observed_source","derived_from_manual_coordinates"),"Inferred TEST target")
@@ -437,11 +457,17 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
                           "preflight_predicted_samples":sum(predicted.values()),"readback_verified":True})
             summaries[split]=plain(stats)
             print(f"{split.upper()}: {actual:,} VQA samples / {possible:,} selected-image task pairs; skipped {skipped:,}",flush=True)
+        # Audit real serialized rows, then remove only globally all-null optional
+        # nested fields. Both exported splits retain the same resulting schema.
+        null_report=metadata_audit(stage,splits,schema)
+        pruned=prune_all_null(stage,splits,schema,null_report)
+        write_json(stage/"metadata_coverage.json",{"per_split":null_report,"removed_all_null_fields":pruned,
+                   "excluded_unavailable_fields":["collection_metadata.squint_angle_deg","collection_metadata.range_resolution_m","collection_metadata.azimuth_resolution_m"]})
         write_json(stage/"coverage.json",summaries)
         write_json(stage/"manifest.json",{"schema":SCHEMA,"identity":identity,"identity_sha256":key,
                    "counts":{s:{"samples":v["samples"],"possible_samples":v["possible_samples"],"skipped_samples":v["skipped_samples"]} for s,v in summaries.items()},
                    "files":{p.name:sha256_file(p) for p in stage.iterdir()},
-                   "model_inputs":["image pixels","collection_context","question"],"answer_field":"answer"})
+                   "model_inputs":["image pixels","collection_context","question"],"answer_field":"answer","removed_all_null_fields":pruned})
         acq.publish_directory(stage,dest)
     verify_manifest(dest,SCHEMA)
     print("Versioned VQA output:",dest,flush=True)
