@@ -270,9 +270,17 @@ print('Benchmark step 3 of 4: solve or reuse the frozen TEST assignment')
 lock_path=PHASE10_OUTPUT_ROOT/'static_split_lock.json'
 lock_payload=dict(revision='3_static_train_test_score10',parents=parent_hashes,config=CONFIG,class_allowlist=CLASS_ALLOWLIST)
 lock_signature=hashlib.sha256(json.dumps(lock_payload,sort_keys=True).encode()).hexdigest()
-if lock_path.exists():
-    lock=json.loads(lock_path.read_text(encoding='utf-8'))
-    assert lock['signature']==lock_signature, 'Static split lock differs from current lineage/config. Archive it before intentionally rebuilding.'
+import_path=PHASE10_OUTPUT_ROOT/'import_split_lock.json'
+imported=False
+if lock_path.exists() or import_path.exists():
+    if lock_path.exists():
+        lock=json.loads(lock_path.read_text(encoding='utf-8'))
+        assert lock['signature']==lock_signature, 'Static split lock differs from current lineage/config. Preserve it before intentionally rebuilding.'
+    else:
+        from opensarship.layout import read_split_lock
+        lock=read_split_lock(import_path)
+        assert lock['revision']==lock_payload['revision'] and lock['config']==CONFIG and lock['class_allowlist']==CLASS_ALLOWLIST, 'Imported split policy differs'
+        imported=True
     test_ids=set(lock['test_observation_ids']); assert len(test_ids)==N and test_ids<=set(ids)
     locked_groups=set(D.loc[D.observation_id.isin(test_ids),'protocol_component_id'])
     x=np.array([int(g in locked_groups) for g in group_ids],dtype=int)
@@ -297,9 +305,12 @@ assert int(sizes.to_numpy()@x)==N,'Exact test count not achieved'
 assert all(int(counts@x)<=limit for counts,limit in class_constraints),'Class would be absent from training'
 assignment=np.where(x[gi]==1,'test','train')
 test_ids=set(D.loc[assignment=='test','observation_id'])
-if not reused:
-    lock=dict(signature=lock_signature,**lock_payload,test_observation_ids=sorted(test_ids),solver_status=solver_status,solver_message=solver_message,solver_gap=solver_gap,scipy_version=scipy.__version__)
-    temp=lock_path.with_suffix('.tmp');temp.write_text(json.dumps(lock,indent=2),encoding='utf-8');temp.replace(lock_path)
+if not reused or imported:
+    new_lock=dict(signature=lock_signature,**lock_payload,test_observation_ids=sorted(test_ids),solver_status=solver_status,solver_message=solver_message,solver_gap=solver_gap,scipy_version=scipy.__version__)
+    if imported:
+        new_lock['imported_lock_sha256']=sha256_file(import_path)
+        new_lock['imported_solver_scipy_version']=lock.get('scipy_version')
+    temp=lock_path.with_suffix('.tmp');temp.write_text(json.dumps(new_lock,indent=2),encoding='utf-8');temp.replace(lock_path)
 D['split']=assignment
 print(f'TRAIN observations: {int((assignment=="train").sum()):,}')
 print(f'TEST observations: {int((assignment=="test").sum()):,}')
@@ -552,7 +563,9 @@ check('class_training_reservation_violations',sum(int(counts@x)>limit for counts
 check('single_component_classes_in_test',sum(int(counts@x)>0 for counts,limit in class_constraints if np.count_nonzero(counts)==1),0)
 check('image_split_disagreement',I.split.ne(I.observation_id.map(D.set_index('observation_id').split)).sum(),0)
 check('dual_view_split_disagreement',df_experimental_dual_views.split.ne(df_experimental_dual_views.observation_id.map(D.set_index('observation_id').split)).sum(),0)
-check('lock_exact_test_ids',len(set(lock['test_observation_ids']).symmetric_difference(set(D.loc[D.split.eq('test'),'observation_id']))),0)
+# Audit the published lock, not a branch-local variable (fresh, reused or imported).
+from opensarship.layout import read_split_lock
+check('lock_exact_test_ids',len(set(read_split_lock(lock_path)['test_observation_ids']).symmetric_difference(set(D.loc[D.split.eq('test'),'observation_id']))),0)
 df_phase10_readiness=pd.DataFrame(checks)
 review=[('original_observations',len(D)),('physical_files',len(I)),('usable_image_files',int(I.flag_image_usable.sum())),('single_pixel_observations_excluded',int((~D.flag_experiment_observation_usable).sum())),('mt_length_review_observations',int(D.flag_review_mt_length.sum())),('mt_width_review_observations',int(D.flag_review_mt_width.sum())),('train_observations',int(D.split.eq('train').sum())),('test_observations',int(D.split.eq('test').sum())),('fine_subtypes_in_both',int(df_static_class_coverage.query("task=='mt_subtype' and status=='both'").shape[0])),('fine_subtypes_train_only',int(df_static_class_coverage.query("task=='mt_subtype' and status!='both'").shape[0])),('few_shot_incomplete_class_k_cases',int((~df_few_shot_support.flag_complete.astype(bool)).sum())),('few_shot_samples',len(shot)),('baseline_predictions',len(P)),('figure_files',len(figure_rows))]
 df_phase10_review_metrics=pd.DataFrame(review,columns=['metric','value'])

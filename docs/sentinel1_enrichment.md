@@ -28,7 +28,7 @@ Read the verified `df_scenes` product list. Query exact names first, then compar
 
 ### 6.2 — Retrieve source metadata before imagery
 
-Start with manifest and available annotations, rather than assuming 87 full scenes must be downloaded immediately. If required metadata is obtainable only inside the complete archive, plan the full acquisition explicitly. Estimate bytes from catalogue asset sizes, display the archive list and request consent before a large download; support resume via verified partial files and provider-approved APIs. Deduplicate by product identity/content digest. Record transfer checksums (publisher checksum if available, local SHA-256 always), archive validation, extraction provenance and processing version. Store independently from the three original required ZIPs in a proposed `downloads/sentinel1/` cache. Source downloads are optional enrichment, not required for canonical setup.
+Start with manifest and available annotations, rather than assuming 87 full scenes must be downloaded immediately. If required metadata is obtainable only inside the complete archive, plan the full acquisition explicitly. Estimate bytes from catalogue asset sizes, display the archive list and request consent before a large download; support resume via verified partial files and provider-approved APIs. Deduplicate by product identity/content digest. Record transfer checksums (publisher checksum if available, local SHA-256 always), archive validation, extraction provenance and processing version. Store independently from the three original required ZIPs in a proposed `enhancements/sentinel1/` cache. Source downloads are optional enrichment, not required for canonical setup.
 
 ### 6.3 — Extract acquisition and sensor characteristics
 
@@ -54,10 +54,10 @@ Pilot a small stratified subset of GRD DV/SV and SLC DV/DH products. Specify fix
 
 ## Proposed output and implementation interfaces
 
-- `labels/metadata/sentinel1/v0.1.0/products/<scene_id>.json`: exact source identity, provenance, acquisition/sensor metadata and field availability.
-- `labels/metadata/sentinel1/v0.1.0/observations.*`: local sampling/geometry, geolocation, coordinate-transform status and registration evidence keyed by observation ID.
-- `labels/metadata/sentinel1/v0.1.0/manifest.json`, `summary.json`, `review.json`: provider and source identities, processing configuration, version and content fingerprints.
-- Future independently generated image assets in a separate derived-data workspace (proposed `labels/derived/sentinel1/`); all paths are proposed, not created by current setup.
+- `enhancements/metadata/sentinel1/v0.1.0/products/<scene_id>.json`: exact source identity, provenance, acquisition/sensor metadata and field availability.
+- `enhancements/metadata/sentinel1/v0.1.0/observations.*`: local sampling/geometry, geolocation, coordinate-transform status and registration evidence keyed by observation ID.
+- `enhancements/metadata/sentinel1/v0.1.0/manifest.json`, `summary.json`, `review.json`: provider and source identities, processing configuration, version and content fingerprints.
+- Future independently generated image assets in a separate derived-data workspace (proposed `enhancements/derived/sentinel1/`); all paths are proposed, not created by current setup.
 - Shared library entry points for resolve/download/parse/register/chip, thin `scripts/enrich_sentinel1.py` and notebook. Keep network access explicit, auditable and opt-in. Use verified source metadata to investigate regional AIS codes only when authoritative historical region/code definitions are obtained.
 
 ## Validation and research experiments

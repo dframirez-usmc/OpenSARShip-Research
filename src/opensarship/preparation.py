@@ -2,8 +2,8 @@
 
 Only trusted archives and the reviewed, content-addressed transformation are
 accepted. Reports/outputs are disposable; the pinned manifest lives in Git.
-Only manifest-defined source files enter scientific processing. User additions
-are preserved and excluded from canonical source validation.
+Only manifest-defined source files enter scientific processing. A finalized
+source tree must exactly match the approved paths and content hashes.
 """
 from __future__ import annotations
 import csv
@@ -23,6 +23,7 @@ from .standardization import make_audit, save_reports, snapshot
 from .reference_capture import digest_rows, snapshot_manifest, compare_reference, expected_counts, FILE_COLUMNS
 from .pipeline import RunConfig, load_tables, sha256_file, _verify_checkpoint, _identity, build_benchmark, checkpoint_identity_matches
 from .runtime import progress, log
+from .layout import migrate_legacy_layout, stage_prior_split
 from .width_migration import (derive_width_manifest, apply_width_migration, UnverifiedXML,
                               LEGACY_FIELD, WIDTH_FIELD, SCHEMA as WIDTH_SCHEMA)
 
@@ -288,17 +289,17 @@ def validate_scientific_audit(cfg,audit,manifest,root):
 
 def latest_prepared(root):
     """Read a committed prepared output pointer, validating checkpoint lineage."""
-    root=Path(root).resolve(); pointer=root/'outputs/latest_prepared.json'
+    root=Path(root).resolve(); pointer=root/'enhancements/outputs/latest_prepared.json'
     record=json.loads(pointer.read_text(encoding='utf-8'))
     if not record.get('complete') or record['manifest_sha256']!=MANIFEST_SHA256 or record.get('width_schema')!=WIDTH_SCHEMA or not (root/REFERENCE).is_file(): raise ValueError('Prepared dataset receipt is not current')
     path=root/record['output_root']; report=root/record['audit_root']
-    if not path.resolve().is_relative_to((root/'outputs/prepared').resolve()) or not report.resolve().is_relative_to((root/'reports/preparation').resolve()):
+    if not path.resolve().is_relative_to((root/'enhancements/outputs/prepared').resolve()) or not report.resolve().is_relative_to((root/'reports/preparation').resolve()):
         raise ValueError('Prepared receipt paths escape their expected roots')
     cfg=RunConfig.from_output(path)
     if cfg.data_root!=root/'dataset' or cfg.reference_policy!='strict' or cfg.reference_profile!='standardized_consolidated' or not cfg.canonical_inventory: raise ValueError('Prepared checkpoint configuration differs')
     for phase in range(2,10):
         receipt=_verify_checkpoint(cfg,phase)
-        if not checkpoint_identity_matches(receipt['identity'],_identity(cfg,phase,{})): raise ValueError('Prepared ETL code/configuration changed; run setup_data.py')
+        if not checkpoint_identity_matches(receipt['identity'],_identity(cfg,phase,{})): raise ValueError('Prepared ETL code/configuration changed; run setup_dataset.py')
     audit,info,sha=read_audit(report)
     if sha!=record['audit_sha256'] or Path(info['etl_output_root']).resolve()!=cfg.output_root: raise ValueError('Prepared audit lineage mismatch')
     for phase in range(2,10):
@@ -319,8 +320,10 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None):
     work=root/'prepare_work'; work.mkdir(); dataset=root/'dataset'
     report=None; backup=work/'previous_dataset'; stage=work/'dataset'; verified=False; publication_started=False; preserve_work=False
     try:
-        for name in ('reports','outputs','labels'):
+        for name in ('reports','enhancements','archived'):
             p=root/name; p.mkdir(exist_ok=True); acq.check_plain(p)
+        migrate_legacy_layout(root)
+        outputs=root/'enhancements/outputs'; outputs.mkdir(exist_ok=True); acq.check_plain(outputs)
         parent=root/'reports/preparation'; parent.mkdir(exist_ok=True); acq.check_plain(parent)
         report=Path(tempfile.mkdtemp(prefix='run-',dir=parent))
         log('\nStep 1 of 4: Verify all three required original ZIPs')
@@ -328,18 +331,21 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None):
         log('\nStep 2 of 4: Validate canonical dataset')
         diff,manifest,pending=inspect_width_dataset(dataset,legacy); acq.atomic_json(report/'initial_dataset_validation.json',diff)
         log(f"Canonical files verified: {diff['verified_expected_files']:,}/{diff['expected_files']:,}; additional files: {len(diff['unexpected']):,}")
+        if manifest is not None and (diff['unexpected'] or diff['unexpected_directories']):
+            raise ValueError('Golden dataset contains extra files/directories. See initial_dataset_validation.json; relocate them outside dataset/ and rerun setup_dataset.py. Nothing was removed.')
         if diff['matches']:
             acq.atomic_json(report/'xml_width_migration.json',manifest.metadata['width_migration'])
             acq.atomic_json(report/'final_dataset_validation.json',diff)
             log('Existing dataset matches every approved path and content hash. No extraction or renaming needed.')
-            if diff['unexpected'] or diff['unexpected_directories']:
-                log('Additional files/directories preserved in place; excluded from canonical ETL.')
             try: cfg,audit,receipt=latest_prepared(root)
             except (FileNotFoundError,ValueError,KeyError,RuntimeError): cfg=None
             if cfg is not None:
+                log('\nStep 3 of 4: Verify existing scientific ETL')
+                log('Compatible ETL checkpoints found. Image reprocessing skipped.')
+                log('\nStep 4 of 4: Validate final scientific reference')
                 observed=validate_scientific_audit(cfg,audit,manifest,root)
                 acq.atomic_json(report/'scientific_validation.json',observed)
-                log('Verified existing final ETL; no image reprocessing necessary.')
+                log('Scientific reference comparison: PASSED. Canonical dataset ready.')
                 return cfg
         else:
             if manifest is not None:
@@ -358,7 +364,7 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None):
                 extraction.rename(report/'build_reports')
                 manifest,pending=derive_width_manifest(stage,legacy)
             apply_width_migration(stage,legacy,manifest,pending)
-            final_diff=require_dataset(stage,manifest.after,allow_extras=diff.get('legacy_or_width_schema_verified',False))
+            final_diff=require_dataset(stage,manifest.after,allow_extras=False)
             acq.atomic_json(report/'final_dataset_validation.json',final_diff)
             acq.atomic_json(report/'xml_width_migration.json',manifest.metadata['width_migration'])
             had_original=dataset.exists()
@@ -367,7 +373,7 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None):
             # The backup remains outside the canonical source roots permanently
             # on success, and is restored by the existing rollback on failure.
             if had_original:
-                recovery=root/'labels/recovered_datasets'
+                recovery=root/'archived/recovered_datasets'
                 recovery.mkdir(exist_ok=True); acq.check_plain(recovery)
                 backup=Path(tempfile.mkdtemp(prefix='run-',dir=recovery))/'dataset'
             acq.atomic_json(work/'publication.json',{'dataset':str(dataset),'backup':str(backup),'stage':str(stage),'report':str(report),'had_original':had_original,'state':'prepared'})
@@ -376,7 +382,7 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None):
                 acq.publish_directory(dataset,backup)
             acq.publish_directory(stage,dataset)
         log('\nStep 3 of 4: Run the final scientific ETL on canonical paths')
-        out_parent=root/'outputs/prepared'; out_parent.mkdir(exist_ok=True); acq.check_plain(out_parent)
+        out_parent=root/'enhancements/outputs/prepared'; out_parent.mkdir(exist_ok=True); acq.check_plain(out_parent)
         output=Path(tempfile.mkdtemp(prefix='run-',dir=out_parent))
         cfg=RunConfig(dataset,output,code_root=root,reference_policy='strict',reference_profile='standardized_consolidated',canonical_inventory=True)
         initial,dirs=snapshot(cfg,check_xml=True)
@@ -401,7 +407,7 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None):
         # work/; a hard interruption still requires inspecting the journal.
         acq.atomic_json(work/'verified.json',{'complete':True,'audit_sha256':sha})
         verified=True
-        acq.atomic_json(root/'outputs/latest_prepared.json',{'complete':True,'manifest_sha256':MANIFEST_SHA256,'width_schema':WIDTH_SCHEMA,'output_root':output.relative_to(root).as_posix(),'audit_root':audit_dir.relative_to(root).as_posix(),'audit_sha256':sha})
+        acq.atomic_json(root/'enhancements/outputs/latest_prepared.json',{'complete':True,'manifest_sha256':MANIFEST_SHA256,'width_schema':WIDTH_SCHEMA,'output_root':output.relative_to(root).as_posix(),'audit_root':audit_dir.relative_to(root).as_posix(),'audit_sha256':sha})
         log(f'Canonical dataset ready. Reports: {report}; ETL: {output}')
         return cfg
     except BaseException as exc:
@@ -428,9 +434,32 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None):
             log(f'WARNING: preserve {work}; publication recovery is required')
 
 
-def split_dataset(root):
-    """Same frozen benchmark builder for notebook and CLI; no new split policy."""
+def require_finalized_dataset(root, *, offline=True, assume_yes=False, sevenzip=None):
+    """Read-only integrity gate for enhancement and experimental workflows.
+
+    Legacy keyword arguments are accepted for compatibility; this function
+    never downloads, repairs, migrates or creates source data.
+    """
     root=Path(root).expanduser().resolve()
-    # prepare_dataset verifies archive and dataset hashes even on reuse.
-    cfg=prepare_dataset(root)
+    for name in ('setup_work','fix_work','rename_work','prepare_work'):
+        if (root/name).exists() or (root/name).is_symlink():
+            raise RuntimeError(f'Unfinished or concurrent setup: {root/name}')
+    if not (root/REFERENCE).is_file():
+        raise FileNotFoundError('Approved canonical reference missing; run setup_dataset.py')
+    diff,manifest,pending=inspect_width_dataset(root/'dataset',load_preparation_manifest(root))
+    if not diff['exact_matches'] or manifest is None or pending:
+        raise ValueError('Golden dataset verification failed; run setup_dataset.py. No source changes made.')
+    try:
+        cfg,audit,_=latest_prepared(root)
+    except (FileNotFoundError,ValueError,KeyError,RuntimeError) as exc:
+        raise RuntimeError('No compatible finalized ETL; run setup_dataset.py first') from exc
+    validate_scientific_audit(cfg,audit,manifest,root)
+    return cfg
+
+
+def split_dataset(root, *, import_lock=None):
+    """Build/reuse the frozen benchmark without modifying the golden dataset."""
+    root=Path(root).expanduser().resolve()
+    cfg=require_finalized_dataset(root)
+    stage_prior_split(root,cfg.output_root,import_lock=import_lock)
     return cfg,build_benchmark(cfg,seed=42,test_observations=1212,solver_time_limit_sec=120.)

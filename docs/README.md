@@ -30,8 +30,10 @@ These files are runtime or historical evidence. Editing documentation does not r
 
 ## Maintenance conventions
 
-Each research plan explicitly distinguishes implemented capabilities from proposals, identifies inputs, output schema, invariants, evaluation and acceptance gates. Prefer links rather than restating entire workflows. Place new labels and derived data in `labels/` and keep source references immutable. Version research products independently of software. Never commit source downloads, generated data or access credentials inadvertently. Before any external release, review the rights to **all** source-derived fields and artifacts, including public repository manifests and aggregate profiles.
+Each research plan explicitly distinguishes implemented capabilities from proposals, identifies inputs, output schema, invariants, evaluation and acceptance gates. Prefer links rather than restating entire workflows. Place new labels and derived data in `enhancements/` and keep source references immutable. Version research products independently of software. Never commit source downloads, generated data or access credentials inadvertently. Before any external release, review the rights to **all** source-derived fields and artifacts, including public repository manifests and aggregate profiles.
 
 Documentation consolidation (v0.10.1): the former `filename_standardization.md` was merged into `structural_harmonization.md` because both describe the same source-preparation decisions and diagnostic transactions. The obsolete v0.2 validation instructions were replaced by a current acceptance checklist. Benchmark methods and quality scoring now live in `research_benchmarks.md`; the research data dictionary remains in `research_methods.md`.
 
 For the current XML and table naming migration, see [Width schema migration](width_migration.md).
+
+- [v0.12.0 layout migration and local acceptance](layout_migration.md)

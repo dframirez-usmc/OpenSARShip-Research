@@ -1,3 +1,5 @@
+> Historical guide for v0.11.1 or earlier. The commands and paths below describe that release, not the current workflow. See [v0.12.0 migration]( layout_migration.md).
+
 # Width terminology and canonical XML migration (v0.11.1)
 
 ## Purpose and naming contract

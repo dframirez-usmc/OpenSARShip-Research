@@ -113,7 +113,7 @@ def fixture_pipeline(monkeypatch, root):
 
 
 @pytest.mark.parametrize('state',['absent','incomplete','canonical'])
-def test_unified_preparation_states(tmp_path,monkeypatch,state):
+def test_unified_preparation_states(tmp_path,monkeypatch,state,capsys):
     m,pairs,calls=fixture_pipeline(monkeypatch,tmp_path)
     ds=tmp_path/'dataset'
     if state=='incomplete':
@@ -122,11 +122,14 @@ def test_unified_preparation_states(tmp_path,monkeypatch,state):
     cfg=prep.prepare_dataset(tmp_path)
     assert calls==[ds] and cfg.data_root==ds and prep.scan_dataset(ds,m.after)['matches']
     assert not (tmp_path/'prepare_work').exists()
-    receipt=json.loads((tmp_path/'outputs/latest_prepared.json').read_text())
+    receipt=json.loads((tmp_path/'enhancements/outputs/latest_prepared.json').read_text())
     assert receipt['complete'] and receipt['manifest_sha256']==prep.MANIFEST_SHA256
     # Reuse without rerunning ETL after exact dataset verification.
     monkeypatch.setattr(prep,'latest_prepared',lambda root:(cfg,pd.DataFrame(),receipt))
+    capsys.readouterr()
     assert prep.prepare_dataset(tmp_path)==cfg and calls==[ds]
+    text=capsys.readouterr().out
+    assert all(f'Step {i} of 4:' in text for i in range(1,5))
 
 
 def test_rebuild_rolls_back_on_failed_final_validation(tmp_path,monkeypatch):
@@ -136,7 +139,7 @@ def test_rebuild_rolls_back_on_failed_final_validation(tmp_path,monkeypatch):
     monkeypatch.setattr(prep,'validate_scientific_audit',fail)
     with pytest.raises(ValueError,match='injected'): prep.prepare_dataset(tmp_path)
     assert {p.name:p.read_bytes() for p in ds.iterdir()}=={'old.txt':b'keep'}
-    assert not (tmp_path/'outputs/latest_prepared.json').exists() and not (tmp_path/'prepare_work').exists()
+    assert not (tmp_path/'enhancements/outputs/latest_prepared.json').exists() and not (tmp_path/'prepare_work').exists()
 
 
 def test_no_dataset_published_on_failed_validation(tmp_path,monkeypatch):
@@ -148,7 +151,8 @@ def test_no_dataset_published_on_failed_validation(tmp_path,monkeypatch):
 
 def test_split_uses_shared_api(tmp_path,monkeypatch):
     cfg=SimpleNamespace(output_root=tmp_path/'output')
-    monkeypatch.setattr(prep,'prepare_dataset',lambda root:cfg)
+    monkeypatch.setattr(prep,'require_finalized_dataset',lambda root:cfg)
+    monkeypatch.setattr(prep,'stage_prior_split',lambda *a,**k:None)
     def build(config,**kw):
         assert config is cfg and kw['seed']==42 and kw['test_observations']==1212
         return {'benchmark':True}
@@ -183,7 +187,7 @@ def test_extra_files_do_not_mask_missing_or_corrupt_expected(tmp_path):
     assert not prep.scan_dataset(tmp_path,expected)['matches']
 
 
-def test_reuse_with_extras_in_place_and_filtered_snapshot(tmp_path,monkeypatch):
+def test_setup_refuses_extras_without_modifying_source(tmp_path,monkeypatch):
     m,pairs,calls=fixture_pipeline(monkeypatch,tmp_path)
     ds=tmp_path/'dataset'; materialize(ds,pairs,True)
     # Extra root, nested, XML and same-extension image, including malformed XML.
@@ -202,13 +206,10 @@ def test_reuse_with_extras_in_place_and_filtered_snapshot(tmp_path,monkeypatch):
         calls.append(cfg.data_root); return pd.DataFrame(),{}
     monkeypatch.setattr(prep,'make_audit',audit)
     monkeypatch.setattr(prep,'extract_verified',lambda *a,**k:pytest.fail('Do not rebuild complete canonical data'))
-    cfg=prep.prepare_dataset(tmp_path)
-    assert calls==[ds] and all((ds/r).read_bytes()==b for r,b in extras.items())
-    assert (tmp_path/'labels').is_dir()
-    receipt=json.loads((tmp_path/'outputs/latest_prepared.json').read_text())
-    monkeypatch.setattr(prep,'latest_prepared',lambda root:(cfg,pd.DataFrame(),receipt))
-    (ds/'later.txt').write_text('later')
-    assert prep.prepare_dataset(tmp_path)==cfg and calls==[ds]
+    with pytest.raises(ValueError,match='Golden dataset contains extra'):
+        prep.prepare_dataset(tmp_path)
+    assert calls==[] and all((ds/r).read_bytes()==b for r,b in extras.items())
+    assert (tmp_path/'enhancements').is_dir()
 
 
 def test_rebuild_preserves_entire_original_tree_in_labels(tmp_path,monkeypatch):
@@ -219,7 +220,7 @@ def test_rebuild_preserves_entire_original_tree_in_labels(tmp_path,monkeypatch):
     (ds/'custom/empty').mkdir()
     original={p.relative_to(ds).as_posix():p.read_bytes() for p in ds.rglob('*') if p.is_file()}
     prep.prepare_dataset(tmp_path)
-    backup,=list((tmp_path/'labels/recovered_datasets').glob('run-*/dataset'))
+    backup,=list((tmp_path/'archived/recovered_datasets').glob('run-*/dataset'))
     assert {p.relative_to(backup).as_posix():p.read_bytes() for p in backup.rglob('*') if p.is_file()}==original
     assert (backup/'custom/empty').is_dir()
     assert prep.scan_dataset(ds,m.after)['matches']

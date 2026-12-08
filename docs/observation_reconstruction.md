@@ -1,6 +1,6 @@
 # Improvement 5 — Observation-centric dataset reconstruction
 
-**Status: initial implementation in v0.11.0; full-corpus validation pending.** The canonical ETL already builds stable product-specific observation IDs, image links, candidate canonical/vessel groups and a provisional vessel-group index in the v0.10 taxonomy product. This plan formalizes them without treating uncertain identity or equivalent acquisition candidates as established truth. It is a prerequisite for coherent multi-image learning, metadata recovery, detection integration and leakage-controlled evaluation.
+**Status: v0.11.1 accepted; v0.12.0 layout and regenerated products pending local acceptance.** The canonical ETL already builds stable product-specific observation IDs, image links, candidate canonical/vessel groups and a provisional vessel-group index in the v0.10 taxonomy product. This plan formalizes them without treating uncertain identity or equivalent acquisition candidates as established truth. It is a prerequisite for coherent multi-image learning, metadata recovery, detection integration and leakage-controlled evaluation.
 
 ## Why reconstruct?
 
@@ -30,7 +30,7 @@ The approved reference has 87 products, 57 data-take groups, 15,697 product obse
 
 ## Planned output design
 
-`labels/metadata/observation_reconstruction/v0.1.1/`: manifest, schema, product observations, image links, canonical-event memberships, candidate-vessel memberships, edge evidence, static/dynamic attribute tables, review and summary. Use sorted deterministic JSON or Parquet for larger relations; include canonical reference fingerprint, source policy and generator versions, exact hashes and rights lineage. Files are supplemental, not inserted into `dataset/`. Avoid absolute paths. A future reconstructed chip gets a distinct derived-image ID with explicit parent links; never replace the original ID.
+`enhancements/metadata/observation_reconstruction/v0.1.2/`: manifest, schema, product observations, image links, canonical-event memberships, candidate-vessel memberships, edge evidence, static/dynamic attribute tables, review and summary. Use sorted deterministic JSON or Parquet for larger relations; include canonical reference fingerprint, source policy and generator versions, exact hashes and rights lineage. Files are supplemental, not inserted into `dataset/`. Avoid absolute paths. A future reconstructed chip gets a distinct derived-image ID with explicit parent links; never replace the original ID.
 
 ## Acceptance gates
 
@@ -42,7 +42,7 @@ The approved reference has 87 products, 57 data-take groups, 15,697 product obse
 
 ## Implemented in software v0.11.0; current product 0.1.1
 
-The current implementation consumes the approved canonical ETL and the already generated taxonomy v0.2.1. It does not modify either. Run `python scripts/reconstruct_observations.py --offline` after `harmonize_taxonomy.py`; the command revalidates the archives and canonical file checksums, reuses compatible ETL checkpoints, and publishes under `labels/metadata/observation_reconstruction/v0.1.1/`. The same API is used in `notebooks/Reconstruct_Observations.ipynb`. If the taxonomy artifact is absent, generate it first. No deletion of reports, outputs or labels is required. Repeated publication verifies the same version byte-for-byte or refuses to overwrite it; a changed policy needs a new product version.
+The current implementation consumes the approved canonical ETL and the already generated taxonomy v0.2.2. It does not modify either. Run `python scripts/build_enhancements.py --offline` after setup; the command revalidates the archives and canonical file checksums, reuses compatible ETL checkpoints, and publishes under `enhancements/metadata/observation_reconstruction/v0.1.2/`. The same API is used in `notebooks/Build_Enhancements.ipynb`. If the taxonomy artifact is absent, generate it first. No deletion of reports, outputs or labels is required. Repeated publication verifies the same version byte-for-byte or refuses to overwrite it; a changed policy needs a new product version.
 
 ### Generated relations and research views
 

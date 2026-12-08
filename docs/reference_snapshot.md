@@ -1,3 +1,5 @@
+> v0.12.0 retains these approved scientific references. Historical standalone audit commands below are archival examples, not supported current entry points.
+
 # Standardized dataset reference snapshot
 
 ## Origin and scope
@@ -83,7 +85,7 @@ The full scientific reference is generated only from the user's actual successfu
 
 The researcher supplied the final captured `standardized_consolidated.json` and committed it in `fe8c95d0ac1da6011c5dc520d5446df65e1ae79c`. Its file inventory fingerprint is identical to the canonical preparation manifest fingerprint (`3d6ff2b5d51f0a3d8b67682b468f8e75f9e8c9d29fcbe78b56d644bc18ee60aa`). The approved reference contains six excluded images, 119,479 eligible images, 15,697 observations with at least one eligible representation and zero shape-mismatch exclusions. No reference values have been changed. The normal setup now requires the committed reference and compares all scientific blocks.
 
-Additional regular files in a complete dataset are preserved but excluded from the canonical source inventory and hence from all approved counts/fingerprints. The physical audit lists their paths separately. A missing or altered canonical file is still an integrity failure requiring a private rebuild. The prior tree is retained in `labels/recovered_datasets/` rather than deleted.
+As of v0.12.0, additional files/directories in an otherwise verified corpus cause setup to stop without deleting them. The physical audit lists their paths separately. A missing or altered canonical file is still an integrity failure requiring a private rebuild. The prior tree is retained in `archived/recovered_datasets/` rather than deleted.
 
 ## v0.8 workstation acceptance
 

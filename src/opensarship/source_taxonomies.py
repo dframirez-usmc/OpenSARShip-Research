@@ -20,7 +20,7 @@ from .runtime import progress
 
 POLICY_PATH='docs/taxonomy/source_taxonomies_v2.json'
 SCHEMA='opensarship-source-vessel-labels-v2'
-VERSION='0.2.1'
+VERSION='0.2.2'
 SOURCES=('ais','marinetraffic')
 FINGERPRINTS=('file_inventory','image_associations','observation_groups','research_eligibility')
 IDENTITY_COLUMNS=['observation_id','identity_mmsi','identity_imo','flag_has_identity_evidence','flag_identity_conflict','data_take_group_id','sar_datetime_utc']
@@ -292,7 +292,7 @@ def _write_csv(path,rows,fields):
 
 def write_source_labels(root,records,policy,provenance,diagnostics):
     root=Path(root).resolve(); parent=root
-    for part in ('labels','metadata','vessel_taxonomy'):
+    for part in ('enhancements','metadata','vessel_taxonomy'):
         parent=parent/part;parent.mkdir(exist_ok=True);acq.check_plain(parent)
     final=parent/('v'+VERSION);lock=parent/'.write_lock';lock.mkdir();stage=None
     try:
@@ -337,9 +337,9 @@ def write_source_labels(root,records,policy,provenance,diagnostics):
 
 
 def generate_vessel_taxonomy(root,*,assume_yes=False,offline=False,sevenzip=None):
-    from .preparation import prepare_dataset,REFERENCE
+    from .preparation import require_finalized_dataset,REFERENCE
     root=Path(root).resolve();policy=load_source_taxonomy(root);old=legacy.load_taxonomy(root)
-    cfg=prepare_dataset(root,assume_yes=assume_yes,offline=offline,sevenzip=sevenzip)
+    cfg=require_finalized_dataset(root,assume_yes=assume_yes,offline=offline,sevenzip=sevenzip)
     tables=load_tables(cfg,7,['df_compiled','df_compiled_images']);ref=json.loads((root/REFERENCE).read_text(encoding='utf-8'))
     records,diagnostics=build_source_records(policy,old,tables['df_compiled'],tables['df_compiled_images'])
     if len(records)!=ref['counts']['observations'] or len(tables['df_compiled_images'])!=ref['counts']['images']:raise ValueError('Taxonomy source population differs from approved reference')
@@ -354,7 +354,7 @@ def load_vessel_taxonomy_labels(root,*,version=VERSION):
     if version!=VERSION:raise ValueError('Unsupported source taxonomy version')
     from .preparation import REFERENCE
     root=Path(root).resolve();directory=root
-    for part in ('labels','metadata','vessel_taxonomy','v'+version):
+    for part in ('enhancements','metadata','vessel_taxonomy','v'+version):
         directory=directory/part;acq.check_plain(directory)
         if not directory.is_dir():raise FileNotFoundError(directory)
     manifest=json.loads((directory/'manifest.json').read_text(encoding='utf-8'));actual=legacy._tree_hashes(directory);actual.pop('manifest.json')

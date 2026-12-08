@@ -1,3 +1,5 @@
+> Historical guide for v0.11.1 or earlier. The commands and paths below describe that release, not the current workflow. See [v0.12.0 migration]( ../layout_migration.md).
+
 # Vessel taxonomy harmonization (codebase v0.9.0)
 
 The initial taxonomy policy is independently versioned as **0.1.0**, with JSON schema v1. It is a provisional research crosswalk, not an official ship classification standard or verified ground truth. It is separate from the canonical source corpus and existing benchmark taxonomy, so the approved scientific reference and frozen split remain unchanged.

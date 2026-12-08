@@ -1,3 +1,5 @@
+> Historical repair and transaction procedures below refer to v0.11.1 and earlier. Standalone mutation scripts were retired in v0.12.0. Use `setup_dataset.py` for supported preparation, not these historical commands. Preserve interrupted transaction journals and use the historical version only on an isolated recovery copy.
+
 # Structural harmonization and filename standardization
 
 **Improvements 1–3: implemented and locally validated.** This guide consolidates structural repair and filename standardization. Normal users should run the [canonical preparation workflow](preparation_workflow.md), which replays the already-reviewed operations. The individual repair/audit commands below are developer diagnostics, not steps required for a normal installation.
@@ -43,7 +45,7 @@ The paired sheets show original JPEG and associated Patch_Uint8 TIFF with common
 
 ### Applying a reviewed development audit
 
-For a deliberate transaction on a compatible **pre-rename copy only**, use the SHA-256 of the full compressed audit, not the compact CSV. A dry run and inspection are mandatory first. This is not needed for normal `setup_data.py`.
+For a deliberate transaction on a compatible **pre-rename copy only**, use the SHA-256 of the full compressed audit, not the compact CSV. A dry run and inspection are mandatory first. This is not needed for normal `setup_dataset.py`.
 
 ```bash
 python scripts/standardize_filenames.py --apply --from-audit "$AUDIT" \
