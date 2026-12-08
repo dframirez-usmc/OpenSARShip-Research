@@ -110,7 +110,7 @@ display(df_observation_metadata.scene_metadata_join_status.value_counts())
 display(df_observation_metadata.filename_ais_class_status.value_counts())
 
 # Original notebook cell 6
-FILE_METADATA_COLUMNS=['xml_record_id','ais_ship_type_code','ais_ship_type_group','mt_elaborated_type','ais_length_m','ais_width_m','mt_length_overall_m','mt_breadth_extreme_m','sar_manual_length_m','sar_datetime_utc','sar_longitude','sar_latitude','sar_incidence_angle_deg','ais_mmsi','ais_imo','range_pixel_spacing_m','azimuth_pixel_spacing_m','metadata_srgr_flag','metadata_sample_type','metadata_polarization_status','flag_ais_geometry_available','flag_mt_geometry_available','flag_record_replacement_character']
+FILE_METADATA_COLUMNS=['xml_record_id','ais_ship_type_code','ais_ship_type_group','mt_elaborated_type','ais_length_m','ais_width_m','mt_length_overall_m','mt_width_extreme_m','sar_manual_length_m','sar_datetime_utc','sar_longitude','sar_latitude','sar_incidence_angle_deg','ais_mmsi','ais_imo','range_pixel_spacing_m','azimuth_pixel_spacing_m','metadata_srgr_flag','metadata_sample_type','metadata_polarization_status','flag_ais_geometry_available','flag_mt_geometry_available','flag_record_replacement_character']
 IMAGE_JOIN_KEYS=OBS_KEYS+['data_take_group_id','polarization_code']
 assert df_images[IMAGE_JOIN_KEYS].notna().all().all()
 require_key(df_observation_metadata,IMAGE_JOIN_KEYS,'observation lookup')
@@ -208,7 +208,7 @@ df_association_coverage['metadata_supported_observation_pct']=100*df_association
 df_filename_ais_crosswalk=df_observation_metadata.groupby(['dataset','product_type','patch_filename_ship_type','ais_ship_type_group','filename_ais_class_status'],dropna=False).size().rename('observation_count').reset_index()
 df_ais_mt_crosswalk=df_observation_metadata.groupby(['ais_ship_type_group','mt_elaborated_type'],dropna=False).size().rename('observation_count').reset_index()
 # Summarize target availability independently of final taxonomy and quality filters.
-TARGET_COLUMNS=['ais_length_m','ais_width_m','mt_length_overall_m','mt_breadth_extreme_m','sar_manual_length_m','ais_ship_type_group','mt_elaborated_type']
+TARGET_COLUMNS=['ais_length_m','ais_width_m','mt_length_overall_m','mt_width_extreme_m','sar_manual_length_m','ais_ship_type_group','mt_elaborated_type']
 rows=[]
 for (dataset,product),g in df_observation_metadata.groupby(['dataset','product_type']):
     for population,part in [('all_observations',g),('metadata_supported_jpeg_subset',g.loc[g.flag_has_metadata_supported_jpeg])]:

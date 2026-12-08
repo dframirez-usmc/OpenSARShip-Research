@@ -8,8 +8,10 @@ are preserved and excluded from canonical source validation.
 from __future__ import annotations
 import csv
 import gzip
+import hashlib
 import json
 import tempfile
+import shutil
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
@@ -21,10 +23,14 @@ from .standardization import make_audit, save_reports, snapshot
 from .reference_capture import digest_rows, snapshot_manifest, compare_reference, expected_counts, FILE_COLUMNS
 from .pipeline import RunConfig, load_tables, sha256_file, _verify_checkpoint, _identity, build_benchmark, checkpoint_identity_matches
 from .runtime import progress, log
+from .width_migration import (derive_width_manifest, apply_width_migration, UnverifiedXML,
+                              LEGACY_FIELD, WIDTH_FIELD, SCHEMA as WIDTH_SCHEMA)
 
 REQUIRED_ARCHIVES = tuple(acq.SOURCE_NAMES[k] for k in acq.DEFAULT_SOURCES)
 MANIFEST = 'docs/reference_snapshots/preparation_manifest.csv.gz'
-REFERENCE = 'docs/reference_snapshots/standardized_consolidated.json'
+LEGACY_REFERENCE = 'docs/reference_snapshots/standardized_consolidated.json'
+REFERENCE = 'docs/reference_snapshots/standardized_width.json'
+LEGACY_REFERENCE_SHA256 = '7db40173bc51188e3b7a3485f99b432d52b7238c5a80898d964081ef6ae795cd'
 MANIFEST_SHA256 = 'ec0db40c1d2081ee8294c0bf4ebc8f1f0bc00308b5adae3be0df79db5ac11471'
 ROOT_NAMES = {'OpenSARShip_1':'OpenSARShip-1','OpenSARShip_2':'OpenSARShip-2','OpenSARShip_uint8':'OpenSARShip-uint8'}
 
@@ -72,7 +78,9 @@ def load_preparation_manifest(root):
     file_rows=[dict(dataset=ROOT_NAMES[r['destination'].split('/')[0]],original_relative_path=r['destination'].split('/',1)[1],size_bytes=r['size_bytes'],sha256=r['sha256'],file_kind=r['file_kind']) for r in rows if r['destination']]
     if digest_rows(pd.DataFrame(file_rows),FILE_COLUMNS,['dataset','original_relative_path'])!=meta['expected_file_inventory']:
         raise ValueError('Preparation manifest file fingerprint mismatch')
-    reference=json.loads((Path(root)/REFERENCE).read_text(encoding='utf-8'))
+    reference=json.loads((Path(root)/LEGACY_REFERENCE).read_text(encoding='utf-8'))
+    if hashlib.sha256(json.dumps(reference,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()!=LEGACY_REFERENCE_SHA256:
+        raise ValueError('Historical scientific reference no longer matches the approved anchor')
     if (reference.get('schema')!='opensarship-standardized-reference-v1'
             or reference.get('reference_profile')!='standardized_consolidated'
             or reference.get('file_inventory')!=meta['expected_file_inventory']
@@ -157,13 +165,35 @@ def scan_dataset(dataset, expected, *, allow_extras=False):
     return result
 
 
-def audit_dataset(root):
-    """Read-only canonical physical verification, including an extra-file report.
+def inspect_width_dataset(dataset, legacy):
+    """Verify all non-XML files, and accept only pinned or reversibly migrated XML.
 
-    This does not acquire archives, mutate data or run the scientific ETL.
+    The initial scan uses the historical file identities. A changed XML is
+    accepted only when the exact inverse transformation matches those identities.
     """
+    diff=scan_dataset(dataset,legacy.after,allow_extras=True)
+    xml_paths={r['destination'] for r in legacy.rows if r['file_kind']=='xml' and r['destination']}
+    if diff['missing'] or diff['missing_directories'] or set(diff['changed'])-xml_paths:
+        return diff,None,[]
+    try:
+        current,pending=derive_width_manifest(dataset,legacy)
+    except (FileNotFoundError,UnverifiedXML):
+        return diff,None,[]
+    # All paths and bytes are now independently verified against the old anchor
+    # or its unique deterministic transformation. Only pending XML differs from
+    # the new schema. Extras have no effect on canonical completeness.
+    diff.update(changed=sorted(pending),verified_expected_files=len(current.after)-len(pending),
+                canonical_complete=not pending,matches=not pending,
+                exact_matches=not(pending or diff['unexpected'] or diff['unexpected_directories']),
+                legacy_or_width_schema_verified=True,xml_files_pending_migration=len(pending))
+    return diff,current,pending
+
+
+def audit_dataset(root):
+    """Read-only verification against the current XML schema and original anchor."""
     root=Path(root).expanduser().resolve()
-    return scan_dataset(root/'dataset',load_preparation_manifest(root).after,allow_extras=True)
+    diff,_,_=inspect_width_dataset(root/'dataset',load_preparation_manifest(root))
+    return diff
 
 
 def require_dataset(dataset,expected,*,allow_extras=False):
@@ -230,10 +260,29 @@ def validate_scientific_audit(cfg,audit,manifest,root):
     stable=manifest.metadata['expected_stable_image_links']
     if digest_rows(audit.loc[audit.file_kind.eq('image')],stable['columns'],['dataset','original_relative_path'])!=stable:
         raise ValueError('Final image links differ from previously approved associations')
+    # Compare against the immutable historical reference using its original
+    # column header. The values must match exactly, not just their counts.
+    historical=json.loads((Path(root)/LEGACY_REFERENCE).read_text(encoding='utf-8'))
+    equivalent={**observed,'file_inventory':historical['file_inventory'],
+                'image_associations':digest_rows(audit.loc[audit.file_kind.eq('image')].rename(columns={WIDTH_FIELD:LEGACY_FIELD}),
+                    historical['image_associations']['columns'],['dataset','original_relative_path'])}
+    differences=compare_reference(historical,equivalent)
+    if differences: raise ValueError('Historical scientific equivalence mismatch: '+', '.join(differences))
+    observed['width_migration']=manifest.metadata['width_migration']
+    # A new reference can be derived only AFTER the pinned old XML bytes, new
+    # physical inventory and old scientific digests have independently passed.
+    # No existing reference may be silently replaced.
     ref=Path(root)/REFERENCE
-    differences=compare_reference(json.loads(ref.read_text(encoding='utf-8')),observed)
-    if differences: raise ValueError('Approved scientific reference mismatch: '+', '.join(differences))
+    if ref.exists():
+        pinned=json.loads(ref.read_text(encoding='utf-8'))
+        differences=compare_reference(pinned,observed)
+        if pinned.get('width_migration')!=observed['width_migration']: differences.append('width_migration')
+        if differences: raise ValueError('Current scientific reference mismatch: '+', '.join(differences))
+    else:
+        acq.atomic_json(ref,observed)
+        log(f'Established width-standardized reference: {ref}')
     observed['approved_reference_status']='PASSED'
+    observed['historical_scientific_equivalence']='PASSED'
     return observed
 
 
@@ -241,7 +290,7 @@ def latest_prepared(root):
     """Read a committed prepared output pointer, validating checkpoint lineage."""
     root=Path(root).resolve(); pointer=root/'outputs/latest_prepared.json'
     record=json.loads(pointer.read_text(encoding='utf-8'))
-    if not record.get('complete') or record['manifest_sha256']!=MANIFEST_SHA256: raise ValueError('Prepared dataset receipt is not current')
+    if not record.get('complete') or record['manifest_sha256']!=MANIFEST_SHA256 or record.get('width_schema')!=WIDTH_SCHEMA or not (root/REFERENCE).is_file(): raise ValueError('Prepared dataset receipt is not current')
     path=root/record['output_root']; report=root/record['audit_root']
     if not path.resolve().is_relative_to((root/'outputs/prepared').resolve()) or not report.resolve().is_relative_to((root/'reports/preparation').resolve()):
         raise ValueError('Prepared receipt paths escape their expected roots')
@@ -264,7 +313,7 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None):
     a fully verified replacement exists. Roll back publication on ordinary
     failures; interrupted work is retained for inspection.
     """
-    root=Path(root).expanduser().resolve(); manifest=load_preparation_manifest(root)
+    root=Path(root).expanduser().resolve(); legacy=load_preparation_manifest(root)
     for name in ('setup_work','fix_work','rename_work','prepare_work'):
         if (root/name).exists() or (root/name).is_symlink(): raise RuntimeError(f'Unfinished or concurrent operation: {root/name}; preserve for recovery')
     work=root/'prepare_work'; work.mkdir(); dataset=root/'dataset'
@@ -277,9 +326,11 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None):
         log('\nStep 1 of 4: Verify all three required original ZIPs')
         records=verify_archives(root,assume_yes=assume_yes,offline=offline)
         log('\nStep 2 of 4: Validate canonical dataset')
-        diff=scan_dataset(dataset,manifest.after,allow_extras=True); acq.atomic_json(report/'initial_dataset_validation.json',diff)
+        diff,manifest,pending=inspect_width_dataset(dataset,legacy); acq.atomic_json(report/'initial_dataset_validation.json',diff)
         log(f"Canonical files verified: {diff['verified_expected_files']:,}/{diff['expected_files']:,}; additional files: {len(diff['unexpected']):,}")
         if diff['matches']:
+            acq.atomic_json(report/'xml_width_migration.json',manifest.metadata['width_migration'])
+            acq.atomic_json(report/'final_dataset_validation.json',diff)
             log('Existing dataset matches every approved path and content hash. No extraction or renaming needed.')
             if diff['unexpected'] or diff['unexpected_directories']:
                 log('Additional files/directories preserved in place; excluded from canonical ETL.')
@@ -291,13 +342,25 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None):
                 log('Verified existing final ETL; no image reprocessing necessary.')
                 return cfg
         else:
-            log('Dataset differs from canonical layout. Building a complete verified replacement in private staging.')
-            extraction=work/'reports'
-            extract_verified(root,stage,extraction,records,sevenzip=sevenzip)
-            if repair_dataset(work)!=0: raise RuntimeError('Structural repair left unresolved defects; dataset unchanged')
-            replay_standardization(stage,manifest,work/'rename_work',extraction/'standardization')
-            # Preserve structural provenance independently of disposable staging.
-            extraction.rename(report/'build_reports')
+            if manifest is not None:
+                log(f'Verified prior dataset; migrating {len(pending):,} XML documents in a private copy. No archive extraction required.')
+                # Keep all regular user files and directories in the copy.
+                # Independent copies, not hard links to the recovery tree.
+                shutil.copytree(acq.filesystem_root(dataset),acq.filesystem_root(stage))
+                manifest,pending=derive_width_manifest(stage,legacy)
+            else:
+                log('Dataset differs from canonical layout. Building a complete verified replacement in private staging.')
+                extraction=work/'reports'
+                extract_verified(root,stage,extraction,records,sevenzip=sevenzip)
+                if repair_dataset(work)!=0: raise RuntimeError('Structural repair left unresolved defects; dataset unchanged')
+                replay_standardization(stage,legacy,work/'rename_work',extraction/'standardization')
+                # Preserve structural provenance independently of disposable staging.
+                extraction.rename(report/'build_reports')
+                manifest,pending=derive_width_manifest(stage,legacy)
+            apply_width_migration(stage,legacy,manifest,pending)
+            final_diff=require_dataset(stage,manifest.after,allow_extras=diff.get('legacy_or_width_schema_verified',False))
+            acq.atomic_json(report/'final_dataset_validation.json',final_diff)
+            acq.atomic_json(report/'xml_width_migration.json',manifest.metadata['width_migration'])
             had_original=dataset.exists()
             # Preserve the entire old tree, including arbitrary user additions
             # and modified expected files, by a same-volume directory rename.
@@ -338,7 +401,7 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None):
         # work/; a hard interruption still requires inspecting the journal.
         acq.atomic_json(work/'verified.json',{'complete':True,'audit_sha256':sha})
         verified=True
-        acq.atomic_json(root/'outputs/latest_prepared.json',{'complete':True,'manifest_sha256':MANIFEST_SHA256,'output_root':output.relative_to(root).as_posix(),'audit_root':audit_dir.relative_to(root).as_posix(),'audit_sha256':sha})
+        acq.atomic_json(root/'outputs/latest_prepared.json',{'complete':True,'manifest_sha256':MANIFEST_SHA256,'width_schema':WIDTH_SCHEMA,'output_root':output.relative_to(root).as_posix(),'audit_root':audit_dir.relative_to(root).as_posix(),'audit_sha256':sha})
         log(f'Canonical dataset ready. Reports: {report}; ETL: {output}')
         return cfg
     except BaseException as exc:

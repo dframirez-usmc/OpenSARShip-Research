@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.1 — Standardized MarineTraffic width terminology
+
+- Rename the active XML field to `Width_extreme`, the normalized field to `mt_width_extreme_m`, and all corresponding raw fields, task keys, reports, figures and documentation. Preserve physical values and extreme-width measurement semantics.
+- Migrate only verified canonical XML in private staging; verify exact reversibility to pinned historical bytes, preserve previous dataset and user additions, and roll back on failure. Fresh installations replay the same transformation after upstream repair and filename standardization.
+- Establish `standardized_width.json` only after scientific equivalence against the immutable historical reference. Regenerate ETL under a new receipt; reuse thereafter.
+- Publish taxonomy 0.2.1 and observation reconstruction 0.1.1 without overwriting previous products. No split is generated or changed by setup.
+
 ## 0.11.0 — Observation-centric reconstruction
 
 - Add verified observation/image/product/group relationships and original Phase 6 edge evidence in a separate immutable metadata product (schema 0.1.0).

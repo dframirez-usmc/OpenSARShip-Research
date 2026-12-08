@@ -22,7 +22,7 @@ from . import source_taxonomies as tax
 from .pipeline import load_tables
 from .runtime import progress
 
-VERSION = '0.1.0'
+VERSION = '0.1.1'
 SCHEMA = 'opensarship-observation-reconstruction-v1'
 # (absolute tolerance, relative tolerance, unit). These are conservative
 # research screening thresholds, not calibrated measurement error models.
@@ -30,14 +30,14 @@ STATIC_FIELDS = {
     'ais_length_m': (1.0, .02, 'm'),
     'ais_width_m': (.5, .02, 'm'),
     'mt_length_overall_m': (1.0, .02, 'm'),
-    'mt_breadth_extreme_m': (.5, .02, 'm'),
+    'mt_width_extreme_m': (.5, .02, 'm'),
     'mt_gross_tonnage': (1.0, .01, 'gross tonnage (dimensionless)'),
     'mt_deadweight_t': (1.0, .01, 't'),
     'mt_year_built': (0.0, 0.0, 'year'),
 }
 RAW_STATIC = {'ais_length_m':'raw_AISShipInformation__Length', 'ais_width_m':'raw_AISShipInformation__Width',
               'mt_length_overall_m':'raw_MarineTrafficInformation__Length_overall',
-              'mt_breadth_extreme_m':'raw_MarineTrafficInformation__Breadth_extreme',
+              'mt_width_extreme_m':'raw_MarineTrafficInformation__Width_extreme',
               'mt_gross_tonnage':'raw_MarineTrafficInformation__Gross_tonnage',
               'mt_deadweight_t':'raw_MarineTrafficInformation__Deadweight',
               'mt_year_built':'raw_MarineTrafficInformation__Year_built'}
@@ -121,8 +121,8 @@ def valid_value(r, field, *, recipient=None):
             return None
         return int(n)
     pairs = {'ais_length_m': ('ais_length_m', 'ais_width_m'), 'ais_width_m': ('ais_length_m', 'ais_width_m'),
-             'mt_length_overall_m': ('mt_length_overall_m', 'mt_breadth_extreme_m'),
-             'mt_breadth_extreme_m': ('mt_length_overall_m', 'mt_breadth_extreme_m')}
+             'mt_length_overall_m': ('mt_length_overall_m', 'mt_width_extreme_m'),
+             'mt_width_extreme_m': ('mt_length_overall_m', 'mt_width_extreme_m')}
     if field in pairs:
         l, w = (number(r.get(k)) for k in pairs[field])
         if l is not None and w is not None and w > l:
@@ -377,7 +377,7 @@ def build_reconstruction(observations, images, characteristics, eligibility, tax
         for field in STATIC_FIELDS:
             task[field+'_observed']=ship_ok and usable(field,True)
             task[field+'_completed']=ship_ok and usable(field,False)
-        for src,l,w in [('ais','ais_length_m','ais_width_m'),('mt','mt_length_overall_m','mt_breadth_extreme_m')]:
+        for src,l,w in [('ais','ais_length_m','ais_width_m'),('mt','mt_length_overall_m','mt_width_extreme_m')]:
             task[src+'_geometry_observed']=ship_ok and pair(l,w,True)
             task[src+'_geometry_completed']=ship_ok and pair(l,w,False)
             if usable(l,False) and usable(w,False) and not pair(l,w,False):
@@ -389,7 +389,7 @@ def build_reconstruction(observations, images, characteristics, eligibility, tax
         if obj != 'ship_candidate_not_independently_verified': cohorts[obj].append(oid)
         if rough: cohorts['rough_ais_review'].append(oid)
         if not patch[oid]: cohorts['native_patch_quality_review'].append(oid)
-        if availability=='neither' and not any(task[k] for k in ('sar_manual_length_observed','ais_length_m_observed','ais_width_m_observed','mt_length_overall_m_observed','mt_breadth_extreme_m_observed')):
+        if availability=='neither' and not any(task[k] for k in ('sar_manual_length_observed','ais_length_m_observed','ais_width_m_observed','mt_length_overall_m_observed','mt_width_extreme_m_observed')):
             cohorts['classification_and_dimension_unavailable_for_review'].append(oid)
         records.append({'observation_id':oid,'scene_id':r['scene_id'],'xml_record_id':r['xml_record_id'],
             'dataset':r['dataset'], **{k:r[k] for k in GROUP_FIELDS},
@@ -493,7 +493,7 @@ def _read_taxonomy(root):
 
 
 def generate_observation_reconstruction(root,*,offline=False,assume_yes=False,sevenzip=None):
-    """Verify source dataset and reuse its scientific ETL; require taxonomy v0.2.0."""
+    """Verify source dataset and reuse its scientific ETL; require taxonomy v0.2.1."""
     from .preparation import prepare_dataset,REFERENCE
     root=Path(root).resolve()
     taxonomy,policy,manifest=_read_taxonomy(root)

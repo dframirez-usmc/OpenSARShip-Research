@@ -2,6 +2,7 @@
 from collections import Counter
 import hashlib, json, re
 import xml.etree.ElementTree as ET
+from .width_migration import LEGACY_TAG
 
 def local_tag(tag):
     return tag.rsplit("}", 1)[-1] if isinstance(tag, str) else ""
@@ -12,7 +13,8 @@ def direct_children(node, name):
 
 
 # Schema-derived allowlist: only known scalar ship fields, not structural tags.
-SHIP_SCALAR_FIELDS = {'Width', 'Length_error_rate', 'Center_latitude', 'Name', 'Center_y', 'Nav_Status', 'Distance_error', 'LowerRight_y', 'Tail_y', 'Incidence', 'Elaborated_type', 'MMSI', 'Center_longitude', 'Interference', 'Gross_tonnage', 'Slant_Range_Time', 'Breadth_extreme', 'Port', 'Pos_Acc', 'Latitude', 'SlantRangeTime', 'Sog', 'Length', 'Head_x', 'Draught', 'Center_x', 'Cog', 'Head_y', 'Longitude', 'Time_UTC', 'North_Direction', 'Year_built', 'Time', 'Length_overall', 'Deadweight', 'UpperLeft_x', 'Manual_Length', 'Msgid', 'Elevation', 'Projected_Longitude', 'Multi_ship', 'LowerRight_x', 'Callsign', 'True_Head', 'Chip_Direction', 'Flag', 'IMO', 'Length_error', 'Projected_Latitude', 'Tail_x', 'UpperLeft_y', 'Rot', 'Ship_Type'}
+SHIP_SCALAR_FIELDS = {'Width', 'Length_error_rate', 'Center_latitude', 'Name', 'Center_y', 'Nav_Status', 'Distance_error', 'LowerRight_y', 'Tail_y', 'Incidence', 'Elaborated_type', 'MMSI', 'Center_longitude', 'Interference', 'Gross_tonnage', 'Slant_Range_Time', 'Width_extreme', 'Port', 'Pos_Acc', 'Latitude', 'SlantRangeTime', 'Sog', 'Length', 'Head_x', 'Draught', 'Center_x', 'Cog', 'Head_y', 'Longitude', 'Time_UTC', 'North_Direction', 'Year_built', 'Time', 'Length_overall', 'Deadweight', 'UpperLeft_x', 'Manual_Length', 'Msgid', 'Elevation', 'Projected_Longitude', 'Multi_ship', 'LowerRight_x', 'Callsign', 'True_Head', 'Chip_Direction', 'Flag', 'IMO', 'Length_error', 'Projected_Latitude', 'Tail_x', 'UpperLeft_y', 'Rot', 'Ship_Type'}
+SHIP_SCALAR_FIELDS.add(LEGACY_TAG)  # Repair verified upstream archives before schema migration.
 TEXT_FIELDS = {"Name", "Callsign", "Flag", "Elaborated_type", "Time", "Time_UTC"}
 STRUCTURAL_FIELDS = {"ShipList", "ship", "SARShipInformation", "AISShipInformation",
                      "MatchInformation", "MarineTrafficInformation", "ChipNoise"}

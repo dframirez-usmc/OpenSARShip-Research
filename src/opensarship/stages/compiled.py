@@ -108,7 +108,7 @@ print(f'Standalone JPEGs: {len(J):,}')
 GROUP_COLS=['canonical_observation_id','vessel_candidate_group_id','split_group_acquisition_id','split_group_vessel_id','split_group_id']
 df_compiled=attach_checked(O.copy(),R,['observation_id'],'redundancy groups')
 df_compiled=attach_checked(df_compiled,df_vessel_identity[['observation_id','identity_mmsi','identity_imo','flag_has_identity_evidence','flag_identity_conflict','vessel_candidate_group_id']],['observation_id'],'vessel evidence')
-raw_cols=['raw_AISShipInformation__Length','raw_AISShipInformation__Width','raw_AISShipInformation__Ship_Type','raw_MarineTrafficInformation__Length_overall','raw_MarineTrafficInformation__Breadth_extreme','raw_MarineTrafficInformation__Elaborated_type','raw_SARShipInformation__Manual_Length']
+raw_cols=['raw_AISShipInformation__Length','raw_AISShipInformation__Width','raw_AISShipInformation__Ship_Type','raw_MarineTrafficInformation__Length_overall','raw_MarineTrafficInformation__Width_extreme','raw_MarineTrafficInformation__Elaborated_type','raw_SARShipInformation__Manual_Length']
 df_compiled=attach_checked(df_compiled,df_ship_raw[['xml_record_id',*raw_cols]],['xml_record_id'],'raw target provenance')
 # Add group sizes and conflict diagnostics without changing group assignments.
 vessel_lookup=df_vessel_groups.rename(columns={c:'vessel_group_'+c for c in df_vessel_groups.columns if c!='vessel_candidate_group_id'})
@@ -120,7 +120,7 @@ assert df_compiled.canonical_candidate_size.eq(df_compiled.canonical_observation
 assert df_compiled.split_group_acquisition_id.eq(df_compiled.data_take_group_id).all()
 assert df_compiled.split_group_vessel_id.eq(df_compiled.vessel_candidate_group_id).all()
 # Canonical group label and dimension variability are diagnostics, not a consensus label.
-metrics=['ais_ship_type_group','mt_elaborated_type','ais_length_m','ais_width_m','mt_length_overall_m','mt_breadth_extreme_m','sar_manual_length_m']
+metrics=['ais_ship_type_group','mt_elaborated_type','ais_length_m','ais_width_m','mt_length_overall_m','mt_width_extreme_m','sar_manual_length_m']
 cg=df_compiled.groupby('canonical_observation_id')
 df_compiled_canonical_groups=cg.agg(observation_count=('observation_id','size'),scene_count=('scene_id','nunique'),data_take_count=('data_take_group_id','nunique'),dataset_count=('dataset','nunique'),vessel_candidate_count=('vessel_candidate_group_id','nunique'),observation_ids=('observation_id',lambda x:tuple(sorted(x)))).reset_index()
 for col in metrics:
@@ -154,7 +154,7 @@ jpg=attach_checked(jpg,q,['filepath'],'JPEG content audit')
 cat=pd.concat([src,jpg],ignore_index=True,sort=False)
 same_keys(cat,H,['filepath'],'image catalog/file audit')
 cat=attach_checked(cat,H,['filepath'],'file hash/gray audit')
-meta_cols=['observation_id','dataset','scene_id','product_type','data_take_group_id','polarization_code','xml_record_id',*GROUP_COLS,'flag_has_identity_evidence','flag_identity_conflict','flag_canonical_component_conflict','ais_ship_type_group','mt_elaborated_type','ais_length_m','ais_width_m','mt_length_overall_m','mt_breadth_extreme_m','sar_manual_length_m']
+meta_cols=['observation_id','dataset','scene_id','product_type','data_take_group_id','polarization_code','xml_record_id',*GROUP_COLS,'flag_has_identity_evidence','flag_identity_conflict','flag_canonical_component_conflict','ais_ship_type_group','mt_elaborated_type','ais_length_m','ais_width_m','mt_length_overall_m','mt_width_extreme_m','sar_manual_length_m']
 lookup=df_compiled[meta_cols].rename(columns={'dataset':'source_dataset'})
 cat=attach_checked(cat,lookup,['observation_id'],'catalog/compiled metadata')
 # Deterministic ID independent of absolute Windows root.
@@ -200,7 +200,7 @@ df_compiled=attach_checked(df_compiled,counts,['observation_id'],'catalog counts
 df_compiled['flag_has_jpeg']=df_compiled.compiled_jpeg_image_count.gt(0)
 df_compiled['flag_all_jpeg_native_supported']=df_compiled.compiled_native_supported_jpeg_count.eq(df_compiled.compiled_jpeg_image_count).where(df_compiled.flag_has_jpeg,pd.NA).astype('boolean')
 # Availability and provisional task flags, independently evaluated for each source.
-TARGETS={'ais_length':'ais_length_m','ais_width':'ais_width_m','mt_length':'mt_length_overall_m','mt_width':'mt_breadth_extreme_m','sar_manual_length':'sar_manual_length_m'}
+TARGETS={'ais_length':'ais_length_m','ais_width':'ais_width_m','mt_length':'mt_length_overall_m','mt_width':'mt_width_extreme_m','sar_manual_length':'sar_manual_length_m'}
 for task,col in TARGETS.items():
     x=pd.to_numeric(df_compiled[col],errors='coerce').to_numpy(dtype=float,na_value=np.nan)
     df_compiled[f'flag_target_{task}_available']=np.isfinite(x)&(x>0)

@@ -94,7 +94,7 @@ def make_audit(cfg,initial,dirs,*,resume=False):
         'filename_ship_type',*['filename_int_'+str(i) for i in range(1,5)]]
     oc=['observation_id','xml_record_id','scene_id','center_x','center_y','patch_filename_ship_type',
         'ais_ship_type_group','mt_elaborated_type','sar_manual_length_m','ais_length_m','ais_width_m',
-        'mt_length_overall_m','mt_breadth_extreme_m']
+        'mt_length_overall_m','mt_width_extreme_m']
     audit=plan_filenames(inv[['dataset','relative_path','filename','size_bytes']],im[ic],obs[oc],
                         xml['df_xml_parse_audit'][['dataset','relative_path','source_sha256','scene_id','parse_status','xml_role']],
                         xml['df_documentation_hashes'][['dataset','relative_path','sha256']],dirs)
@@ -148,7 +148,7 @@ def verify_post_mapping(before, after, plan, expected, mapping_path=None):
         if not rows[col].fillna('').astype(str).eq(new[col].fillna('').astype(str)).all():
             bad=rows.loc[~rows[col].fillna('').astype(str).eq(new[col].fillna('').astype(str)), 'original_dataset_relative_path'].iloc[0]
             raise ValueError(f'Post-rename association mismatch ({col}): {bad}')
-    for col in ('center_x','center_y','sar_manual_length_m','ais_length_m','ais_width_m','mt_length_overall_m','mt_breadth_extreme_m'):
+    for col in ('center_x','center_y','sar_manual_length_m','ais_length_m','ais_width_m','mt_length_overall_m','mt_width_extreme_m'):
         a,b=(pd.to_numeric(frame[col],errors='coerce') for frame in (rows,new))
         if not (a.eq(b)|(a.isna()&b.isna())).all(): raise ValueError(f'Post-rename metadata mismatch ({col})')
     if new.original_image_id.duplicated().any(): raise ValueError('Duplicate new image IDs')

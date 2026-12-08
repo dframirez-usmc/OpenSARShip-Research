@@ -193,7 +193,7 @@ add(E,'Length_error','match_length_error_m',unit='m',lower=0)
 add(E,'Length_error_rate','match_length_error_rate',lower=0)
 add(E,'Distance_error','match_distance_error_m',unit='m',lower=0)
 add(M,'Length_overall','mt_length_overall_m','positive','m')
-add(M,'Breadth_extreme','mt_breadth_extreme_m','positive','m')
+add(M,'Width_extreme','mt_width_extreme_m','positive','m')
 add(M,'Elaborated_type','mt_elaborated_type','text')
 add(M,'Gross_tonnage','mt_gross_tonnage','positive',note='Not mass')
 add(M,'Deadweight','mt_deadweight_t','positive','t')
@@ -209,7 +209,7 @@ NAV_TYPES = {0:'Under Way',1:'At Anchor',2:'Not Under Command',3:'Restricted Man
 def ais_code_description(code):
     if code not in AIS_TYPES: return 'Unknown' if code == 0 else 'Not documented in ReadMe appendix'
     label = AIS_TYPES[code]
-    if code == 32: return 'Towing: length exceeds 200m or breadth exceeds 25m'
+    if code == 32: return 'Towing: length exceeds 200m or width exceeds 25m'
     if code in range(20,30) or code in range(40,50) or code >= 60:
         suffix=code%10
         detail = 'all ships of this type' if suffix==0 else ('Hazardous category '+ 'ABCD'[suffix-1] if 1<=suffix<=4 else ('No additional information' if suffix==9 and code>=40 else 'Reserved for future use'))
@@ -291,13 +291,13 @@ df_ships['ais_true_heading_deg']=df_ships.ais_true_heading_raw.where(df_ships.ai
 df_ships['flag_record_replacement_character']=[any(isinstance(v,str) and '\ufffd' in v for values in fields.values() for v in values) for fields in ship_fields_by_record]
 df_ships['flag_callsign_repaired_placeholder']=df_ships.status_ais_callsign.eq('repaired_placeholder')
 df_ships['flag_ais_geometry_available']=df_ships[['ais_length_m','ais_width_m']].notna().all(axis=1)
-df_ships['flag_mt_geometry_available']=df_ships[['mt_length_overall_m','mt_breadth_extreme_m']].notna().all(axis=1)
+df_ships['flag_mt_geometry_available']=df_ships[['mt_length_overall_m','mt_width_extreme_m']].notna().all(axis=1)
 df_ships['flag_ais_width_gt_length']=df_ships.ais_width_m.gt(df_ships.ais_length_m).astype('boolean')
-df_ships['flag_mt_width_gt_length']=df_ships.mt_breadth_extreme_m.gt(df_ships.mt_length_overall_m).astype('boolean')
+df_ships['flag_mt_width_gt_length']=df_ships.mt_width_extreme_m.gt(df_ships.mt_length_overall_m).astype('boolean')
 df_ships['derived_ais_aspect_ratio']=df_ships.ais_length_m/df_ships.ais_width_m
-df_ships['derived_mt_aspect_ratio']=df_ships.mt_length_overall_m/df_ships.mt_breadth_extreme_m
+df_ships['derived_mt_aspect_ratio']=df_ships.mt_length_overall_m/df_ships.mt_width_extreme_m
 df_ships['derived_ais_mt_length_difference_m']=df_ships.ais_length_m-df_ships.mt_length_overall_m
-df_ships['derived_ais_mt_width_difference_m']=df_ships.ais_width_m-df_ships.mt_breadth_extreme_m
+df_ships['derived_ais_mt_width_difference_m']=df_ships.ais_width_m-df_ships.mt_width_extreme_m
 df_ships['derived_manual_ais_length_abs_error_m']=(df_ships.sar_manual_length_m-df_ships.ais_length_m).abs()
 df_ships['derived_manual_ais_length_error_rate']=df_ships.derived_manual_ais_length_abs_error_m/df_ships.ais_length_m
 # Coordinate extents, not decoded image dimensions.
@@ -318,7 +318,7 @@ df_unmapped_ship_fields=pd.DataFrame([dict(xml_field_path=path,records_present=s
 print(f'Normalized ship records: {len(df_ships):,}; distinct observation IDs: {df_ships.observation_id.nunique():,}')
 print(f'Exact repaired callsign placeholders: {df_ships.flag_callsign_repaired_placeholder.sum():,}')
 display(df_unmapped_ship_fields)
-display(df_ships[['dataset','observation_id','ais_ship_type_group','mt_elaborated_type','ais_length_m','ais_width_m','mt_length_overall_m','mt_breadth_extreme_m','sar_manual_length_m']].head())
+display(df_ships[['dataset','observation_id','ais_ship_type_group','mt_elaborated_type','ais_length_m','ais_width_m','mt_length_overall_m','mt_width_extreme_m','sar_manual_length_m']].head())
 
 # Original notebook cell 12
 acq_rows=[]; nested_rows=[]
@@ -420,17 +420,17 @@ df_scenes['derived_native_sampling_ratio_azimuth_to_range']=df_scenes.azimuth_pi
 scene_diag_cols=['dataset','scene_id','product_type','metadata_join_status','flag_metadata_product_id_match','flag_metadata_product_type_match','flag_metadata_absolute_orbit_match','flag_metadata_data_take_match','metadata_polarization_status','range_pixel_spacing_m','azimuth_pixel_spacing_m','metadata_srgr_flag','metadata_sample_type']
 df_scene_normalization_audit=df_scenes[scene_diag_cols].copy()
 # Dimension availability and geometry are evaluated independently for each label source.
-df_ship_quality_summary=df_ships.groupby(['dataset','product_type']).agg(records=('xml_record_id','size'),ais_length_available=('ais_length_m','count'),ais_width_available=('ais_width_m','count'),ais_both_available=('flag_ais_geometry_available','sum'),mt_length_available=('mt_length_overall_m','count'),mt_width_available=('mt_breadth_extreme_m','count'),mt_both_available=('flag_mt_geometry_available','sum'),manual_length_available=('sar_manual_length_m','count'),valid_mmsi_records=('ais_mmsi','count'),distinct_mmsi=('ais_mmsi','nunique'),valid_imo_records=('ais_imo','count'),distinct_imo=('ais_imo','nunique'),callsign_placeholders=('flag_callsign_repaired_placeholder','sum'),documented_extent_matches=('flag_documented_chip_extent_match','sum'),ais_width_gt_length=('flag_ais_width_gt_length','sum'),mt_width_gt_length=('flag_mt_width_gt_length','sum')).reset_index()
+df_ship_quality_summary=df_ships.groupby(['dataset','product_type']).agg(records=('xml_record_id','size'),ais_length_available=('ais_length_m','count'),ais_width_available=('ais_width_m','count'),ais_both_available=('flag_ais_geometry_available','sum'),mt_length_available=('mt_length_overall_m','count'),mt_width_available=('mt_width_extreme_m','count'),mt_both_available=('flag_mt_geometry_available','sum'),manual_length_available=('sar_manual_length_m','count'),valid_mmsi_records=('ais_mmsi','count'),distinct_mmsi=('ais_mmsi','nunique'),valid_imo_records=('ais_imo','count'),distinct_imo=('ais_imo','nunique'),callsign_placeholders=('flag_callsign_repaired_placeholder','sum'),documented_extent_matches=('flag_documented_chip_extent_match','sum'),ais_width_gt_length=('flag_ais_width_gt_length','sum'),mt_width_gt_length=('flag_mt_width_gt_length','sum')).reset_index()
 df_ship_class_summary=df_ships.groupby(['dataset','product_type','ais_ship_type_code','ais_ship_type_group'],dropna=False).size().reset_index(name='observation_count')
 df_mt_class_summary=df_ships.groupby(['dataset','product_type','mt_elaborated_type'],dropna=False).size().reset_index(name='observation_count')
 # Compare candidate integer semantics only, without final association.
 assoc=df_uint8_associations.loc[df_uint8_associations.association_status.eq('supported_candidate'),['standalone_group_id','candidate_observation_id','filename_int_1','filename_int_2','filename_int_3','filename_int_4']].copy()
 # Allow candidate association diagnostics only for unambiguous XML keys.
 ship_unique=df_ships.loc[df_ships.observation_id.notna() & ~df_ships.observation_id.duplicated(keep=False)].copy()
-compare_cols=['observation_id','center_x','center_y','ais_length_m','ais_width_m','mt_length_overall_m','mt_breadth_extreme_m','sar_manual_length_m','derived_xml_chip_width_extent_px','derived_xml_chip_height_extent_px']
+compare_cols=['observation_id','center_x','center_y','ais_length_m','ais_width_m','mt_length_overall_m','mt_width_extreme_m','sar_manual_length_m','derived_xml_chip_width_extent_px','derived_xml_chip_height_extent_px']
 df_uint8_metadata_comparison=assoc.merge(ship_unique[compare_cols],left_on='candidate_observation_id',right_on='observation_id',how='left',validate='many_to_one',indicator='metadata_match_status')
 # Use raw AIS/MT dimensions too, so zero-placeholder matches are counted separately.
-raw_dim_map={'raw_AISShipInformation__Length':'ais_length_raw_numeric','raw_AISShipInformation__Width':'ais_width_raw_numeric','raw_MarineTrafficInformation__Length_overall':'mt_length_raw_numeric','raw_MarineTrafficInformation__Breadth_extreme':'mt_width_raw_numeric'}
+raw_dim_map={'raw_AISShipInformation__Length':'ais_length_raw_numeric','raw_AISShipInformation__Width':'ais_width_raw_numeric','raw_MarineTrafficInformation__Length_overall':'mt_length_raw_numeric','raw_MarineTrafficInformation__Width_extreme':'mt_width_raw_numeric'}
 raw_dims=df_ship_raw[['xml_record_id',*raw_dim_map]].rename(columns=raw_dim_map)
 for c in raw_dim_map.values(): raw_dims[c]=pd.to_numeric(raw_dims[c],errors='coerce').astype('Float64')
 raw_dims=ship_unique[['observation_id','xml_record_id']].merge(raw_dims,on='xml_record_id',validate='one_to_one')

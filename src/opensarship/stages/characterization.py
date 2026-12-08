@@ -240,7 +240,7 @@ print('Resolved layouts:',int(C.flag_layout_resolved.sum()))
 print('Numerical band-count checks:',C.band_count_status.value_counts().to_dict())
 
 # Original notebook cell 8
-geo_cols=['observation_id','derived_xml_chip_width_extent_px','derived_xml_chip_height_extent_px','derived_expected_chip_side_extent_px','range_pixel_spacing_m','azimuth_pixel_spacing_m','metadata_srgr_flag','sar_incidence_angle_deg','sar_head_x','sar_head_y','sar_tail_x','sar_tail_y','sar_manual_length_m','ais_length_m','ais_width_m','mt_length_overall_m','mt_breadth_extreme_m']
+geo_cols=['observation_id','derived_xml_chip_width_extent_px','derived_xml_chip_height_extent_px','derived_expected_chip_side_extent_px','range_pixel_spacing_m','azimuth_pixel_spacing_m','metadata_srgr_flag','sar_incidence_angle_deg','sar_head_x','sar_head_y','sar_tail_x','sar_tail_y','sar_manual_length_m','ais_length_m','ais_width_m','mt_length_overall_m','mt_width_extreme_m']
 G=C.merge(O[geo_cols],on='observation_id',how='left',validate='many_to_one')
 assert len(G)==len(C)
 w=G.image_width_px; h=G.image_height_px; x=G.derived_xml_chip_width_extent_px; y=G.derived_xml_chip_height_extent_px
@@ -367,12 +367,12 @@ df_sampling_geometry_summary=P.groupby(['dataset','product_type']).agg(observati
 display(df_image_characterization_summary); display(df_native_layout_summary); display(df_sampling_geometry_summary)
 
 # Original notebook cell 14
-D=O[['observation_id','dataset','product_type','derived_expected_chip_side_extent_px','sar_manual_length_m','ais_length_m','ais_width_m','mt_length_overall_m','mt_breadth_extreme_m']].merge(patch,on='observation_id',validate='one_to_one')
+D=O[['observation_id','dataset','product_type','derived_expected_chip_side_extent_px','sar_manual_length_m','ais_length_m','ais_width_m','mt_length_overall_m','mt_width_extreme_m']].merge(patch,on='observation_id',validate='one_to_one')
 D['patch_area_px']=D.patch_width_px*D.patch_height_px
 corr_rows=[]
 for (dataset,product),g in list(D.groupby(['dataset','product_type']))+[(('ALL','ALL'),D)]:
     for predictor in ['patch_width_px','patch_height_px','patch_area_px','derived_expected_chip_side_extent_px']:
-        for target in ['sar_manual_length_m','ais_length_m','ais_width_m','mt_length_overall_m','mt_breadth_extreme_m']:
+        for target in ['sar_manual_length_m','ais_length_m','ais_width_m','mt_length_overall_m','mt_width_extreme_m']:
             v=g[[predictor,target]].astype('float64').replace([np.inf,-np.inf],np.nan).dropna(); x=v[predictor]; y=v[target]
             ok=len(v)>1 and x.nunique()>1 and y.nunique()>1
             corr_rows.append(dict(dataset=dataset,product_type=product,predictor=predictor,target=target,comparable_observations=len(v),pearson_r=x.corr(y) if ok else np.nan,spearman_r=x.rank().corr(y.rank()) if ok else np.nan))

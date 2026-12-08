@@ -32,7 +32,7 @@ Li et al. report 34,528 chips from 87 scene products, with interference labels a
 | `df_regression_baseline_predictions`, `df_regression_baseline_metrics` | Frozen geometric baseline results |
 | `df_phase11_figure_manifest` | Figure hashes, provenance tables and population |
 
-Important target fields: `ais_ship_type_group` (broad AIS class); `mt_elaborated_type` (original elaborated MarineTraffic label); `proposed_family`, `proposed_subtype` (research taxonomy); `ais_length_m`, `ais_width_m` (AIS); `mt_length_overall_m`, `mt_breadth_extreme_m` (MarineTraffic); `sar_manual_length_m` (manual annotation, not a width source). Missing/invalid measurements remain missing. The four standalone JPEG filename integers are not accepted as verified physical dimensions. Interference unknown is not evidence of a clean scene. Review flags preserve suspicious metadata rather than silently deleting or imputing targets.
+Important target fields: `ais_ship_type_group` (broad AIS class); `mt_elaborated_type` (original elaborated MarineTraffic label); `proposed_family`, `proposed_subtype` (research taxonomy); `ais_length_m`, `ais_width_m` (AIS); `mt_length_overall_m`, `mt_width_extreme_m` (MarineTraffic); `sar_manual_length_m` (manual annotation, not a width source). Missing/invalid measurements remain missing. The four standalone JPEG filename integers are not accepted as verified physical dimensions. Interference unknown is not evidence of a clean scene. Review flags preserve suspicious metadata rather than silently deleting or imputing targets.
 
 ## Interpretation and planned experiments
 

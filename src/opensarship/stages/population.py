@@ -61,7 +61,7 @@ assert O.observation_id.is_unique and M.image_id.is_unique and C.image_id.is_uni
 assert set(M.image_id)==set(C.image_id)==set(G.image_id)
 assert set(O.observation_id)==set(A.observation_id)==set(P.observation_id)==set(M.observation_id)
 GROUPS=['canonical_observation_id','vessel_candidate_group_id','split_group_acquisition_id','split_group_id']
-TARGETS=['ais_length_m','ais_width_m','mt_length_overall_m','mt_breadth_extreme_m','sar_manual_length_m']
+TARGETS=['ais_length_m','ais_width_m','mt_length_overall_m','mt_width_extreme_m','sar_manual_length_m']
 assert O[GROUPS].notna().all().all()
 D=O.copy()
 for table,cols in [(A,['patch_width_px','patch_height_px','single_pixel_files','tiny_files','constant_files']), (P,['conditional_ground_range_spacing_m','conditional_head_tail_ground_length_m','conditional_head_tail_abs_error_m'])]:
@@ -178,7 +178,7 @@ display(df_population_summary); display(df_phase9_task_support.query("stratum ==
 
 # Original notebook cell 8
 rows=[]; pairs=[]
-PAIR_FIELDS=[('ais_length_m','mt_length_overall_m'),('ais_width_m','mt_breadth_extreme_m'),('sar_manual_length_m','ais_length_m'),('sar_manual_length_m','mt_length_overall_m')]
+PAIR_FIELDS=[('ais_length_m','mt_length_overall_m'),('ais_width_m','mt_width_extreme_m'),('sar_manual_length_m','ais_length_m'),('sar_manual_length_m','mt_length_overall_m')]
 for st,sv,g in strata(D):
     for target in TARGETS:
         rows.append(dict(stratum=st,population=sv,target=target,observations=len(g),**describe(g[target])))
@@ -192,10 +192,10 @@ for field in CLASS_FIELDS:
     for label,g in D.groupby(field,dropna=False,observed=True):
         for target in TARGETS: rows.append(dict(label_field=field,label=label,target=target,**describe(g[target])))
 df_class_geometry_summary=pd.DataFrame(rows)
-# Figure order only: length measurements in the top row, width/breadth below.
+# Figure order only: length measurements in the top row, width below.
 DISTRIBUTION_PLOT_TARGETS = [
     'ais_length_m', 'mt_length_overall_m', 'sar_manual_length_m',
-    'ais_width_m', 'mt_breadth_extreme_m',
+    'ais_width_m', 'mt_width_extreme_m',
 ]
 # Remove previous manifest entries when this cell is rerun in the same kernel.
 figure_rows[:] = [r for r in figure_rows if r['figure'] not in {

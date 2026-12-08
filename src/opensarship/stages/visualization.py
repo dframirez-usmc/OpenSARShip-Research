@@ -50,8 +50,8 @@ assert CONFIG['gallery_classes_per_page']>0 and CONFIG['random_gallery_samples']
 assert CONFIG['gallery_pairs_per_product']>0 and CONFIG['bootstrap_replicates']>=100
 SPLITS=['train','test']; PRODUCTS=['GRD','SLC']
 PROTOCOL='static_vessel_disjoint'
-TARGETS=['ais_length_m','mt_length_overall_m','sar_manual_length_m','ais_width_m','mt_breadth_extreme_m']
-TARGET_NAMES=dict(zip(TARGETS,['AIS Length','MarineTraffic Length','Manual SAR Length','AIS Width','MarineTraffic Breadth']))
+TARGETS=['ais_length_m','mt_length_overall_m','sar_manual_length_m','ais_width_m','mt_width_extreme_m']
+TARGET_NAMES=dict(zip(TARGETS,['AIS Length','MarineTraffic Length','Manual SAR Length','AIS Width','MarineTraffic Width']))
 BASELINES=['constant_median','native_geometry','sensor_aware_geometry']
 BASELINE_NAMES=dict(zip(BASELINES,['Blind Guess (Population Median)','Chip Dimensions Only (px)','Chip + Collection Metadata']))
 CLASS_FIELDS={'ais_class':'ais_ship_type_group','mt_original':'mt_elaborated_type','mt_family':'proposed_family','mt_subtype':'proposed_subtype'}
@@ -458,7 +458,7 @@ for ax,target in zip(axes.flat,TARGETS):
 for group in [axes[0],axes[1,:2]]:
     ymax=max(ax.get_ylim()[1] for ax in group)
     for ax in group: ax.set_ylim(0,ymax)
-fig.suptitle('Physical dimension distributions — TRAIN versus TEST (full observed ranges)'); save_figure(fig,'06_physical_dimension_distributions',['df_phase11_geometry','df_phase11_target_summary'],'Three length panels, followed by two width/breadth panels; no outlier clipping','TRAIN/TEST observations with available target',separator=(axes[0],axes[1,:2]))
+fig.suptitle('Physical dimension distributions — TRAIN versus TEST (full observed ranges)'); save_figure(fig,'06_physical_dimension_distributions',['df_phase11_geometry','df_phase11_target_summary'],'Three length panels, followed by two width panels; no outlier clipping','TRAIN/TEST observations with available target',separator=(axes[0],axes[1,:2]))
 # Standalone full-width target distributions, with equal physical bin widths.
 # These are percentages within each source population, not a density per unit meter.
 rows=[]
@@ -482,7 +482,7 @@ df_phase11_target_histograms=pd.DataFrame(rows,columns=['target','population','b
 # Empirical length-width cluster trend: train-only log-log regression, not a forced proportional line.
 rows=[]
 fig,axes=slide_subplots(2,2,sharex=True,sharey=True)
-for row,(xcol,ycol,title) in enumerate([('ais_length_m','ais_width_m','AIS'),('mt_length_overall_m','mt_breadth_extreme_m','MarineTraffic')]):
+for row,(xcol,ycol,title) in enumerate([('ais_length_m','ais_width_m','AIS'),('mt_length_overall_m','mt_width_extreme_m','MarineTraffic')]):
     tr=df_phase11_geometry.loc[df_phase11_geometry.split.eq('train'),[xcol,ycol]].dropna()
     tr=tr.loc[tr[xcol].gt(0)&tr[ycol].gt(0)]
     slope=intercept=np.nan
@@ -494,12 +494,12 @@ for row,(xcol,ycol,title) in enumerate([('ais_length_m','ais_width_m','AIS'),('m
         if np.isfinite(slope):
             xx=np.geomspace(tr[xcol].min(),tr[xcol].max(),200); yy=np.exp(intercept)*xx**slope
             ax.plot(xx,yy,'k--',lw=2,label=f'TRAIN fit: W = {np.exp(intercept):.2f} L^{slope:.2f}')
-        ax.set(title=f'{title} | {split.upper()}',xlabel='Length (m)',ylabel='Width / Breadth (m)'); measurement_axis(ax,'x',LENGTH_LIMITS); measurement_axis(ax,'y',WIDTH_LIMITS); add_legend(ax,fontsize=11)
+        ax.set(title=f'{title} | {split.upper()}',xlabel='Length (m)',ylabel='Width (m)'); measurement_axis(ax,'x',LENGTH_LIMITS); measurement_axis(ax,'y',WIDTH_LIMITS); add_legend(ax,fontsize=11)
 df_phase11_joint_geometry_fit=pd.DataFrame(rows)
 fig.suptitle('Joint Vessel Length and Width Distributions — Empirical Cluster Trend'); save_figure(fig,'07_joint_geometry',['df_phase11_geometry','df_phase11_joint_geometry_fit'],'Positive TRAIN dimensions determine a power-law trend; same trend overlaid on TEST, with no TEST fitting','TRAIN/TEST paired observations')
 
 
-PAIRS=[('ais_length_m','mt_length_overall_m','AIS vs MarineTraffic length'),('ais_length_m','sar_manual_length_m','AIS vs manual SAR length'),('mt_length_overall_m','sar_manual_length_m','MarineTraffic vs manual SAR length'),('ais_width_m','mt_breadth_extreme_m','AIS vs MarineTraffic width')]
+PAIRS=[('ais_length_m','mt_length_overall_m','AIS vs MarineTraffic length'),('ais_length_m','sar_manual_length_m','AIS vs manual SAR length'),('mt_length_overall_m','sar_manual_length_m','MarineTraffic vs manual SAR length'),('ais_width_m','mt_width_extreme_m','AIS vs MarineTraffic width')]
 parts=[]; rows=[]
 for a,b,label in PAIRS:
     q=df_phase11_geometry[['observation_id','split','product_type','vessel_candidate_group_id',a,b]].dropna().rename(columns={a:'reference_m',b:'comparison_m'})
@@ -511,7 +511,7 @@ for a,b,label in PAIRS:
 df_phase11_annotation_pairs=pd.concat(parts,ignore_index=True); df_phase11_annotation_summary=pd.DataFrame(rows)
 # TEST-only limits, linear axes, no clipping of any plotted observation.
 # Use three separate slide pages to keep measurement and residual panels legible.
-for group_name,pairs,fig_name in [('Length — 1 of 2',PAIRS[:2],'08_annotation_agreement'),('Length — 2 of 2',PAIRS[2:3],'08_annotation_agreement_length_p02'),('Width / Breadth',PAIRS[3:],'08_annotation_agreement_width')]:
+for group_name,pairs,fig_name in [('Length — 1 of 2',PAIRS[:2],'08_annotation_agreement'),('Length — 2 of 2',PAIRS[2:3],'08_annotation_agreement_length_p02'),('Width',PAIRS[3:],'08_annotation_agreement_width')]:
     same_kind=PAIRS[:3] if pairs[0][0]!='ais_width_m' else PAIRS[3:]
     all_pairs=df_phase11_annotation_pairs.loc[df_phase11_annotation_pairs.split.eq('test')&df_phase11_annotation_pairs.pair.isin([p[2] for p in same_kind])]
     limits=full_limits(all_pairs[['reference_m','comparison_m']])

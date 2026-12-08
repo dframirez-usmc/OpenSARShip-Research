@@ -159,7 +159,7 @@ def test_split_uses_shared_api(tmp_path,monkeypatch):
 def test_committed_reference_matches_pinned_manifest():
     root=Path(__file__).resolve().parents[1]
     m=prep.load_preparation_manifest(root)
-    reference=json.loads((root/prep.REFERENCE).read_text())
+    reference=json.loads((root/prep.LEGACY_REFERENCE).read_text())
     assert m.metadata['expected_file_inventory']==reference['file_inventory']
     assert reference['counts']['eligible_images']==119479
     assert reference['counts']['eligible_observations']==15697

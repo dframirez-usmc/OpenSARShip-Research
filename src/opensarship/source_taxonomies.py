@@ -20,7 +20,7 @@ from .runtime import progress
 
 POLICY_PATH='docs/taxonomy/source_taxonomies_v2.json'
 SCHEMA='opensarship-source-vessel-labels-v2'
-VERSION='0.2.0'
+VERSION='0.2.1'
 SOURCES=('ais','marinetraffic')
 FINGERPRINTS=('file_inventory','image_associations','observation_groups','research_eligibility')
 IDENTITY_COLUMNS=['observation_id','identity_mmsi','identity_imo','flag_has_identity_evidence','flag_identity_conflict','data_take_group_id','sar_datetime_utc']

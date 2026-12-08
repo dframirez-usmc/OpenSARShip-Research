@@ -88,7 +88,7 @@ print(f'Physical files: {len(M):,}')
 
 # Original notebook cell 5
 # These policies are task-specific; never alter the original targets or taxonomy.
-REG={'ais_length':'ais_length_m','ais_width':'ais_width_m','mt_length':'mt_length_overall_m','mt_width':'mt_breadth_extreme_m','sar_manual_length':'sar_manual_length_m'}
+REG={'ais_length':'ais_length_m','ais_width':'ais_width_m','mt_length':'mt_length_overall_m','mt_width':'mt_width_extreme_m','sar_manual_length':'sar_manual_length_m'}
 CLASS={'ais_class':('ais_ship_type_group','flag_task_ais_class_candidate'),
        'mt_original':('mt_elaborated_type','flag_task_mt_class_candidate'),
        'mt_family':('proposed_family','flag_task_mt_class_candidate'),
@@ -96,7 +96,7 @@ CLASS={'ais_class':('ais_ship_type_group','flag_task_ais_class_candidate'),
 D['flag_experiment_observation_usable']=True
 if CONFIG['exclude_single_pixel_observation']: D['flag_experiment_observation_usable']=numeric(D.patch_area_px).gt(1)
 D['flag_review_mt_length']=numeric(D.mt_length_overall_m).gt(CONFIG['mt_length_review_above_m'])
-D['flag_review_mt_width']=numeric(D.mt_breadth_extreme_m).gt(CONFIG['mt_width_review_above_m'])
+D['flag_review_mt_width']=numeric(D.mt_width_extreme_m).gt(CONFIG['mt_width_review_above_m'])
 D['flag_review_mt_geometry']=D.flag_review_mt_length|D.flag_review_mt_width|mask(D.flag_mt_width_gt_length)
 D['flag_review_ais_geometry']=mask(D.flag_ais_width_gt_length)
 base=mask(D.flag_experiment_observation_usable)
@@ -127,10 +127,10 @@ df_experiment_class_vocabulary=pd.DataFrame(labels,columns=['task','label','obse
 df_experiment_class_vocabulary['label_id']=df_experiment_class_vocabulary.groupby('task').label.rank(method='dense').astype(int)-1
 selected=df_experiment_class_vocabulary.flag_selected.astype(bool)
 df_experiment_class_vocabulary['selected_label_id']=(df_experiment_class_vocabulary.loc[selected].groupby('task').label.rank(method='dense')-1).astype('Int64')
-TASKS={**{k:[v] for k,v in REG.items()},'ais_geometry':['ais_length_m','ais_width_m'],'mt_geometry':['mt_length_overall_m','mt_breadth_extreme_m'],**{k:[v] for k,v in class_tasks.items()}}
+TASKS={**{k:[v] for k,v in REG.items()},'ais_geometry':['ais_length_m','ais_width_m'],'mt_geometry':['mt_length_overall_m','mt_width_extreme_m'],**{k:[v] for k,v in class_tasks.items()}}
 ELIG=[f'eligible_{t}' for t in TASKS]
 # Explicit outlier review table; no automatic removal of extreme but positive annotations by default.
-review_cols=['observation_id','dataset','scene_id','product_type','ais_length_m','ais_width_m','mt_length_overall_m','mt_breadth_extreme_m','sar_manual_length_m','ais_ship_type_group','mt_elaborated_type','flag_review_mt_length','flag_review_mt_width','flag_review_mt_geometry','flag_review_ais_geometry','flag_identity_conflict']
+review_cols=['observation_id','dataset','scene_id','product_type','ais_length_m','ais_width_m','mt_length_overall_m','mt_width_extreme_m','sar_manual_length_m','ais_ship_type_group','mt_elaborated_type','flag_review_mt_length','flag_review_mt_width','flag_review_mt_geometry','flag_review_ais_geometry','flag_identity_conflict']
 df_experiment_annotation_review=D.loc[D.flag_review_mt_geometry|D.flag_review_ais_geometry|mask(D.flag_identity_conflict),review_cols].copy()
 print('Benchmark step 1 of 4: task eligibility and annotation coverage')
 print('Observation-level candidate counts:')
@@ -215,7 +215,7 @@ if CONFIG['require_test_identity']: D['flag_test_candidate'] &= D.flag_test_iden
 # Quality scoring: reward available, consistent task targets; unknown optional metadata is not a failure.
 # Do NOT score crop size, manual-vs-AIS error, or JPEG/TIFF similarity: these could select easy examples.
 length_diff=(numeric(D.ais_length_m)-numeric(D.mt_length_overall_m)).abs()
-width_diff=(numeric(D.ais_width_m)-numeric(D.mt_breadth_extreme_m)).abs()
+width_diff=(numeric(D.ais_width_m)-numeric(D.mt_width_extreme_m)).abs()
 D['flag_test_length_agreement']=length_diff.le(CONFIG['quality_length_agreement_m'])
 D['flag_test_width_agreement']=width_diff.le(CONFIG['quality_width_agreement_m'])
 D['flag_test_known_interference']=numeric(D['noise_interference']).gt(0) if 'noise_interference' in D else False

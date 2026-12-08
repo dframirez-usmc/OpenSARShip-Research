@@ -36,7 +36,7 @@ The setup extractor retains its raw archive references. The filename script's de
 
 ## Historical reference capture (developer only)
 
-The committed reference already exists. The following is provenance and diagnostic guidance, not a required setup step; normal setup automatically compares against it. Never overwrite it.
+The committed reference already exists. The following is provenance and diagnostic guidance, not a required setup step; normal setup verifies equivalence against it. Never overwrite it. Use the current `standardized_width.json` for new-schema audit comparisons.
 
 After installing the corrected reference capture (v0.6 hotfix or v0.7), from the repository root:
 
@@ -88,3 +88,7 @@ Additional regular files in a complete dataset are preserved but excluded from t
 ## v0.8 workstation acceptance
 
 The supplied fresh run `reports/preparation/run-3uuqdona/` completed the eight-stage ETL and reported `approved_reference_status: PASSED`, all four exact fingerprint blocks and 119,660/119,660 verified canonical files. Its final audit has zero filename candidates and 1,264 preserved semantic review records. A second invocation verified the ZIPs and canonical bytes and reused the existing ETL. This is the latest supplied full scientific acceptance evidence; it does not verify the subsequently introduced v0.10 taxonomy product.
+
+## v0.11.1 width schema migration
+
+The historical manifest and reference above remain immutable upstream anchors. Setup derives a new physical inventory from the exact verified XML transformation, and checks the old image-association digest by restoring only the historical header for the comparison. Observation grouping, eligibility and population fingerprints must match unchanged. The first successful current-schema ETL writes `reference_snapshots/standardized_width.json` including per-XML old/new hashes. Future setup compares all current fingerprint blocks and the migration ledger. See [width schema migration](width_migration.md).

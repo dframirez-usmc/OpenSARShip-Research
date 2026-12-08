@@ -119,7 +119,7 @@ def test_cli_uses_fresh_etl_and_is_read_only(tmp_path,monkeypatch):
     # inventory, strict XML, format checks and output logic execute normally.
     for c in ('resolved_polarization_source','polarization_code','source_image_link_status','content_status','filename_int_1','filename_int_2','filename_int_3','filename_int_4'):
         assert c in images
-    for c in ('sar_manual_length_m','mt_length_overall_m','mt_breadth_extreme_m'):
+    for c in ('sar_manual_length_m','mt_length_overall_m','mt_width_extreme_m'):
         observations[c]=None
     characteristics=pd.DataFrame(dict(image_id=images.image_id,decode_status='ok',source_hash_status='match',image_format=['PNG','JPEG'],image_width_px=[2,2],image_height_px=[2,2],image_channel_count=[1,1],native_dtype=['uint8','uint8']))
     calls=[]

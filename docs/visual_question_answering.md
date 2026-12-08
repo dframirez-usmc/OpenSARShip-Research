@@ -14,7 +14,7 @@ An image classifier predicts a label from a fixed vocabulary; a vision-language 
 | Fine-grained classification | What type of vessel is depicted in the SAR image, according to the associated vessel annotation? | Original MT detailed/grouped type or explicitly selected completed MT view; do not infer a finer type from a broad class |
 | Hierarchical classification | Which broad class and specific type best describe the target? | A consistent path within one source-specific taxonomy |
 | Length estimation | Estimate the vessel's reported overall length in meters. | A clearly specified valid positive MT LOA or AIS length; distinguish manual SAR-measured length |
-| Width estimation | Estimate the vessel's reported breadth in meters. | Valid MT breadth or AIS width; no fabricated manual SAR width |
+| Width estimation | Estimate the vessel's reported width in meters. | Valid MT width or AIS width; no fabricated manual SAR width |
 | Joint dimension estimation | Estimate the vessel's length and width in meters. | Same-source eligible length/width pair; report uncertainty/source in metadata |
 | Derived geometry | Estimate its length-to-width ratio. | Compute from a valid pair in the same units/definition; record formula and rounding |
 | Detection-grounded VQA | How many annotated ships are visible in this image region? | Future verified detection instances and explicit annotation coverage; not a count of XML records for the entire scene |

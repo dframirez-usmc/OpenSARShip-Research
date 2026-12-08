@@ -171,7 +171,7 @@ def plan_filenames(inventory, images, observations, xml_audit, documentation, oc
                    polarization_code='', content_status='', filename_class='', patch_class='',
                    ais_class='', mt_class='', observed_class_variants='',
                    center_x='', center_y='', sar_manual_length_m='', ais_length_m='',
-                   ais_width_m='', mt_length_overall_m='', mt_breadth_extreme_m='',
+                   ais_width_m='', mt_length_overall_m='', mt_width_extreme_m='',
                    reasons='', review_reasons='', status='unchanged')
         reasons, review = [], []
         candidate = path.name
@@ -199,7 +199,7 @@ def plan_filenames(inventory, images, observations, xml_audit, documentation, oc
                        filename_class=r['filename_ship_type'],patch_class=scalar(o.get('patch_filename_ship_type')),
                        ais_class=scalar(o.get('ais_ship_type_group')),mt_class=scalar(o.get('mt_elaborated_type')),
                        observed_class_variants=json.dumps(labels,ensure_ascii=False),
-                       **{c:scalar(o.get(c)) for c in ('center_x','center_y','sar_manual_length_m','ais_length_m','ais_width_m','mt_length_overall_m','mt_breadth_extreme_m')})
+                       **{c:scalar(o.get(c)) for c in ('center_x','center_y','sar_manual_length_m','ais_length_m','ais_width_m','mt_length_overall_m','mt_width_extreme_m')})
         elif k in xml:
             r = xml[k]; row.update(file_kind='xml',sha256=r['source_sha256'],scene_id=r['scene_id'])
             if r['parse_status']!='success':

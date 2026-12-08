@@ -1,0 +1,799 @@
+{
+  "schema": "opensarship-standardized-reference-v1",
+  "reference_profile": "standardized_consolidated",
+  "counts": {
+    "files": 119660,
+    "images": 119485,
+    "observations": 15697,
+    "xml_files": 174,
+    "readme_files": 1,
+    "source_images": 92806,
+    "standalone_jpegs": 26679,
+    "eligible_images": 119479,
+    "excluded_images": 6,
+    "eligible_observations": 15697,
+    "shape_mismatch_jpegs": 3,
+    "shape_mismatch_excluded": 0,
+    "data_take_groups": 57,
+    "canonical_candidate_groups": 12731,
+    "vessel_candidate_groups": 8734,
+    "strict_split_groups": 1,
+    "native_decode_ok": 119485,
+    "verified_source_hashes": 119485,
+    "repaired_callsign_placeholders": 14
+  },
+  "file_inventory": {
+    "rows": 119660,
+    "columns": [
+      "dataset",
+      "original_relative_path",
+      "size_bytes",
+      "sha256",
+      "file_kind"
+    ],
+    "sha256": "1ae1fa494d810d091c41a23be151843aa3c199bf8bc406ee33a000c1b43bf810"
+  },
+  "image_associations": {
+    "rows": 119485,
+    "columns": [
+      "dataset",
+      "original_relative_path",
+      "original_image_id",
+      "original_source_image_id",
+      "observation_id",
+      "xml_record_id",
+      "scene_id",
+      "representation",
+      "resolved_polarization",
+      "polarization_source",
+      "polarization_code",
+      "content_status",
+      "filename_class",
+      "patch_class",
+      "ais_class",
+      "mt_class",
+      "observed_class_variants",
+      "center_x",
+      "center_y",
+      "sar_manual_length_m",
+      "ais_length_m",
+      "ais_width_m",
+      "mt_length_overall_m",
+      "mt_width_extreme_m",
+      "jpeg_integer_1",
+      "jpeg_integer_2",
+      "jpeg_integer_3",
+      "jpeg_integer_4"
+    ],
+    "sha256": "834c28b469bc090f25d720c0be34900251439a0ae1a38fe957ab471004d6bbd5"
+  },
+  "observation_groups": {
+    "rows": 15697,
+    "columns": [
+      "observation_id",
+      "scene_id",
+      "xml_record_id",
+      "data_take_group_id",
+      "canonical_observation_id",
+      "vessel_candidate_group_id",
+      "split_group_acquisition_id",
+      "split_group_vessel_id",
+      "split_group_id"
+    ],
+    "sha256": "a737e0f25321dea1c4f007cedb61ebc3914c4bd573ead3aed65dc7dd37305f0e"
+  },
+  "research_eligibility": {
+    "rows": 119485,
+    "columns": [
+      "image_id",
+      "flag_research_excluded",
+      "research_exclusion_reason",
+      "alternate_source_image_id",
+      "flag_shape_mismatch_no_valid_alternate"
+    ],
+    "sha256": "0994d55899ea8eb7c9a00f3ac344c7132818923cac5951db2d41c050f9142500"
+  },
+  "width_migration": {
+    "schema": "opensarship-width-migration-v1",
+    "xml_files_changed": 87,
+    "fields_renamed": 15697,
+    "xml_files": [
+      {
+        "path": "OpenSARShip_1/S1A_IW_GRDH_1SDV_20150823T221233_20150823T221258_007396_00A2CA_54D0/Ship.xml",
+        "old_size_bytes": 23826,
+        "old_sha256": "0ef23e182596e293cc2a95a304019c7144676d8fe68e319e43ca0a789cda9369",
+        "new_size_bytes": 23778,
+        "new_sha256": "31166f565435f07778d6d7d9af4fdb552f47d3708e76c56ad7aaa67afa3f3aa6",
+        "fields_renamed": 12
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_GRDH_1SDV_20150916T221233_20150916T221258_007746_00AC44_BA63/Ship.xml",
+        "old_size_bytes": 235440,
+        "old_sha256": "bdcbb72e94288ea7a56969040788e4e07bc1e4a61f3ca49a6604359de04e844d",
+        "new_size_bytes": 234964,
+        "new_sha256": "c458c514bc92db330ddfcf71cb66f9cee0b5d17cdcc76bad2c4369cd7c3f8e4e",
+        "fields_renamed": 119
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_GRDH_1SDV_20150928T221239_20150928T221304_007921_00B100_32A3/Ship.xml",
+        "old_size_bytes": 187420,
+        "old_sha256": "5e092471d0588fcc15c9f4858c7544c980736c18ada92569e059c67821f27764",
+        "new_size_bytes": 187040,
+        "new_sha256": "6cc53318a6a938edd716cd113dd5aab90bbfe043111992b4da87c21af98d3865",
+        "fields_renamed": 95
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_GRDH_1SDV_20151010T221234_20151010T221259_008096_00B5A1_5C25/Ship.xml",
+        "old_size_bytes": 124652,
+        "old_sha256": "52b54dc12eb6a705603e741def55ed713d69ce7c3c19260406472f85929980c8",
+        "new_size_bytes": 124400,
+        "new_sha256": "fc08fc89c4c29ce876046f4b85e0e3be3709c390c9b65a461fc512d5f26937a3",
+        "fields_renamed": 63
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_GRDH_1SDV_20160102T221226_20160102T221251_009321_00D788_F5BA/Ship.xml",
+        "old_size_bytes": 255265,
+        "old_sha256": "a9397f582eb6df6236b54ca7f1ef7c5c7631e0a6a8df24cdedb56a4165c57114",
+        "new_size_bytes": 254749,
+        "new_sha256": "2e48170416549851334c29e4f1acaa7cef4691ba81a8d2a900421b53155ec0c5",
+        "fields_renamed": 129
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_GRDH_1SDV_20160114T221226_20160114T221251_009496_00DC88_46B2/Ship.xml",
+        "old_size_bytes": 328889,
+        "old_sha256": "2910b250eb548ae5ed5209ff63d6428e817611d1dad013a26e00f8a2ab3f1caf",
+        "new_size_bytes": 328225,
+        "new_sha256": "32d3069dfe907aba6d354e9046ad0a074445b9d2191532590555c8629bba2061",
+        "fields_renamed": 166
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_GRDH_1SDV_20160126T221225_20160126T221250_009671_00E1AF_228F/Ship.xml",
+        "old_size_bytes": 257962,
+        "old_sha256": "b4d6e5e98e8afc15c9c5685d28d6b0916be86e5ceef8093759c826437696d73f",
+        "new_size_bytes": 257442,
+        "new_sha256": "26371104116d50d8dccf8cec00d7acae35d694eaa9cf1a2635e34d156f01c7a6",
+        "fields_renamed": 130
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_GRDH_1SDV_20160219T221225_20160219T221250_010021_00EBE1_C9D5/Ship.xml",
+        "old_size_bytes": 263906,
+        "old_sha256": "3fcc664136e715cb1dbc45149f25607aec7763b28c3ef60c94c400fd960c5962",
+        "new_size_bytes": 263374,
+        "new_sha256": "ec0e8620406bf7028ed0e2b9e019ee00c0dc4dd2111a6a88b572fca24a683bd2",
+        "fields_renamed": 133
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_GRDH_1SDV_20160302T221225_20160302T221250_010196_00F0D2_D0C8/Ship.xml",
+        "old_size_bytes": 342461,
+        "old_sha256": "bb8b795cfab2bad8213b672339ca18a9ce34aad35b8fea1fa0e5e06af0cd06a0",
+        "new_size_bytes": 341769,
+        "new_sha256": "74aeb8841adfcccc0882f83eeb96fae45ceab5e8b67b1f64ac43e1523068edc7",
+        "fields_renamed": 173
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_GRDH_1SDV_20160326T221226_20160326T221251_010546_00FAC9_4D44/Ship.xml",
+        "old_size_bytes": 292407,
+        "old_sha256": "a558b5c5f8ea6d3cb6d0fba4ed9717dfe3a116ea9df61f8a5d1786347e476923",
+        "new_size_bytes": 291815,
+        "new_sha256": "025e8d74783c7bf0cb30bc9d3304b591beeffc6b2fb45e251717a66a5a9d8fdd",
+        "fields_renamed": 148
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_GRDH_1SDV_20160328T095421_20160328T095446_010568_00FB64_215C/Ship.xml",
+        "old_size_bytes": 794078,
+        "old_sha256": "9ef161cd1010dc3db07389e79eabcfe7d56b53aae1b89908ce8ec09b404a85a4",
+        "new_size_bytes": 792470,
+        "new_sha256": "3ad5788e8ba55049ed72ae4776ab3e09877d58753348bc9259351600cea7f391",
+        "fields_renamed": 402
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_GRDH_1SDV_20160405T102459_20160405T102528_010685_00FED5_97D5/Ship.xml",
+        "old_size_bytes": 288369,
+        "old_sha256": "254156616391145a98b1e4d71921f8d454a54a6b2797fd51bfbfd80c3773a46b",
+        "new_size_bytes": 287785,
+        "new_sha256": "e9c717165bfc5c3e4f4ab770998b784d611de6628c5df75c24572ec471bacd4d",
+        "fields_renamed": 146
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_GRDH_1SDV_20160407T221226_20160407T221251_010721_00FFEA_ADBD/Ship.xml",
+        "old_size_bytes": 272387,
+        "old_sha256": "3e6bbc8142977e9a96b6a4ac82b7beee2c0b5c4676625d932d9a1ba6b8974721",
+        "new_size_bytes": 271835,
+        "new_sha256": "e5871877f8eb905ff189e7428998d82184abad4b0dfe8b438f9d753bf92e0044",
+        "fields_renamed": 138
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_GRDH_1SDV_20160419T221227_20160419T221252_010896_01052F_69E2/Ship.xml",
+        "old_size_bytes": 229399,
+        "old_sha256": "ab2b57dc7e3fa346489be3be1a27258bc4205847a115bfc4a07ae0913e561756",
+        "new_size_bytes": 228935,
+        "new_sha256": "47842d1483c74d50edf3a9e9235b929a51de915f626afc7d378986675b74680b",
+        "fields_renamed": 116
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_GRDH_1SDV_20160513T221231_20160513T221256_011246_011040_617A/Ship.xml",
+        "old_size_bytes": 318301,
+        "old_sha256": "65fd75cea219ea63238f0f077b241b961b73e8039da03180781ef91759e58828",
+        "new_size_bytes": 317657,
+        "new_sha256": "b0b938eab617112a31215b52d335bf30e7296f1e60df3dd27a2dff78ce2fa5aa",
+        "fields_renamed": 161
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_GRDH_1SDV_20160523T102501_20160523T102530_011385_0114CC_4FED/Ship.xml",
+        "old_size_bytes": 161748,
+        "old_sha256": "0ff774cf76356e139c76677d94e2e7bd4091b221fa9ca99210517fdd7dfb0a1c",
+        "new_size_bytes": 161420,
+        "new_sha256": "a1fb3b540073a8042cbd2456c047c8a7fb4cc1d2a0a6685d8ab57a86285aa3ef",
+        "fields_renamed": 82
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_GRDH_1SDV_20160525T221231_20160525T221256_011421_0115FD_6054/Ship.xml",
+        "old_size_bytes": 350050,
+        "old_sha256": "bccbf794ecc67a05b08935ced8f05302f7467687ddd98c4eecad36d36557910d",
+        "new_size_bytes": 349342,
+        "new_sha256": "8a95c8a5cdcc9b89e62eafb68aef1cdee4789ef2b2b599ef751ffa8c65458b2e",
+        "fields_renamed": 177
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_GRDH_1SDV_20160606T221232_20160606T221257_011596_011B8A_E6B1/Ship.xml",
+        "old_size_bytes": 234897,
+        "old_sha256": "4e2a6ead25f9aa0db81db501ae140d9400940454fa35c6c8738173ebf92f0f9d",
+        "new_size_bytes": 234421,
+        "new_sha256": "daf14e6e484eac066871768c072c05307dca9e5a5d361febe4a97349461a84f0",
+        "fields_renamed": 119
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_GRDH_1SDV_20160630T221233_20160630T221258_011946_012696_1AA1/Ship.xml",
+        "old_size_bytes": 377405,
+        "old_sha256": "eb7363fa6ace1fa07d1f77fd15f6a9dfa1ff0eb71ca3dc0f291768d2147f6369",
+        "new_size_bytes": 376641,
+        "new_sha256": "6ad3e53ec5d548120b982197657a7ef30c84aa91718862cf88af97b022d79c92",
+        "fields_renamed": 191
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_GRDH_1SDV_20160712T221240_20160712T221305_012121_012C5B_8569/Ship.xml",
+        "old_size_bytes": 114422,
+        "old_sha256": "4b9d19fdc46c05e0195fe92e0183f85aac7f289a71dd3d62b7c709479c12df62",
+        "new_size_bytes": 114190,
+        "new_sha256": "7deec973001d8a230f09cfe64cb37818a06e55cb2ae1edafc73029d188926f9f",
+        "fields_renamed": 58
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_GRDH_1SDV_20160817T221236_20160817T221301_012646_013D9A_4929/Ship.xml",
+        "old_size_bytes": 457625,
+        "old_sha256": "4887f4624c06a6d66600279830946f2fe9ffce33d4ef28ec41d298e7e482804b",
+        "new_size_bytes": 456697,
+        "new_sha256": "dbec1254afefc204913a4e312f30a93aea5d51cf1a171893a544867bdf8b8d1a",
+        "fields_renamed": 232
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_GRDH_1SDV_20161018T095407_20161018T095432_013543_015ACD_AB15/Ship.xml",
+        "old_size_bytes": 79238,
+        "old_sha256": "661c1145938eca899919ad2ca33524a211def0175f329ab2d6d5e25884f85ff9",
+        "new_size_bytes": 79078,
+        "new_sha256": "5a8f4b73b2bedf048bca22ca0d801e279632bcd66185c13f30bcf3a16e30bf30",
+        "fields_renamed": 40
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_SLC__1SDV_20150914T102506_20150914T102536_007710_00AB4B_29F8/Ship.xml",
+        "old_size_bytes": 269884,
+        "old_sha256": "26ec33bf9a50eed6b54e3e7f275c8c14cfc69c0c2627cc349f48d156da568fa6",
+        "new_size_bytes": 269336,
+        "new_sha256": "c7edb6f809d13141f17dda285df7fcc7c3b59d6d49df368903316ff7ff4e0eae",
+        "fields_renamed": 137
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_SLC__1SDV_20150925T094621_20150925T094649_007870_00AF94_3E64/Ship.xml",
+        "old_size_bytes": 287743,
+        "old_sha256": "678f32e669a6131d48c731b0313603016c98a911e05f5b1d40e68f66e23e5aff",
+        "new_size_bytes": 287159,
+        "new_sha256": "9cf50f336221f7b35d1d0a0a27cc9f161a2ccfc5e2611492e874b176db126909",
+        "fields_renamed": 146
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_SLC__1SDV_20151008T102506_20151008T102536_008060_00B4A7_8280/Ship.xml",
+        "old_size_bytes": 208878,
+        "old_sha256": "cd8479efddfa7170e1d90763a5db961e135bda94792482018203d56323044d1b",
+        "new_size_bytes": 208454,
+        "new_sha256": "ba1fed5812ddf9916b3e05baa3e76dc448fc19c3b0594d255e5de8452d0ddd78",
+        "fields_renamed": 106
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_SLC__1SDV_20151020T102506_20151020T102536_008235_00B97C_35E5/Ship.xml",
+        "old_size_bytes": 128190,
+        "old_sha256": "1231f5780768f0d9c3352ed3aef6ed0074955a78ca284101be965a34079e1e8f",
+        "new_size_bytes": 127930,
+        "new_sha256": "4a47d64d229df2fd68ab6b75002fae749498aaf68662e8be027f6173e67bd949",
+        "fields_renamed": 65
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_SLC__1SDV_20151129T095422_20151129T095449_008818_00C950_A7B3/Ship.xml",
+        "old_size_bytes": 272852,
+        "old_sha256": "1d3de569c071850858851cd34cffe85868987a2e8373497919e9c0c9d6db37ea",
+        "new_size_bytes": 272296,
+        "new_sha256": "ad1c92f4b2b45ab5b04ac37bd03ef008e3b61a4a49579158a6c1475daa771369",
+        "fields_renamed": 139
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_SLC__1SDV_20160116T095420_20160116T095447_009518_00DD1D_34CF/Ship.xml",
+        "old_size_bytes": 485134,
+        "old_sha256": "64fc4371ec94c1014e10d8b17e503431ef0c5b6fb1ec0e215734a76f65a0bd18",
+        "new_size_bytes": 484150,
+        "new_sha256": "055f672d0c4fbd9e6e203e9f8c505a0ea2f2c95122f0b0f3b2bb40c2ec9712ca",
+        "fields_renamed": 246
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_SLC__1SDV_20160304T095420_20160304T095447_010218_00F169_EF1C/Ship.xml",
+        "old_size_bytes": 727831,
+        "old_sha256": "2b444219df98b538ace0cebdc58a673535f60f7aa0e78ca29ae5a3d78e1fc238",
+        "new_size_bytes": 726351,
+        "new_sha256": "0834652c80f6a3f98f0292cb96e16aab6bd3734277cab538a3ca3e6057fad91c",
+        "fields_renamed": 370
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_SLC__1SDV_20160312T102458_20160312T102528_010335_00F4DB_2C24/Ship.xml",
+        "old_size_bytes": 155903,
+        "old_sha256": "21528f59379e4b3c8b8e69a04f9df6e1077161ad1f4bed129cfb102ba8f40dbd",
+        "new_size_bytes": 155587,
+        "new_sha256": "2be948347306df09d976e76ce9b2a33a9476e2a2291502f3692ac11e58c9cd49",
+        "fields_renamed": 79
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_SLC__1SDV_20160324T102458_20160324T102528_010510_00F9BF_852E/Ship.xml",
+        "old_size_bytes": 223030,
+        "old_sha256": "25162bab6d3f0ede02915e04dac1c041e47f3e588c3fde4cd7fc01c26e187288",
+        "new_size_bytes": 222578,
+        "new_sha256": "8b00c979f2b02c76530c1316091c7457a43391110e7b947e43417ef6c0017575",
+        "fields_renamed": 113
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_SLC__1SDV_20160405T102459_20160405T102529_010685_00FED5_4707/Ship.xml",
+        "old_size_bytes": 197079,
+        "old_sha256": "caab3c237ba114362aa036936afb69e96da21562a34136efa319f178a3975b1c",
+        "new_size_bytes": 196679,
+        "new_sha256": "ad0d31bb764e4e71a2829a9aec4c44c64d02940fafa1b34203c74ec9a8253063",
+        "fields_renamed": 100
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_SLC__1SDV_20160421T095421_20160421T095448_010918_0105DD_E9F8/Ship.xml",
+        "old_size_bytes": 442749,
+        "old_sha256": "0f233d497b27015f893a41dab8c953e01114f65bf891b48562a8f0b1f3d58aa8",
+        "new_size_bytes": 441853,
+        "new_sha256": "889353c900e5a71c87381086339a16e103a25bd09c83130412fa9dcd7904e1e9",
+        "fields_renamed": 224
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_SLC__1SDV_20160429T102500_20160429T102530_011035_01098C_EF0D/Ship.xml",
+        "old_size_bytes": 258606,
+        "old_sha256": "3b7cab90d41c657950080bdd70e8516b320ecf3b77229233a721eb6033653fe2",
+        "new_size_bytes": 258082,
+        "new_sha256": "e4c984a51bb02a94aeaa37bdd54712015e80c11d2dbdbb497dd88f5f4afcd9fd",
+        "fields_renamed": 131
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_SLC__1SDV_20160511T102500_20160511T102530_011210_010F14_C7E0/Ship.xml",
+        "old_size_bytes": 303833,
+        "old_sha256": "0c0ffe4dfae958198e055cb1ba646b9c428c1232bc992ba08d7ba83794efd468",
+        "new_size_bytes": 303217,
+        "new_sha256": "af0919a8a3d9e7eb0dfcf5532a358c8c63bd92afb462a84bf63d6c696543fc37",
+        "fields_renamed": 154
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_SLC__1SDV_20160513T221230_20160513T221257_011246_011040_2948/Ship.xml",
+        "old_size_bytes": 35563,
+        "old_sha256": "338e47c1a2e7f2706a39af73e54ef3c08f3fca4ae2389e4c9377775524edf83d",
+        "new_size_bytes": 35491,
+        "new_sha256": "d191047a0540dd562b213e503f6fb1ea5e65be5b2f525121c26f7c36dd445567",
+        "fields_renamed": 18
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_SLC__1SDV_20160515T095425_20160515T095452_011268_0110F6_EE88/Ship.xml",
+        "old_size_bytes": 712093,
+        "old_sha256": "e7749473e0c8aaae137d47d79b6a1c6c3ef200855933fff8892953076547269d",
+        "new_size_bytes": 710645,
+        "new_sha256": "c7c0867134c6a71d4ca05503235a3b0eab02df1adc44f760369c957a92c36c14",
+        "fields_renamed": 362
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_SLC__1SDV_20160518T084126_20160518T084153_011311_011260_F250/Ship.xml",
+        "old_size_bytes": 178060,
+        "old_sha256": "a5a9d018e7c095eee707b81137a4729717cd201c85955e569bef08a72e4b649f",
+        "new_size_bytes": 177700,
+        "new_sha256": "d827f6dd667947992a16ad4eb0c4b1d4614cf6ab36f115d9ba17c2c8055b65eb",
+        "fields_renamed": 90
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_SLC__1SDV_20160523T102501_20160523T102531_011385_0114CC_3E73/Ship.xml",
+        "old_size_bytes": 214848,
+        "old_sha256": "bcf9c5b892d1143865c3636c188132547203a524826b9b80410ac47d7dd4997d",
+        "new_size_bytes": 214412,
+        "new_sha256": "05d200f4db32e972f05c28e6d658ebe25b481e9f569cd08cb64de1bb0afbbcb4",
+        "fields_renamed": 109
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_SLC__1SDV_20160525T221230_20160525T221257_011421_0115FD_E01E/Ship.xml",
+        "old_size_bytes": 43223,
+        "old_sha256": "cfa73eafdd7440bda625eee746f826b56935e6e517e44c77af186c32b095aa0a",
+        "new_size_bytes": 43135,
+        "new_sha256": "f61dc2f96df56477438263ad64c376acf4fe4ac09c3f8826ef1ddf59f429dbcf",
+        "fields_renamed": 22
+      },
+      {
+        "path": "OpenSARShip_1/S1A_IW_SLC__1SDV_20160609T224735_20160609T224805_011640_011CF2_5CD4/Ship.xml",
+        "old_size_bytes": 63485,
+        "old_sha256": "5255e15d68f8ca52e992b7a721dfa0272bd640f2585b9c45fa74485a52f73ec2",
+        "new_size_bytes": 63357,
+        "new_sha256": "a7e28c5005dbfbad2e199e3f06024e12897dc95c199b16d6e8ac01ec89fb4b8b",
+        "fields_renamed": 32
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDH_20141102T174053_20141102T174113_003106_003902_717C/Ship.xml",
+        "old_size_bytes": 247404,
+        "old_sha256": "09fb4d8836d2d6ab895f6068df045d0361191e4cde0cfb7af3b680385bb2037b",
+        "new_size_bytes": 246920,
+        "new_sha256": "3ac9dbe8813cf7d0fcb1affc404e0e42b2eebaa79634e2c14ed55c0472268cfc",
+        "fields_renamed": 121
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20150612T221710_20150612T221738_006346_0085A2_39EE/Ship.xml",
+        "old_size_bytes": 259233,
+        "old_sha256": "d21a5d5082d4c629ab38ea91724d417db0c7826f2e5f31cfa012c8fa04016d6f",
+        "new_size_bytes": 258725,
+        "new_sha256": "271db9cfdebd791228f05e83c67939f8ae828d83f597d5155226d11531f91344",
+        "fields_renamed": 127
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20150627T224728_20150627T224757_006565_008BD1_3BAB/Ship.xml",
+        "old_size_bytes": 435434,
+        "old_sha256": "a197796e665a734fb17f1e592f219db4d754ae9b60b9ce9bd4d2cc627380175c",
+        "new_size_bytes": 434586,
+        "new_sha256": "0e84fba2e35ee420211790c9c34ed09958c202968404ee3586719f73e8f89c05",
+        "fields_renamed": 212
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20150708T095424_20150708T095449_006718_008FE4_6186/Ship.xml",
+        "old_size_bytes": 437456,
+        "old_sha256": "a278f23c67d0f2c6463e87f3aceb37b960ceb3ffe72f113eaa2df4d7a2d50916",
+        "new_size_bytes": 436596,
+        "new_sha256": "c44cf632ae43ea7c85266da4320a9f4997bb484e169705b6ae8c82ac6cc8c7e0",
+        "fields_renamed": 215
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20150825T095427_20150825T095452_007418_00A360_4AFF/Ship.xml",
+        "old_size_bytes": 263588,
+        "old_sha256": "76f7bdd3dcf196c42f86d889818df48fa08d474f07cc9479ad7f4aae14667aca",
+        "new_size_bytes": 263072,
+        "new_sha256": "93e8ac15331ad22fc9d0495e1c4632dcc6415586834cacb2e818c930b10b4b4d",
+        "fields_renamed": 129
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20150902T102505_20150902T102534_007535_00A699_2D00/Ship.xml",
+        "old_size_bytes": 26721,
+        "old_sha256": "5ec1d810ad53383cdec42cbdd1043daf9f226dc78af25f36cf4a15d88256ee41",
+        "new_size_bytes": 26669,
+        "new_sha256": "f41d453aa30d3744720f5a952d21a723206945a556fd5dd29ba1af406a7a5e7d",
+        "fields_renamed": 13
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20150914T102506_20150914T102535_007710_00AB4B_C8F8/Ship.xml",
+        "old_size_bytes": 311173,
+        "old_sha256": "8ccec57afe83ea6accfb039045ac4db1d3c8e080fc959c826fb64b5f26478e1b",
+        "new_size_bytes": 310561,
+        "new_sha256": "b5c1ac8000dcf1bfdd15fdf45de5307199b87b5472333286152301684518145e",
+        "fields_renamed": 153
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20150918T095428_20150918T095453_007768_00ACD0_1804/Ship.xml",
+        "old_size_bytes": 1085941,
+        "old_sha256": "d295b85b3782e4ede8d3d2dc919c8c5060c8b533306ccee01a932fd5f3214b79",
+        "new_size_bytes": 1083793,
+        "new_sha256": "6b538274f8547ae7f6b95ef8ad391084f300974da6c66e8ccff2dc46e9c01489",
+        "fields_renamed": 537
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20150926T102506_20150926T102535_007885_00AFF9_393E/Ship.xml",
+        "old_size_bytes": 479903,
+        "old_sha256": "57838e83e0feb34b39f7673303fb2118127a70243344d5be4735f41b45c42319",
+        "new_size_bytes": 478955,
+        "new_sha256": "604ff9038519ec393e0c60afe5f211ac8389b8333c4623669d14b466a2c5744d",
+        "fields_renamed": 237
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20151008T102506_20151008T102535_008060_00B4A7_A1F1/Ship.xml",
+        "old_size_bytes": 398006,
+        "old_sha256": "fe51f065eb01e6a46a51ce40d60443b8f3e79000b223fdf93b62bdedce389161",
+        "new_size_bytes": 397222,
+        "new_sha256": "299950d574b3897022eb852ac189f3602dfe1e28e69922f5ede00477afab877c",
+        "fields_renamed": 196
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20151020T102506_20151020T102535_008235_00B97C_D3E9/Ship.xml",
+        "old_size_bytes": 180985,
+        "old_sha256": "85d1508f2c973c1b9d46649dbfe5355113010ada1712288bdf6321c70bdd3de9",
+        "new_size_bytes": 180629,
+        "new_sha256": "df672d1518e578fe3024cc98c1e372cdfe8e16842de4e2ad929048489ac1433a",
+        "fields_renamed": 89
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20151129T095423_20151129T095448_008818_00C950_61E7/Ship.xml",
+        "old_size_bytes": 472114,
+        "old_sha256": "348ac8371d6ca90eb3364fb7ba4f0e60669a02013be14cc6df9bf0c959272fc4",
+        "new_size_bytes": 471186,
+        "new_sha256": "abeaac279d8fb77077de88dd814d70b0974649e90d79d8f25723c4da756d6625",
+        "fields_renamed": 232
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20160116T095421_20160116T095446_009518_00DD1D_3A0D/Ship.xml",
+        "old_size_bytes": 1407215,
+        "old_sha256": "c87d858eb9f453fa295b0ba32e4c4b8b92180e5ae615a6da718948d78da87dfa",
+        "new_size_bytes": 1404447,
+        "new_sha256": "b9a1e9899b6c34471a8e694bf7736c1c0259830691c8024ed3003aa066aa8240",
+        "fields_renamed": 692
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20160131T101646_20160131T101715_009737_00E392_36F7/Ship.xml",
+        "old_size_bytes": 146171,
+        "old_sha256": "3b253b16a94f1a0fc617ec81610dbc5959d27e146dd7730e561c44287ceb7ab9",
+        "new_size_bytes": 145883,
+        "new_sha256": "d211a8dd9653b5d2524f500dba3a15fb5e2a1b2e8ba1d5370c4ece0316eff6cd",
+        "fields_renamed": 72
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20160209T095420_20160209T095445_009868_00E747_CE65/Ship.xml",
+        "old_size_bytes": 649446,
+        "old_sha256": "3952b1c700b73dafdce3398f0e96f63e1e444794b2aedaedb19dc2a8dac23d4c",
+        "new_size_bytes": 648170,
+        "new_sha256": "f69c8945cc383910c6caedd506ba14d22a068b155fe7d7f2281e24c5049c4660",
+        "fields_renamed": 319
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20160304T095420_20160304T095445_010218_00F169_8B68/Ship.xml",
+        "old_size_bytes": 1483568,
+        "old_sha256": "17a417d2e7eaff302d94f40f5cebc227203070e94ba3d0c4a40fead9bf3c48b3",
+        "new_size_bytes": 1480652,
+        "new_sha256": "2ea3dd45f2e6ea3fc35ffffecdaa6cfe25c35697514ba376f3fdd63adcd2b401",
+        "fields_renamed": 729
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20160312T102458_20160312T102527_010335_00F4DB_BC60/Ship.xml",
+        "old_size_bytes": 307511,
+        "old_sha256": "933dc06dc808801c4ef05d9e49b8f4e125b0d8d050bfc61cef9e02b4bfd1b66d",
+        "new_size_bytes": 306907,
+        "new_sha256": "44cfc49577f025e17a676198c0bbd18969a6120dc1282150a988f98ab26c8609",
+        "fields_renamed": 151
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20160324T102458_20160324T102527_010510_00F9BF_9F22/Ship.xml",
+        "old_size_bytes": 395308,
+        "old_sha256": "9556752ad4875878aa08da6761b506040cb6ee6eb5f61637f792dc87c557e532",
+        "new_size_bytes": 394532,
+        "new_sha256": "d811c5f5fab15046fd3abed117c1a7fbcace987bb8421f83a160ae20821d7d5e",
+        "fields_renamed": 194
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20160328T095356_20160328T095421_010568_00FB64_4F25/Ship.xml",
+        "old_size_bytes": 592520,
+        "old_sha256": "f3bea4db3efa44bbdf8762f7b798d4c749bf963f5db6edebd99343aa3ef07ba5",
+        "new_size_bytes": 591352,
+        "new_sha256": "fb6c8698e1a14d1c110a5e5ecfbb95a72c2793d37e988482d62be4884889a3bd",
+        "fields_renamed": 292
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20160328T112449_20160328T112514_010568_00FB6C_1853/Ship.xml",
+        "old_size_bytes": 423990,
+        "old_sha256": "9c2cdaf1f7e0af34cb4b4d590985fda4d95a759752371def9bef2bff4f9f0bf7",
+        "new_size_bytes": 423166,
+        "new_sha256": "03802eab1106df9da8d5cfb6679cbbffb56d2d52d5a4e2bb4e10cdbe25f4025b",
+        "fields_renamed": 206
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20160421T095422_20160421T095447_010918_0105DD_19CF/Ship.xml",
+        "old_size_bytes": 904319,
+        "old_sha256": "b915b1be614de5662b499a1de42c168e72af2af78dd4d7a1b53d98f686a5de8d",
+        "new_size_bytes": 902543,
+        "new_sha256": "e29e71f20709f00ccf7edae6db434fc1571063387f4e87600a0db6547749d16e",
+        "fields_renamed": 444
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20160429T102500_20160429T102529_011035_01098C_82E0/Ship.xml",
+        "old_size_bytes": 319645,
+        "old_sha256": "c34a3df6d2b4974b8709bacdbc27936b559fafac9ee9deda922f737d12b5e7e5",
+        "new_size_bytes": 319017,
+        "new_sha256": "cef13f03212ed703f9a1e54e3d34926f2f3f06a33f7b5025e38be55eb3d8f4a8",
+        "fields_renamed": 157
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20160511T102500_20160511T102530_011210_010F14_D8FA/Ship.xml",
+        "old_size_bytes": 397375,
+        "old_sha256": "d7e00455295c97ca5f54b348a28cc59a2d746120f2bfb1792ebac049ac0552f1",
+        "new_size_bytes": 396595,
+        "new_sha256": "895db5f1df8568c648881b3205212256ce197bf01884ec426c1ec2ef0b68624a",
+        "fields_renamed": 195
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20160515T095426_20160515T095451_011268_0110F6_CE9B/Ship.xml",
+        "old_size_bytes": 919394,
+        "old_sha256": "c5a58b44b3370d2e9bcd8b38e05c2e755928e94e3b631060f7487bea853c10ef",
+        "new_size_bytes": 917590,
+        "new_sha256": "e17a8b97975af48f6980879d439057553b721dd6060f932491f83f8525900124",
+        "fields_renamed": 451
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20160518T084127_20160518T084152_011311_011260_84AB/Ship.xml",
+        "old_size_bytes": 51426,
+        "old_sha256": "859901157c2ab3d18ad4ab262d3badb0399577809ed124046a743fc25bc1847f",
+        "new_size_bytes": 51326,
+        "new_sha256": "b70bf4ce70c993339f3563e8fd10487e20399c3c4001e49c7ed5d7b46df40f3c",
+        "fields_renamed": 25
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20160608T095427_20160608T095452_011618_011C31_1A44/Ship.xml",
+        "old_size_bytes": 783277,
+        "old_sha256": "7d2028731651e7a36196890615306b90860d47c41bc3ff56c116e7fc3d3b2c5b",
+        "new_size_bytes": 781737,
+        "new_sha256": "ebe059268d3f0fa56322377ec24e7c0bd9ed73d5d3fcf522fb15bde721aeba22",
+        "fields_renamed": 385
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20160609T224735_20160609T224804_011640_011CF2_48EC/Ship.xml",
+        "old_size_bytes": 280106,
+        "old_sha256": "1511fecba0f31bca3dcabae84b93188aefff4ed8439af5ed954981b1835a6322",
+        "new_size_bytes": 279562,
+        "new_sha256": "db8ad5f6a29144e0f557768b724b8c25a2d5bfd8bda5f260903fb5b3d2e0c161",
+        "fields_renamed": 136
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SDV_20160703T224737_20160703T224806_011990_012809_27B1/Ship.xml",
+        "old_size_bytes": 396076,
+        "old_sha256": "89fb4f3b857797d4c6c900f29a19f8741076b94b62442d1e6c42713cd71be8b7",
+        "new_size_bytes": 395308,
+        "new_sha256": "ecad3f67233d4a011da7597d1f0bebb7fbc7c1a635b5f47df47235369acb043e",
+        "fields_renamed": 192
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SSV_20150226T095416_20150226T095441_004793_005F4B_6B09/Ship.xml",
+        "old_size_bytes": 436343,
+        "old_sha256": "7aab1b7c3839ab02ac4b742a18f1565e505ac1ef2cefa0eed15689109430f5f1",
+        "new_size_bytes": 435483,
+        "new_sha256": "60fd16b3a9ce98856a90d39e1470af8bfa03664fe0f997c312fb36b7512a33c9",
+        "fields_renamed": 215
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_GRDH_1SSV_20160131T204259_20160131T204324_009743_00E3C6_E792/Ship.xml",
+        "old_size_bytes": 252434,
+        "old_sha256": "056d1d8cdad31c42c9850cf2ca53ea2316a7fa89248c832bfa968666fb140ed6",
+        "new_size_bytes": 251938,
+        "new_sha256": "17d1f7bffe8ba8844cab57b7d07ad18802370ab8c02591937b666f79d2f6283c",
+        "fields_renamed": 124
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_SLC__1SDH_20141102T174053_20141102T174113_003106_003902_C1A4/Ship.xml",
+        "old_size_bytes": 128130,
+        "old_sha256": "9848a0cb86ca094c0e13ea821ca2c6f9bfd1b5ad693445bbb77c77a2f38dfe9e",
+        "new_size_bytes": 127878,
+        "new_sha256": "23b5e70cdfba6c455dee4fa27895cece0c83a8212dba69e39d5401db28453195",
+        "fields_renamed": 63
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_SLC__1SDH_20141107T174854_20141107T174913_003179_003A8F_2850/Ship.xml",
+        "old_size_bytes": 65019,
+        "old_sha256": "65e74835c14a6f550166187927b51ab08957a0b7625c259217fb8f4b5ab55335",
+        "new_size_bytes": 64891,
+        "new_sha256": "47095d5de7857f49f68410619a66074b5124b553aae05bc24e9758290b3399c1",
+        "fields_renamed": 32
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_SLC__1SDV_20150403T112447_20150403T112515_005318_006BBF_A5D4/Ship.xml",
+        "old_size_bytes": 316357,
+        "old_sha256": "2c013eb244b6149b73937a7f40dd150adb55f1c9d680722325e7fc53a50b243b",
+        "new_size_bytes": 315745,
+        "new_sha256": "3ebe623075874deb5717658a2435027f58986a3ab31f861f86261ab6c5ac2e6a",
+        "fields_renamed": 153
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_SLC__1SDV_20150708T095423_20150708T095451_006718_008FE4_1C72/Ship.xml",
+        "old_size_bytes": 341303,
+        "old_sha256": "12833c8511546cc0c4391cdcf54601a113202550f05ac6d1d4e9023e9f785cc7",
+        "new_size_bytes": 340635,
+        "new_sha256": "3add8a20b36497b4fe4aa19277d1b3ddab3ca9c65852dea9a5e6e1c4c33cfc8d",
+        "fields_renamed": 167
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_SLC__1SDV_20150825T095426_20150825T095454_007418_00A360_D3A0/Ship.xml",
+        "old_size_bytes": 412578,
+        "old_sha256": "73240452a6f12c6df121cdeddc1ff8c3ade73a4d884fea93090ba99a946d0845",
+        "new_size_bytes": 411766,
+        "new_sha256": "2f9f24cc70d6c2bf54bfa33eafb01ecc6c6876eb4d9c493689eb5849ed847aac",
+        "fields_renamed": 203
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_SLC__1SDV_20150926T102506_20150926T102536_007885_00AFF9_2900/Ship.xml",
+        "old_size_bytes": 422260,
+        "old_sha256": "40d6045106c7d0d30680b5d9eb82369d1647843e2e496b448ddfa90209cc0693",
+        "new_size_bytes": 421428,
+        "new_sha256": "55f0059bb7a5d87a5cacd5a9b264ae7cc575fd2b8a1fe577ce429ef2262f1ba9",
+        "fields_renamed": 208
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_SLC__1SDV_20160209T095420_20160209T095446_009868_00E747_59B6/Ship.xml",
+        "old_size_bytes": 523457,
+        "old_sha256": "046226e997d03676f737dbcfc423d6f727b2fa6a352d77751513405010889ece",
+        "new_size_bytes": 522429,
+        "new_sha256": "c85c48565cb1b6e76c1394ab08db2bf1f29074d4468f6e88811bd1e740a056d8",
+        "fields_renamed": 257
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_SLC__1SDV_20160328T095420_20160328T095447_010568_00FB64_7733/Ship.xml",
+        "old_size_bytes": 855127,
+        "old_sha256": "b375751fac07cb34e3320414a4ed32de9b6405a324b0ec484e52bdae27ba1876",
+        "new_size_bytes": 853439,
+        "new_sha256": "07489cf12485dd774dbf1d75da6ac4559d0fc9c5d02059602fd5af6837f6ddaa",
+        "fields_renamed": 422
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_SLC__1SDV_20160606T221231_20160606T221258_011596_011B8A_3FF3/Ship.xml",
+        "old_size_bytes": 18346,
+        "old_sha256": "55e5a418abc988e8c7f7d5ba4e2616f77d518837649c14fe9c6dc9226ea751c7",
+        "new_size_bytes": 18310,
+        "new_sha256": "57688fdda1b3aaad164c0b8342f8cbb12f0e9730ea6d9595e480b4a5eaccca10",
+        "fields_renamed": 9
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_SLC__1SDV_20160608T095426_20160608T095453_011618_011C31_3C98/Ship.xml",
+        "old_size_bytes": 555712,
+        "old_sha256": "73b3a0d6216a65065862c4b066aca2036ec3090616e0b36fd9ee4e05cf76c239",
+        "new_size_bytes": 554620,
+        "new_sha256": "3318d79d87fbec2f2c27424ca5959291657786d9daec6f8956e1378fd8320c44",
+        "fields_renamed": 273
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_SLC__1SDV_20160630T221233_20160630T221259_011946_012696_B6FE/Ship.xml",
+        "old_size_bytes": 158285,
+        "old_sha256": "e02e65cb5171ea54e9c315dbe4a0003ee3b20832adb17c6740df7b77cc188461",
+        "new_size_bytes": 157973,
+        "new_sha256": "517c66e1980622b7df6cd81764e920c3d5d8bd41bd9d849ef4353c723a56f902",
+        "fields_renamed": 78
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_SLC__1SDV_20160703T224737_20160703T224807_011990_012809_44A3/Ship.xml",
+        "old_size_bytes": 403042,
+        "old_sha256": "d7673d8a790c04a6deb7bdd4c1fa53c387ed3152c8abe64f5595486716b0c396",
+        "new_size_bytes": 402262,
+        "new_sha256": "6cdf719af11a3e78a4b5ff24561600284123d51bb22239232d0bf8fe88bdd8bc",
+        "fields_renamed": 195
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_SLC__1SDV_20160712T221239_20160712T221306_012121_012C5B_212D/Ship.xml",
+        "old_size_bytes": 763001,
+        "old_sha256": "1715af240ccb70e3a2762a3dc753324956b7c0ec1c80573c0aab43b6791bc4a1",
+        "new_size_bytes": 761501,
+        "new_sha256": "e0b3baae26df4ddc326296e5f4869dc0bf25c266fb2afce77ef98ff0c1790834",
+        "fields_renamed": 375
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_SLC__1SSV_20141219T204259_20141219T204327_003793_004879_4929/Ship.xml",
+        "old_size_bytes": 450139,
+        "old_sha256": "a26eda823284b35e12c00d13b9cc6a98e6e18b2d1f62364707f19568c96704d7",
+        "new_size_bytes": 449255,
+        "new_sha256": "c6e169bef20c7fd4c4cba2e824e242e20b2b934b710d71303c945ac741035a3d",
+        "fields_renamed": 221
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_SLC__1SSV_20150205T204258_20150205T204325_004493_00582E_ABA5/Ship.xml",
+        "old_size_bytes": 147525,
+        "old_sha256": "bca6e8956cd31d667d2d97d427f0caed5621a3598061dc587ba46718db80a9b3",
+        "new_size_bytes": 147237,
+        "new_sha256": "e9b3981957021aa7122421a2e73732cd6e6a27ccd1debd7d9644f2b56a78675e",
+        "fields_renamed": 72
+      },
+      {
+        "path": "OpenSARShip_2/S1A_IW_SLC__1SSV_20150217T204257_20150217T204324_004668_005C34_2DC9/Ship.xml",
+        "old_size_bytes": 114120,
+        "old_sha256": "003fe233ec01875ccb78b14b0d6f67430ffed10765e610ce8b935dafaa7e0e15",
+        "new_size_bytes": 113896,
+        "new_sha256": "a0121f567a7a16584b10dc7807dcca3cb4e40cfe3fdffd5d58610cd4f632fb23",
+        "fields_renamed": 56
+      }
+    ]
+  }
+}

@@ -21,7 +21,7 @@ LINK_COLUMNS=['dataset','original_relative_path','original_image_id','original_s
               'observation_id','xml_record_id','scene_id','representation','resolved_polarization',
               'polarization_source','polarization_code','content_status','filename_class','patch_class',
               'ais_class','mt_class','observed_class_variants','center_x','center_y',
-              'sar_manual_length_m','ais_length_m','ais_width_m','mt_length_overall_m','mt_breadth_extreme_m',
+              'sar_manual_length_m','ais_length_m','ais_width_m','mt_length_overall_m','mt_width_extreme_m',
               'jpeg_integer_1','jpeg_integer_2','jpeg_integer_3','jpeg_integer_4']
 GROUP_COLUMNS=['observation_id','scene_id','xml_record_id','data_take_group_id','canonical_observation_id',
                'vessel_candidate_group_id','split_group_acquisition_id','split_group_vessel_id','split_group_id']

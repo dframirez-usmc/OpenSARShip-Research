@@ -398,7 +398,7 @@ for file in df_xml_parse_audit.loc[df_xml_parse_audit.xml_role.eq("ship")].itert
             rec[field + "_raw"] = unique_leaf_text(ship, "SARShipInformation", field)
         for group, field, alias in [("SARShipInformation","Manual_Length","manual_length_raw"),
             ("AISShipInformation","Length","ais_length_raw"), ("AISShipInformation","Width","ais_width_raw"),
-            ("MarineTrafficInformation","Length_overall","mt_length_raw"), ("MarineTrafficInformation","Breadth_extreme","mt_width_raw")]:
+            ("MarineTrafficInformation","Length_overall","mt_length_raw"), ("MarineTrafficInformation","Width_extreme","mt_width_raw")]:
             rec[alias] = unique_leaf_text(ship, group, field)
         v = {k: strict_integer(rec[k+"_raw"]) for k in coord_fields}
         rec["center_x"] = v["Center_x"]
