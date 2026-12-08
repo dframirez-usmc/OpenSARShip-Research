@@ -563,7 +563,9 @@ check('class_training_reservation_violations',sum(int(counts@x)>limit for counts
 check('single_component_classes_in_test',sum(int(counts@x)>0 for counts,limit in class_constraints if np.count_nonzero(counts)==1),0)
 check('image_split_disagreement',I.split.ne(I.observation_id.map(D.set_index('observation_id').split)).sum(),0)
 check('dual_view_split_disagreement',df_experimental_dual_views.split.ne(df_experimental_dual_views.observation_id.map(D.set_index('observation_id').split)).sum(),0)
-check('lock_exact_test_ids',len(set(lock['test_observation_ids']).symmetric_difference(set(D.loc[D.split.eq('test'),'observation_id']))),0)
+# Audit the published lock, not a branch-local variable (fresh, reused or imported).
+from opensarship.layout import read_split_lock
+check('lock_exact_test_ids',len(set(read_split_lock(lock_path)['test_observation_ids']).symmetric_difference(set(D.loc[D.split.eq('test'),'observation_id']))),0)
 df_phase10_readiness=pd.DataFrame(checks)
 review=[('original_observations',len(D)),('physical_files',len(I)),('usable_image_files',int(I.flag_image_usable.sum())),('single_pixel_observations_excluded',int((~D.flag_experiment_observation_usable).sum())),('mt_length_review_observations',int(D.flag_review_mt_length.sum())),('mt_width_review_observations',int(D.flag_review_mt_width.sum())),('train_observations',int(D.split.eq('train').sum())),('test_observations',int(D.split.eq('test').sum())),('fine_subtypes_in_both',int(df_static_class_coverage.query("task=='mt_subtype' and status=='both'").shape[0])),('fine_subtypes_train_only',int(df_static_class_coverage.query("task=='mt_subtype' and status!='both'").shape[0])),('few_shot_incomplete_class_k_cases',int((~df_few_shot_support.flag_complete.astype(bool)).sum())),('few_shot_samples',len(shot)),('baseline_predictions',len(P)),('figure_files',len(figure_rows))]
 df_phase10_review_metrics=pd.DataFrame(review,columns=['metric','value'])
