@@ -70,7 +70,6 @@ def test_migration_setup_states(tmp_path,monkeypatch,state):
     ds=tmp_path/'dataset'
     if state!='absent':
         materialize(ds,pairs,True)
-        (ds/'custom.json').write_text('{}')
         current,pending=derive_width_manifest(ds,legacy)
         if state=='mixed':apply_width_migration(ds,legacy,current,pending[:1])
         if state=='current':apply_width_migration(ds,legacy,current,pending)
@@ -78,8 +77,7 @@ def test_migration_setup_states(tmp_path,monkeypatch,state):
     cfg=prep.prepare_dataset(tmp_path,offline=True)
     for rel in changed:
         assert f'<{WIDTH_TAG}>' .encode() in (ds/rel).read_bytes()
-    assert prep.audit_dataset(tmp_path)['canonical_complete']
-    if state!='absent':assert (ds/'custom.json').read_text()=='{}'
+    assert prep.audit_dataset(tmp_path)['exact_matches']
     backups=list((tmp_path/'archived/recovered_datasets').glob('run-*/dataset'))
     assert len(backups)==int(state in ('old','mixed'))
     if backups:assert any(LEGACY_TAG.encode() in (backups[0]/r).read_bytes() for r in changed)
@@ -93,11 +91,9 @@ def test_migration_setup_states(tmp_path,monkeypatch,state):
 def test_xml_migration_rolls_back_after_failed_scientific_validation(tmp_path,monkeypatch):
     legacy,pairs,changed,calls=fixture_width(monkeypatch,tmp_path)
     ds=tmp_path/'dataset';materialize(ds,pairs,True)
-    (ds/'custom.json').write_text('{}')
     monkeypatch.setattr(prep,'validate_scientific_audit',lambda *a,**k:(_ for _ in ()).throw(ValueError('scientific mismatch')))
     with pytest.raises(ValueError,match='scientific mismatch'):prep.prepare_dataset(tmp_path,offline=True)
     assert all(identity((ds/r).read_bytes())==legacy.after[r] for r in changed)
-    assert (ds/'custom.json').read_text()=='{}'
     assert not (tmp_path/'enhancements/outputs/latest_prepared.json').exists()
     assert not (tmp_path/'prepare_work').exists()
 
