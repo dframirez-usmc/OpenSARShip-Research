@@ -1,26 +1,219 @@
 {
-    "version": "2.0.0",
-    "tasks": [
-        {
-            "label": "OpenSARShip: Validate Experimental Split",
-            "type": "process",
-            "command": "${command:python.interpreterPath}",
-            "args": [
-                "-u",
-                "tools/validate_release.py",
-                "--profile",
-                "benchmark"
-            ],
-            "options": {
-                "cwd": "${workspaceFolder}"
-            },
-            "presentation": {
-                "reveal": "always",
-                "panel": "dedicated",
-                "focus": true,
-                "clear": true
-            },
-            "problemMatcher": []
-        }
-    ]
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "OpenSARShip: Run unit tests",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "-u",
+        "tools/validate_release.py",
+        "--profile",
+        "unit"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true,
+        "showReuseMessage": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "OpenSARShip: Verify golden dataset",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "-u",
+        "tools/validate_release.py",
+        "--profile",
+        "integrity"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true,
+        "showReuseMessage": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "OpenSARShip: Setup dataset (may repair)",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "-u",
+        "tools/validate_release.py",
+        "--profile",
+        "setup"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true,
+        "showReuseMessage": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "OpenSARShip: Build enhancements",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "-u",
+        "tools/validate_release.py",
+        "--profile",
+        "enhancements"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true,
+        "showReuseMessage": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "OpenSARShip: Validate Experimental Split",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "-u",
+        "tools/validate_release.py",
+        "--profile",
+        "benchmark"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true,
+        "showReuseMessage": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "OpenSARShip: Full release validation (may repair)",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "-u",
+        "tools/validate_release.py",
+        "--profile",
+        "full"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true,
+        "showReuseMessage": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "OpenSARShip: Publish latest validation (public GitHub)",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "-u",
+        "tools/publish_validation.py"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true,
+        "showReuseMessage": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "OpenSARShip: Validate experimental split and publish (public GitHub)",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "-u",
+        "tools/validate_release.py",
+        "--profile",
+        "benchmark",
+        "--publish"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true,
+        "showReuseMessage": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "OpenSARShip: Validate and publish (select profile, public GitHub)",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "-u",
+        "tools/validate_release.py",
+        "--profile",
+        "${input:opensarshipValidationProfile}",
+        "--publish"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true,
+        "showReuseMessage": true
+      },
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "opensarshipValidationProfile",
+      "type": "pickString",
+      "description": "Choose the validation profile (setup/full may repair canonical data)",
+      "options": [
+        "unit",
+        "integrity",
+        "setup",
+        "enhancements",
+        "benchmark",
+        "full"
+      ],
+      "default": "unit"
+    }
+  ]
 }

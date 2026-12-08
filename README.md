@@ -34,7 +34,7 @@ The design preserves source bytes where possible, differentiates observed from d
 
 The researcher reproduced the approved file, scientific-association, grouping and eligibility fingerprints in v0.8.0; a second run reused the final ETL. Six native single-pixel files are excluded from predictive image selection; the associated observation is additionally ineligible for the current benchmark's native-image tasks. The three valid shape-mismatch JPEGs remain in the catalog. Image-level eligibility alone is not task eligibility. See [reference snapshot](docs/reference_snapshot.md) for exact evidence and definitions.
 
-The current software is v0.12.0 (layout consolidation; local acceptance pending). The researcher approved v0.11.1 including width migration, taxonomy 0.2.1 and reconstruction 0.1.1. The canonical reference is unchanged. Current products are taxonomy 0.2.2 and reconstruction 0.1.2, with unchanged scientific policy but updated generator provenance. Sentinel-1, OSSDD, new benchmarks, VQA and public distribution remain planned.
+The current software is v0.12.2 (colored local validation status labels; acceptance pending). v0.12.1 unit validation and GitHub evidence publication passed. v0.12.0 full-corpus checks were reported successful by the researcher; the new harness records independent evidence. The researcher approved v0.11.1 including width migration, taxonomy 0.2.1 and reconstruction 0.1.1. The canonical reference is unchanged. Current products are taxonomy 0.2.2 and reconstruction 0.1.2, with unchanged scientific policy but updated generator provenance. Sentinel-1, OSSDD, new benchmarks, VQA and public distribution remain planned.
 
 ## Quick start
 
@@ -54,6 +54,16 @@ Setup is the sole canonical writer. It verifies the three original archives, pre
 For an existing v0.11.0 dataset, follow the [width schema migration guide](docs/width_migration.md) before resetting reports or outputs. The migration is automatic in `setup_dataset.py` and `Setup_Dataset.ipynb`; original ZIPs are never edited.
 
 Setup options: `--offline` prohibits downloads, `--yes` authorizes necessary downloads noninteractively, and `--sevenzip PATH` overrides discovery. There is one supported canonical destination; no source subset selection is required. Original archives remain in `downloads/` and are checked against empirical pinned hashes, not publisher-provided checksums.
+
+### Local development validation
+
+The deterministic validation harness replaces routine AI-mediated testing. Select the existing Python environment, review the clean checkout, and run:
+
+    python tools/validate_release.py --profile unit --dry-run
+    python tools/validate_release.py --profile unit
+    python tools/validate_release.py --profile benchmark --verify-reuse
+
+Commands are printed before execution, run without a shell, streamed to the native terminal, and retained in reports/validation/. The optional --publish flag sends only explicitly allowlisted aggregate evidence to public GitHub issue #1 and commit status. No automatic Git synchronization, installations, or source changes. See [Development Strategy](docs/development_strategy.md) for VS Code Tasks, authentication, reporting, and recovery.
 
 ### Notebooks and library
 

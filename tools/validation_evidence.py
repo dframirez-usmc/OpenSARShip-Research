@@ -1,0 +1,208 @@
+"""Collect scientific evidence from verified local artifacts; no Git/network writes."""
+from __future__ import annotations
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+FINGERPRINTS = ("file_inventory", "image_associations", "observation_groups", "research_eligibility")
+
+
+def read_json(path):
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def write_json(path, value):
+    path = Path(path)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(value, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def membership_digest(ids):
+    return hashlib.sha256(json.dumps(sorted(ids), separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def reference(root):
+    from opensarship.preparation import REFERENCE
+    return read_json(root / REFERENCE)
+
+
+def integrity(root):
+    from opensarship.preparation import require_finalized_dataset
+    cfg = require_finalized_dataset(root)
+    ref = reference(root)
+    # require_finalized_dataset independently verifies the physical tree, all ETL
+    # receipts, and exact scientific equivalence to the committed reference.
+    return {"metrics": {"canonical_files_verified": ref["counts"]["files"],
+                        "physical_images": ref["counts"]["images"],
+                        "observations": ref["counts"]["observations"],
+                        "xml_files": ref["counts"]["xml_files"],
+                        "scientific_reference_verified": True},
+            "digests": {k: ref[k]["sha256"] for k in FINGERPRINTS},
+            "local": {"etl_output": str(cfg.output_root),
+                      "basis": "Exact source scan and scientific reference comparison passed."}}
+
+
+def enhancements(root):
+    from opensarship import source_taxonomies as tax, observation_reconstruction as rec
+    from opensarship.pipeline import sha256_file
+    # These readers validate file hashes, source reference, taxonomy lineage,
+    # unique observation and image associations, and population counts.
+    t = tax.load_vessel_taxonomy_labels(root)
+    o = rec.load_observation_reconstruction(root)
+    require(set(t.observation_id) == set(o.observation_id), "Enhancement observation coverage differs")
+    base = root / "enhancements/metadata"
+    tp = base / "vessel_taxonomy" / ("v" + tax.VERSION)
+    op = base / "observation_reconstruction" / ("v" + rec.VERSION)
+    ts, os = read_json(tp / "summary.json"), read_json(op / "summary.json")
+    ref = reference(root)
+    for s in (ts, os):
+        require(s["observations"] == ref["counts"]["observations"] and s["images"] == ref["counts"]["images"],
+                "Enhancement population differs from approved reference")
+        require(s["products"] == 87, "Unexpected source product count")
+    def completions(source):
+        counts = ts[source]["completion_provenance_counts"]
+        return sum(counts.get(k, 0) for k in ("same_vessel_observed_donors", "cross_standard_translation"))
+    counts = os["static_attribute_provenance"]
+    metrics = {"observations": ts["observations"], "physical_images": ts["images"],
+               "products": ts["products"], "ais_completions": completions("ais"),
+               "mt_completions": completions("marinetraffic"),
+               "classification_disagreements": ts["source_disagreements"],
+               "static_values_recovered": sum(v.get("same_vessel_observed_donors", 0) for v in counts.values()),
+               "mt_width_recovered": counts["mt_width_extreme_m"].get("same_vessel_observed_donors", 0),
+               "enhancement_manifests_verified": True}
+    expected = {"ais_completions": 1481, "mt_completions": 1060, "classification_disagreements": 175,
+                "static_values_recovered": 352, "mt_width_recovered": 61}
+    require(all(metrics[k] == v for k, v in expected.items()), "Enhancement completion counts differ from accepted v0.11.1 baseline: " + str(metrics))
+    require(os["split_assignments_changed"] is False, "Reconstruction reports changed split")
+    return {"metrics": metrics, "digests": {"taxonomy_manifest": sha256_file(tp / "manifest.json"),
+                                           "reconstruction_manifest": sha256_file(op / "manifest.json")},
+            "local": {"taxonomy_version": tax.VERSION, "reconstruction_version": rec.VERSION}}
+
+
+def choose_membership(active, candidates, explicit=None, allow_new=False):
+    """Select approved evidence without silently accepting conflicting locks."""
+    from opensarship.layout import read_split_lock
+    paths = sorted(set(Path(p).resolve() for p in candidates if Path(p).is_file()))
+    active = Path(active).resolve()
+    if active.is_file() and active not in paths:
+        paths.append(active)
+    selected = Path(explicit).resolve() if explicit else None
+    if selected is not None and selected not in paths:
+        paths.append(selected)
+    by_path = {p: membership_digest(read_split_lock(p)["test_observation_ids"]) for p in paths}
+    if selected is None:
+        require(len(set(by_path.values())) <= 1,
+                "Conflicting frozen memberships; explicitly identify the approved lock with --import-lock. No benchmark executed.")
+        selected = active if active in by_path else (paths[0] if paths else None)
+    if selected is None:
+        require(allow_new, "No existing frozen lock. Explicitly authorize a fresh solve with --allow-new-split.")
+        return {"membership_sha256": None, "selected_lock": None, "candidate_count": 0}
+    require(active not in by_path or by_path[active] == by_path[selected],
+            "Active lock differs from approved lock. Preserve both; reconcile manually before executing.")
+    return {"membership_sha256": by_path[selected], "selected_lock": str(selected), "candidate_count": len(paths)}
+
+
+def benchmark_plan(root, explicit=None, allow_new=False):
+    from opensarship.preparation import latest_prepared
+    from opensarship.pipeline import sha256_file
+    cfg, _, _ = latest_prepared(root)
+    active = cfg.output_root / "benchmark/static_split_lock.json"
+    staged = cfg.output_root / "benchmark/import_split_lock.json"
+    candidates = list((root / "outputs/prepared").glob("run-*/benchmark/static_split_lock.json"))
+    candidates += list((root / "enhancements/outputs/prepared").glob("run-*/benchmark/static_split_lock.json"))
+    # An interrupted prior import is also an existing membership commitment.
+    if staged.is_file():
+        candidates.append(staged)
+    result = choose_membership(active, candidates, explicit, allow_new)
+    if staged.is_file():
+        from opensarship.layout import read_split_lock
+        require(membership_digest(read_split_lock(staged)["test_observation_ids"]) == result["membership_sha256"],
+                "Staged import differs from selected membership; preserve artifacts and review")
+    result["active_lock_sha256"] = sha256_file(active) if active.is_file() else None
+    result["output_root"] = str(cfg.output_root)
+    print("Frozen membership preflight:", "preserve existing IDs" if result["membership_sha256"] else "explicitly authorized fresh solve", flush=True)
+    return result
+
+
+def benchmark(root, plan):
+    from opensarship.preparation import latest_prepared
+    from opensarship.pipeline import load_tables, sha256_file, _verify_checkpoint
+    from opensarship.layout import read_split_lock
+    cfg, _, _ = latest_prepared(root)
+    require(str(cfg.output_root) == plan["output_root"], "Prepared output changed during benchmark")
+    path = cfg.output_root / "benchmark/static_split_lock.json"
+    lock = read_split_lock(path)
+    digest = membership_digest(lock["test_observation_ids"])
+    old_digest = plan["membership_sha256"]
+    require(old_digest is None or digest == old_digest, "Frozen TEST membership changed")
+    require(plan["active_lock_sha256"] is None or sha256_file(path) == plan["active_lock_sha256"],
+            "Existing active lock bytes changed")
+    receipt = _verify_checkpoint(cfg, 10)
+    tables = load_tables(cfg, 10, ["df_experimental_splits", "df_phase10_readiness", "df_split_leakage_audit",
+                                  "df_split_feasibility", "df_phase10_review_metrics"])
+    split = tables["df_experimental_splits"]
+    ready = tables["df_phase10_readiness"]
+    leak = tables["df_split_leakage_audit"]
+    feas = tables["df_split_feasibility"]
+    require(len(feas) == 1 and len(ready) > 0 and ready.flag_matches_target.notna().all()
+            and ready.flag_matches_target.eq(True).all(), "Benchmark readiness failed")
+    require(len(leak) > 0 and leak.flag_required.notna().all() and leak.flag_required.eq(True).any(),
+            "Required leakage audit missing")
+    violations = int(leak.loc[leak.flag_required.eq(True), "cross_split_groups"].sum())
+    require(violations == 0, "Required leakage constraints violated")
+    ids = set(split.loc[split.split.eq("test"), "observation_id"])
+    require(ids == set(lock["test_observation_ids"]), "Published TEST IDs differ from checkpoint")
+    require(len(split) == 15697 and split.observation_id.nunique() == 15697 and
+            split.split.eq("train").sum() == 14485 and len(ids) == 1212, "Unexpected partition population")
+    exact = ready.loc[ready.check.eq("lock_exact_test_ids"), "observed"]
+    require(len(exact) == 1 and int(exact.iloc[0]) == 0, "Exact membership readiness check failed")
+    review = dict(zip(tables["df_phase10_review_metrics"].metric, tables["df_phase10_review_metrics"].value))
+    row = feas.iloc[0]
+    metrics = {"observations": len(split), "train_observations": 14485, "test_observations": len(ids),
+               "required_leakage_violations": violations, "readiness_passed": int(ready.flag_matches_target.sum()),
+               "readiness_total": len(ready), "lock_exact_test_ids": int(exact.iloc[0]),
+               "membership_preserved": old_digest is not None, "phase10_receipt_verified": True,
+               "physical_images": int(review["physical_files"]), "usable_images": int(review["usable_image_files"]),
+               "solver_status": int(row.solver_status)}
+    import math
+    gap = lock.get("solver_gap")
+    if isinstance(gap, (float, int)) and math.isfinite(gap):
+        metrics["solver_gap"] = float(gap)
+    return {"metrics": metrics, "digests": {"test_membership": digest, "split_lock": sha256_file(path),
+                                           "phase10_checkpoint": receipt["checkpoint_sha256"]},
+            "local": {"lock_path": str(path), "readiness": ready.to_dict("records"),
+                      "leakage": leak.to_dict("records"), "benchmark_plan": plan}}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark"])
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--plan", type=Path)
+    parser.add_argument("--import-lock", type=Path)
+    parser.add_argument("--allow-new-split", action="store_true")
+    args = parser.parse_args()
+    # Evidence outputs are confined to the local validation reports workspace.
+    dest = args.output.resolve()
+    require(dest.is_relative_to((ROOT / "reports/validation").resolve()), "Evidence output outside reports/validation")
+    if args.kind == "benchmark-plan":
+        result = benchmark_plan(ROOT, args.import_lock, args.allow_new_split)
+    elif args.kind == "benchmark":
+        require(args.plan is not None, "Benchmark plan required")
+        result = benchmark(ROOT, read_json(args.plan))
+    else:
+        result = {"integrity": integrity, "enhancements": enhancements}[args.kind](ROOT)
+    write_json(dest, result)
+    print("Evidence collected:", args.kind, flush=True)
+
+
+if __name__ == "__main__":
+    main()

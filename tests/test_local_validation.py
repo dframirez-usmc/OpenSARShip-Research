@@ -1,0 +1,178 @@
+"""Synthetic validation harness tests; no local dataset or network needed."""
+import hashlib
+import json
+from pathlib import Path
+import sys
+import pytest
+
+# The utility is standalone (not installed as a scientific package).
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import validate_release as vr
+import validation_evidence as ve
+import publish_validation as pv
+
+
+def lock(path, ids):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = {"revision": "3_static_train_test_score10", "parents": {},
+            "config": {"test_observations": len(ids)}, "class_allowlist": {}}
+    data["signature"] = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+    data["test_observation_ids"] = ids
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("profile", vr.PROFILES)
+def test_fixed_plan(profile, tmp_path):
+    plan = vr.make_plan(profile, tmp_path)
+    assert plan and all(s["argv"][:2] == [sys.executable, "-u"] for s in plan)
+    assert all(isinstance(s["argv"], list) for s in plan)
+    names = [s["name"] for s in plan]
+    assert ("setup" in names) == (profile in ("setup", "full"))
+    assert ("benchmark-plan" in names) == (profile in ("benchmark", "full"))
+    if "benchmark" in names:
+        assert names.index("benchmark-plan") < names.index("benchmark") < names.index("benchmark-evidence")
+    assert not list(tmp_path.iterdir())
+
+
+def test_benchmark_options_are_explicit_arguments(tmp_path):
+    path = tmp_path / "approved with spaces.json"
+    plan = vr.make_plan("benchmark", tmp_path, explicit=path, verify_reuse=True)
+    assert plan[1]["argv"][-2:] == ["--import-lock", str(path)]
+    assert "--allow-new-split" not in plan[0]["argv"]
+    assert plan[-1]["name"] == "benchmark-repeat-evidence"
+
+
+def test_fresh_split_requires_explicit_approval(tmp_path):
+    active = tmp_path / "active.json"
+    with pytest.raises(ValueError, match="No existing frozen lock"):
+        ve.choose_membership(active, [])
+    assert ve.choose_membership(active, [], allow_new=True)["membership_sha256"] is None
+
+
+def test_lock_conflict_and_preservation(tmp_path):
+    a = lock(tmp_path / "active.json", ["a", "b"])
+    b = lock(tmp_path / "old.json", ["a", "c"])
+    before = a.read_bytes()
+    with pytest.raises(ValueError, match="Conflicting frozen"):
+        ve.choose_membership(a, [a, b])
+    with pytest.raises(ValueError, match="Active lock differs"):
+        ve.choose_membership(a, [a, b], explicit=b)
+    result = ve.choose_membership(a, [a, b], explicit=a)
+    assert result["membership_sha256"] == ve.membership_digest(["b", "a"])
+    assert a.read_bytes() == before
+
+
+def test_tee_preserves_output_and_exit_status(tmp_path):
+    log = tmp_path / "child.log"
+    command = [sys.executable, "-u", "-c", "import sys; print('visible'); print('stderr', file=sys.stderr); sys.exit(7)"]
+    assert vr.run_command(command, log, root=tmp_path) == 7
+    assert b"visible" in log.read_bytes() and b"stderr" in log.read_bytes()
+
+
+def test_pytest_counts(tmp_path):
+    path = tmp_path / "pytest.xml"
+    path.write_text('<testsuites><testsuite tests="7" failures="1" errors="1" skipped="2"/></testsuites>')
+    assert vr.pytest_counts(path) == {"tests": 7, "failed": 1, "errors": 1, "skipped": 2, "passed": 3}
+
+
+def sample_report():
+    return {"schema": "opensarship-local-validation-v1", "run_id": "20261208T120000Z-abcdef12",
+            "commit": "a" * 40, "profile": "benchmark", "state": "PASSED",
+            "origin_matches": True, "commit_verified": True,
+            "branch": "secret-branch", "python_executable": "PRIVATE_PATH",
+            "steps": [{"name": "benchmark-evidence", "state": "PASSED", "seconds": 1.5, "exit_code": 0,
+                       "argv": ["PRIVATE_PATH"], "error": "SECRET_TRACEBACK",
+                       "metrics": {"test_observations": 1212, "bad_metric": 12345,
+                                   "observations": "PRIVATE_PATH", "solver_gap": float("nan")},
+                       "digests": {"test_membership": "b" * 64, "unknown": "c" * 64, "split_lock": "SECRET"},
+                       "local": {"observation_ids": ["PRIVATE_ID"]}}]}
+
+
+def test_public_payload_allowlist():
+    body = pv.public_markdown(sample_report())
+    assert "1212" in body and "b" * 64 in body
+    assert not any(s in body for s in ("PRIVATE", "SECRET", "secret-branch", "bad_metric", "12345", "c" * 64, "nan"))
+
+
+@pytest.mark.parametrize("field,value", [("commit_verified", False), ("origin_matches", False),
+                                        ("commit", "bad"), ("state", "RUNNING"), ("profile", "arbitrary")])
+def test_publish_rejects_unverified_identity(field, value):
+    report = sample_report()
+    report[field] = value
+    with pytest.raises(ValueError):
+        pv.public_markdown(report)
+
+
+def test_publish_dry_run_never_calls_network(tmp_path, monkeypatch):
+    path = tmp_path / "validation_report.json"
+    path.write_text(json.dumps(sample_report()))
+    monkeypatch.setattr(pv, "gh_post", lambda *a: pytest.fail("unexpected network"))
+    assert pv.publish(path, dry_run=True) is False
+    assert not (tmp_path / "publication_receipt.json").exists()
+
+
+def test_publish_status_and_retry(tmp_path, monkeypatch):
+    path = tmp_path / "validation_report.json"
+    path.write_text(json.dumps(sample_report()))
+    calls = []
+    def post(endpoint, payload):
+        calls.append((endpoint, payload))
+        if endpoint.endswith("/comments"):
+            return {"html_url": pv.ISSUE_URL + "#issuecomment-123"}
+        if len(calls) == 2:
+            raise RuntimeError("simulated status failure")
+        return {}
+    monkeypatch.setattr(pv, "gh_post", post)
+    with pytest.raises(RuntimeError, match="simulated"):
+        pv.publish(path, yes=True)
+    assert pv.publish(path, yes=True)
+    assert len(calls) == 3 and calls[1][0] == calls[2][0]
+    assert calls[2][1]["context"] == "local/opensarship/benchmark"
+    assert calls[2][1]["state"] == "success"
+    assert pv.publish(path, yes=True)
+    assert len(calls) == 3
+
+
+def test_explicit_tokens_removed_from_scientific_child(monkeypatch):
+    monkeypatch.setenv("GH_TOKEN", "not-a-real-token")
+    monkeypatch.setenv("GITHUB_TOKEN", "not-a-real-token")
+    env = vr.child_environment()
+    assert "GH_TOKEN" not in env and "GITHUB_TOKEN" not in env
+    assert env["PYTHONUNBUFFERED"] == "1"
+
+
+
+@pytest.mark.parametrize("state,code", [("PASSED", "1;32"), ("FAILED", "1;31"),
+                                       ("RUNNING", "36"), ("BLOCKED", "1;33"),
+                                       ("CANCELLED", "33"), ("PENDING", "90")])
+def test_status_colors(state, code):
+    assert vr.status_text(state, "always") == f"\x1b[{code}m{state}\x1b[0m"
+    assert vr.status_text(state, "never") == state
+
+
+def test_auto_color_respects_terminal_and_no_color(monkeypatch):
+    from types import SimpleNamespace
+    tty = SimpleNamespace(isatty=lambda: True)
+    redirected = SimpleNamespace(isatty=lambda: False)
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setenv("TERM", "xterm-256color")
+    assert vr.color_enabled("auto", tty)
+    assert not vr.color_enabled("auto", redirected)
+    monkeypatch.setenv("NO_COLOR", "")
+    assert not vr.color_enabled("auto", tty)
+    assert vr.color_enabled("always", tty)
+    monkeypatch.delenv("NO_COLOR")
+    monkeypatch.setenv("TERM", "dumb")
+    assert not vr.color_enabled("auto", tty)
+
+
+def test_colored_heartbeat_does_not_change_log(tmp_path, monkeypatch):
+    output = []
+    monkeypatch.setattr(vr, "emit", output.append)
+    log = tmp_path / "heartbeat.log"
+    cmd = [sys.executable, "-u", "-c", "import time; time.sleep(0.15); print('done')"]
+    assert vr.run_command(cmd, log, root=tmp_path, silence_seconds=0.02, color="always") == 0
+    assert b"\x1b[36mRUNNING\x1b[0m" in b"".join(output)
+    assert b"[RUNNING" in log.read_bytes() and b"\x1b" not in log.read_bytes()
+    assert b"done" in log.read_bytes()

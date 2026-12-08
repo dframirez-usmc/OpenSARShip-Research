@@ -63,3 +63,6 @@ A feature is not considered accepted until the researcher has reviewed its imple
 - Do not substitute alternative validation commands without approval.
 - Clearly report command completion, exit status, failures, and generated artifacts.
 - Do not hide or suppress diagnostic errors.
+- Use tools/validate_release.py and native VS Code Tasks for routine testing instead of agent-generated terminal wrappers.
+- No remote push-triggered execution on the research workstation. Local execution and public aggregate publication require explicit authorization.
+- Never publish raw logs, paths, vessel/observation IDs, source annotations, imagery, credentials or detailed tracebacks. Use the allowlisted publisher.
