@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.2 — Validation terminal status colors
+
+- Color validation step, heartbeat, final and publication status labels in interactive terminals. Add --color auto/always/never and honor NO_COLOR in auto mode. Keep structured evidence and published reports unchanged.
+
 ## 0.12.1 — Deterministic local development validation
 
 - Add six fixed local validation profiles with command preview, explicit approval, live stdout/stderr, silence heartbeat, fail-fast execution, and durable local JSON/Markdown reports and raw logs.

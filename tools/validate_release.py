@@ -24,6 +24,28 @@ ROOT = Path(__file__).resolve().parents[1]
 PROFILES = ("unit", "integrity", "setup", "enhancements", "benchmark", "full")
 
 
+STATUS_COLORS = {"PASSED": "1;32", "FAILED": "1;31", "RUNNING": "36",
+                 "BLOCKED": "1;33", "CANCELLED": "33", "PENDING": "90"}
+
+
+def color_enabled(mode="auto", stream=None):
+    """Honor explicit selection; auto uses only a color-capable terminal."""
+    if mode == "always":
+        return True
+    if mode == "never":
+        return False
+    stream = sys.stdout if stream is None else stream
+    return ("NO_COLOR" not in os.environ and os.environ.get("TERM") != "dumb"
+            and getattr(stream, "isatty", lambda: False)())
+
+
+def status_text(state, mode="auto", stream=None):
+    """Format a status for display only; never store it in report data."""
+    if state in STATUS_COLORS and color_enabled(mode, stream):
+        return f"\x1b[{STATUS_COLORS[state]}m{state}\x1b[0m"
+    return state
+
+
 def utc():
     return datetime.now(timezone.utc).isoformat()
 
@@ -104,7 +126,7 @@ def emit(data):
         sys.stdout.flush()
 
 
-def run_command(argv, log, *, root=ROOT, silence_seconds=30):
+def run_command(argv, log, *, root=ROOT, silence_seconds=30, color="auto"):
     """Tee child output immediately, retaining carriage returns and stderr."""
     with Path(log).open("xb") as sink:
         with subprocess.Popen(argv, cwd=root, shell=False, stdin=subprocess.DEVNULL,
@@ -124,16 +146,18 @@ def run_command(argv, log, *, root=ROOT, silence_seconds=30):
             started = time.monotonic()
             try:
                 while True:
+                    heartbeat = False
                     try:
                         data = chunks.get(timeout=silence_seconds)
                     except queue.Empty:
+                        heartbeat = True
                         # Only display a heartbeat during silence, not over active progress bars.
                         data = f"\n[RUNNING — no new output; {time.monotonic()-started:.0f}s elapsed]\n".encode("utf-8")
                     if data is None:
                         break
                     sink.write(data)
                     sink.flush()
-                    emit(data)
+                    emit(data.replace(b"[RUNNING", ("[" + status_text("RUNNING", color)).encode("utf-8"), 1) if heartbeat else data)
                 return child.wait()
             except BaseException:
                 if child.poll() is None:
@@ -189,6 +213,8 @@ def main():
     p.add_argument("--import-lock", type=Path, help="Explicit previously approved frozen lock")
     p.add_argument("--allow-new-split", action="store_true", help="Explicitly authorize new optimization only if no lock exists")
     p.add_argument("--verify-reuse", action="store_true", help="Run benchmark twice and compare checkpoint and lock hashes")
+    p.add_argument("--color", choices=("auto", "always", "never"), default="auto",
+                   help="Color harness status labels (default: auto; honors NO_COLOR)")
     a = p.parse_args()
     if (a.import_lock or a.allow_new_split or a.verify_reuse) and a.profile not in ("benchmark", "full"):
         p.error("Split options require benchmark or full profile")
@@ -222,14 +248,14 @@ def main():
     if a.dry_run:
         return 0
     if not a.yes and input("\nExecute this plan? [y/N] ").strip().lower() != "y":
-        print("Cancelled before execution.")
+        print(f"{status_text('CANCELLED', a.color)} before execution.")
         return 2
     base.mkdir(parents=True, exist_ok=True)
     guard = base / ".run_lock"
     try:
         guard.mkdir()
     except FileExistsError:
-        print("Another validation run or stale lock exists. Inspect before removing:", guard)
+        print(f"{status_text('BLOCKED', a.color)}: Another validation run or stale lock exists. Inspect before removing:", guard)
         return 2
     try:
         run.mkdir()
@@ -248,10 +274,10 @@ def main():
                 current = step
                 step.update(state="RUNNING", started_utc=utc(), log=str(run / (step["name"] + ".log")))
                 save(run, report)
-                print(f"\n[{i}/{len(plan)}] RUNNING: {step['name']}\n{command_text(step['argv'])}", flush=True)
+                print(f"\n[{i}/{len(plan)}] {status_text('RUNNING', a.color)}: {step['name']}\n{command_text(step['argv'])}", flush=True)
                 t = time.monotonic()
                 try:
-                    code = run_command(step["argv"], step["log"])
+                    code = run_command(step["argv"], step["log"], color=a.color)
                     step["exit_code"] = code
                     if step["name"] == "pytest" and (run / "pytest.xml").exists():
                         step["metrics"] = pytest_counts(run / "pytest.xml")
@@ -280,7 +306,7 @@ def main():
                 finally:
                     step.update(seconds=round(time.monotonic() - t, 3), ended_utc=utc())
                     save(run, report)
-                    print(f"\n[{i}/{len(plan)}] {step['state']}: {step['name']} ({step['seconds']:.1f}s)", flush=True)
+                    print(f"\n[{i}/{len(plan)}] {status_text(step['state'], a.color)}: {step['name']} ({step['seconds']:.1f}s)", flush=True)
             report["state"] = "PASSED"
         except KeyboardInterrupt:
             report["state"], result = "CANCELLED", 130
@@ -299,7 +325,7 @@ def main():
                 report["identity_error"] = "Git commit or clean working tree could not be verified after execution"
             report["ended_utc"] = utc()
             save(run, report)
-            print(f"\nVALIDATION {report['state']}\nLocal report: {run / 'validation_report.json'}\nMarkdown: {run / 'validation_report.md'}", flush=True)
+            print(f"\nVALIDATION {status_text(report['state'], a.color)}\nLocal report: {run / 'validation_report.json'}\nMarkdown: {run / 'validation_report.md'}", flush=True)
         if a.publish and report["commit_verified"]:
             from publish_validation import publish
             try:
@@ -308,8 +334,10 @@ def main():
                 published = publish(run / "validation_report.json", yes=a.yes)
                 if not published:
                     print("Publication skipped; local report available.")
+                else:
+                    print(f"PUBLICATION {status_text('PASSED', a.color)}", flush=True)
             except Exception as exc:
-                print("PUBLICATION FAILED (local validation result retained):", exc, file=sys.stderr)
+                print(f"PUBLICATION {status_text('FAILED', a.color, sys.stderr)} (local validation result retained):", exc, file=sys.stderr)
                 if result == 0:
                     result = 3
         return result

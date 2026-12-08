@@ -140,3 +140,39 @@ def test_explicit_tokens_removed_from_scientific_child(monkeypatch):
     env = vr.child_environment()
     assert "GH_TOKEN" not in env and "GITHUB_TOKEN" not in env
     assert env["PYTHONUNBUFFERED"] == "1"
+
+
+
+@pytest.mark.parametrize("state,code", [("PASSED", "1;32"), ("FAILED", "1;31"),
+                                       ("RUNNING", "36"), ("BLOCKED", "1;33"),
+                                       ("CANCELLED", "33"), ("PENDING", "90")])
+def test_status_colors(state, code):
+    assert vr.status_text(state, "always") == f"\x1b[{code}m{state}\x1b[0m"
+    assert vr.status_text(state, "never") == state
+
+
+def test_auto_color_respects_terminal_and_no_color(monkeypatch):
+    from types import SimpleNamespace
+    tty = SimpleNamespace(isatty=lambda: True)
+    redirected = SimpleNamespace(isatty=lambda: False)
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setenv("TERM", "xterm-256color")
+    assert vr.color_enabled("auto", tty)
+    assert not vr.color_enabled("auto", redirected)
+    monkeypatch.setenv("NO_COLOR", "")
+    assert not vr.color_enabled("auto", tty)
+    assert vr.color_enabled("always", tty)
+    monkeypatch.delenv("NO_COLOR")
+    monkeypatch.setenv("TERM", "dumb")
+    assert not vr.color_enabled("auto", tty)
+
+
+def test_colored_heartbeat_does_not_change_log(tmp_path, monkeypatch):
+    output = []
+    monkeypatch.setattr(vr, "emit", output.append)
+    log = tmp_path / "heartbeat.log"
+    cmd = [sys.executable, "-u", "-c", "import time; time.sleep(0.15); print('done')"]
+    assert vr.run_command(cmd, log, root=tmp_path, silence_seconds=0.02, color="always") == 0
+    assert b"\x1b[36mRUNNING\x1b[0m" in b"".join(output)
+    assert b"[RUNNING" in log.read_bytes() and b"\x1b" not in log.read_bytes()
+    assert b"done" in log.read_bytes()
