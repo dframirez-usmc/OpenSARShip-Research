@@ -176,3 +176,13 @@ def test_colored_heartbeat_does_not_change_log(tmp_path, monkeypatch):
     assert b"\x1b[36mRUNNING\x1b[0m" in b"".join(output)
     assert b"[RUNNING" in log.read_bytes() and b"\x1b" not in log.read_bytes()
     assert b"done" in log.read_bytes()
+
+
+def test_vqa_profile_and_versioned_benchmark(tmp_path):
+    plan=vr.make_plan('vqa',tmp_path,split_version='v2')
+    assert [s['name'] for s in plan]==['vqa','vqa-evidence']
+    assert plan[0]['argv'][-2:]==['--split-version','v2']
+    plan=vr.make_plan('benchmark',tmp_path,split_version='v2',allow_new=True,verify_reuse=True)
+    assert '--allow-new-split' in plan[1]['argv']
+    assert '--allow-new-split' not in plan[3]['argv']
+    assert [s['name'] for s in vr.make_plan('full',tmp_path)][-2:]==['vqa','vqa-evidence']

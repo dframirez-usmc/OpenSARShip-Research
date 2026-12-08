@@ -37,7 +37,7 @@ for field, label, source, unit, flag in [
     ("mt_length_overall_m","overall length",MT,"meters","eligible_mt_length"),
     ("mt_width_extreme_m","extreme width",MT,"meters","eligible_mt_width")]:
     _task(field,f"What is the {label} of the ship as reported by {source}?",source,"positive",unit,flag)
-    _task("recovered_"+field,f"What is the {label} of the ship inferred from other {source} observations of the same vessel?",
+    _task("recovered_"+field,f"What is the {label} of the ship inferred from same-vessel observations reported by {source}?",
           source,"positive",unit,recovered_static=field)
 _task("sar_manual_length_m","What is the manually annotated length of the ship in the synthetic aperture radar image?",
       "OpenSARShip manual annotation","positive","meters","eligible_sar_manual_length")
@@ -45,7 +45,7 @@ for namespace,source in (("ais",AIS),("marinetraffic",MT)):
     for level, label in (("category","broad vessel category"),("type","ship type")):
         field=f"{namespace}_taxonomy_{level}"
         _task(field,f"What is the {label} as reported by {source}?",source,"text",taxonomy=namespace,level=level)
-        _task("recovered_"+field,f"What is the {label} inferred from other {source} observations of the same vessel?",
+        _task("recovered_"+field,f"What is the {label} inferred from same-vessel observations reported by {source}?",
               source,"text",taxonomy=namespace,level=level,recovered=True)
 _task("ais_speed_over_ground_knots",f"What is the speed over ground of the ship as reported by {AIS}?",AIS,"nonnegative","knots",maximum=102.2,exploratory=True)
 _task("ais_course_over_ground_deg",f"What is the course over ground of the ship as reported by {AIS}, clockwise from true north?",AIS,"angle","degrees",exploratory=True)
@@ -133,6 +133,8 @@ def target(row, field, member_ids):
                 return None,None,None,"recovery_not_train_disjoint"
             cls=completed.get("classification") or {}
             value=cls.get(task["level"])
+            if field in row:
+                require(plain(row[field])==value,"Recovered taxonomy column differs from provenance")
         else:
             if provenance!="observed_source":
                 return None,None,None,"unobserved_or_inferred_taxonomy"
@@ -149,8 +151,12 @@ def target(row, field, member_ids):
         if not record["task_candidates"].get(task["recovered_static"]+"_completed",False):
             return None,None,None,"recovery_ineligible"
         value=completed.get("value")
+        if field in row:
+            require(plain(row[field])==value,"Recovered static column differs from provenance")
     elif field=="derived_sar_image_orientation_deg":
         value=bow_orientation(row)
+        if "derived_sar_image_orientation_deg" in row:
+            require(plain(row["derived_sar_image_orientation_deg"])==value,"Serialized orientation differs from source coordinates")
         provenance="derived_from_manual_coordinates"
     else:
         value=plain(row.get(field))
@@ -279,7 +285,7 @@ def _schema():
                        ("exploratory",bo),("image",image),("collection_metadata",collection)])
 
 
-def generate_rows(frame,split,input_id,representations,polarizations,include_recovered,stats):
+def generate_rows(frame,split,input_id,representations,polarizations,include_recovered,stats,*,dataset_root=None):
     member_ids=set(frame.observation_id.tolist())
     fields=OBSERVED_FIELDS+(RECOVERED_FIELDS if include_recovered and split=="train" else ())
     for field in fields:
@@ -296,6 +302,9 @@ def generate_rows(frame,split,input_id,representations,polarizations,include_rec
                 continue
             stats["selected_images"]+=1
             im=image_metadata(rec)
+            if dataset_root is not None:
+                image_path=resolve_image_path(im["path"],dataset_root)
+                require(sha256_file(image_path)==im["sha256"],"Selected image hash differs from frozen input")
             coll=collection_metadata(row,im)
             # Arrow struct has a stable scalar type even if SNAP flag was bool/int.
             if coll["metadata_srgr_flag"] is not None:
@@ -335,11 +344,12 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
     import pyarrow.parquet as pq
     root=Path(root).resolve()
     input_dir=Path(input_dir).resolve()
-    source=verify_manifest(input_dir,INPUT_SCHEMA)
+    require(set(splits)<=set(SPLITS) and set(representations)<=set(REPRESENTATIONS) and set(polarizations)<=set(POLARIZATIONS),"Unknown selection")
     splits=tuple(s for s in SPLITS if s in splits)
     representations=tuple(r for r in REPRESENTATIONS if r in representations)
     polarizations=tuple(p for p in POLARIZATIONS if p in polarizations)
     require(splits and representations and polarizations,"Empty split or image selection")
+    source=verify_manifest(input_dir,INPUT_SCHEMA,only=[s+".parquet" for s in splits])
     identity={"schema":SCHEMA,"version":VERSION,"registry_version":REGISTRY_VERSION,"context_version":CONTEXT_VERSION,
               "input_identity_sha256":source["identity_sha256"],"input_manifest_sha256":sha256_file(input_dir/"manifest.json"),
               "split_lock_sha256":source["identity"]["split_lock_sha256"],
@@ -364,10 +374,28 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
             frame,_=read_partition(input_dir,split)
             stats={"physical_images":0,"selected_images":0,"samples":0,"image_skips":Counter(),
                    "fields":{},"evidence":Counter(),"observations_with_samples":set(),"images_with_samples":set()}
+            fields=OBSERVED_FIELDS+(RECOVERED_FIELDS if include_recovered_train and split=="train" else ())
+            # Count possible and predicted rows before writing the Parquet product.
+            pre_selected=0
+            predicted=Counter()
+            member_ids=set(frame.observation_id.tolist())
+            image_to_obs={}
+            for row in progress(frame.to_dict("records"),desc=f"Preflight {split.upper()} VQA"):
+                row=plain(row)
+                chosen=[rec for rec,reason in select_images(row,representations,polarizations) if reason is None]
+                pre_selected+=len(chosen)
+                for rec in chosen:
+                    require(rec["image_id"] not in image_to_obs,"Duplicate selected image")
+                    image_to_obs[rec["image_id"]]=row["observation_id"]
+                for field in fields:
+                    _,_,_,reason=target(row,field,member_ids)
+                    if reason is None:
+                        predicted[field]+=sum(not (REGISTRY[field].get("native_only") and im["benchmark"]["image_representation"]=="Standalone_Uint8") for im in chosen)
+            print(f"{split.upper()} preflight: {pre_selected:,} selected images × {len(fields)} fields = {pre_selected*len(fields):,} possible; {sum(predicted.values()):,} predicted samples",flush=True)
             path=stage/(split+".parquet")
             with pq.ParquetWriter(path,schema,compression="zstd") as writer:
                 batch=[]
-                for sample in generate_rows(frame,split,source["identity_sha256"],representations,polarizations,include_recovered_train,stats):
+                for sample in generate_rows(frame,split,source["identity_sha256"],representations,polarizations,include_recovered_train,stats,dataset_root=root/"dataset"):
                     batch.append(sample)
                     if len(batch)>=4096:
                         writer.write_table(pa.Table.from_pylist(batch,schema=schema))
@@ -379,6 +407,7 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
             actual=sum(x["created"] for x in stats["fields"].values())
             skipped=sum(sum(x["skipped"].values()) for x in stats["fields"].values())
             require(expected==possible==actual+skipped and actual==stats["samples"],"VQA count conservation failed")
+            require(pre_selected==stats["selected_images"] and all(predicted[k]==v["created"] for k,v in stats["fields"].items()),"VQA preflight predicted counts differ")
             require(stats["physical_images"]==source["counts"][split]["images"],"Image population differs")
             require(stats["physical_images"]==stats["selected_images"]+sum(stats["image_skips"].values()),"Image selection count mismatch")
             require(pq.ParquetFile(path).metadata.num_rows==actual,"VQA Parquet row count mismatch")
@@ -386,12 +415,17 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
             # conservation; nested data is verified by file hash and typed schema.
             seen=set()
             checked=Counter()
-            for batch in pq.ParquetFile(path).iter_batches(columns=["sample_id","observation_id","split","source_field","question","answer","provenance","donor_observation_ids","image"],batch_size=4096):
+            for batch in pq.ParquetFile(path).iter_batches(columns=["sample_id","observation_id","split","source_field","question","answer","short_label","short_label_numeric","provenance","donor_observation_ids","image","collection_metadata","collection_context"],batch_size=4096):
                 for sample in batch.to_pylist():
                     require(sample["sample_id"] not in seen,"Duplicate VQA sample ID")
                     seen.add(sample["sample_id"])
                     require(sample["split"]==split and sample["question"]==REGISTRY[sample["source_field"]]["question"] and bool(sample["answer"]),"Invalid VQA record")
                     require(sample["sample_id"]==digest([source["identity_sha256"],REGISTRY_VERSION,split,sample["image"]["image_id"],sample["source_field"]]),"VQA identity mismatch")
+                    require(image_to_obs.get(sample["image"]["image_id"])==sample["observation_id"],"VQA image-observation link mismatch")
+                    raw=sample["short_label"] if REGISTRY[sample["source_field"]]["kind"]=="text" else sample["short_label_numeric"]
+                    require(format_answer(raw,REGISTRY[sample["source_field"]])[0]==sample["answer"],"VQA formatted answer differs")
+                    require(collection_context(sample["collection_metadata"])==sample["collection_context"],"VQA context differs")
+                    require(set(sample["donor_observation_ids"])<=member_ids,"Cross-partition donor")
                     if split=="test":
                         require(not sample["donor_observation_ids"] and sample["provenance"] in ("observed_source","derived_from_manual_coordinates"),"Inferred TEST target")
                     checked[sample["source_field"]]+=1
@@ -400,7 +434,7 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
             stats["images_with_samples"]=len(stats["images_with_samples"])
             stats.update({"input_observations":len(frame),"possible_samples":possible,"skipped_samples":skipped,
                           "all_physical_image_task_pairs":stats["physical_images"]*len(stats["fields"]),
-                          "readback_verified":True})
+                          "preflight_predicted_samples":sum(predicted.values()),"readback_verified":True})
             summaries[split]=plain(stats)
             print(f"{split.upper()}: {actual:,} VQA samples / {possible:,} selected-image task pairs; skipped {skipped:,}",flush=True)
         write_json(stage/"coverage.json",summaries)
@@ -414,17 +448,22 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
     return dest
 
 
+def resolve_image_path(relative_path,dataset_root):
+    root=Path(dataset_root).resolve()
+    rel=PurePosixPath(relative_path)
+    require(not rel.is_absolute() and ".." not in rel.parts and not any(":" in p or "\\" in p for p in rel.parts),"Unsafe image path")
+    path=(root/Path(*rel.parts)).resolve()
+    require(path.is_relative_to(root) and path.is_file(),"Image missing or outside canonical data")
+    return path
+
+
 def runtime_example(record, dataset_root, *, include_context=True):
     """Model-neutral runtime projection; trainer must decode native formats explicitly.
 
     Do not give the VLM file paths, labels, provenance, IDs, or annotation metadata
     as textual context. Path is returned solely for the image loader.
     """
-    root=Path(dataset_root).resolve()
-    rel=PurePosixPath(record["image"]["path"])
-    require(not rel.is_absolute() and ".." not in rel.parts,"Unsafe image path")
-    path=(root/Path(*rel.parts)).resolve()
-    require(path.is_relative_to(root) and path.is_file(),"Image missing or outside canonical data")
+    path=resolve_image_path(record["image"]["path"],dataset_root)
     return {"image_path":path,"image_metadata":record["image"],
             "prompt":(record["collection_context"] if include_context else "")+record["question"],
             "answer":record["answer"]}

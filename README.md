@@ -86,6 +86,7 @@ df_images = load_research_images(config)
 | `Setup_Dataset.ipynb` | Prepare and inspect the canonical catalog |
 | `Build_Enhancements.ipynb` | Generate and inspect source classifications, observation graph and recovered metadata |
 | `Experimental_Split.ipynb` | Construct or reuse the frozen benchmark |
+| `Create_VQA_Samples.ipynb` | Generate and inspect versioned VQA samples |
 | `Exploratory_Data_Analysis.ipynb` | Inspect benchmark results and render publication figures |
 
 ## Data architecture
@@ -94,7 +95,7 @@ df_images = load_research_images(config)
 Verified original archives -> canonical dataset -> validated scientific ETL
                                                 -> supplementary metadata
                                                 -> frozen research partitions
-                                                -> task-specific datasets [planned]
+                                                -> task-specific datasets (VQA)
 ```
 
 | Location | Responsibility |
@@ -122,7 +123,7 @@ A finalized dataset must match the exact canonical file tree and hashes. Extras 
 | Improvement 6: Sentinel-1 product enrichment | [Planned](docs/sentinel1_enrichment.md) |
 | Improvement 7: OSSDD integration | [Planned](docs/ossdd_integration.md) |
 | Research benchmarks | [Current static protocol; extensions planned](docs/research_benchmarks.md) |
-| Metadata-derived VQA and quantitative tasks | [Planned](docs/visual_question_answering.md) |
+| Metadata-derived VQA and quantitative tasks | [Implemented; local acceptance pending](docs/visual_question_answering.md) |
 | Improvement 8: research-ready distribution | [Planned; rights clearance required](docs/dataset_publication.md) |
 
 ## VQA and versioned split inputs

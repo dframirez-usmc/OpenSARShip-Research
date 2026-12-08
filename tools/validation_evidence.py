@@ -198,7 +198,8 @@ def vqa_evidence(root, split_version):
     root=Path(root)
     inputs=latest_partition(root,split_version)
     parent=root/"enhancements/tasks/vqa"/("v"+VERSION)
-    source=read_json(inputs/"manifest.json")
+    from opensarship.split_exports import SCHEMA as INPUT_SCHEMA
+    source=verify_manifest(inputs,INPUT_SCHEMA)
     matches=[]
     for directory in sorted(parent.iterdir()):
         if not directory.is_dir() or not (directory/"manifest.json").is_file():
@@ -222,6 +223,10 @@ def vqa_evidence(root, split_version):
         require(pq.ParquetFile(directory/(split+".parquet")).metadata.num_rows==c["samples"],"VQA row count differs")
         for field,row in c["fields"].items():
             require(field in REGISTRY and row["possible"]==row["created"]+sum(row["skipped"].values()),"VQA field accounting differs")
+            for k,v in {"possible":row["possible"],"created":row["created"],"skipped":sum(row["skipped"].values())}.items():
+                metrics[f"{split}_vqa_field_{field}_{k}"]=v
+            for reason,count in row["skipped"].items():
+                metrics[f"{split}_vqa_skip_{reason}"]=metrics.get(f"{split}_vqa_skip_{reason}",0)+count
         for k in ("samples","possible_samples","skipped_samples","selected_images","observations_with_samples"):
             metrics[split+"_vqa_"+k]=c[k]
     metrics["vqa_readback_verified"]=True

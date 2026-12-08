@@ -216,7 +216,7 @@ def run_etl(config:RunConfig,*,resume=True,show_tables=False,population_options=
     print(f'ETL complete: {(monotonic()-start)/60:.2f} min elapsed',flush=True)
     return tables
 
-def build_benchmark(config:RunConfig,*,seed=42,test_observations=1212,solver_time_limit_sec=120.,resume=True,show_tables=False,**options):
+def build_benchmark(config:RunConfig,*,seed=42,test_observations=1212,solver_time_limit_sec=600.,resume=True,show_tables=False,**options):
     """Create/reuse the optimized static TRAIN/TEST split (phase 10)."""
     start=monotonic()
     print("Benchmark assembly: verifying ETL lineage before optimization.",flush=True)

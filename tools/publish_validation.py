@@ -25,6 +25,10 @@ METRIC_KEYS = {"canonical_files_verified", "physical_images", "observations", "x
                "usable_images", "solver_status", "solver_gap", "tests", "passed", "failed",
                "errors", "skipped", "vqa_readback_verified", "vqa_field_count"}
 METRIC_KEYS |= {f"{s}_vqa_{k}" for s in ("train","test") for k in ("samples","possible_samples","skipped_samples","selected_images","observations_with_samples")}
+from opensarship.vqa import REGISTRY
+METRIC_KEYS |= {f"{s}_vqa_field_{field}_{k}" for s in ("train","test") for field in REGISTRY for k in ("possible","created","skipped")}
+VQA_SKIP_REASONS={"non_vessel_or_ambiguous_object","unobserved_or_inferred_taxonomy","unavailable_label","missing_value","invalid_numeric","outside_valid_range","task_ineligible","orientation_frame_unverified","not_same_vessel_recovery","recovery_not_train_disjoint","recovery_ineligible","missing_missing","missing_absent","missing_empty","missing_nonpositive","missing_nonfinite","missing_invalid_numeric","missing_out_of_range","missing_present"}
+METRIC_KEYS |= {f"{s}_vqa_skip_{reason}" for s in ("train","test") for reason in VQA_SKIP_REASONS}
 DIGEST_KEYS = {"file_inventory", "image_associations", "observation_groups", "research_eligibility",
                "taxonomy_manifest", "reconstruction_manifest", "test_membership", "split_lock",
                "phase10_checkpoint", "vqa_manifest", "split_input_manifest"}

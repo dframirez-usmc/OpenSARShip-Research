@@ -150,14 +150,21 @@ def test_no_dataset_published_on_failed_validation(tmp_path,monkeypatch):
 
 
 def test_split_uses_shared_api(tmp_path,monkeypatch):
-    cfg=SimpleNamespace(output_root=tmp_path/'output')
+    from opensarship.pipeline import RunConfig
+    from opensarship import split_exports, layout
+    cfg=RunConfig(tmp_path/'dataset',tmp_path/'output',code_root=tmp_path)
     monkeypatch.setattr(prep,'require_finalized_dataset',lambda root:cfg)
     monkeypatch.setattr(prep,'stage_prior_split',lambda *a,**k:None)
+    monkeypatch.setattr(layout,'read_split_lock',lambda path:{'config':{'test_observations':1212}})
+    monkeypatch.setattr(split_exports,'validate_split',lambda *a:None)
     def build(config,**kw):
-        assert config is cfg and kw['seed']==42 and kw['test_observations']==1212
+        assert config==cfg and kw['seed']==42 and kw['test_observations']==1212
+        assert kw['solver_time_limit_sec']==600.
         return {'benchmark':True}
     monkeypatch.setattr(prep,'build_benchmark',build)
-    assert prep.split_dataset(tmp_path)==(cfg,{'benchmark':True})
+    with pytest.raises(ValueError,match='No frozen split'):
+        prep.split_dataset(tmp_path,export=False)
+    assert prep.split_dataset(tmp_path,allow_new_split=True,export=False)==(cfg,{'benchmark':True})
 
 
 def test_committed_reference_matches_pinned_manifest():

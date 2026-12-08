@@ -66,3 +66,5 @@ A feature is not considered accepted until the researcher has reviewed its imple
 - Use tools/validate_release.py and native VS Code Tasks for routine testing instead of agent-generated terminal wrappers.
 - No remote push-triggered execution on the research workstation. Local execution and public aggregate publication require explicit authorization.
 - Never publish raw logs, paths, vessel/observation IDs, source annotations, imagery, credentials or detailed tracebacks. Use the allowlisted publisher.
+
+- Named benchmark variants may be intentionally generated only when explicitly authorized; never modify an existing frozen version. VQA labels preserve source and evidence tier. Do not expose identifiers, paths, target metadata, or inferred TEST labels to the model. Deferred Sentinel-1 recovery and OSSDD remain out of scope.

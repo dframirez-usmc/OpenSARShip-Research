@@ -5,6 +5,7 @@ from datetime import date, datetime
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 import tempfile
 
@@ -67,17 +68,21 @@ def read_json(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
-def verify_manifest(directory, schema):
+def verify_manifest(directory, schema, *, only=None):
     directory = Path(directory)
     manifest = read_json(directory/"manifest.json")
     require(manifest["schema"] == schema, "Unexpected artifact schema")
     require(manifest["identity_sha256"] == digest(manifest["identity"]), "Manifest identity mismatch")
     require(directory.name == manifest["identity_sha256"], "Version directory identity mismatch")
-    for name, expected in manifest["files"].items():
+    names=set(manifest["files"]) if only is None else set(only)
+    require(names<=set(manifest["files"]), "Requested file absent from manifest")
+    for name in names:
+        expected=manifest["files"][name]
         require(Path(name).name == name and name not in (".", "..", "manifest.json"), "Unsafe manifest file name")
         p = directory/name
         require(p.is_file() and not p.is_symlink() and sha256_file(p) == expected, f"Artifact hash mismatch: {name}")
-    require({p.name for p in directory.iterdir()} == set(manifest["files"])|{"manifest.json"}, "Unexpected/missing version files")
+    if only is None:
+        require({p.name for p in directory.iterdir()} == set(manifest["files"])|{"manifest.json"}, "Unexpected/missing version files")
     return manifest
 
 
@@ -110,7 +115,7 @@ def _records(frame):
     return {r["image_id"]: plain(r) for r in frame.to_dict("records")}
 
 
-def assemble_partition_frame(tables, compiled_images, characteristics, taxonomy, reconstruction, data_root):
+def assemble_partition_frame(tables, compiled_images, characteristics, taxonomy, reconstruction, data_root, *, geometry=None, channel_stats=None):
     """One row per observation; full image catalog as a nested per-observation column.
 
     Keep all Phase 10 observation columns, all taxonomy columns, full reconstruction,
@@ -127,8 +132,22 @@ def assemble_partition_frame(tables, compiled_images, characteristics, taxonomy,
     obs=obs.merge(taxonomy,on="observation_id",validate="one_to_one")
     rec = {r["observation_id"]:plain(r) for r in reconstruction.to_dict("records")}
     obs["reconstruction_record"]=obs.observation_id.map(rec)
+    from .vqa import bow_orientation
+    obs["derived_sar_image_orientation_deg"]=[bow_orientation(row) for row in obs.to_dict("records")]
+    for field in ("ais_length_m","ais_width_m","mt_length_overall_m","mt_width_extreme_m"):
+        obs["recovered_"+field]=[r["static_attributes"][field]["completed"]["value"] if r["static_attributes"][field]["completed"]["provenance"]=="same_vessel_observed_donors" else None for r in obs["reconstruction_record"]]
+    for namespace in ("ais","marinetraffic"):
+        for level in ("category","type"):
+            obs["recovered_"+namespace+"_taxonomy_"+level]=[(r["taxonomy"]["completed"][namespace]["classification"] or {}).get(level) if r["taxonomy"]["completed"][namespace]["provenance"]=="same_vessel_observed_donors" else None for r in obs["reconstruction_record"]]
     comp, char = _records(compiled_images), _records(characteristics)
     require(set(comp)==set(char)==set(images.image_id), "Physical image catalog coverage mismatch")
+    geom=_records(geometry) if geometry is not None else {}
+    channels=defaultdict(list)
+    if channel_stats is not None:
+        for record in channel_stats.to_dict("records"):
+            channels[record["image_id"]].append(plain(record))
+    require(not geom or set(geom)==set(comp), "Image geometry coverage mismatch")
+    require(set(channels)<=set(comp), "Channel statistics refer to unknown images")
     by_obs=defaultdict(list)
     for row in progress(images.sort_values("image_id").to_dict("records"),desc="Assembling complete image catalog"):
         iid,oid=row["image_id"],row["observation_id"]
@@ -137,7 +156,8 @@ def assemble_partition_frame(tables, compiled_images, characteristics, taxonomy,
         path=Path(row["filepath"]).resolve()
         require(path.is_relative_to(data_root) and path.is_file(), "Image path outside canonical dataset or missing")
         by_obs[oid].append({"image_id":iid,"path":path.relative_to(data_root).as_posix(),
-                            "benchmark":plain(row),"compiled":comp[iid],"characterization":char[iid]})
+                            "benchmark":plain(row),"compiled":comp[iid],"characterization":char[iid],
+                            "geometry":geom.get(iid),"channel_statistics":channels[iid]})
     dual=defaultdict(list)
     for row in tables["df_experimental_dual_views"].to_dict("records"):
         dual[row["observation_id"]].append(plain(row))
@@ -178,8 +198,8 @@ def read_partition(directory, split):
     import pyarrow.parquet as pq
     require(split in SPLITS,"Unknown split")
     directory=Path(directory)
-    manifest=verify_manifest(directory,SCHEMA)
     name=split+".parquet"
+    manifest=verify_manifest(directory,SCHEMA,only=[name])
     frame=pq.read_table(directory/name).to_pandas(types_mapper=pd.ArrowDtype)
     for col in manifest["json_columns"]:
         frame[col]=[json.loads(v) if isinstance(v,str) else None for v in frame[col]]
@@ -219,8 +239,9 @@ def export_partitions(root,cfg,tables):
     tax_df=tax.load_vessel_taxonomy_labels(root)
     rec_df=rec.load_observation_reconstruction(root)
     comp=load_tables(cfg,7,["df_compiled_images"])["df_compiled_images"]
-    char=load_tables(cfg,8,["df_image_characteristics"])["df_image_characteristics"]
-    frame=assemble_partition_frame(tables,comp,char,tax_df,rec_df,cfg.data_root)
+    characterization=load_tables(cfg,8,["df_image_characteristics","df_image_geometry","df_image_channel_statistics"])
+    frame=assemble_partition_frame(tables,comp,characterization["df_image_characteristics"],tax_df,rec_df,cfg.data_root,
+                                   geometry=characterization["df_image_geometry"],channel_stats=characterization["df_image_channel_statistics"])
     table,json_cols=parquet_table(frame)
     counts={}
     with tempfile.TemporaryDirectory(prefix=".stage-",dir=parent) as tmp:
@@ -246,7 +267,15 @@ def export_partitions(root,cfg,tables):
 
 def latest_partition(root,split_version="v1"):
     """Resolve an unambiguous version; never silently select a different source fingerprint."""
+    require(re.fullmatch(r"v[1-9][0-9]*",split_version) is not None,"Invalid split version")
     parent=Path(root)/"enhancements/tasks/vqa_inputs"/("v"+VERSION)/split_version
-    candidates=sorted(p for p in parent.iterdir() if p.is_dir() and not p.name.startswith(".")) if parent.is_dir() else []
+    import pyarrow
+    candidates=[]
+    if parent.is_dir():
+        for p in sorted(parent.iterdir()):
+            if p.is_dir() and not p.name.startswith(".") and (p/"manifest.json").is_file():
+                identity=read_json(p/"manifest.json")["identity"]
+                if identity["generator_sha256"]==sha256_file(Path(__file__)) and identity["pyarrow_version"]==pyarrow.__version__:
+                    candidates.append(p)
     require(len(candidates)==1, f"Expected exactly one input product for {split_version}; specify --input-dir explicitly (found {len(candidates)})")
     return candidates[0]

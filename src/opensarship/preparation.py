@@ -475,6 +475,10 @@ def split_dataset(root, *, import_lock=None, split_version='v1', allow_new_split
     lock=folder/'static_split_lock.json'
     staged=folder/'import_split_lock.json'
     receipt=cfg.checkpoint(10).with_suffix('.receipt.json')
+    if solver_time_limit_sec is not None:
+        import math
+        if not math.isfinite(float(solver_time_limit_sec)) or float(solver_time_limit_sec)<=0:
+            raise ValueError("Solver time limit must be finite and positive")
     if import_lock is not None and allow_new_split:
         raise ValueError('Choose prior lock import or fresh solve, not both')
     if lock.is_file() and import_lock is not None:

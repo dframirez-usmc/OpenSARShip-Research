@@ -18,7 +18,7 @@ import scipy
 from opensarship.runtime import display, log as print, progress, timed_operation
 
 PHASE2_CHECKPOINT_FILE = _run_config.checkpoint(2)
-CONFIG=dict(seed=42, test_observations=1212, solver_time_limit_sec=120.,
+CONFIG=dict(seed=42, test_observations=1212, solver_time_limit_sec=600.,
     require_test_identity=True, require_test_grayscale=True,
     quality_length_agreement_m=2., quality_width_agreement_m=1., min_class_observations=30, min_class_vessel_groups=10,
     min_class_acquisitions=3, min_image_area=16, exclude_gray_low_information=True,
@@ -311,6 +311,7 @@ if not reused or imported:
     if imported:
         new_lock['imported_lock_sha256']=sha256_file(import_path)
         new_lock['imported_solver_scipy_version']=lock.get('scipy_version')
+        new_lock['imported_solver_time_limit_sec']=lock.get('config',{}).get('solver_time_limit_sec')
     temp=lock_path.with_suffix('.tmp');temp.write_text(json.dumps(new_lock,indent=2),encoding='utf-8');temp.replace(lock_path)
 D['split']=assignment
 print(f'TRAIN observations: {int((assignment=="train").sum()):,}')
