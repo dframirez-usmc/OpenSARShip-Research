@@ -457,9 +457,62 @@ def require_finalized_dataset(root, *, offline=True, assume_yes=False, sevenzip=
     return cfg
 
 
-def split_dataset(root, *, import_lock=None):
-    """Build/reuse the frozen benchmark without modifying the golden dataset."""
+def split_dataset(root, *, import_lock=None, split_version='v1', allow_new_split=False,
+                  solver_time_limit_sec=None, export=True):
+    """Verify an existing split or explicitly create a named, immutable variant.
+
+    v1 denotes the historical Phase 10 location. A new version uses the same
+    verified ETL and a separate checkpoint/lock/figure directory. No existing
+    assignment is overwritten, even when a new solver budget is requested.
+    """
+    from dataclasses import replace
+    from .layout import read_split_lock
+    from .pipeline import _verify_checkpoint, load_benchmark
+    from .split_exports import export_partitions, validate_split
     root=Path(root).expanduser().resolve()
-    cfg=require_finalized_dataset(root)
-    stage_prior_split(root,cfg.output_root,import_lock=import_lock)
-    return cfg,build_benchmark(cfg,seed=42,test_observations=1212,solver_time_limit_sec=120.)
+    cfg=replace(require_finalized_dataset(root),benchmark_version=split_version)
+    folder=cfg.checkpoint(10).parent
+    lock=folder/'static_split_lock.json'
+    staged=folder/'import_split_lock.json'
+    receipt=cfg.checkpoint(10).with_suffix('.receipt.json')
+    if import_lock is not None and allow_new_split:
+        raise ValueError('Choose prior lock import or fresh solve, not both')
+    if lock.is_file() and import_lock is not None:
+        if set(read_split_lock(lock)['test_observation_ids'])!=set(read_split_lock(import_lock)['test_observation_ids']):
+            raise ValueError('Existing split differs from requested import; use a new version')
+    if receipt.is_file():
+        meta=_verify_checkpoint(cfg,10)
+        frozen=read_split_lock(lock)
+        if solver_time_limit_sec is not None and float(solver_time_limit_sec)!=float(frozen['config']['solver_time_limit_sec']):
+            raise ValueError('Solver budget differs from completed split; use a new split version')
+        # A completed historical benchmark is a versioned input artifact, not
+        # a request to reexecute the now-updated stage implementation.
+        # Verify receipt/parent/lock bytes, readiness, membership and constraints.
+        tables=load_benchmark(cfg)
+        validate_split(tables,frozen)
+        print('Verified existing frozen benchmark:', split_version, flush=True)
+    else:
+        if split_version=='v1':
+            stage_prior_split(root,cfg.output_root,import_lock=import_lock)
+        elif import_lock is not None and not lock.exists():
+            prior=read_split_lock(import_lock)
+            folder.mkdir(parents=True,exist_ok=True)
+            if staged.exists():
+                if set(read_split_lock(staged)['test_observation_ids'])!=set(prior['test_observation_ids']):
+                    raise ValueError('Staged split differs from requested import')
+            else:
+                with staged.open('xb') as stream:
+                    stream.write(Path(import_lock).read_bytes())
+        if not lock.exists() and not staged.exists() and not allow_new_split:
+            raise ValueError('No frozen split in this version; explicitly use --allow-new-split')
+        prior=read_split_lock(lock if lock.exists() else staged) if lock.exists() or staged.exists() else None
+        budget=float(solver_time_limit_sec if solver_time_limit_sec is not None else
+                     (prior['config']['solver_time_limit_sec'] if prior and lock.exists() else 600.))
+        if lock.exists() and budget!=float(prior['config']['solver_time_limit_sec']):
+            raise ValueError('Existing split lock uses a different budget; use a new version')
+        tables=build_benchmark(cfg,seed=42,test_observations=1212,solver_time_limit_sec=budget)
+        validate_split(tables,read_split_lock(lock))
+    if export:
+        dest=export_partitions(root,cfg,tables)
+        print('Versioned TRAIN/TEST inputs:',dest,flush=True)
+    return cfg,tables

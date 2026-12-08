@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 from validation_evidence import read_json, write_json
 
 ROOT = Path(__file__).resolve().parents[1]
-PROFILES = ("unit", "integrity", "setup", "enhancements", "benchmark", "full")
+PROFILES = ("unit", "integrity", "setup", "enhancements", "benchmark", "vqa", "full")
 
 
 STATUS_COLORS = {"PASSED": "1;32", "FAILED": "1;31", "RUNNING": "36",
@@ -73,7 +73,7 @@ def command_text(argv):
     return subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
 
 
-def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False):
+def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1"):
     """No command is read from remote metadata or evaluated as a shell string."""
     py = [sys.executable, "-u"]
     def step(name, args, evidence=None):
@@ -95,15 +95,21 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
         plan += [step("enhancements", ["scripts/build_enhancements.py", "--offline"]),
                  collect("enhancements-evidence", "enhancements")]
     if profile in ("benchmark", "full"):
-        args = ["--import-lock", str(explicit)] if explicit else []
+        args = ["--split-version", split_version] if split_version!="v1" else []
+        if explicit:
+            args += ["--import-lock", str(explicit)]
         pre = args + (["--allow-new-split"] if allow_new else [])
+        execute = pre
         plan += [collect("benchmark-plan", "benchmark-plan", pre),
-                 step("benchmark", ["scripts/experimental_split.py", *args]),
+                 step("benchmark", ["scripts/experimental_split.py", *execute]),
                  collect("benchmark-evidence", "benchmark", ["--plan", str(run / "benchmark-plan.json")])]
         if verify_reuse:
             # Verify completed receipt reuse against the same frozen membership.
             plan += [step("benchmark-repeat", ["scripts/experimental_split.py", *args]),
                      collect("benchmark-repeat-evidence", "benchmark", ["--plan", str(run / "benchmark-plan.json")])]
+    if profile in ("vqa", "full"):
+        plan += [step("vqa", ["scripts/create_vqa_samples.py", "--split-version", split_version]),
+                 collect("vqa-evidence", "vqa", ["--split-version", split_version])]
     return plan
 
 
@@ -212,10 +218,15 @@ def main():
     p.add_argument("--publish", action="store_true", help="Publish only allowlisted aggregate evidence to public GitHub issue #1 and commit status")
     p.add_argument("--import-lock", type=Path, help="Explicit previously approved frozen lock")
     p.add_argument("--allow-new-split", action="store_true", help="Explicitly authorize new optimization only if no lock exists")
+    p.add_argument("--split-version", default="v1", help="Named benchmark version (v1 historical, v2 etc. isolated)")
     p.add_argument("--verify-reuse", action="store_true", help="Run benchmark twice and compare checkpoint and lock hashes")
     p.add_argument("--color", choices=("auto", "always", "never"), default="auto",
                    help="Color harness status labels (default: auto; honors NO_COLOR)")
     a = p.parse_args()
+    if not re.fullmatch(r"v[1-9][0-9]*", a.split_version):
+        p.error("Invalid split version")
+    if a.split_version != "v1" and a.profile not in ("benchmark", "vqa", "full"):
+        p.error("Split version requires benchmark, vqa or full profile")
     if (a.import_lock or a.allow_new_split or a.verify_reuse) and a.profile not in ("benchmark", "full"):
         p.error("Split options require benchmark or full profile")
     if a.import_lock and a.allow_new_split:
@@ -237,7 +248,7 @@ def main():
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     base = ROOT / "reports/validation"
     run = base / run_id
-    plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split, verify_reuse=a.verify_reuse)
+    plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split, verify_reuse=a.verify_reuse, split_version=a.split_version)
     print(f"OpenSARShip Local Validation\nBranch: {branch}\nCommit: {sha}\nPython: {sys.executable}\nWorking directory: {ROOT}\nProfile: {a.profile}\n")
     for i, step in enumerate(plan, 1):
         print(f"{i}. {step['name']}: {command_text(step['argv'])}")

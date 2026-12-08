@@ -34,7 +34,7 @@ The design preserves source bytes where possible, differentiates observed from d
 
 The researcher reproduced the approved file, scientific-association, grouping and eligibility fingerprints in v0.8.0; a second run reused the final ETL. Six native single-pixel files are excluded from predictive image selection; the associated observation is additionally ineligible for the current benchmark's native-image tasks. The three valid shape-mismatch JPEGs remain in the catalog. Image-level eligibility alone is not task eligibility. See [reference snapshot](docs/reference_snapshot.md) for exact evidence and definitions.
 
-The current software is v0.12.2 (colored local validation status labels; acceptance pending). v0.12.1 unit validation and GitHub evidence publication passed. v0.12.0 full-corpus checks were reported successful by the researcher; the new harness records independent evidence. The researcher approved v0.11.1 including width migration, taxonomy 0.2.1 and reconstruction 0.1.1. The canonical reference is unchanged. Current products are taxonomy 0.2.2 and reconstruction 0.1.2, with unchanged scientific policy but updated generator provenance. Sentinel-1, OSSDD, new benchmarks, VQA and public distribution remain planned.
+The current software is v0.13.0 (VQA and versioned split exports; local acceptance pending). v0.12.2 passed full scientific validation; the approved canonical reference remains unchanged. Sentinel-1 download and OSSDD are deferred.
 
 ## Quick start
 
@@ -47,6 +47,7 @@ python -m pytest -q
 python scripts/setup_dataset.py
 python scripts/build_enhancements.py --offline
 python scripts/experimental_split.py
+python scripts/create_vqa_samples.py
 ```
 
 Setup is the sole canonical writer. It verifies the three original archives, prepares the golden corpus, and builds or reuses scientific ETL. Subsequent commands require successful setup, validate source hashes and ETL lineage, and never repair or download source archives. The enhancement command builds independent AIS/MT classifications followed by observation reconstruction. The split command preserves historical TEST membership where available.
@@ -123,6 +124,10 @@ A finalized dataset must match the exact canonical file tree and hashes. Extras 
 | Research benchmarks | [Current static protocol; extensions planned](docs/research_benchmarks.md) |
 | Metadata-derived VQA and quantitative tasks | [Planned](docs/visual_question_answering.md) |
 | Improvement 8: research-ready distribution | [Planned; rights clearance required](docs/dataset_publication.md) |
+
+## VQA and versioned split inputs
+
+The experimental split writes comprehensive TRAIN and TEST Parquet files under enhancements/tasks/vqa_inputs. The new VQA script generates typed, compressed Parquet samples under enhancements/tasks/vqa, with deterministic questions, image paths, collection context, source labels and coverage accounting. Use the existing v1 split or explicitly create a fresh v2 with a 600-second solver budget. See [VQA implementation](docs/visual_question_answering.md) for commands and evidence policy.
 
 ## Citation and data rights
 

@@ -7,6 +7,7 @@ import gc
 import hashlib
 import json
 import runpy
+import re
 import sys
 from time import monotonic
 import pandas as pd
@@ -52,12 +53,15 @@ class RunConfig:
     color_logs: bool = True
     reference_profile: str = 'standardized_consolidated'
     canonical_inventory: bool = False
+    benchmark_version: str = 'v1'
     def _validate_policy(self):
         from .validation import REFERENCE_PROFILES
         if self.reference_profile not in REFERENCE_PROFILES: raise ValueError(f'reference_profile must be one of {REFERENCE_PROFILES}')
         if self.reference_policy not in ('warn','strict','off'): raise ValueError('reference_policy must be warn, strict or off')
     def __post_init__(self):
         self._validate_policy()
+        if not re.fullmatch(r'v[1-9][0-9]*', self.benchmark_version):
+            raise ValueError('Benchmark version must be v1, v2, etc.')
         if self.canonical_inventory and self.reference_profile != 'standardized_consolidated':
             raise ValueError('Canonical inventory requires standardized_consolidated profile')
         for name in ('data_root','output_root','code_root'):
@@ -80,6 +84,10 @@ class RunConfig:
     def checkpoint(self,phase):
         phase=_stage_number(phase)
         folder=self.output_root/STAGES[phase]
+        if phase==10 and self.benchmark_version!='v1':
+            folder=self.output_root/'benchmark_versions'/self.benchmark_version
+        if phase==11 and self.benchmark_version!='v1':
+            folder=self.output_root/'visualization_versions'/self.benchmark_version
         if phase==2: folder=folder/'checkpoints'
         return folder/f'opensarship_{STAGES[phase]}.json.gz'
     def verify_sources(self):
@@ -133,7 +141,7 @@ def _verify_checkpoint(config,phase):
     if meta['checkpoint_sha256']!=sha256_file(path): raise ValueError(f'Checkpoint hash mismatch: {path}')
     if meta['identity']['parent_hashes']!={str(p):sha256_file(config.checkpoint(p)) for p in range(2,phase)}: raise ValueError(f'Ancestor hash mismatch: {STAGE_NAMES[phase]}')
     if phase==10:
-        lock=config.output_root/'benchmark/static_split_lock.json'
+        lock=config.checkpoint(10).parent/'static_split_lock.json'
         if meta.get('split_lock_sha256')!=sha256_file(lock): raise ValueError('Frozen split lock hash mismatch')
     return meta
 
@@ -180,7 +188,7 @@ def _run_stage(config,phase,options=None,*,resume=True,show_tables=False):
             ready=read_checkpoint(path,names=['df_inventory_readiness'])['dataframes']['df_inventory_readiness']['flag_matches_target']
             if ready.empty or not ready.eq(True).all(): raise RuntimeError('Inventory readiness failed')
         result={'identity':identity,'checkpoint_sha256':sha256_file(path)}
-        if phase==10: result['split_lock_sha256']=sha256_file(config.output_root/'benchmark/static_split_lock.json')
+        if phase==10: result['split_lock_sha256']=sha256_file(config.checkpoint(10).parent/'static_split_lock.json')
         tmp=receipt.with_suffix('.tmp'); tmp.write_text(json.dumps(result,indent=2),encoding='utf-8'); tmp.replace(receipt)
         status('Data check','PASSED')
     except BaseException:

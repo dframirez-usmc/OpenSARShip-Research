@@ -198,6 +198,28 @@
         "showReuseMessage": true
       },
       "problemMatcher": []
+    },
+    {
+      "label": "OpenSARShip: Generate and validate VQA",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "-u",
+        "tools/validate_release.py",
+        "--profile",
+        "vqa"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true,
+        "showReuseMessage": true
+      },
+      "problemMatcher": []
     }
   ],
   "inputs": [
@@ -211,6 +233,7 @@
         "setup",
         "enhancements",
         "benchmark",
+        "vqa",
         "full"
       ],
       "default": "unit"

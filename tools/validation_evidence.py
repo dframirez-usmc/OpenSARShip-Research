@@ -110,14 +110,19 @@ def choose_membership(active, candidates, explicit=None, allow_new=False):
     return {"membership_sha256": by_path[selected], "selected_lock": str(selected), "candidate_count": len(paths)}
 
 
-def benchmark_plan(root, explicit=None, allow_new=False):
+def benchmark_plan(root, explicit=None, allow_new=False, split_version="v1"):
     from opensarship.preparation import latest_prepared
     from opensarship.pipeline import sha256_file
     cfg, _, _ = latest_prepared(root)
-    active = cfg.output_root / "benchmark/static_split_lock.json"
-    staged = cfg.output_root / "benchmark/import_split_lock.json"
+    from dataclasses import replace
+    cfg=replace(cfg,benchmark_version=split_version)
+    folder=cfg.checkpoint(10).parent
+    active=folder/"static_split_lock.json"
+    staged=folder/"import_split_lock.json"
     candidates = list((root / "outputs/prepared").glob("run-*/benchmark/static_split_lock.json"))
     candidates += list((root / "enhancements/outputs/prepared").glob("run-*/benchmark/static_split_lock.json"))
+    if split_version!="v1":
+        candidates=[active] if active.is_file() else []
     # An interrupted prior import is also an existing membership commitment.
     if staged.is_file():
         candidates.append(staged)
@@ -128,6 +133,7 @@ def benchmark_plan(root, explicit=None, allow_new=False):
                 "Staged import differs from selected membership; preserve artifacts and review")
     result["active_lock_sha256"] = sha256_file(active) if active.is_file() else None
     result["output_root"] = str(cfg.output_root)
+    result["split_version"] = split_version
     print("Frozen membership preflight:", "preserve existing IDs" if result["membership_sha256"] else "explicitly authorized fresh solve", flush=True)
     return result
 
@@ -138,7 +144,9 @@ def benchmark(root, plan):
     from opensarship.layout import read_split_lock
     cfg, _, _ = latest_prepared(root)
     require(str(cfg.output_root) == plan["output_root"], "Prepared output changed during benchmark")
-    path = cfg.output_root / "benchmark/static_split_lock.json"
+    from dataclasses import replace
+    cfg=replace(cfg,benchmark_version=plan.get("split_version","v1"))
+    path = cfg.checkpoint(10).parent/"static_split_lock.json"
     lock = read_split_lock(path)
     digest = membership_digest(lock["test_observation_ids"])
     old_digest = plan["membership_sha256"]
@@ -182,22 +190,67 @@ def benchmark(root, plan):
                       "leakage": leak.to_dict("records"), "benchmark_plan": plan}}
 
 
+def vqa_evidence(root, split_version):
+    from opensarship.split_exports import latest_partition, verify_manifest
+    from opensarship.vqa import SCHEMA, VERSION, REGISTRY, DEFAULT_REPRESENTATIONS, POLARIZATIONS
+    from opensarship.pipeline import sha256_file
+    import pyarrow.parquet as pq
+    root=Path(root)
+    inputs=latest_partition(root,split_version)
+    parent=root/"enhancements/tasks/vqa"/("v"+VERSION)
+    source=read_json(inputs/"manifest.json")
+    matches=[]
+    for directory in sorted(parent.iterdir()):
+        if not directory.is_dir() or not (directory/"manifest.json").is_file():
+            continue
+        m=read_json(directory/"manifest.json")
+        ident=m["identity"]
+        if (ident["input_identity_sha256"]==source["identity_sha256"]
+            and ident["splits"]==["train","test"] and ident["representations"]==list(DEFAULT_REPRESENTATIONS)
+            and ident["polarizations"]==list(POLARIZATIONS) and not ident["include_recovered_train"]
+            and ident["generator_sha256"]==sha256_file(root/"src/opensarship/vqa.py")):
+            matches.append(directory)
+    require(len(matches)==1,"Expected one VQA product matching default validation policy")
+    directory=matches[0]
+    m=verify_manifest(directory,SCHEMA)
+    cover=read_json(directory/"coverage.json")
+    require(set(cover)=={"train","test"},"Both VQA partitions required")
+    metrics={}
+    for split,c in cover.items():
+        require(c["readback_verified"] and c["samples"]>0,"Empty or unverified VQA")
+        require(c["possible_samples"]==c["samples"]+c["skipped_samples"],"VQA conservation differs")
+        require(pq.ParquetFile(directory/(split+".parquet")).metadata.num_rows==c["samples"],"VQA row count differs")
+        for field,row in c["fields"].items():
+            require(field in REGISTRY and row["possible"]==row["created"]+sum(row["skipped"].values()),"VQA field accounting differs")
+        for k in ("samples","possible_samples","skipped_samples","selected_images","observations_with_samples"):
+            metrics[split+"_vqa_"+k]=c[k]
+    metrics["vqa_readback_verified"]=True
+    metrics["vqa_field_count"]=len(cover["train"]["fields"])
+    return {"metrics":metrics,"digests":{"vqa_manifest":sha256_file(directory/"manifest.json"),
+             "split_input_manifest":sha256_file(inputs/"manifest.json"),
+             "test_membership":source["identity"]["test_membership_sha256"]},
+            "local":{"vqa_directory":str(directory),"coverage":cover}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark"])
+    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "vqa"])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--import-lock", type=Path)
     parser.add_argument("--allow-new-split", action="store_true")
+    parser.add_argument("--split-version",default="v1")
     args = parser.parse_args()
     # Evidence outputs are confined to the local validation reports workspace.
     dest = args.output.resolve()
     require(dest.is_relative_to((ROOT / "reports/validation").resolve()), "Evidence output outside reports/validation")
     if args.kind == "benchmark-plan":
-        result = benchmark_plan(ROOT, args.import_lock, args.allow_new_split)
+        result = benchmark_plan(ROOT, args.import_lock, args.allow_new_split,args.split_version)
     elif args.kind == "benchmark":
         require(args.plan is not None, "Benchmark plan required")
         result = benchmark(ROOT, read_json(args.plan))
+    elif args.kind=="vqa":
+        result=vqa_evidence(ROOT,args.split_version)
     else:
         result = {"integrity": integrity, "enhancements": enhancements}[args.kind](ROOT)
     write_json(dest, result)

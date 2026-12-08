@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.0 — Versioned split exports and SAR visual question answering
+
+- Preserve the accepted v1 benchmark; allow isolated named split variants with explicit fresh-solve authorization, a default 600-second MILP budget and elapsed-budget progress display.
+- Export comprehensive independent TRAIN and TEST observation-level Parquet inputs with nested full physical image catalogs, taxonomy and reconstruction evidence, verified manifests and exact membership fingerprints.
+- Generate deterministic typed Parquet VQA records with source-specific questions, raw short labels, formatted answers, collection metadata and context, image format/geometry/polarization metadata, explicit skip accounting and readback checks.
+- Default to eligible Patch_Uint8 views, observed labels and source-raster manual orientation. Optional same-vessel recovered TRAIN labels require all donors in TRAIN; TEST remains observed-only apart from derived manual orientation. No cross-standard translation targets or identity leakage in prompts.
+- Add Create_VQA_Samples notebook, VQA validation profile and public aggregate evidence. No full-scene download, OSSDD boxes, model training or canonical dataset changes.
+
 ## 0.12.2 — Validation terminal status colors
 
 - Color validation step, heartbeat, final and publication status labels in interactive terminals. Add --color auto/always/never and honor NO_COLOR in auto mode. Keep structured evidence and published reports unchanged.

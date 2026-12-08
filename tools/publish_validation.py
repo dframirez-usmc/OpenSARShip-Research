@@ -11,11 +11,11 @@ ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "dframirez-usmc/OpenSARShip-Research"
 ISSUE = 1
 ISSUE_URL = f"https://github.com/{REPOSITORY}/issues/{ISSUE}"
-PROFILES = {"unit", "integrity", "setup", "enhancements", "benchmark", "full"}
+PROFILES = {"unit", "integrity", "setup", "enhancements", "benchmark", "vqa", "full"}
 STATES = {"PASSED", "FAILED", "BLOCKED", "CANCELLED"}
 STEP_NAMES = {"pip-check", "pytest", "compile", "setup", "setup-evidence", "integrity-evidence",
               "enhancements", "enhancements-evidence", "benchmark-plan", "benchmark",
-              "benchmark-evidence", "benchmark-repeat", "benchmark-repeat-evidence"}
+              "benchmark-evidence", "benchmark-repeat", "benchmark-repeat-evidence", "vqa", "vqa-evidence"}
 METRIC_KEYS = {"canonical_files_verified", "physical_images", "observations", "xml_files",
                "scientific_reference_verified", "products", "ais_completions", "mt_completions",
                "classification_disagreements", "static_values_recovered", "mt_width_recovered",
@@ -23,10 +23,11 @@ METRIC_KEYS = {"canonical_files_verified", "physical_images", "observations", "x
                "required_leakage_violations", "readiness_passed", "readiness_total",
                "lock_exact_test_ids", "membership_preserved", "phase10_receipt_verified",
                "usable_images", "solver_status", "solver_gap", "tests", "passed", "failed",
-               "errors", "skipped"}
+               "errors", "skipped", "vqa_readback_verified", "vqa_field_count"}
+METRIC_KEYS |= {f"{s}_vqa_{k}" for s in ("train","test") for k in ("samples","possible_samples","skipped_samples","selected_images","observations_with_samples")}
 DIGEST_KEYS = {"file_inventory", "image_associations", "observation_groups", "research_eligibility",
                "taxonomy_manifest", "reconstruction_manifest", "test_membership", "split_lock",
-               "phase10_checkpoint"}
+               "phase10_checkpoint", "vqa_manifest", "split_input_manifest"}
 
 
 def public_markdown(report):

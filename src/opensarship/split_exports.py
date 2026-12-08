@@ -1,0 +1,252 @@
+"""Versioned, independently readable observation-level TRAIN/TEST Parquet inputs."""
+from __future__ import annotations
+from collections import defaultdict
+from datetime import date, datetime
+import hashlib
+import json
+import math
+from pathlib import Path
+import tempfile
+
+import numpy as np
+import pandas as pd
+
+from . import acquisition as acq
+from .pipeline import load_tables, sha256_file, _verify_checkpoint
+from .layout import read_split_lock
+from .storage import _encode, _decode
+from .runtime import progress
+
+VERSION = "0.1.0"
+SCHEMA = "opensarship-split-parquet-v1"
+SPLITS = ("train", "test")
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+
+
+def digest(value):
+    return hashlib.sha256(canonical(value).encode("utf-8")).hexdigest()
+
+
+def plain(value):
+    """Portable JSON values: preserve nulls, exact scalar numbers and nested evidence."""
+    if value is None or value is pd.NA or value is pd.NaT:
+        return None
+    if isinstance(value, np.generic):
+        return plain(value.item())
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, (str, bool, int)):
+        return value
+    if isinstance(value, (pd.Timestamp, datetime, date)):
+        return value.isoformat()
+    if isinstance(value, Path):
+        return value.as_posix()
+    if isinstance(value, dict):
+        return {str(k): plain(v) for k, v in value.items()}
+    if isinstance(value, (tuple, list, np.ndarray)):
+        return [plain(v) for v in value]
+    if isinstance(value, (set, frozenset)):
+        return [plain(v) for v in sorted(value, key=repr)]
+    # Preserve other unusual checkpoint types in the existing tagged codec.
+    return _encode(value)
+
+
+def write_json(path, obj):
+    Path(path).write_text(json.dumps(obj, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False)+"\n", encoding="utf-8")
+
+
+def read_json(path):
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def verify_manifest(directory, schema):
+    directory = Path(directory)
+    manifest = read_json(directory/"manifest.json")
+    require(manifest["schema"] == schema, "Unexpected artifact schema")
+    require(manifest["identity_sha256"] == digest(manifest["identity"]), "Manifest identity mismatch")
+    require(directory.name == manifest["identity_sha256"], "Version directory identity mismatch")
+    for name, expected in manifest["files"].items():
+        require(Path(name).name == name and name not in (".", "..", "manifest.json"), "Unsafe manifest file name")
+        p = directory/name
+        require(p.is_file() and not p.is_symlink() and sha256_file(p) == expected, f"Artifact hash mismatch: {name}")
+    require({p.name for p in directory.iterdir()} == set(manifest["files"])|{"manifest.json"}, "Unexpected/missing version files")
+    return manifest
+
+
+def membership_digest(ids):
+    return digest(sorted(ids))
+
+
+def validate_split(tables, lock):
+    obs, images, split = (tables[k] for k in ("df_experimental_observations", "df_experimental_images", "df_experimental_splits"))
+    for frame,key in ((obs,"observation_id"),(images,"image_id"),(split,"observation_id")):
+        require(frame[key].notna().all() and frame[key].is_unique, "Duplicate or missing "+key)
+    require(set(obs.observation_id) == set(split.observation_id) == set(images.observation_id), "Incomplete observation/image membership")
+    assignment = split.set_index("observation_id").split
+    require(set(assignment) == set(SPLITS), "Expected TRAIN and TEST")
+    for frame in (obs,images):
+        require(frame.split.eq(frame.observation_id.map(assignment)).fillna(False).all(), "Image/observation partition mismatch")
+    ids = set(assignment.index[assignment.eq("test")])
+    require(ids == set(lock["test_observation_ids"]) and len(ids) == lock["config"]["test_observations"], "Frozen membership differs")
+    ready = tables["df_phase10_readiness"]
+    require(not ready.empty and ready.flag_matches_target.notna().all() and ready.flag_matches_target.eq(True).all(), "Benchmark not structurally ready")
+    leak = tables["df_split_leakage_audit"]
+    required = leak.loc[leak.flag_required.eq(True)]
+    require(not required.empty and required.cross_split_groups.eq(0).all(), "Required leakage checks failed")
+    for key in ("canonical_observation_id","vessel_candidate_group_id","protocol_component_id"):
+        require(obs[key].notna().all() and obs.groupby(key).split.nunique().le(1).all(), f"Cross-split {key}")
+    return assignment
+
+
+def _records(frame):
+    return {r["image_id"]: plain(r) for r in frame.to_dict("records")}
+
+
+def assemble_partition_frame(tables, compiled_images, characteristics, taxonomy, reconstruction, data_root):
+    """One row per observation; full image catalog as a nested per-observation column.
+
+    Keep all Phase 10 observation columns, all taxonomy columns, full reconstruction,
+    all physical image fields from Phases 7/8/10 and dual-view records. Shared fields
+    are namespaced instead of overwritten. No target or metadata is silently dropped.
+    """
+    data_root = Path(data_root).resolve()
+    obs = tables["df_experimental_observations"].copy()
+    images = tables["df_experimental_images"]
+    assert obs.observation_id.is_unique
+    for frame in (taxonomy,reconstruction):
+        require(frame.observation_id.is_unique and set(frame.observation_id)==set(obs.observation_id), "Enhancement join coverage mismatch")
+    require(not set(obs.columns).intersection(set(taxonomy.columns)-{"observation_id"}), "Taxonomy column collision")
+    obs=obs.merge(taxonomy,on="observation_id",validate="one_to_one")
+    rec = {r["observation_id"]:plain(r) for r in reconstruction.to_dict("records")}
+    obs["reconstruction_record"]=obs.observation_id.map(rec)
+    comp, char = _records(compiled_images), _records(characteristics)
+    require(set(comp)==set(char)==set(images.image_id), "Physical image catalog coverage mismatch")
+    by_obs=defaultdict(list)
+    for row in progress(images.sort_values("image_id").to_dict("records"),desc="Assembling complete image catalog"):
+        iid,oid=row["image_id"],row["observation_id"]
+        require(comp[iid]["observation_id"]==char[iid]["observation_id"]==oid, "Image association mismatch")
+        # Store an explicit relocatable path alongside all historical fields.
+        path=Path(row["filepath"]).resolve()
+        require(path.is_relative_to(data_root) and path.is_file(), "Image path outside canonical dataset or missing")
+        by_obs[oid].append({"image_id":iid,"path":path.relative_to(data_root).as_posix(),
+                            "benchmark":plain(row),"compiled":comp[iid],"characterization":char[iid]})
+    dual=defaultdict(list)
+    for row in tables["df_experimental_dual_views"].to_dict("records"):
+        dual[row["observation_id"]].append(plain(row))
+    for oid, records in by_obs.items():
+        require(set(rec[oid]["image_ids"])=={r["image_id"] for r in records}, "Reconstruction image coverage mismatch")
+    obs["image_records"]=obs.observation_id.map(by_obs)
+    obs["dual_view_records"]=[dual[oid] for oid in obs.observation_id]
+    return obs.sort_values("observation_id").reset_index(drop=True)
+
+
+def parquet_table(frame):
+    """Arrow types for homogeneous scalar fields; canonical JSON for heterogeneous fields.
+
+    The JSON column list is recorded in the manifest. All source columns are retained;
+    nulls are standardized to null, timestamps ISO-8601, tuples to lists.
+    """
+    import pyarrow as pa
+    arrays, json_cols = {}, []
+    for col in frame.columns:
+        values=[plain(v) for v in frame[col]]
+        types={type(v) for v in values if v is not None}
+        if not types or types=={str}:
+            arrays[col]=pa.array(values,type=pa.string())
+        elif types=={bool}:
+            arrays[col]=pa.array(values,type=pa.bool_())
+        elif types=={int} and all(-(2**63)<=v<2**63 for v in values if v is not None):
+            arrays[col]=pa.array(values,type=pa.int64())
+        elif types=={float}:
+            arrays[col]=pa.array(values,type=pa.float64())
+        else:
+            json_cols.append(col)
+            arrays[col]=pa.array([canonical(v) if v is not None else None for v in values],type=pa.large_string())
+    return pa.table(arrays),json_cols
+
+
+def read_partition(directory, split):
+    """Verify artifact bytes and decode the documented JSON columns to Python values."""
+    import pyarrow.parquet as pq
+    require(split in SPLITS,"Unknown split")
+    directory=Path(directory)
+    manifest=verify_manifest(directory,SCHEMA)
+    name=split+".parquet"
+    frame=pq.read_table(directory/name).to_pandas(types_mapper=pd.ArrowDtype)
+    for col in manifest["json_columns"]:
+        frame[col]=[json.loads(v) if isinstance(v,str) else None for v in frame[col]]
+    require(len(frame)==manifest["counts"][split]["observations"] and frame.observation_id.is_unique, "Partition row count/identity mismatch")
+    require(frame.split.eq(split).fillna(False).all(), "Wrong split in partition file")
+    require(membership_digest(frame.observation_id.tolist())==manifest["counts"][split]["membership_sha256"], "Partition membership mismatch")
+    return frame,manifest
+
+
+def export_partitions(root,cfg,tables):
+    import pyarrow
+    import pyarrow.compute as pc
+    import pyarrow.parquet as pq
+    from . import source_taxonomies as tax, observation_reconstruction as rec
+    from .preparation import REFERENCE
+    root=Path(root).resolve()
+    receipt=_verify_checkpoint(cfg,10)
+    lock_path=cfg.checkpoint(10).parent/"static_split_lock.json"
+    lock=read_split_lock(lock_path)
+    assignment=validate_split(tables,lock)
+    taxpath=root/"enhancements/metadata/vessel_taxonomy"/("v"+tax.VERSION)/"manifest.json"
+    recpath=root/"enhancements/metadata/observation_reconstruction"/("v"+rec.VERSION)/"manifest.json"
+    identity={"schema":SCHEMA,"version":VERSION,"split_version":cfg.benchmark_version,
+              "split_lock_sha256":sha256_file(lock_path),"test_membership_sha256":membership_digest(lock["test_observation_ids"]),
+              "phase10_sha256":receipt["checkpoint_sha256"],"reference_sha256":sha256_file(root/REFERENCE),
+              "taxonomy_version":tax.VERSION,"taxonomy_manifest_sha256":sha256_file(taxpath),
+              "reconstruction_version":rec.VERSION,"reconstruction_manifest_sha256":sha256_file(recpath),
+              "generator_sha256":sha256_file(Path(__file__)),"pyarrow_version":pyarrow.__version__}
+    key=digest(identity)
+    parent=root/"enhancements/tasks/vqa_inputs"/("v"+VERSION)/cfg.benchmark_version
+    parent.mkdir(parents=True,exist_ok=True)
+    dest=parent/key
+    if dest.exists():
+        verify_manifest(dest,SCHEMA)
+        print("Verified existing versioned TRAIN/TEST exports",flush=True)
+        return dest
+    tax_df=tax.load_vessel_taxonomy_labels(root)
+    rec_df=rec.load_observation_reconstruction(root)
+    comp=load_tables(cfg,7,["df_compiled_images"])["df_compiled_images"]
+    char=load_tables(cfg,8,["df_image_characteristics"])["df_image_characteristics"]
+    frame=assemble_partition_frame(tables,comp,char,tax_df,rec_df,cfg.data_root)
+    table,json_cols=parquet_table(frame)
+    counts={}
+    with tempfile.TemporaryDirectory(prefix=".stage-",dir=parent) as tmp:
+        stage=Path(tmp)/"product"
+        stage.mkdir()
+        for split in SPLITS:
+            sub=table.filter(pc.equal(table["split"],split))
+            path=stage/(split+".parquet")
+            pq.write_table(sub,path,compression="zstd",row_group_size=512)
+            require(pq.read_table(path).equals(sub), "Parquet round-trip mismatch")
+            members=assignment.index[assignment.eq(split)].tolist()
+            image_count=int(tables["df_experimental_images"].split.eq(split).sum())
+            counts[split]={"observations":len(sub),"images":image_count,"membership_sha256":membership_digest(members)}
+            require(len(sub)==len(members), "Partition export count mismatch")
+        write_json(stage/"manifest.json",{"schema":SCHEMA,"identity":identity,"identity_sha256":key,
+                   "counts":counts,"json_columns":json_cols,"columns":list(frame.columns),
+                   "files":{p.name:sha256_file(p) for p in stage.iterdir()},
+                   "data_root_convention":"paths are relative to canonical dataset/; historical absolute paths retained for audit only"})
+        acq.publish_directory(stage,dest)
+    verify_manifest(dest,SCHEMA)
+    return dest
+
+
+def latest_partition(root,split_version="v1"):
+    """Resolve an unambiguous version; never silently select a different source fingerprint."""
+    parent=Path(root)/"enhancements/tasks/vqa_inputs"/("v"+VERSION)/split_version
+    candidates=sorted(p for p in parent.iterdir() if p.is_dir() and not p.name.startswith(".")) if parent.is_dir() else []
+    require(len(candidates)==1, f"Expected exactly one input product for {split_version}; specify --input-dir explicitly (found {len(candidates)})")
+    return candidates[0]

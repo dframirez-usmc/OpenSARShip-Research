@@ -81,3 +81,7 @@ After publication, return to ChatGPT Web and request review of the latest local 
 No scheduled polling, self-hosted GitHub runner, autonomous fixes or automatic merge. Routine testing no longer depends on the Codex extension. The researcher reviews requirements, code and validation, and authorizes the release. The harness is an execution/evidence layer; it does not change any scientific algorithm, reference, data product version or split policy.
 
 Accepted v0.11.1 enhancement counts and v0.12.0 benchmark population are used as regression gates. A future intentional scientific change must update the explicit expected metrics with researcher approval; do not weaken them to make a failing test pass. Integrity evidence is obtained by exact comparison with the approved reference rather than merely reading historic report files.
+
+## v0.13.0 VQA validation
+
+The benchmark profile now also exports versioned TRAIN/TEST inputs. The new vqa profile consumes those inputs; full includes VQA. Use --split-version v2 --allow-new-split on benchmark or full to authorize a separate fresh 600-second solve; subsequent runs omit --allow-new-split. See [VQA](visual_question_answering.md). Existing historical v1 remains unchanged. The publisher allowlist includes only aggregate VQA sample counts and product digests, never labels or images.

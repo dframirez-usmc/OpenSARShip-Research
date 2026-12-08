@@ -71,7 +71,7 @@ for p in range(3,10):
     if p==9:
         X=cp['dataframes']['df_phase9_observation_eda']; T=cp['dataframes']['df_mt_taxonomy']; prior_class=cp['dataframes']['df_phase9_class_support']
     parent_hashes[f'phase{p}_sha256']=sha256_file(path); del cp; gc.collect()
-PHASE10_OUTPUT_ROOT=OUTPUT_ROOT/'benchmark'
+PHASE10_OUTPUT_ROOT=_run_config.checkpoint(10).parent
 # Existing v1 outputs are superseded by v2. The static split lock prevents accidental reallocation.
 for d in ['dataframes','reports','figures']: (PHASE10_OUTPUT_ROOT/d).mkdir(parents=True,exist_ok=True)
 for d,k in [(O,'observation_id'),(X,'observation_id'),(M,'image_id'),(C,'image_id')]: require_key(d,k)
@@ -279,7 +279,7 @@ if lock_path.exists() or import_path.exists():
     else:
         from opensarship.layout import read_split_lock
         lock=read_split_lock(import_path)
-        assert lock['revision']==lock_payload['revision'] and lock['config']==CONFIG and lock['class_allowlist']==CLASS_ALLOWLIST, 'Imported split policy differs'
+        assert lock['revision']==lock_payload['revision'] and {k:v for k,v in lock['config'].items() if k!='solver_time_limit_sec'}=={k:v for k,v in CONFIG.items() if k!='solver_time_limit_sec'} and lock['class_allowlist']==CLASS_ALLOWLIST, 'Imported split policy differs'
         imported=True
     test_ids=set(lock['test_observation_ids']); assert len(test_ids)==N and test_ids<=set(ids)
     locked_groups=set(D.loc[D.observation_id.isin(test_ids),'protocol_component_id'])
@@ -289,7 +289,8 @@ if lock_path.exists() or import_path.exists():
 else:
     print('Optimizing TEST coverage, annotation quality and TRAIN class reservation.')
     print(f"Solver time limit: {CONFIG['solver_time_limit_sec']:g} seconds (excluding model preparation).")
-    with timed_operation('Mixed-integer TEST optimization'):
+    from opensarship.solver_progress import solver_budget
+    with timed_operation('Mixed-integer TEST optimization'), solver_budget(CONFIG['solver_time_limit_sec'], enabled=_run_config.progress_bars):
         result=milp(**selection_problem,options={'time_limit':CONFIG['solver_time_limit_sec'],'mip_rel_gap':0.0})
     if result.x is None: raise RuntimeError(f'No feasible exact-size split found: {result.message}. Increase solver time or review test policies; no constraints were relaxed.')
     raw=result.x[:ng]; x=np.rint(raw).astype(int)
