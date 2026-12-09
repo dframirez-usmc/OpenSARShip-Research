@@ -41,10 +41,18 @@ def active_preparation(root):
     if not d.get("complete"): raise ValueError("Preparation is incomplete")
     paths=[]
     for key,parent in (("output_root","enhancements/outputs/prepared"),("audit_root","reports/preparation")):
-        p=root/d[key];base=root/parent
-        if p.parent!=base or not p.name.startswith("run-") or not p.is_dir() or p.resolve()!=p:
+        relative=Path(d[key])
+        if relative.is_absolute() or ".." in relative.parts:
             raise ValueError(f"Invalid active preparation {key}")
-        paths.append(p)
+        p=root/relative;base=root/parent
+        # Current setup writes reports/preparation/run-*/final_audit.
+        # Preserve the whole enclosing run; also accept legacy direct audit roots.
+        run=p.parent if key=="audit_root" and p.name=="final_audit" else p
+        if run.parent!=base or not run.name.startswith("run-") or not p.is_dir() or p.resolve()!=p:
+            raise ValueError(f"Invalid active preparation {key}: {relative}")
+        for ancestor in (*reversed(p.parents),p):
+            if ancestor==root or ancestor.is_relative_to(root): plain_path(ancestor)
+        paths.append(run)
     return paths
 
 
@@ -84,6 +92,23 @@ def plan(root,scope,*,prune_prepared=False):
     return unique
 
 
+def inventory(root,targets):
+    """List every file and directory, with size and mtime for confirmation checks."""
+    entries=[]
+    for target in targets:
+        validate_tree(root,target)
+        paths=[target]
+        if target.is_dir():
+            for folder,dirs,files in os.walk(target,followlinks=False):
+                paths.extend(Path(folder)/name for name in sorted(dirs+files))
+        for path in sorted(paths):
+            plain_path(path)
+            s=path.lstat()
+            entries.append((path.relative_to(root).as_posix(),stat.S_ISDIR(s.st_mode),
+                            0 if stat.S_ISDIR(s.st_mode) else s.st_size,s.st_mtime_ns))
+    return entries
+
+
 def check_tracked(root,targets):
     tracked=subprocess.check_output(["git","ls-files","-z"],cwd=root).decode("utf-8").split("\0")
     for name in tracked:
@@ -100,14 +125,19 @@ def main():
     a=p.parse_args();root=ROOT.resolve()
     targets=plan(root,a.scope,prune_prepared=a.prune_prepared);check_tracked(root,targets)
     print("PRESERVED: dataset/, downloads/, active prepared ETL and preparation audit, source code, Git, archived/ and unknown paths.")
-    for path in targets: print("DELETE" if a.apply else "WOULD DELETE",path.relative_to(root))
-    print(f"{len(targets)} deletion targets.")
+    entries=inventory(root,targets)
+    for name,is_dir,size,_ in entries:
+        print("DELETE" if a.apply else "WOULD DELETE",name+("/" if is_dir else ""),"" if is_dir else f"({size:,} bytes)")
+    count=sum(not e[1] for e in entries)
+    size=sum(e[2] for e in entries)
+    print(f"{len(targets)} deletion roots; {count:,} files; {len(entries)-count:,} directories; {size:,} bytes ({size/1024**3:.3f} GiB).")
     if not a.apply or not targets: return
     if input("Permanently delete the listed local products? Type DELETE to continue: ")!="DELETE":
         print("Cancelled; nothing deleted.");return
     # Recheck the whole plan after confirmation. No wildcard or external paths.
     if targets!=plan(root,a.scope,prune_prepared=a.prune_prepared): raise ValueError("Cleanup plan changed; rerun preview")
     check_tracked(root,targets)
+    if entries!=inventory(root,targets): raise ValueError("Cleanup file inventory changed; rerun preview")
     for path in targets:
         validate_tree(root,path)
         if path.is_dir(): shutil.rmtree(path)

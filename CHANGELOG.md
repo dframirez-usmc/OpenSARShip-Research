@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.5.post2 — Destructive cleanup and dual-singleton policy
+
+- Rename cleanup_debug.py to destructive_cleanup.py. Preserve the enclosing active preparation report run containing final_audit. Preview every file and directory with sizes; recheck inventory before applying.
+- Omit only when both completed fine-grained types are singletons. Include recovered and inferred classifications equally, retain provenance and support counts; missing types are not singleton evidence. Omission product v0.2.0.
+
+
 ## 0.13.5.post1 — Reporting fix, cleanup and upstream omission ledger
 
 - Fix publication state namespace collision. Preserve validation-state allowlist.

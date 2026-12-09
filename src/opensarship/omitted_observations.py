@@ -7,31 +7,31 @@ from . import acquisition as acq
 from .pipeline import load_tables, _verify_checkpoint, sha256_file
 from .split_exports import plain, digest, require, verify_manifest, write_json, read_json
 
-VERSION="0.1.0"
-SCHEMA="opensarship-omissions-v1"
+VERSION="0.2.0"
+SCHEMA="opensarship-omissions-v2"
 SOURCES=("ais","marinetraffic")
 OBS_REASONS=("non_vessel_or_ambiguous","identity_conflict","canonical_component_conflict",
              "native_patch_quality","singleton_ais_type","singleton_marinetraffic_type")
 IMAGE_REASONS=("omitted_observation","patch_rgb_mothballed","source_research_exclusion")
-POLICY={"singleton_minimum":2,"singleton_count_basis":"observed fine-grained taxonomy type, per source, observation count, after quality omissions; iterative",
-        "singleton_rule":"either source","missing_type":"not a singleton",
+POLICY={"singleton_minimum":2,"singleton_count_basis":"completed fine-grained taxonomy type, per source, observation count, after quality omissions; observed, recovered and inferred equally weighted",
+        "singleton_rule":"both known types singleton","missing_type":"not a singleton; retain subject to quality gates",
         "identity_conflict":"quarantine observation; not proof of wrong AIS match",
         "orientation_conflict":"directional labels only","mothballed_representations":["Patch_RGB"]}
 
 
-def observed_type(row,source):
+def completed_type(row,source):
     value=plain(row.get(source+"_taxonomy_type"))
-    return value if row.get(source+"_taxonomy_provenance")=="observed_source" and isinstance(value,str) and value.strip() else None
+    return value if isinstance(value,str) and value.strip() else None
 
 
 def classify(observations,taxonomy,reconstruction,images,image_eligibility):
-    """Fixed-point singleton pruning after conservative quality gates."""
+    """Omit only dual singletons after conservative quality gates."""
     o={r["observation_id"]:plain(r) for r in observations.to_dict("records")}
     t={r["observation_id"]:plain(r) for r in taxonomy.to_dict("records")}
     rec={r["observation_id"]:plain(r) for r in reconstruction.to_dict("records")}
     require(len(o)==len(observations) and len(t)==len(taxonomy) and len(rec)==len(reconstruction) and set(o)==set(t)==set(rec),"Omission observation coverage differs")
     reasons={k:[] for k in o}
-    types={k:{s:observed_type(t[k],s) for s in SOURCES} for k in o}
+    types={k:{s:completed_type(t[k],s) for s in SOURCES} for k in o}
     for k,row in o.items():
         x=rec[k]
         if x["object_status"]!="ship_candidate_not_independently_verified": reasons[k].append("non_vessel_or_ambiguous")
@@ -40,22 +40,20 @@ def classify(observations,taxonomy,reconstruction,images,image_eligibility):
         if x["native_patch_candidate"] is not True: reasons[k].append("native_patch_quality")
     eligible={k for k in o if not reasons[k]}
     before={s:Counter(types[k][s] for k in eligible if types[k][s] is not None) for s in SOURCES}
-    iteration={}
-    rounds=0
-    while True:
-        counts={s:Counter(types[k][s] for k in eligible if types[k][s] is not None) for s in SOURCES}
-        remove={}
-        for k in sorted(eligible):
-            why=["singleton_"+s+"_type" for s in SOURCES if types[k][s] is not None and counts[s][types[k][s]]<2]
-            if why: remove[k]=why
-        if not remove: break
-        rounds+=1
-        for k,why in remove.items(): reasons[k].extend(why);iteration[k]=rounds
-        eligible.difference_update(remove)
+    remove={k for k in eligible if all(types[k][s] is not None and before[s][types[k][s]]==1 for s in SOURCES)}
+    for k in sorted(remove):
+        reasons[k].extend("singleton_"+s+"_type" for s in SOURCES)
+    eligible.difference_update(remove)
+    rounds=int(bool(remove))
     support={s:Counter(types[k][s] for k in eligible if types[k][s] is not None) for s in SOURCES}
-    require(all(n>=2 for s in SOURCES for n in support[s].values()),"Remaining singleton class")
+    require(not any(all(types[k][s] is not None and support[s][types[k][s]]==1 for s in SOURCES) for k in eligible),"Remaining dual singleton")
+    require(all(n==before[s][label] for s in SOURCES for label,n in support[s].items()),"Singleton removal altered retained support")
     obs_rows=[{"observation_id":k,"flag_observation_omitted":bool(reasons[k]),"omission_reasons":reasons[k],
-               "singleton_iteration":iteration.get(k),**{s+"_observed_type":types[k][s] for s in SOURCES}} for k in sorted(o)]
+               "singleton_iteration":1 if k in remove else None,
+               **{s+"_completed_type":types[k][s] for s in SOURCES},
+               **{s+"_taxonomy_provenance":plain(t[k].get(s+"_taxonomy_provenance")) for s in SOURCES},
+               **{s+"_type_support_before":before[s].get(types[k][s],0) if types[k][s] is not None else None for s in SOURCES},
+               **{s+"_type_support_after":support[s].get(types[k][s],0) if types[k][s] is not None else None for s in SOURCES}} for k in sorted(o)]
     quality={r["image_id"]:plain(r) for r in image_eligibility.to_dict("records")}
     require(images.image_id.is_unique and len(quality)==len(image_eligibility) and set(images.image_id)==set(quality),"Omission image coverage differs")
     image_rows=[]

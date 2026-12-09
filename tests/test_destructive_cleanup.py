@@ -4,18 +4,18 @@ import json
 from pathlib import Path
 import pytest
 
-spec=importlib.util.spec_from_file_location("cleanup_debug",Path(__file__).resolve().parents[1]/"scripts/cleanup_debug.py")
+spec=importlib.util.spec_from_file_location("destructive_cleanup",Path(__file__).resolve().parents[1]/"scripts/destructive_cleanup.py")
 clean=importlib.util.module_from_spec(spec);spec.loader.exec_module(clean)
 
 def fixture(root):
-    for d in ("dataset","downloads","archived","reports/preparation/run-active","reports/preparation/run-old",
+    for d in ("dataset","downloads","archived","reports/preparation/run-active/final_audit","reports/preparation/run-old/final_audit",
               "enhancements/outputs/prepared/run-active/compiled","enhancements/outputs/prepared/run-active/benchmark_versions/v2",
               "enhancements/outputs/prepared/run-old/benchmark","enhancements/metadata","enhancements/tasks","reports/validation",
               "reports/geometry_review","reports/angular_analysis","reports/custom"):
         (root/d).mkdir(parents=True,exist_ok=True)
     p=root/"enhancements/outputs/latest_prepared.json"
     p.write_text(json.dumps({"complete":True,"output_root":"enhancements/outputs/prepared/run-active",
-                             "audit_root":"reports/preparation/run-active"}))
+                             "audit_root":"reports/preparation/run-active/final_audit"}))
 
 def test_scope_plans(tmp_path):
     fixture(tmp_path)
@@ -40,3 +40,32 @@ def test_symlink_refused(tmp_path):
     try: (tmp_path/"reports/geometry_review/link").symlink_to(tmp_path/"dataset",target_is_directory=True)
     except OSError: pytest.skip("Symlink unavailable")
     with pytest.raises(ValueError,match="symbolic link or reparse"):clean.plan(tmp_path,"enhancements")
+
+
+def test_nested_audit_preserved_and_inventory(tmp_path):
+    fixture(tmp_path)
+    protected=tmp_path/"reports/preparation/run-active/final_audit/manifest.json"
+    protected.write_text("audit")
+    old=tmp_path/"reports/preparation/run-old/final_audit/report.json"
+    old.write_text("old")
+    report=tmp_path/"reports/geometry_review/figure.png"
+    report.write_bytes(b"1234")
+    paths=clean.plan(tmp_path,"enhancements",prune_prepared=True)
+    entries=clean.inventory(tmp_path,paths)
+    names={x[0] for x in entries}
+    assert protected.relative_to(tmp_path).as_posix() not in names
+    assert old.relative_to(tmp_path).as_posix() in names
+    assert report.relative_to(tmp_path).as_posix() in names
+    assert sum(x[2] for x in entries)==7
+    assert protected.read_text()=="audit"
+    report.write_bytes(b"changed")
+    assert entries!=clean.inventory(tmp_path,paths)
+
+def test_audit_escape_refused(tmp_path):
+    fixture(tmp_path)
+    p=tmp_path/"enhancements/outputs/latest_prepared.json"
+    d=json.loads(p.read_text())
+    d["audit_root"]="reports/preparation/run-active/../../custom"
+    p.write_text(json.dumps(d))
+    with pytest.raises(ValueError,match="Invalid active preparation audit_root"):
+        clean.plan(tmp_path,"enhancements",prune_prepared=True)

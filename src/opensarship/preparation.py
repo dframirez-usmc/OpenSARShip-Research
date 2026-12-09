@@ -495,7 +495,7 @@ def split_dataset(root, *, import_lock=None, split_version='v1', allow_new_split
         meta=_verify_checkpoint(cfg,10)
         frozen=read_split_lock(lock)
         if export and frozen['config'].get('omissions_manifest_sha256')!=omission_options['omissions_manifest_sha256']:
-            raise ValueError('Frozen split predates current omission policy; use a fresh version or cleanup_debug.py')
+            raise ValueError('Frozen split predates current omission policy; use a fresh version or destructive_cleanup.py')
         if solver_time_limit_sec is not None and float(solver_time_limit_sec)!=float(frozen['config']['solver_time_limit_sec']):
             raise ValueError('Solver budget differs from completed split; use a new split version')
         # A completed historical benchmark is a versioned input artifact, not

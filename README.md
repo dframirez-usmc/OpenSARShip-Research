@@ -146,4 +146,4 @@ Run `python tools/validate_release.py --profile angular --split-version v2 --pub
 
 See [orientation adjudication](docs/image_geometry.md#upstream-orientation-candidates-v0135) for the new pre-split enhancement, grid fix, and safe fresh split workflow.
 
-For v0.13.5 post-release fixes, see [cleanup and omissions](docs/cleanup_debug.md). `python scripts/cleanup_debug.py --scope enhancements` previews a fresh downstream rebuild while preserving the golden dataset and active preparation lineage.
+For v0.13.5 post-release fixes, see [cleanup and omissions](docs/destructive_cleanup.md). `python scripts/destructive_cleanup.py --scope enhancements` previews a fresh downstream rebuild while preserving the golden dataset and active preparation lineage.
