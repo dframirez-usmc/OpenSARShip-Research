@@ -198,3 +198,7 @@ def test_angular_profile_is_train_only(tmp_path):
     plan=vr.make_plan('angular',tmp_path,split_version='v2')
     assert [s['name'] for s in plan]==['angular-evidence']
     assert plan[0]['argv'][-2:]==['--split-version','v2']
+
+
+def test_public_states_are_not_orientation_states():
+    assert pv.STATES=={'PASSED','FAILED','BLOCKED','CANCELLED'}

@@ -41,9 +41,11 @@ METRIC_KEYS |= {f"{s}_geometry_{k}" for s in ("train","test") for k in STAT_KEYS
 METRIC_KEYS |= {f"{s}_geometry_status_{reason}" for s in ("train","test") for reason in REASONS}
 from opensarship.angular_analysis import allowed_metric_keys
 METRIC_KEYS |= allowed_metric_keys() | {"angular_input_observations","angular_included_observations","angular_excluded_observations"}
-from opensarship.orientation_enhancements import STATES, CROP_STATES
-METRIC_KEYS |= {"orientation_candidates","orientation_reversals","orientation_approved"} | {"orientation_status_"+k for k in STATES} | {"orientation_crop_"+k for k in CROP_STATES}
-DIGEST_KEYS = {"orientation_manifest","file_inventory", "image_associations", "observation_groups", "research_eligibility",
+from opensarship.orientation_enhancements import STATES as ORIENTATION_STATES, CROP_STATES
+METRIC_KEYS |= {"orientation_candidates","orientation_reversals","orientation_approved"} | {"orientation_status_"+k for k in ORIENTATION_STATES} | {"orientation_crop_"+k for k in CROP_STATES}
+from opensarship.omitted_observations import OBS_REASONS, IMAGE_REASONS
+METRIC_KEYS |= {"omitted_observations","retained_observations","omitted_images","retained_images","singleton_rounds","exported_train_observations","exported_test_observations","exported_train_images","exported_test_images"} | {"omission_observation_"+k for k in OBS_REASONS} | {"omission_image_"+k for k in IMAGE_REASONS}
+DIGEST_KEYS = {"omissions_manifest","orientation_manifest","file_inventory", "image_associations", "observation_groups", "research_eligibility",
                "taxonomy_manifest", "reconstruction_manifest", "test_membership", "split_lock",
                "phase10_checkpoint", "vqa_manifest", "split_input_manifest", "geometry_manifest", "angular_manifest"}
 

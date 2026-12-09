@@ -93,7 +93,14 @@ def enhancements(root):
     metrics.update({"orientation_candidates":orient["candidate_count"],"orientation_reversals":orient["reversal_count"],"orientation_approved":orient["approved_directional_labels"]})
     metrics.update({"orientation_status_"+k:orient["status_counts"].get(k,0) for k in STATES})
     metrics.update({"orientation_crop_"+k:orient["crop_status_counts"].get(k,0) for k in CROP_STATES})
-    return {"metrics": metrics, "digests": {"taxonomy_manifest": sha256_file(tp / "manifest.json"),
+    from opensarship.omitted_observations import load_omissions, OBS_REASONS, IMAGE_REASONS
+    omission_dir,omission_obs,omission_images=load_omissions(root,cfg)
+    om=read_json(omission_dir/"summary.json")
+    require(set(omission_obs.observation_id)==set(o.observation_id) and len(omission_images)==metrics["physical_images"],"Omission population differs")
+    for k in ("omitted_observations","retained_observations","omitted_images","retained_images","singleton_rounds"): metrics[k]=om[k]
+    metrics.update({"omission_observation_"+k:om["observation_reason_counts"].get(k,0) for k in OBS_REASONS})
+    metrics.update({"omission_image_"+k:om["image_reason_counts"].get(k,0) for k in IMAGE_REASONS})
+    return {"metrics": metrics, "digests": {"omissions_manifest":sha256_file(omission_dir/"manifest.json"),"taxonomy_manifest": sha256_file(tp / "manifest.json"),
                                            "reconstruction_manifest": sha256_file(op / "manifest.json"),
                                            "orientation_manifest":sha256_file(orientation_dir/"manifest.json")},
             "local": {"taxonomy_version": tax.VERSION, "reconstruction_version": rec.VERSION}}
@@ -192,6 +199,15 @@ def benchmark(root, plan):
                "membership_preserved": old_digest is not None, "phase10_receipt_verified": True,
                "physical_images": int(review["physical_files"]), "usable_images": int(review["usable_image_files"]),
                "solver_status": int(row.solver_status)}
+    if lock["config"].get("omissions_manifest_sha256"):
+        from opensarship.split_exports import latest_partition, read_partition
+        inputs=latest_partition(root,plan.get("split_version","v1"))
+        for part in ("train","test"):
+            data,manifest=read_partition(inputs,part)
+            metrics["exported_"+part+"_observations"]=len(data)
+            metrics["exported_"+part+"_images"]=sum(len(v) for v in data.image_records)
+            require(metrics["exported_"+part+"_images"]==manifest["counts"][part]["images"],"Exported image count differs")
+            if part=="test": require(set(data.observation_id)==ids,"Exported TEST membership differs")
     import math
     gap = lock.get("solver_gap")
     if isinstance(gap, (float, int)) and math.isfinite(gap):

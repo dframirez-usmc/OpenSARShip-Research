@@ -95,6 +95,18 @@ CLASS={'ais_class':('ais_ship_type_group','flag_task_ais_class_candidate'),
        'mt_subtype':('proposed_subtype','flag_task_mt_class_candidate')}
 D['flag_experiment_observation_usable']=True
 if CONFIG['exclude_single_pixel_observation']: D['flag_experiment_observation_usable']=numeric(D.patch_area_px).gt(1)
+# Preserve the full constraint graph and audit catalog; omitted observations are
+# never TEST candidates or eligible for research tasks. Export removes them.
+omission_images=set()
+D['flag_observation_omitted']=False
+if CONFIG.get('omissions_manifest_sha256'):
+    from opensarship.omitted_observations import load_omissions
+    omission_dir,omission_obs,omission_im=load_omissions(_run_config.code_root,_run_config)
+    assert sha256_file(omission_dir/'manifest.json')==CONFIG['omissions_manifest_sha256']
+    assert set(omission_obs.observation_id)==set(D.observation_id) and set(omission_im.image_id)==set(M.image_id)
+    D['flag_observation_omitted']=D.observation_id.isin(omission_obs.loc[omission_obs.flag_observation_omitted,'observation_id'])
+    D['flag_experiment_observation_usable'] &= ~D.flag_observation_omitted
+    omission_images=set(omission_im.loc[omission_im.flag_image_omitted,'image_id'])
 D['flag_review_mt_length']=numeric(D.mt_length_overall_m).gt(CONFIG['mt_length_review_above_m'])
 D['flag_review_mt_width']=numeric(D.mt_width_extreme_m).gt(CONFIG['mt_width_review_above_m'])
 D['flag_review_mt_geometry']=D.flag_review_mt_length|D.flag_review_mt_width|mask(D.flag_mt_width_gt_length)
@@ -152,6 +164,7 @@ if CONFIG['exclude_gray_low_information']: I.flag_image_usable &= ~mask(I.flag_g
 I['flag_image_usable'] &= ~I.band_count_status.eq('review')
 I=I.merge(exclusions,on='image_id',validate='one_to_one')
 I['flag_image_usable'] &= ~I.flag_research_excluded
+I['flag_image_usable'] &= ~I.image_id.isin(omission_images)
 I['flag_jpeg_review']=I.image_representation.eq('Standalone_Uint8')&~I.content_status.isin(['exact_native_grayscale','high_native_similarity'])
 I['image_view']=I.image_representation+'|'+I.resolved_polarization.astype('string').fillna('native_multiband')
 # Native numerical files are single file multiband views, not split into assumed polarization bands.
@@ -539,6 +552,8 @@ check('active_protocols_nonempty_partitions',sum(set(df_experimental_splits.loc[
 check('unknown_split_values',(~df_experimental_splits.split.isin(SPLITS)).sum(),0)
 check('image_observation_coverage',I.observation_id.isin(D.observation_id).sum(),len(I))
 check('explicit_research_exclusions_in_usable_images',(I.flag_image_usable&I.flag_research_excluded).sum(),0)
+check('omitted_images_in_usable_images',(I.flag_image_usable&I.image_id.isin(omission_images)).sum(),0)
+check('omitted_observations_in_test',(D.split.eq('test')&D.flag_observation_omitted).sum(),0)
 check('degenerate_observations_in_usable_images',(I.flag_image_usable&~I.flag_experiment_observation_usable).sum(),0)
 # Each image source reference inherits the same observation and all global split assignments.
 lookup=I.set_index('image_id').observation_id
@@ -569,7 +584,7 @@ check('dual_view_split_disagreement',df_experimental_dual_views.split.ne(df_expe
 from opensarship.layout import read_split_lock
 check('lock_exact_test_ids',len(set(read_split_lock(lock_path)['test_observation_ids']).symmetric_difference(set(D.loc[D.split.eq('test'),'observation_id']))),0)
 df_phase10_readiness=pd.DataFrame(checks)
-review=[('original_observations',len(D)),('physical_files',len(I)),('usable_image_files',int(I.flag_image_usable.sum())),('single_pixel_observations_excluded',int((~D.flag_experiment_observation_usable).sum())),('mt_length_review_observations',int(D.flag_review_mt_length.sum())),('mt_width_review_observations',int(D.flag_review_mt_width.sum())),('train_observations',int(D.split.eq('train').sum())),('test_observations',int(D.split.eq('test').sum())),('fine_subtypes_in_both',int(df_static_class_coverage.query("task=='mt_subtype' and status=='both'").shape[0])),('fine_subtypes_train_only',int(df_static_class_coverage.query("task=='mt_subtype' and status!='both'").shape[0])),('few_shot_incomplete_class_k_cases',int((~df_few_shot_support.flag_complete.astype(bool)).sum())),('few_shot_samples',len(shot)),('baseline_predictions',len(P)),('figure_files',len(figure_rows))]
+review=[('original_observations',len(D)),('physical_files',len(I)),('usable_image_files',int(I.flag_image_usable.sum())),('single_pixel_observations_excluded',int(numeric(D.patch_area_px).eq(1).sum())),('policy_omitted_observations',int(D.flag_observation_omitted.sum())),('mt_length_review_observations',int(D.flag_review_mt_length.sum())),('mt_width_review_observations',int(D.flag_review_mt_width.sum())),('train_observations',int(D.split.eq('train').sum())),('test_observations',int(D.split.eq('test').sum())),('fine_subtypes_in_both',int(df_static_class_coverage.query("task=='mt_subtype' and status=='both'").shape[0])),('fine_subtypes_train_only',int(df_static_class_coverage.query("task=='mt_subtype' and status!='both'").shape[0])),('few_shot_incomplete_class_k_cases',int((~df_few_shot_support.flag_complete.astype(bool)).sum())),('few_shot_samples',len(shot)),('baseline_predictions',len(P)),('figure_files',len(figure_rows))]
 df_phase10_review_metrics=pd.DataFrame(review,columns=['metric','value'])
 display(df_phase10_readiness);display(df_phase10_review_metrics)
 print(f'Structural checks passed: {int(df_phase10_readiness.flag_matches_target.sum())}/{len(df_phase10_readiness)}')

@@ -145,3 +145,5 @@ For manual geographic-to-image geometry inspection, run `python scripts/inspect_
 Run `python tools/validate_release.py --profile angular --split-version v2 --publish` for observation-level TRAIN angular diagnostics. The revised visual review has a local metric grid and optional flat-sea SLC display preview.
 
 See [orientation adjudication](docs/image_geometry.md#upstream-orientation-candidates-v0135) for the new pre-split enhancement, grid fix, and safe fresh split workflow.
+
+For v0.13.5 post-release fixes, see [cleanup and omissions](docs/cleanup_debug.md). `python scripts/cleanup_debug.py --scope enhancements` previews a fresh downstream rebuild while preserving the golden dataset and active preparation lineage.

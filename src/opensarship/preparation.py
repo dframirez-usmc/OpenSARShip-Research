@@ -471,9 +471,13 @@ def split_dataset(root, *, import_lock=None, split_version='v1', allow_new_split
     from .split_exports import export_partitions, validate_split
     root=Path(root).expanduser().resolve()
     cfg=replace(require_finalized_dataset(root),benchmark_version=split_version)
+    omission_options={}
     if export:
         from .orientation_enhancements import load_orientation
+        from .omitted_observations import load_omissions
         load_orientation(root,cfg)  # require current upstream enhancement before solving
+        omission_dir,_,_=load_omissions(root,cfg)
+        omission_options={'omissions_manifest_sha256':sha256_file(omission_dir/'manifest.json')}
     folder=cfg.checkpoint(10).parent
     lock=folder/'static_split_lock.json'
     staged=folder/'import_split_lock.json'
@@ -490,6 +494,8 @@ def split_dataset(root, *, import_lock=None, split_version='v1', allow_new_split
     if receipt.is_file():
         meta=_verify_checkpoint(cfg,10)
         frozen=read_split_lock(lock)
+        if export and frozen['config'].get('omissions_manifest_sha256')!=omission_options['omissions_manifest_sha256']:
+            raise ValueError('Frozen split predates current omission policy; use a fresh version or cleanup_debug.py')
         if solver_time_limit_sec is not None and float(solver_time_limit_sec)!=float(frozen['config']['solver_time_limit_sec']):
             raise ValueError('Solver budget differs from completed split; use a new split version')
         # A completed historical benchmark is a versioned input artifact, not
@@ -517,7 +523,7 @@ def split_dataset(root, *, import_lock=None, split_version='v1', allow_new_split
                      (prior['config']['solver_time_limit_sec'] if prior and lock.exists() else 1000.))
         if lock.exists() and budget!=float(prior['config']['solver_time_limit_sec']):
             raise ValueError('Existing split lock uses a different budget; use a new version')
-        tables=build_benchmark(cfg,seed=42,test_observations=1212,solver_time_limit_sec=budget)
+        tables=build_benchmark(cfg,seed=42,test_observations=1212,solver_time_limit_sec=budget,**omission_options)
         validate_split(tables,read_split_lock(lock))
     if export:
         dest=export_partitions(root,cfg,tables)

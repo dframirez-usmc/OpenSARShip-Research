@@ -17,7 +17,7 @@ VERSION = "0.3.0"
 SCHEMA = "opensarship-vqa-parquet-v2"
 REGISTRY_VERSION = "0.3.0"
 CONTEXT_VERSION = "0.2.0"
-REPRESENTATIONS = ("Patch_Uint8", "Patch_RGB", "Standalone_Uint8", "Patch", "Patch_Cal")
+REPRESENTATIONS = ("Patch_Uint8", "Standalone_Uint8", "Patch", "Patch_Cal")
 DEFAULT_REPRESENTATIONS = ("Patch_Uint8",)
 POLARIZATIONS = ("VV", "VH", "HH", "HV")
 # Each source field defines precisely one deterministic template.
@@ -274,7 +274,9 @@ def collection_context(meta,image):
 def select_images(row,representations,polarizations):
     for record in row["image_records"]:
         b=record["benchmark"]
-        if b["image_representation"] not in representations:
+        if b["image_representation"] == "Patch_RGB":
+            yield record,"patch_rgb_mothballed"
+        elif b["image_representation"] not in representations:
             yield record,"representation_not_selected"
         elif b.get("resolved_polarization") is not None and b["resolved_polarization"] not in polarizations:
             yield record,"polarization_not_selected"

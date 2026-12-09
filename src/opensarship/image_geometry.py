@@ -376,7 +376,36 @@ def build_geometry(root,input_dir):
     frame=pd.concat(frames,ignore_index=True).sort_values("observation_id")
     require(frame.observation_id.is_unique,"Duplicate control observation")
     coverage={k:int(frame[k].notna().sum()) if k in frame else 0 for k in FIELDS}
-    records,scenes=analyze(frame)
+    if "orientation_manifest_sha256" in source["identity"]:
+        # Filtered partitions are not a new control-point population. Reuse the
+        # verified pre-split fit, and attach only partition-dependent diagnostics.
+        from .orientation_enhancements import SCHEMA as ORIENTATION_SCHEMA
+        matches=[d for d in (root/"enhancements/metadata/vessel_orientation").glob("v*/*")
+                 if (d/"manifest.json").is_file() and sha256_file(d/"manifest.json")==source["identity"]["orientation_manifest_sha256"]]
+        require(len(matches)==1,"Upstream orientation manifest unavailable")
+        verify_manifest(matches[0],ORIENTATION_SCHEMA)
+        raw=pq.read_table(matches[0]/"geometry_candidates.parquet").to_pylist()
+        lookup={r["observation_id"]:plain(r) for r in raw}
+        require(len(raw)==len(lookup),"Duplicate upstream geometry observations")
+        scenes=read_json(matches[0]/"scene_diagnostics.json")
+        records=[]
+        from .vqa import bow_orientation
+        for row in frame.to_dict("records"):
+            row=plain(row);g=dict(lookup[row["observation_id"]])
+            require(g["scene_id"]==row["scene_id"],"Upstream geometry scene differs")
+            g["split"]=row["split"]
+            for key in ("manual_heading_error_deg","manual_heading_axial_error_deg"): g.pop(key,None)
+            if g["status"]=="candidate":
+                count=compatible_image_count(row)
+                g["compatible_images"]=count
+                for key in ("heading","course"):
+                    g["candidate_"+key+"_images"]=count if g.get("candidate_ais_image_"+key+"_deg") is not None else 0
+                h=g.get("candidate_ais_image_heading_deg");m=bow_orientation(row)
+                if row["split"]=="train" and h is not None and m is not None:
+                    err=circular_error(h,m);g.update(manual_heading_error_deg=err,manual_heading_axial_error_deg=min(err,180-err))
+            records.append({k:v for k,v in g.items() if v is not None})
+    else:
+        records,scenes=analyze(frame)
     require(len(records)==len(frame),"Geometry record count mismatch")
     summary=summarize(records,scenes,coverage)
     with tempfile.TemporaryDirectory(prefix=".stage-",dir=parent) as tmp:

@@ -1,0 +1,21 @@
+# Debug cleanup and omitted observations (v0.13.5.post1)
+
+Stop all pipeline runs and close notebooks before cleanup. No source images, archives, Git files or active preparation checkpoints/audit are deleted. The active preparation pointer is a dependency, not a disposable report. The script refuses active/incomplete operations, tracked files, symlinks and reparse points, and only operates on allowlisted local paths.
+
+    python scripts/cleanup_debug.py --scope enhancements --prune-prepared
+    python scripts/cleanup_debug.py --scope enhancements --prune-prepared --apply
+
+The first command previews. The second previews again and requires typing DELETE. Deletion is permanent. Scope reports removes validation, geometry_review and angular_analysis report families; downstream (default) also removes serialized split/VQA products and all Phase 10/11 versions (including locks); enhancements additionally deletes all supplementary metadata. Optional --prune-prepared deletes inactive current-layout prepared runs/audits only; the active Phase 2–9 and matching preparation audit remain. Unknown folders and archived/recovered datasets are deliberately not touched. No automatic cleanup runs on git pull or build. Reports in the active prepared checkpoint tree are retained because the preparation lineage must survive.
+
+After cleanup:
+
+    python tools/validate_release.py --profile unit --publish
+    python tools/validate_release.py --profile enhancements --publish
+    python tools/validate_release.py --profile benchmark --split-version v3 --allow-new-split --publish
+    python scripts/inspect_image_geometry.py --split-version v3 --review-mode reversed
+    python scripts/inspect_image_geometry.py --split-version v3 --review-mode quarantine
+    python tools/validate_release.py --profile vqa --split-version v3 --publish
+
+New fourth Enhancement, omitted_observations/v0.1.0/<fingerprint>, stores observation_eligibility.parquet, image_eligibility.parquet, omitted_observations.csv, policy.json, summary.json and manifest.json. Counts use observations, not repeated chips. Singleton means an observed fine-grained type has one remaining observation in either AIS or MarineTraffic after quality gates; repeat pruning until every remaining observed type has >=2 observations. Missing types do not count as singleton, and inferred/recovered labels do not inflate observed support. This is not a guarantee of independent vessels or representation in both partitions. Explicit non-vessel/ambiguous structure categories, native-patch failures and identity/canonical conflicts are quarantined. Identity conflict is only evidence for review, not proof of an incorrect AIS match. Direction disagreements remain task-specific; no unverified directed labels enter VQA. Patch_RGB is mothballed due to visualization borders/color scales; original files remain intact. Native Patch/Cal, grayscale and standalone JPEG remain subject to quality gates.
+
+Phase 10 retains all observations and image records for full leakage graph, readiness and audit. Omitted observations cannot become TEST or contribute usable task/image samples. Connected components containing omitted observations remain TRAIN-only (conservative). The split lock binds the omissions manifest; a fresh solve is required. Export v0.3.0 removes omitted observations, omitted/unusable images and rows with no usable image, and removes dual views whose members are excluded. The serialized TRAIN size may be smaller than the full audit assignment. TEST remains exactly 1,212 eligible observations if the solver is feasible. Existing full-corpus totals in validation represent audit rows; exported totals are reported separately. The orientation/geometry fit is still based on all original geographic controls and is reused from the upstream Enhancement for subsequent geometry reports. No new split-dependent fitting.

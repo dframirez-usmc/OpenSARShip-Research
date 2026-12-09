@@ -18,7 +18,7 @@ from .layout import read_split_lock
 from .storage import _encode, _decode
 from .runtime import progress
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 SCHEMA = "opensarship-split-parquet-v1"
 SPLITS = ("train", "test")
 
@@ -209,6 +209,20 @@ def read_partition(directory, split):
     return frame,manifest
 
 
+def filter_omitted(frame,omission_obs,omission_images):
+    """Physical audit rows remain in Phase 10, but only eligible exports train."""
+    require(set(frame.observation_id)==set(omission_obs.observation_id),"Omission observation linkage differs")
+    omitted=set(omission_obs.loc[omission_obs.flag_observation_omitted,"observation_id"])
+    image_omitted=set(omission_images.loc[omission_images.flag_image_omitted,"image_id"])
+    result=frame.loc[~frame.observation_id.isin(omitted)].copy()
+    result["image_records"]=[[im for im in records if im["image_id"] not in image_omitted and im["benchmark"].get("flag_image_usable") is True] for records in result.image_records]
+    result=result.loc[result.image_records.map(bool)].copy()
+    for idx,row in result.iterrows():
+        ids={im["image_id"] for im in row["image_records"]}
+        result.at[idx,"dual_view_records"]=[v for v in row["dual_view_records"] if v["image_id_1"] in ids and v["image_id_2"] in ids]
+    return result.reset_index(drop=True)
+
+
 def export_partitions(root,cfg,tables):
     import pyarrow
     import pyarrow.compute as pc
@@ -224,8 +238,13 @@ def export_partitions(root,cfg,tables):
     recpath=root/"enhancements/metadata/observation_reconstruction"/("v"+rec.VERSION)/"manifest.json"
     from .orientation_enhancements import load_orientation
     orientation_dir,orientation=load_orientation(root,cfg)
+    from .omitted_observations import load_omissions
+    omission_dir,omission_obs,omission_images=load_omissions(root,cfg)
+    omission_sha=sha256_file(omission_dir/"manifest.json")
+    require(lock["config"].get("omissions_manifest_sha256")==omission_sha,"Split policy does not match current omissions")
     identity={"schema":SCHEMA,"version":VERSION,"split_version":cfg.benchmark_version,
               "orientation_manifest_sha256":sha256_file(orientation_dir/"manifest.json"),
+              "omissions_manifest_sha256":omission_sha,
               "split_lock_sha256":sha256_file(lock_path),"test_membership_sha256":membership_digest(lock["test_observation_ids"]),
               "phase10_sha256":receipt["checkpoint_sha256"],"reference_sha256":sha256_file(root/REFERENCE),
               "taxonomy_version":tax.VERSION,"taxonomy_manifest_sha256":sha256_file(taxpath),
@@ -248,6 +267,8 @@ def export_partitions(root,cfg,tables):
     require(set(orientation.observation_id)==set(frame.observation_id),"Orientation enhancement observation coverage differs")
     lookup={r["observation_id"]:plain(r) for r in orientation.to_dict("records")}
     frame["orientation_record"]=frame.observation_id.map(lookup)
+    frame=filter_omitted(frame,omission_obs,omission_images)
+    require(set(frame.loc[frame.split.eq("test"),"observation_id"])==set(lock["test_observation_ids"]),"Omitted or unusable TEST observation")
     table,json_cols=parquet_table(frame)
     counts={}
     with tempfile.TemporaryDirectory(prefix=".stage-",dir=parent) as tmp:
@@ -258,12 +279,13 @@ def export_partitions(root,cfg,tables):
             path=stage/(split+".parquet")
             pq.write_table(sub,path,compression="zstd",row_group_size=512)
             require(pq.read_table(path).equals(sub), "Parquet round-trip mismatch")
-            members=assignment.index[assignment.eq(split)].tolist()
-            image_count=int(tables["df_experimental_images"].split.eq(split).sum())
+            members=frame.loc[frame.split.eq(split),"observation_id"].tolist()
+            image_count=sum(len(records) for records in frame.loc[frame.split.eq(split),"image_records"])
             counts[split]={"observations":len(sub),"images":image_count,"membership_sha256":membership_digest(members)}
             require(len(sub)==len(members), "Partition export count mismatch")
         write_json(stage/"manifest.json",{"schema":SCHEMA,"identity":identity,"identity_sha256":key,
                    "counts":counts,"json_columns":json_cols,"columns":list(frame.columns),
+                   "audit_assignment_observations":len(assignment),"export_omitted_observations":len(assignment)-len(frame),
                    "files":{p.name:sha256_file(p) for p in stage.iterdir()},
                    "data_root_convention":"paths are relative to canonical dataset/; historical absolute paths retained for audit only"})
         acq.publish_directory(stage,dest)

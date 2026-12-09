@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.5.post1 — Reporting fix, cleanup and upstream omission ledger
+
+- Fix publication state namespace collision. Preserve validation-state allowlist.
+- Add explicit dry-run-first cleanup for generated reports, split/VQA products, and optional Enhancement metadata and inactive preparation runs. Preserve active Phase 2–9 and source data.
+- Add split-independent omissions: non-vessel/ambiguous objects, conflicting identity/canonical groups, native-patch quality and iterative observed fine-grained singleton pruning in either taxonomy. Mothball Patch_RGB. Keep full audit catalog and constraint graph; export only usable, retained observations/images. Pin omission policy to new split lock. Reuse upstream geometry rather than refit filtered controls.
+
+
 ## 0.13.5 — Upstream directional label candidates and grid correction
 
 - Build split-independent geographic geometry and conservative AIS/manual orientation adjudication as the third enhancement. Propose exact 180-degree manual reversals, quarantine conflicts and missing/time-inconsistent evidence, preserve source values and per-image registration diagnostics.
