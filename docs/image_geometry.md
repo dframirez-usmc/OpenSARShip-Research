@@ -36,3 +36,38 @@ Inputs and all products are fingerprinted. Public evidence contains only aggrega
 4. Only then integrate accepted transforms into a newly versioned VQA generator and independently validate coverage, image-frame labels and provenance. Never optimize transformation parameters against held-out vessel labels.
 
 References: ESA Sentinel-1 Product Specification, geolocationGridPointType (line/pixel and geodetic latitude/longitude), and SentiWiki Sentinel-1 Products: https://sentiwiki.copernicus.eu/web/s1-products .
+
+
+## Visual review (v0.13.3)
+
+Local v0.13.2 validation found 8,147 GRD candidate observations and 77/87 resolved scene corner models. The TRAIN manual/heading comparison (5,965 observations) had 141.52° median directed error but 4.92° median axial error. This suggests a possible bow/stern ambiguity, not a justified global reversal.
+
+Run from the repository root:
+
+    python scripts/inspect_image_geometry.py --split-version v2
+
+The default is TRAIN, seed 42, one random distinct observation per populated stratum, three image rows per PNG. Strata use product code (GRDH/SLC/etc.), product polarization mode, resolved image polarization (or native multiband), patch representation, actual decoded file format, orbit pass, source dataset and geometry tier (GRD candidate, SLC withheld fit, other rejected). Empty combinations are not fabricated. The stratum CSV records actual available/selected/rendered populations. This is a diagnostic sample, not an unbiased corpus estimate. To increase coverage or narrow the review:
+
+    python scripts/inspect_image_geometry.py --split-version v2 --per-stratum 3 --seed 43
+    python scripts/inspect_image_geometry.py --split-version v2 --candidates-only
+    python scripts/inspect_image_geometry.py --split-version v2 --split test
+
+Reserve TEST for verification after TRAIN-side coordinate decisions are frozen. No TEST manual residual is used in geometry fitting; do not use TEST figures to choose a correction. The existing geometry artifact is reused if the input and environment match; --geometry-dir PATH selects an exact existing manifest. --input-dir PATH selects an exact serialized split. Nothing is downloaded.
+
+Every row contains the original raster as displayed (native RGB, uint8 scaling, or percentile-stretched numeric data), the same image with arrows, and numeric diagnostics. True-heading and course values originate from AIS; manual bow from author head/tail coordinates. They are reference annotations, not independent truth. All displayed vectors are clockwise from image up. White UP=0°, cyan N=estimated north, green H=heading, orange C=course, magenta M=manual bow. Lengths are illustrative and intentionally staggered, not speed or vessel length. A magenta circle/square mark raw head/tail when they fall in the assumed source crop. Source-center offset is used only for a matching crop extent; otherwise use the image midpoint and label unregistered. No automatic rotation, flip, transpose of spatial axes, geocoding or resampling. Numeric multiband rendering uses order-independent RMS; no polarization band assignment. Complex images display magnitude. Display stretching is not a training normalization policy. Geographic bearings for accepted-fit GRD are recomputed and compared with saved candidate values. For SLC withheld fits, arrows are dashed hypotheses only; other rejected geometry has no geographic arrows. Standalone JPEG or mismatched crop overlays are explicitly unregistered hypotheses, not verified chip directions. The manual arrow assumes x-right/y-down and is not independently validated. Raw North_Direction and Chip_Direction are printed but not treated as verified image angles.
+
+The numeric column shows true and image bearings, signed circular course-minus-heading and heading-minus-manual differences, axial error, error under an illustrative 180° heading reversal, naive heading-plus-north rotation and its discrepancy from the Jacobian result. The reversal is never applied. Zero speed is marked because course can be unreliable when stationary.
+
+Outputs (all local; no GitHub publication of images or raw data):
+
+    reports/geometry_review/v0.1.0/<SHA-256 fingerprint>/
+        geometry_review_001.png
+        geometry_review_002.png
+        ...
+        review_index.csv
+        strata_coverage.csv
+        render_failures.json
+        summary.json
+        manifest.json
+
+The script prints the exact directory and image/figure counts. Repeat identical commands to reuse verified output; change seed or sample size for another set. The index links sample number to the image, source observation, page, raw/derived angles, normalization, anchor, and geometric status. Copy the CSV to a separate working file to add review notes; editing a versioned artifact invalidates its hash. Selected image bytes and output PNGs are verified. Decode failures are explicitly recorded and not silently replaced; source hash/lineage mismatch aborts. The geometry and VQA products are unchanged.

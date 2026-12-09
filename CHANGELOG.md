@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.3 — Local visual review of geographic-to-image geometry
+
+- Add seeded stratified image sampling by product, polarization, representation, actual file signature, orbit pass, source dataset and geometry tier. TRAIN is the default; SLC/rejected cases remain diagnostic only.
+- Render side-by-side native-orientation SAR images and direction overlays with raw AIS and XML values, Jacobian-derived north/heading/course, manual bow, circular differences and reversal diagnostic. Render uint8, color, numeric and complex TIFF without changing raster axes; explicitly mark unregistered chips and withheld hypotheses.
+- Write fingerprinted local PNG contact sheets, per-image and stratum CSVs, display failure accounting and verified manifests. No automatic correction, VQA label changes or source downloads.
+
 ## 0.13.2 — Offline geographic-to-raster geometry candidate enhancement
 
 - Add a local pixel-to-east/north Jacobian estimator using author-provided SAR center coordinates, held-out local control residuals and independent scene-corner orientation checks; do not use vessel heading, course or manual bow annotations in fitting.
