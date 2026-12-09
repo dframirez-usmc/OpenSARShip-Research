@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.4 — Angular agreement modes and metric grid visualization
+
+- Add observation-level circular direction analysis with heading normalized to 180°, signed and absolute differences, mutually exclusive angular bins, and speed/navigation-status/orbit/product/time-offset breakdowns. Separate GRD candidates, withheld SLC fits and rejected geometry.
+- Add a local ground metric grid to visual inspection: fitted EN Jacobian where available; otherwise nominal range/azimuth scale conditional on crop registration. Preserve exact sampling sequence and original raster orientation. Add optional flat-sea SLC aspect preview.
+- Add TRAIN-only angular validation and aggregate GitHub reporting. No source mutation, label reversal, SLC label activation or VQA regeneration.
+
 ## 0.13.3 — Local visual review of geographic-to-image geometry
 
 - Add seeded stratified image sampling by product, polarization, representation, actual file signature, orbit pass, source dataset and geometry tier. TRAIN is the default; SLC/rejected cases remain diagnostic only.

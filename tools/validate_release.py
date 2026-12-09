@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 from validation_evidence import read_json, write_json
 
 ROOT = Path(__file__).resolve().parents[1]
-PROFILES = ("unit", "integrity", "setup", "enhancements", "benchmark", "geometry", "vqa", "full")
+PROFILES = ("unit", "integrity", "setup", "enhancements", "benchmark", "geometry", "angular", "vqa", "full")
 
 
 STATUS_COLORS = {"PASSED": "1;32", "FAILED": "1;31", "RUNNING": "36",
@@ -109,6 +109,8 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
                      collect("benchmark-repeat-evidence", "benchmark", ["--plan", str(run / "benchmark-plan.json")])]
     if profile == "geometry":
         plan += [collect("geometry-evidence", "geometry", ["--split-version", split_version])]
+    if profile == "angular":
+        plan += [collect("angular-evidence", "angular", ["--split-version", split_version])]
     if profile in ("vqa", "full"):
         plan += [step("vqa", ["scripts/create_vqa_samples.py", "--split-version", split_version]),
                  collect("vqa-evidence", "vqa", ["--split-version", split_version])]
@@ -227,8 +229,8 @@ def main():
     a = p.parse_args()
     if not re.fullmatch(r"v[1-9][0-9]*", a.split_version):
         p.error("Invalid split version")
-    if a.split_version != "v1" and a.profile not in ("benchmark", "geometry", "vqa", "full"):
-        p.error("Split version requires benchmark, geometry, vqa or full profile")
+    if a.split_version != "v1" and a.profile not in ("benchmark", "geometry", "angular", "vqa", "full"):
+        p.error("Split version requires benchmark, geometry, angular, vqa or full profile")
     if (a.import_lock or a.allow_new_split or a.verify_reuse) and a.profile not in ("benchmark", "full"):
         p.error("Split options require benchmark or full profile")
     if a.import_lock and a.allow_new_split:

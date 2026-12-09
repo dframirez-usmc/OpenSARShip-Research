@@ -22,8 +22,8 @@ from .split_exports import (SCHEMA as INPUT_SCHEMA, digest, plain, read_partitio
                             verify_manifest, write_json, require)
 from .vqa import bow_orientation, resolve_image_path
 
-VERSION="0.1.0"
-SCHEMA="opensarship-geometry-visual-review-v1"
+VERSION="0.2.0"
+SCHEMA="opensarship-geometry-visual-review-v2"
 STRATUM_FIELDS=("product_code","polarization_code","polarization","representation",
                 "format","orbit_pass","source_dataset","geometry_tier")
 COLORS={"up":"white","north":"#54e5ff","heading":"#52ff7b",
@@ -227,7 +227,8 @@ def render_page(items,path):
     from matplotlib.figure import Figure
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib import patheffects
-    fig=Figure(figsize=(15,4.4*len(items)+.8),layout="constrained")
+    from .metric_grid import draw_grid
+    fig=Figure(figsize=(16,5.1*len(items)+.8),layout="constrained")
     FigureCanvasAgg(fig)
     axes=fig.subplots(len(items),3,squeeze=False,gridspec_kw={"width_ratios":[1,1,1.43]})
     fig.suptitle("OpenSARShip — Geographic-to-Image Geometry Review\n"
@@ -240,6 +241,7 @@ def render_page(items,path):
             ax.set_xlim(-.5,w-.5);ax.set_ylim(h-.5,-.5);ax.set_axis_off()
         raw_ax.set_title("Original raster",fontsize=11)
         x,y=meta["anchor_x_px"],meta["anchor_y_px"]
+        draw_grid(overlay,meta,w,h)
         # Keep arrows within the image where possible; all lengths are illustrative.
         length=min(.40*min(w,h),max(.25,.9*min(x+.5,y+.5,w-.5-x,h-.5-y)))
         registered=meta["anchor_source_offset"] and meta["geometry_status"]=="candidate"
@@ -278,7 +280,7 @@ def render_page(items,path):
             bbox={"facecolor":"black","alpha":.75,"edgecolor":"none","pad":2})
         info.set_axis_off()
         ytext=.98
-        def line(text,color="#222222",size=9.3,step=.058):
+        def line(text,color="#222222",size=9.3,step=.050):
             nonlocal ytext
             info.text(0,ytext,text,transform=info.transAxes,va="top",fontsize=size,color=color)
             ytext-=step
@@ -299,17 +301,42 @@ def render_page(items,path):
         line(f"Raw XML North_Direction: {fmt(meta['author_north_direction_deg'])}; Chip_Direction: {fmt(meta['author_chip_direction_deg'])}",size=8.1)
         line(f"Speed: {fmt(meta['speed_knots'],' knots')} | residual: {fmt(meta['target_error_px'],' px')}"+(" | stationary" if meta["speed_knots"]==0 else ""),size=8.5)
         line(meta["normalization"],size=8.0)
+        line(f"Grid: {fmt(meta['grid_step_m'],' m')} | {meta['grid_basis']}",size=8.0)
+        line(f"H=180°: M {fmt(meta['manual_relative_image_heading_180_deg'])} | C {fmt(meta['course_relative_image_heading_180_deg'])}",size=8.0)
     fig.savefig(path,dpi=180,facecolor="white")
     fig.clear()
 
 
+def render_ground_preview(items,path):
+    """Illustrate flat-surface pixel aspect, not a geocoded/resampled data product."""
+    from matplotlib.figure import Figure
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    fig=Figure(figsize=(13,4.5*len(items)+.7),layout="constrained")
+    FigureCanvasAgg(fig)
+    axes=fig.subplots(len(items),2,squeeze=False)
+    fig.suptitle("SLC — Native Raster vs Approximate Flat-Sea Ground Geometry\n"
+                 "Display aspect only; no north-up rotation, orthorectification or new training image")
+    for (a,m,spacing,slant),(left,right) in zip(items,axes):
+        h,w=a.shape[:2];r,az=spacing
+        left.imshow(a,cmap="gray",vmin=0,vmax=1,origin="upper",interpolation="nearest",aspect="equal")
+        left.set_title(f"#{m['sample_number']:04d} — Native equal-pixel display\n{slant:.2f} m slant range × {az:.2f} m azimuth")
+        left.set_xlabel("Native range pixels");left.set_ylabel("Native azimuth pixels")
+        right.imshow(a,cmap="gray",vmin=0,vmax=1,origin="upper",interpolation="nearest",aspect="equal",
+                     extent=(-.5*r,(w-.5)*r,(h-.5)*az,-.5*az))
+        right.set_title(f"Flat-sea projected sampling hypothesis\n{r:.2f} m ground range × {az:.2f} m azimuth")
+        right.set_xlabel("Approximate ground range (m)");right.set_ylabel("Azimuth (m)")
+    fig.savefig(path,dpi=180,facecolor="white");fig.clear()
+
+
 def create_review(root,input_dir,geometry_dir,*,split="train",seed=42,per_stratum=1,
-                  candidates_only=False,per_page=3):
+                  candidates_only=False,per_page=3,grid_m=100.,slc_ground_preview=False):
     import matplotlib
     import pyarrow.parquet as pq
+    from . import metric_grid, angular_analysis
     root=Path(root);input_dir=Path(input_dir);geometry_dir=Path(geometry_dir)
     require(split in ("train","test","both"),"Unknown review split")
     require(1<=per_page<=6 and 1<=per_stratum<=20,"Review size outside supported limits")
+    require(math.isfinite(grid_m) and grid_m>0,"Grid spacing must be positive")
     inp=verify_manifest(input_dir,INPUT_SCHEMA)
     gm=verify_manifest(geometry_dir,geo.SCHEMA)
     require(gm["candidate_only"] is True and gm["identity"]["input_identity_sha256"]==inp["identity_sha256"]
@@ -317,6 +344,9 @@ def create_review(root,input_dir,geometry_dir,*,split="train",seed=42,per_stratu
             "Geometry and split input lineage differ")
     identity={"schema":SCHEMA,"version":VERSION,"split":split,"seed":seed,"per_stratum":per_stratum,
               "candidates_only":candidates_only,"per_page":per_page,"stratum_fields":list(STRATUM_FIELDS),
+              "grid_m":grid_m,"slc_ground_preview":slc_ground_preview,
+              "grid_helper_sha256":sha256_file(Path(metric_grid.__file__)),
+              "angle_helper_sha256":sha256_file(Path(angular_analysis.__file__)),
               "input_manifest_sha256":sha256_file(input_dir/"manifest.json"),
               "geometry_manifest_sha256":sha256_file(geometry_dir/"manifest.json"),
               "generator_sha256":sha256_file(Path(__file__)),"numpy_version":np.__version__,
@@ -343,7 +373,7 @@ def create_review(root,input_dir,geometry_dir,*,split="train",seed=42,per_stratu
     print(f"Selected {len(selected)} images across {len(groups)} populated strata",flush=True)
     with tempfile.TemporaryDirectory(prefix=".stage-",dir=parent) as temp:
         stage=Path(temp)/"review";stage.mkdir()
-        index=[];page=[];failures=[];pages=0
+        index=[];page=[];failures=[];pages=0;preview_count=0;preview_pages=0;preview=[]
         for n,(key,row,image,g) in enumerate(progress(selected,desc="Rendering geometry review"),1):
             b,c=image["benchmark"],image["characterization"]
             p=resolve_image_path(image["path"],root/"dataset")
@@ -363,11 +393,29 @@ def create_review(root,input_dir,geometry_dir,*,split="train",seed=42,per_stratu
                   "geometry_status":g["status"],"anchor_x_px":x,"anchor_y_px":y,"anchor_basis":origin,
                   "anchor_source_offset":offset,"source_x0":xy0[0] if xy0 else None,"source_y0":xy0[1] if xy0 else None,
                   "width_px":w,"height_px":h,"normalization":note,"page":f"geometry_review_{pages+1:03d}.png"}
+            meta.update(metric_grid.grid_info(row,g,w,h,x,y,offset,grid_m))
+            meta.update({"manual_relative_image_heading_180_deg":angular_analysis.normalized(meta["manual_image_deg"],meta["heading_image_deg"]),
+                         "course_relative_image_heading_180_deg":angular_analysis.normalized(meta["course_image_deg"],meta["heading_image_deg"]),
+                         "heading_manual_bucket":angular_analysis.bucket(meta["heading_minus_manual_signed_deg"]),
+                         "course_heading_true_bucket":angular_analysis.bucket(meta["course_minus_heading_true_deg"]),
+                         "ais_navigation_status_code":geo.number(row.get("ais_navigation_status_code")),
+                         "ais_sar_time_offset_sec":geo.number(row.get("derived_ais_sar_time_offset_sec"))})
             page.append((display,meta,row,image));index.append(meta)
+            if slc_ground_preview and row.get("product_type")=="SLC" and offset:
+                spacing=geo.sampling(row)
+                if spacing is not None:
+                    preview.append((display,meta,spacing,geo.number(row.get("range_pixel_spacing_m"))))
+                    preview_count+=1
+                    if len(preview)==per_page:
+                        preview_pages+=1
+                        render_ground_preview(preview,stage/f"slc_ground_preview_{preview_pages:03d}.png")
+                        preview=[]
             if len(page)==per_page:
                 pages+=1;render_page(page,stage/f"geometry_review_{pages:03d}.png");page=[]
         if page:
             pages+=1;render_page(page,stage/f"geometry_review_{pages:03d}.png")
+        if preview:
+            preview_pages+=1;render_ground_preview(preview,stage/f"slc_ground_preview_{preview_pages:03d}.png")
         require(bool(index),"No review images rendered")
         require(len(index)+len(failures)==len(selected),"Review accounting mismatch")
         for k in counts:
@@ -378,6 +426,8 @@ def create_review(root,input_dir,geometry_dir,*,split="train",seed=42,per_stratu
         write_json(stage/"summary.json",{"selected_images":len(selected),"rendered_images":len(index),
                    "render_failures":len(failures),"pages":pages,"populated_strata":len(groups),
                    "strata_with_rendered_images":sum(k["rendered_images"]>0 for k in counts),
+                   "grid_images":sum(m["grid_j"] is not None for m in index),
+                   "slc_ground_preview_images":preview_count,"slc_ground_preview_pages":preview_pages,
                    "candidate_only":True,"review_not_label_acceptance":True})
         for path in stage.glob("*.png"):
             with Image.open(path) as im: im.verify()

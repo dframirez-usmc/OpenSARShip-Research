@@ -71,3 +71,38 @@ Outputs (all local; no GitHub publication of images or raw data):
         manifest.json
 
 The script prints the exact directory and image/figure counts. Repeat identical commands to reuse verified output; change seed or sample size for another set. The index links sample number to the image, source observation, page, raw/derived angles, normalization, anchor, and geometric status. Copy the CSV to a separate working file to add review notes; editing a versioned artifact invalidates its hash. Selected image bytes and output PNGs are verified. Decode failures are explicitly recorded and not silently replaced; source hash/lineage mismatch aborts. The geometry and VQA products are unchanged.
+
+
+## Angular agreement and metric grids (v0.13.4)
+
+Run:
+
+    python tools/validate_release.py --profile angular --split-version v2 --publish
+    python scripts/inspect_image_geometry.py --split-version v2 --slc-ground-preview
+
+The angular profile is TRAIN only; an explicit standalone analyze_angular_geometry.py --split test is available for final verification after decisions are frozen. One record per eligible ship observation, not one per image. No labels are changed. Raw geographic course-minus-heading is independent of raster mapping. Image comparisons use the prior GRD candidate or explicitly withheld SLC hypothesis; no image bearings for other rejected geometry. All missing pairs count separately. Cohort breakdowns are not statistically independent vessels.
+
+Normalize angle A relative to reference H as 180 + wrap(A-H), with wrap in [-180,180). H=180; aligned A near 180; perpendicular near 90/270; reversed near 0/360. Analyze true C-H, image C-H, image M-H and image M-C separately. Absolute circular difference buckets are [0,15), [15,45), [45,75), [75,105), [105,135), [135,165), [165,180]. These exploratory thresholds are not acceptance criteria. Stratify by speed (<0.5, 0.5–2, 2–5, 5–10, >=10 knots), navigation-status groups, product type, orbit direction and absolute AIS-SAR time offset. Missing status/offset is explicit. A low-speed course can be noisy or represent drift/swing; heading is not interchangeable with course. No 180° correction is fitted or applied. Axial agreement is not directed agreement. Numeric rows and plots are local; only fixed aggregate metrics are published.
+
+    reports/angular_analysis/v0.1.0/<fingerprint>/
+        observation_angles.parquet
+        angular_buckets.csv
+        angular_relationships.png
+        course_heading_by_speed.png
+        summary.json
+        manifest.json
+
+Visual review v0.2.0 preserves the prior stratum selection and seed, so identical settings reproduce sample numbering. The grid defaults to 100 m (--grid-m 50 changes it); large chips use a labeled integer multiple to avoid clutter. Grid lines are iso-east/north when a qualified local Jacobian exists, otherwise nominal range/azimuth using positive spacings for crop-offset-compatible images. The latter grid does not identify geographic north. SLC nominal ground range uses slant spacing / sin(incidence angle), valid only as a local flat-sea approximation. The grid can be rotated/skewed in pixel coordinates and may be rectangular on anisotropic native rasters. Unregistered or mismatched chips get no physical grid. All grids are conditional on source crop axes and not independent registration. No image flips, rotation, interpolation of native values, or source changes. A grid is a scale indication, not a true vessel-size measurement.
+
+    reports/geometry_review/v0.2.0/<fingerprint>/
+        geometry_review_*.png
+        slc_ground_preview_*.png  (optional)
+        review_index.csv
+        strata_coverage.csv
+        render_failures.json
+        summary.json
+        manifest.json
+
+The optional SLC previews compare original equal-pixel rendering with a physically scaled display using the local flat-sea ground-range and native azimuth spacing. They are not resampled new raster products, orthorectified imagery, calibrated GRD, or accepted SLC bearings. SLC still requires verified chip-to-source swath/burst mapping, axis conventions and independent checks. A later derived square-ground-pixel amplitude product would require a recorded affine/resampling mapping, native phase preserved separately, and transformed annotations. The approximation does not remove SAR layover, shadow, target motion distortion or elevated scattering-center displacement.
+
+Sentinel-1 GRD/SLC definitions: https://documentation.dataspace.copernicus.eu/Data/SentinelMissions/Sentinel1.html ; AIS heading/course definitions: https://www.navcen.uscg.gov/ais-class-a-reports .

@@ -116,7 +116,19 @@ def test_end_to_end_local_png_review(tmp_path):
     assert summary["selected_images"]==summary["rendered_images"]==summary["pages"]==1
     index=pd.read_csv(dest/"review_index.csv")
     assert index.observation_id.tolist()==["a"] and index.heading_plus_180_error_deg.tolist()==[0.]
+    assert summary["grid_images"]==1
+    assert index.grid_step_m.tolist()==[100.]
+    assert index.manual_relative_image_heading_180_deg.tolist()==[0.]
     with Image.open(dest/"geometry_review_001.png") as im: im.verify()
     assert review.create_review(tmp_path,inputs,gd)==dest
     sx.verify_manifest(dest,review.SCHEMA)
     assert geo.sha256_file(inputs/"manifest.json")==gi["input_manifest_sha256"]
+
+
+
+def test_flat_sea_preview(tmp_path):
+    row,g=fixture_row(tmp_path,"a","train")
+    a=np.arange(120,dtype=np.float32).reshape(10,12)/119
+    out=tmp_path/"slc.png"
+    review.render_ground_preview([(a,{"sample_number":1},np.array([5.,15.]),2.5)],out)
+    with Image.open(out) as im: im.verify()

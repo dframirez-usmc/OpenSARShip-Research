@@ -286,9 +286,31 @@ def geometry_evidence(root,split_version):
              "local":{"geometry_directory":str(directory),"summary":summary}}
 
 
+def angular_evidence(root,split_version):
+    from opensarship.angular_analysis import build_angular_analysis, SCHEMA, allowed_metric_keys
+    from opensarship.image_geometry import build_geometry
+    from opensarship.split_exports import latest_partition, verify_manifest, read_json
+    from opensarship.pipeline import sha256_file
+    inputs=latest_partition(root,split_version)
+    geometry=build_geometry(root,inputs)
+    directory=build_angular_analysis(root,inputs,geometry,split="train")
+    verify_manifest(directory,SCHEMA)
+    summary=read_json(directory/"summary.json")
+    require(summary["split"]=="train" and summary["candidate_only"] is True,"Unexpected angular analysis policy")
+    require(set(summary["metrics"])<=allowed_metric_keys(),"Unexpected angular aggregate metric")
+    require(summary["included_observations"]+summary["excluded_nonvessel_or_ambiguous"]==summary["input_observations"],"Angular population mismatch")
+    return {"metrics":{**summary["metrics"],"angular_input_observations":summary["input_observations"],
+                       "angular_included_observations":summary["included_observations"],
+                       "angular_excluded_observations":summary["excluded_nonvessel_or_ambiguous"]},
+            "digests":{"angular_manifest":sha256_file(directory/"manifest.json"),
+                       "geometry_manifest":sha256_file(geometry/"manifest.json"),
+                       "split_input_manifest":sha256_file(inputs/"manifest.json")},
+            "local":{"angular_directory":str(directory),"summary":summary}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "vqa"])
+    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa"])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--import-lock", type=Path)
@@ -305,6 +327,8 @@ def main():
         result = benchmark(ROOT, read_json(args.plan))
     elif args.kind=="geometry":
         result=geometry_evidence(ROOT,args.split_version)
+    elif args.kind=="angular":
+        result=angular_evidence(ROOT,args.split_version)
     elif args.kind=="vqa":
         result=vqa_evidence(ROOT,args.split_version)
     else:

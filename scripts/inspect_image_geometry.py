@@ -16,9 +16,11 @@ if __name__=="__main__":
     p.add_argument("--per-stratum",type=int,default=1)
     p.add_argument("--per-page",type=int,default=3)
     p.add_argument("--candidates-only",action="store_true")
+    p.add_argument("--grid-m",type=float,default=100.,help="Requested local metric grid spacing")
+    p.add_argument("--slc-ground-preview",action="store_true",help="Separate approximate flat-sea SLC aspect PNGs")
     a=p.parse_args()
     root=Path(__file__).resolve().parents[1]
     inputs=a.input_dir or latest_partition(root,a.split_version)
     geometry=a.geometry_dir or build_geometry(root,inputs)
     create_review(root,inputs,geometry,split=a.split,seed=a.seed,per_stratum=a.per_stratum,
-                  candidates_only=a.candidates_only,per_page=a.per_page)
+                  candidates_only=a.candidates_only,per_page=a.per_page,grid_m=a.grid_m,slc_ground_preview=a.slc_ground_preview)

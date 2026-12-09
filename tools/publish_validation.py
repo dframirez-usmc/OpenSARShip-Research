@@ -11,11 +11,11 @@ ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "dframirez-usmc/OpenSARShip-Research"
 ISSUE = 1
 ISSUE_URL = f"https://github.com/{REPOSITORY}/issues/{ISSUE}"
-PROFILES = {"unit", "integrity", "setup", "enhancements", "benchmark", "geometry", "vqa", "full"}
+PROFILES = {"unit", "integrity", "setup", "enhancements", "benchmark", "geometry", "angular", "vqa", "full"}
 STATES = {"PASSED", "FAILED", "BLOCKED", "CANCELLED"}
 STEP_NAMES = {"pip-check", "pytest", "compile", "setup", "setup-evidence", "integrity-evidence",
               "enhancements", "enhancements-evidence", "benchmark-plan", "benchmark",
-              "benchmark-evidence", "benchmark-repeat", "benchmark-repeat-evidence", "geometry-evidence", "vqa", "vqa-evidence"}
+              "benchmark-evidence", "benchmark-repeat", "benchmark-repeat-evidence", "geometry-evidence", "angular-evidence", "vqa", "vqa-evidence"}
 METRIC_KEYS = {"canonical_files_verified", "physical_images", "observations", "xml_files",
                "scientific_reference_verified", "products", "ais_completions", "mt_completions",
                "classification_disagreements", "static_values_recovered", "mt_width_recovered",
@@ -39,9 +39,11 @@ METRIC_KEYS |= {"geometry_scenes","geometry_corner_models_resolved","geometry_co
 METRIC_KEYS |= {"geometry_available_"+field for field in FIELDS}
 METRIC_KEYS |= {f"{s}_geometry_{k}" for s in ("train","test") for k in STAT_KEYS}
 METRIC_KEYS |= {f"{s}_geometry_status_{reason}" for s in ("train","test") for reason in REASONS}
+from opensarship.angular_analysis import allowed_metric_keys
+METRIC_KEYS |= allowed_metric_keys() | {"angular_input_observations","angular_included_observations","angular_excluded_observations"}
 DIGEST_KEYS = {"file_inventory", "image_associations", "observation_groups", "research_eligibility",
                "taxonomy_manifest", "reconstruction_manifest", "test_membership", "split_lock",
-               "phase10_checkpoint", "vqa_manifest", "split_input_manifest", "geometry_manifest"}
+               "phase10_checkpoint", "vqa_manifest", "split_input_manifest", "geometry_manifest", "angular_manifest"}
 
 
 def public_markdown(report):
