@@ -1,10 +1,10 @@
-"""Regression coverage for observation-level singleton pruning and export gates."""
+"""Regression coverage for observation quality omissions and export gates."""
 import pandas as pd
 from opensarship import omitted_observations as om, split_exports as sx, vqa
 from test_geometry_review import fixture_row
 
-def test_dual_singletons_and_nonvessels():
-    # a has unique MT type but supported AIS; f loses both supports after g is quarantined.
+def test_singletons_do_not_remove_observations():
+    # f has two singleton labels after g is quarantined, but remains usable.
     pairs=[("a","A","X"),("b","A","Y"),("c","B","Y"),("d","B","Y"),
            ("e","B","Y"),("f","C","Z"),("g","C","Z"),("h",None,None)]
     obs=pd.DataFrame([{"observation_id":k,"flag_identity_conflict":k=="g",
@@ -16,10 +16,10 @@ def test_dual_singletons_and_nonvessels():
     images=pd.DataFrame([{"image_id":k+rep,"observation_id":k,"image_representation":rep} for k,_,_ in pairs for rep in ("Patch_Uint8","Patch_RGB")])
     q=pd.DataFrame({"image_id":images.image_id,"flag_research_excluded":False})
     rows,ims,summary=om.classify(obs,tax,rec,images,q)
-    assert {r["observation_id"] for r in rows if not r["flag_observation_omitted"]}=={"a","b","c","d","h"}
-    assert summary["singleton_rounds"]==1
+    assert {r["observation_id"] for r in rows if not r["flag_observation_omitted"]}=={"a","b","c","d","f","h"}
+    assert summary["singleton_rounds"]==0
     assert summary["observation_reason_counts"]["identity_conflict"]==1
-    assert summary["omitted_images"]==11
+    assert summary["omitted_images"]==10
     assert all(r["flag_image_omitted"] for r in ims if r["representation"]=="Patch_RGB")
     assert summary["source_type_support_after"]["marinetraffic"]["X"]==1
     assert summary["source_type_support_after"]["ais"]["A"]==2
@@ -42,7 +42,7 @@ def test_export_removes_observations_and_images(tmp_path):
     assert list(vqa.select_images(b,["Patch_RGB"],["VV"]))[-1][1]=="patch_rgb_mothballed"
 
 
-def test_completed_taxonomies_count_and_missing_not_singleton():
+def test_completed_taxonomies_are_preserved_for_vqa_support():
     pairs=[("a","A","X","observed_source","observed_source"),
            ("b","A","Y","same_vessel_observed_donors","cross_standard_translation"),
            ("c","C","Z","cross_standard_translation","observed_source"),
@@ -59,9 +59,9 @@ def test_completed_taxonomies_count_and_missing_not_singleton():
     q=pd.DataFrame({"image_id":images.image_id,"flag_research_excluded":False})
     rows,_,summary=om.classify(obs,tax,rec,images,q)
     by_id={r["observation_id"]:r for r in rows}
-    assert {k for k,r in by_id.items() if r["flag_observation_omitted"]}=={"e"}
+    assert not any(r["flag_observation_omitted"] for r in by_id.values())
     assert by_id["b"]["ais_type_support_before"]==2
     assert by_id["b"]["ais_taxonomy_provenance"]=="same_vessel_observed_donors"
     assert by_id["c"]["marinetraffic_type_support_after"]==2
     assert by_id["f"]["ais_type_support_before"] is None
-    assert summary["singleton_rounds"]==1
+    assert summary["singleton_rounds"]==0

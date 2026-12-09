@@ -7,14 +7,14 @@ from . import acquisition as acq
 from .pipeline import load_tables, _verify_checkpoint, sha256_file
 from .split_exports import plain, digest, require, verify_manifest, write_json, read_json
 
-VERSION="0.2.0"
-SCHEMA="opensarship-omissions-v2"
+VERSION="0.3.0"
+SCHEMA="opensarship-omissions-v3"
 SOURCES=("ais","marinetraffic")
 OBS_REASONS=("non_vessel_or_ambiguous","identity_conflict","canonical_component_conflict",
-             "native_patch_quality","singleton_ais_type","singleton_marinetraffic_type")
+             "native_patch_quality")
 IMAGE_REASONS=("omitted_observation","patch_rgb_mothballed","source_research_exclusion")
-POLICY={"singleton_minimum":2,"singleton_count_basis":"completed fine-grained taxonomy type, per source, observation count, after quality omissions; observed, recovered and inferred equally weighted",
-        "singleton_rule":"both known types singleton","missing_type":"not a singleton; retain subject to quality gates",
+POLICY={"classification_support":"deferred to VQA generation; never omit an observation for class rarity",
+        "missing_type":"retain subject to quality gates",
         "identity_conflict":"quarantine observation; not proof of wrong AIS match",
         "orientation_conflict":"directional labels only","mothballed_representations":["Patch_RGB"]}
 
@@ -25,7 +25,7 @@ def completed_type(row,source):
 
 
 def classify(observations,taxonomy,reconstruction,images,image_eligibility):
-    """Omit only dual singletons after conservative quality gates."""
+    """Observation and image quality gates only; class rarity is not an exclusion."""
     o={r["observation_id"]:plain(r) for r in observations.to_dict("records")}
     t={r["observation_id"]:plain(r) for r in taxonomy.to_dict("records")}
     rec={r["observation_id"]:plain(r) for r in reconstruction.to_dict("records")}
@@ -40,16 +40,11 @@ def classify(observations,taxonomy,reconstruction,images,image_eligibility):
         if x["native_patch_candidate"] is not True: reasons[k].append("native_patch_quality")
     eligible={k for k in o if not reasons[k]}
     before={s:Counter(types[k][s] for k in eligible if types[k][s] is not None) for s in SOURCES}
-    remove={k for k in eligible if all(types[k][s] is not None and before[s][types[k][s]]==1 for s in SOURCES)}
-    for k in sorted(remove):
-        reasons[k].extend("singleton_"+s+"_type" for s in SOURCES)
-    eligible.difference_update(remove)
-    rounds=int(bool(remove))
-    support={s:Counter(types[k][s] for k in eligible if types[k][s] is not None) for s in SOURCES}
-    require(not any(all(types[k][s] is not None and support[s][types[k][s]]==1 for s in SOURCES) for k in eligible),"Remaining dual singleton")
-    require(all(n==before[s][label] for s in SOURCES for label,n in support[s].items()),"Singleton removal altered retained support")
+    # Keep class support for audit; no singleton-driven deletion of observations.
+    rounds=0
+    support=before
     obs_rows=[{"observation_id":k,"flag_observation_omitted":bool(reasons[k]),"omission_reasons":reasons[k],
-               "singleton_iteration":1 if k in remove else None,
+               "singleton_iteration":None,
                **{s+"_completed_type":types[k][s] for s in SOURCES},
                **{s+"_taxonomy_provenance":plain(t[k].get(s+"_taxonomy_provenance")) for s in SOURCES},
                **{s+"_type_support_before":before[s].get(types[k][s],0) if types[k][s] is not None else None for s in SOURCES},

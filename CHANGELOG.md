@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.5.post3 — VQA-only singleton classification suppression
+
+- Restore otherwise eligible singleton observations; no whole-observation rarity omission.
+- VQA v0.4.0 counts completed classification support per observation, field and selected population, with equal observed/recovered/inferred support. Suppress only singleton classification questions; preserve original labels and provenance. Audit per-class completed and emitted partition support and null effective-label records. Existing TEST/recovered TRAIN emission safeguards unchanged.
+
+
 ## 0.13.5.post2 — Destructive cleanup and dual-singleton policy
 
 - Rename cleanup_debug.py to destructive_cleanup.py. Preserve the enclosing active preparation report run containing final_audit. Preview every file and directory with sizes; recheck inventory before applying.

@@ -174,7 +174,7 @@ def test_selected_image_hash_mismatch(tmp_path):
     (tmp_path/"dataset/a.png").write_bytes(b"changed")
     with pytest.raises(ValueError,match="Selected image hash"):
         vqa.create_vqa_samples(tmp_path,source,splits=("train",))
-    assert not list((tmp_path/"enhancements/tasks/vqa/v0.3.0").glob("[0-9a-f]*"))
+    assert not list((tmp_path/"enhancements/tasks/vqa/v0.4.0").glob("[0-9a-f]*"))
 
 
 @pytest.mark.parametrize("path",["../x","/tmp/x","C:/outside.png","abc\\outside.png"])
@@ -234,3 +234,54 @@ def test_vessel_questions_and_nonvessel_exclusion(tmp_path):
     row=make_observation(tmp_path,"a","train")
     row["reconstruction_record"]["object_status"]="reported_non_vessel"
     assert all(vqa.target(row,field,{"a"})[-1]=="non_vessel_or_ambiguous_object" for field in vqa.OBSERVED_FIELDS)
+
+
+def test_classification_support_independent_fields_and_completed_provenance(tmp_path):
+    a=make_observation(tmp_path,"a","train")
+    b=make_observation(tmp_path,"b","test")
+    a["ais_taxonomy_type"]="Rare AIS type"
+    a["reconstruction_record"]["taxonomy"]["completed"]["ais"]["classification"]["type"]="Rare AIS type"
+    b["reconstruction_record"]["taxonomy"]["completed"]["marinetraffic"]["provenance"]="cross_standard_translation"
+    a["image_records"].append({**a["image_records"][0],"image_id":"duplicate-view"})
+    counts,report,omissions=vqa.classification_support(
+        {"train":pd.DataFrame([a]),"test":pd.DataFrame([b])},("Patch_Uint8",),("VV",))
+    assert counts["ais_taxonomy_type"]["Rare AIS type"]==1
+    assert counts["ais_taxonomy_category"]["Special craft"]==2
+    assert counts["marinetraffic_taxonomy_type"]["Bulk Carrier"]==2
+    assert counts["marinetraffic_taxonomy_category"]["Cargo"]==2
+    assert vqa.supported_target(a,"ais_taxonomy_type",{"a"},counts)[-1]=="singleton_removal"
+    assert vqa.supported_target(a,"ais_taxonomy_category",{"a"},counts)[-1] is None
+    assert vqa.supported_target(a,"ais_length_m",{"a"},counts)[1]=="310.4 meters"
+    assert vqa.supported_target(b,"marinetraffic_taxonomy_type",{"b"},counts)[-1]=="unobserved_or_inferred_taxonomy"
+    assert {o["observation_id"] for o in omissions}=={"a","b"}
+    assert all(o["effective_vqa_label"] is None and o["eligibility_provenance"]=="singleton_removal" for o in omissions)
+    assert a["ais_taxonomy_type"]=="Rare AIS type"
+
+
+def test_singleton_gate_full_product(tmp_path):
+    import pyarrow.parquet as pq
+    source=input_fixture(tmp_path)
+    frame,m=sx.read_partition(source,"train")
+    i=frame.index[frame.observation_id.eq("a")][0]
+    c=frame.at[i,"reconstruction_record"]["taxonomy"]["completed"]["ais"]["classification"]
+    c.update(type="Unique type",category="Unique category")
+    frame.at[i,"ais_taxonomy_type"]="Unique type"
+    frame.at[i,"ais_taxonomy_category"]="Unique category"
+    table,cols=sx.parquet_table(frame)
+    assert cols==m["json_columns"]
+    pq.write_table(table,source/"train.parquet")
+    m["files"]["train.parquet"]=sha256_file(source/"train.parquet")
+    sx.write_json(source/"manifest.json",m)
+    dest=vqa.create_vqa_samples(tmp_path,source,include_recovered_train=True)
+    rows=pq.read_table(dest/"train.parquet").to_pylist()
+    rare=[r for r in rows if r["observation_id"]=="a"]
+    assert any(r["source_field"]=="ais_length_m" for r in rare)
+    assert not any(r["source_field"] in ("ais_taxonomy_category","ais_taxonomy_type") for r in rare)
+    assert any(r["source_field"]=="ais_taxonomy_type" for r in rows if r["observation_id"]=="b")
+    omissions=sx.read_json(dest/"classification_label_omissions.json")
+    assert {o["source_field"] for o in omissions if o["observation_id"]=="a"}=={"ais_taxonomy_type","ais_taxonomy_category"}
+    coverage=sx.read_json(dest/"coverage.json")
+    assert coverage["train"]["fields"]["ais_taxonomy_type"]["skipped"]["singleton_removal"]==1
+    report=sx.read_json(dest/"classification_support.json")
+    assert report["fields"]["ais_taxonomy_type"]["singleton_classes"]==1
+    assert sx.verify_manifest(dest,vqa.SCHEMA)["identity"]["classification_support_policy"]["minimum_observations"]==2

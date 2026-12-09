@@ -13,7 +13,7 @@ from .runtime import progress
 from .split_exports import (SPLITS, SCHEMA as INPUT_SCHEMA, canonical, digest, plain,
                             read_partition, verify_manifest, require, write_json, read_json)
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 SCHEMA = "opensarship-vqa-parquet-v2"
 REGISTRY_VERSION = "0.3.0"
 CONTEXT_VERSION = "0.2.0"
@@ -309,7 +309,80 @@ def _schema():
                        ("exploratory",bo),("image",image),("collection_metadata",collection)])
 
 
-def generate_rows(frame,split,input_id,representations,polarizations,include_recovered,stats,*,dataset_root=None):
+# Recovered tasks share the underlying source field's class population.
+CLASSIFICATION_MIN_SUPPORT = 2
+CLASSIFICATION_FIELDS = tuple(k for k in OBSERVED_FIELDS if REGISTRY[k]["kind"]=="text")
+CLASSIFICATION_SUPPORT_POLICY = {
+    "minimum_observations": CLASSIFICATION_MIN_SUPPORT,
+    "scope":"selected input partitions, with at least one selected eligible image",
+    "label_basis":"completed exact class value; one observation per field",
+    "included_taxonomy_provenance":["observed_source","same_vessel_observed_donors","cross_standard_translation"],
+    "effect":"withhold individual classification target; preserve observation",
+}
+
+
+def completed_class(row,field):
+    task=REGISTRY[field]
+    if task.get("taxonomy"):
+        c=row["reconstruction_record"]["taxonomy"]["completed"][task["taxonomy"]]
+        provenance=c["provenance"]
+        if provenance not in CLASSIFICATION_SUPPORT_POLICY["included_taxonomy_provenance"]:
+            return None,provenance
+        value=(c.get("classification") or {}).get(task["level"])
+    else:
+        value=plain(row.get(field))
+        provenance="observed_source"
+    if format_answer(value,task)[1] is not None:
+        return None,provenance
+    return value,provenance
+
+
+def classification_support(frames,representations,polarizations):
+    """Count completed classes per selected observation, not per image."""
+    counts={f:Counter() for f in CLASSIFICATION_FIELDS}
+    per_split={s:{f:Counter() for f in CLASSIFICATION_FIELDS} for s in frames}
+    records=[]
+    seen=set()
+    for split,frame in frames.items():
+        for row in progress(frame.to_dict("records"),desc=f"Counting {split.upper()} classification support"):
+            row=plain(row);oid=row["observation_id"]
+            require(row["split"]==split and oid not in seen,"Classification support observation linkage differs")
+            seen.add(oid)
+            if row["reconstruction_record"]["object_status"]!="ship_candidate_not_independently_verified": continue
+            if not any(reason is None for _,reason in select_images(row,representations,polarizations)): continue
+            for field in CLASSIFICATION_FIELDS:
+                value,provenance=completed_class(row,field)
+                if value is None: continue
+                counts[field][value]+=1;per_split[split][field][value]+=1
+                records.append((split,oid,field,value,provenance))
+    omissions=[{"split":s,"observation_id":oid,"source_field":f,"original_completed_label":v,
+                "original_provenance":p,"effective_vqa_label":None,"eligibility_provenance":"singleton_removal",
+                "completed_observation_support":counts[f][v]}
+               for s,oid,f,v,p in records if counts[f][v]<CLASSIFICATION_MIN_SUPPORT]
+    report={"policy":CLASSIFICATION_SUPPORT_POLICY,"selected_partitions":list(frames),"fields":{}}
+    for f in CLASSIFICATION_FIELDS:
+        classes=[{"label":v,"completed_observations":n,
+                  "completed_by_partition":{s:per_split[s][f][v] for s in frames},
+                  "singleton_removed":n<CLASSIFICATION_MIN_SUPPORT} for v,n in sorted(counts[f].items())]
+        report["fields"][f]={"classes":classes,"singleton_classes":sum(c["singleton_removed"] for c in classes),
+                             "singleton_observations":sum(c["completed_observations"] for c in classes if c["singleton_removed"])}
+    return counts,report,omissions
+
+
+def supported_target(row,field,member_ids,support):
+    value,answer,evidence,reason=target(row,field,member_ids)
+    base=field.removeprefix("recovered_")
+    if reason is None and base in CLASSIFICATION_FIELDS:
+        completed,_=completed_class(row,base)
+        require(value==completed,"VQA class differs from completed taxonomy support")
+        if support[base][value]<CLASSIFICATION_MIN_SUPPORT:
+            return None,None,None,"singleton_removal"
+    return value,answer,evidence,reason
+
+
+def generate_rows(frame,split,input_id,representations,polarizations,include_recovered,stats,*,dataset_root=None,support=None):
+    if support is None:
+        support,_,_=classification_support({split:frame},representations,polarizations)
     member_ids=set(frame.observation_id.tolist())
     fields=OBSERVED_FIELDS+(RECOVERED_FIELDS if include_recovered and split=="train" else ())
     for field in fields:
@@ -318,7 +391,7 @@ def generate_rows(frame,split,input_id,representations,polarizations,include_rec
     for row in progress(frame.to_dict("records"),desc=f"Generating {split.upper()} VQA"):
         row=plain(row)
         require(row["split"]==split,"Partition mismatch")
-        targets={f:target(row,f,member_ids) for f in fields}
+        targets={f:supported_target(row,f,member_ids,support) for f in fields}
         for rec,reason in select_images(row,representations,polarizations):
             stats["physical_images"]+=1
             if reason:
@@ -380,6 +453,7 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
               "test_membership_sha256":source["identity"]["test_membership_sha256"],
               "splits":list(splits),"representations":list(representations),"polarizations":list(polarizations),
               "include_recovered_train":include_recovered_train,"registry_sha256":digest(REGISTRY),
+              "classification_support_policy":CLASSIFICATION_SUPPORT_POLICY,
               "generator_sha256":sha256_file(Path(__file__)),"pyarrow_version":pyarrow.__version__}
     key=digest(identity)
     parent=root/"enhancements/tasks/vqa"/("v"+VERSION)
@@ -392,11 +466,14 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
     schema=_schema()
     from .vqa_audit import orientation_audit, metadata_audit, prune_all_null
     summaries={}
+    frames={split:read_partition(input_dir,split)[0] for split in splits}
+    support,class_report,class_omissions=classification_support(frames,representations,polarizations)
+    emitted={s:defaultdict(set) for s in splits}
     with tempfile.TemporaryDirectory(prefix=".stage-",dir=parent) as tmp:
         stage=Path(tmp)/"product";stage.mkdir()
         write_json(stage/"question_registry.json",{"version":REGISTRY_VERSION,"tasks":REGISTRY})
         for split in splits:
-            frame,_=read_partition(input_dir,split)
+            frame=frames[split]
             stats={"physical_images":0,"selected_images":0,"samples":0,"image_skips":Counter(),
                    "fields":{},"evidence":Counter(),"observations_with_samples":set(),"images_with_samples":set()}
             fields=OBSERVED_FIELDS+(RECOVERED_FIELDS if include_recovered_train and split=="train" else ())
@@ -414,14 +491,14 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
                     require(rec["image_id"] not in image_to_obs,"Duplicate selected image")
                     image_to_obs[rec["image_id"]]=row["observation_id"]
                 for field in fields:
-                    _,_,_,reason=target(row,field,member_ids)
+                    _,_,_,reason=supported_target(row,field,member_ids,support)
                     if reason is None:
                         predicted[field]+=sum(not (REGISTRY[field].get("native_only") and im["benchmark"]["image_representation"]=="Standalone_Uint8") for im in chosen)
             print(f"{split.upper()} preflight: {pre_selected:,} selected images × {len(fields)} fields = {pre_selected*len(fields):,} possible; {sum(predicted.values()):,} predicted samples",flush=True)
             path=stage/(split+".parquet")
             with pq.ParquetWriter(path,schema,compression="zstd") as writer:
                 batch=[]
-                for sample in generate_rows(frame,split,source["identity_sha256"],representations,polarizations,include_recovered_train,stats,dataset_root=root/"dataset"):
+                for sample in generate_rows(frame,split,source["identity_sha256"],representations,polarizations,include_recovered_train,stats,dataset_root=root/"dataset",support=support):
                     batch.append(sample)
                     if len(batch)>=4096:
                         writer.write_table(pa.Table.from_pylist(batch,schema=schema))
@@ -454,6 +531,11 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
                     require(set(sample["donor_observation_ids"])<=member_ids,"Cross-partition donor")
                     if split=="test":
                         require(not sample["donor_observation_ids"] and sample["provenance"] in ("observed_source","derived_from_manual_coordinates"),"Inferred TEST target")
+                    base=sample["source_field"].removeprefix("recovered_")
+                    if base in CLASSIFICATION_FIELDS:
+                        label=sample["short_label"]
+                        require(support[base][label]>=CLASSIFICATION_MIN_SUPPORT,"Singleton class emitted")
+                        emitted[split][(base,label)].add(sample["observation_id"])
                     checked[sample["source_field"]]+=1
             require(len(seen)==actual and all(checked[k]==v["created"] for k,v in stats["fields"].items()),"VQA readback counts differ")
             stats["observations_with_samples"]=len(stats["observations_with_samples"])
@@ -469,6 +551,16 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
         pruned=prune_all_null(stage,splits,schema,null_report)
         write_json(stage/"metadata_coverage.json",{"per_split":null_report,"removed_all_null_fields":pruned,
                    "excluded_unavailable_fields":["collection_metadata.squint_angle_deg","collection_metadata.range_resolution_m","collection_metadata.azimuth_resolution_m"]})
+        for field,report in class_report["fields"].items():
+            for c in report["classes"]:
+                c["emitted_by_partition"]={s:len(emitted[s][(field,c["label"])]) for s in splits}
+                require(all(c["emitted_by_partition"][s]<=c["completed_by_partition"][s] for s in splits),"Classification emission exceeds support")
+                if c["singleton_removed"]:
+                    require(not any(c["emitted_by_partition"].values()),"Singleton removal readback failed")
+            report["classes_emitted_both_partitions"]=sum(
+                all(c["emitted_by_partition"][s]>0 for s in splits) for c in report["classes"]) if len(splits)==2 else None
+        write_json(stage/"classification_support.json",class_report)
+        write_json(stage/"classification_label_omissions.json",class_omissions)
         write_json(stage/"coverage.json",summaries)
         write_json(stage/"manifest.json",{"schema":SCHEMA,"identity":identity,"identity_sha256":key,
                    "counts":{s:{"samples":v["samples"],"possible_samples":v["possible_samples"],"skipped_samples":v["skipped_samples"]} for s,v in summaries.items()},

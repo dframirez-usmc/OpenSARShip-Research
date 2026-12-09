@@ -248,6 +248,17 @@ def vqa_evidence(root, split_version):
     metrics={"vqa_metadata_fields_removed":len(metadata["removed_all_null_fields"]),
              "vqa_metadata_fields_unavailable_omitted":len(metadata["excluded_unavailable_fields"])}
     from publish_validation import VQA_SKIP_REASONS
+    from opensarship.vqa import CLASSIFICATION_FIELDS, CLASSIFICATION_SUPPORT_POLICY
+    classification=read_json(directory/"classification_support.json")
+    omitted_labels=read_json(directory/"classification_label_omissions.json")
+    require(classification["policy"]==CLASSIFICATION_SUPPORT_POLICY and classification["selected_partitions"]==["train","test"],"Classification policy differs")
+    require(set(classification["fields"])==set(CLASSIFICATION_FIELDS),"Classification field coverage differs")
+    require(len(omitted_labels)==sum(v["singleton_observations"] for v in classification["fields"].values()),"Singleton ledger population differs")
+    require(all(row["effective_vqa_label"] is None and row["eligibility_provenance"]=="singleton_removal" for row in omitted_labels),"Invalid singleton ledger")
+    for field,report in classification["fields"].items():
+        for k in ("singleton_classes","singleton_observations","classes_emitted_both_partitions"):
+            metrics[f"vqa_classification_{field}_{k}"]=report[k]
+        require(all(not any(c["emitted_by_partition"].values()) for c in report["classes"] if c["singleton_removed"]),"Singleton emitted")
     for split,c in cover.items():
         null_counts=metadata["per_split"][split]
         require(all(v["null"]+v["non_null"]==c["samples"] for v in null_counts.values()),"Metadata coverage count differs")

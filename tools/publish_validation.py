@@ -27,9 +27,11 @@ METRIC_KEYS = {"canonical_files_verified", "physical_images", "observations", "x
 METRIC_KEYS |= {f"{s}_vqa_{k}" for s in ("train","test") for k in ("samples","possible_samples","skipped_samples","selected_images","observations_with_samples")}
 from opensarship.vqa import REGISTRY, _schema
 METRIC_KEYS |= {f"{s}_vqa_field_{field}_{k}" for s in ("train","test") for field in REGISTRY for k in ("possible","created","skipped")}
-VQA_SKIP_REASONS={"directional_adjudication_pending","non_vessel_or_ambiguous_object","unobserved_or_inferred_taxonomy","unavailable_label","missing_value","invalid_numeric","outside_valid_range","task_ineligible","orientation_frame_unverified","not_same_vessel_recovery","recovery_not_train_disjoint","recovery_ineligible","missing_missing","missing_absent","missing_empty","missing_nonpositive","missing_nonfinite","missing_invalid_numeric","missing_out_of_range","missing_present","missing_missing_token","missing_repeated","missing_invalid_time","missing_invalid_identifier","geographic_to_image_frame_unverified","other"}
+VQA_SKIP_REASONS={"singleton_removal","directional_adjudication_pending","non_vessel_or_ambiguous_object","unobserved_or_inferred_taxonomy","unavailable_label","missing_value","invalid_numeric","outside_valid_range","task_ineligible","orientation_frame_unverified","not_same_vessel_recovery","recovery_not_train_disjoint","recovery_ineligible","missing_missing","missing_absent","missing_empty","missing_nonpositive","missing_nonfinite","missing_invalid_numeric","missing_out_of_range","missing_present","missing_missing_token","missing_repeated","missing_invalid_time","missing_invalid_identifier","geographic_to_image_frame_unverified","other"}
 METRIC_KEYS |= {f"{s}_vqa_skip_{reason}" for s in ("train","test") for reason in VQA_SKIP_REASONS}
 METRIC_KEYS |= {"vqa_metadata_fields_removed","vqa_metadata_fields_unavailable_omitted"}
+from opensarship.vqa import CLASSIFICATION_FIELDS
+METRIC_KEYS |= {f"vqa_classification_{f}_{k}" for f in CLASSIFICATION_FIELDS for k in ("singleton_classes","singleton_observations","classes_emitted_both_partitions")}
 METRIC_KEYS |= {f"{s}_vqa_metadata_{k}_null_fields" for s in ("train","test") for k in ("all","partial")}
 METRIC_KEYS |= {f"{s}_vqa_null_{parent}_{field.name}" for s in ("train","test") for parent in ("image","collection_metadata") for field in _schema().field(parent).type}
 METRIC_KEYS |= {f"{s}_vqa_null_short_label_numeric" for s in ("train","test")}

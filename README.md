@@ -147,3 +147,5 @@ Run `python tools/validate_release.py --profile angular --split-version v2 --pub
 See [orientation adjudication](docs/image_geometry.md#upstream-orientation-candidates-v0135) for the new pre-split enhancement, grid fix, and safe fresh split workflow.
 
 For v0.13.5 post-release fixes, see [cleanup and omissions](docs/destructive_cleanup.md). `python scripts/destructive_cleanup.py --scope enhancements` previews a fresh downstream rebuild while preserving the golden dataset and active preparation lineage.
+
+As of v0.13.5.post3, singleton classification suppression occurs during VQA generation only. See [classification support](docs/visual_question_answering.md#classification-support-v0135post3-vqa-v040).
