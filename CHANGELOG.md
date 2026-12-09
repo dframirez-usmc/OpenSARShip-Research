@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.5.post5 — Detailed eligibility diagnostics
+
+- Add a local-only, verified existing-split eligibility diagnostic with original/completed classification support, dual singleton intersections, omitted observation and identity details, angular availability cross-tabs and signed crop bounds hypotheses. No scientific eligibility or label changes; no new optimization.
+
+
 ## 0.13.5.post4 — Core script consolidation and validation names
 
 - Consolidate four orientation/geometry entry points into core scripts; keep diagnostic library functionality and explicit no-solve diagnostic modes.

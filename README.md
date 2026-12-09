@@ -153,3 +153,5 @@ As of v0.13.5.post3, singleton classification suppression occurs during VQA gene
 ### Core scripts (v0.13.5.post4)
 
 The five entry points are `setup_dataset.py`, `build_enhancements.py`, `experimental_split.py`, `create_vqa_samples.py`, and `destructive_cleanup.py`. Diagnostic functions remain in the source library. Use `experimental_split.py --diagnostic geometry|angular|review` with an existing split; no optimization is invoked. For the orientation Enhancement alone use `build_enhancements.py --orientation-only`. Validation profiles `unit-tests` and `split-data` replace `unit` and `benchmark` (legacy CLI aliases are accepted). See [VQA answer provenance](docs/vqa_answer_provenance.md).
+
+For local classification populations, omission details, angular availability and crop convention diagnostics, run `python scripts/experimental_split.py --split-version v3 --diagnostic eligibility`. See [eligibility review](docs/eligibility_review.md).
