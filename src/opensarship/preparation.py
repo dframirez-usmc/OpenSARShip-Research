@@ -471,6 +471,9 @@ def split_dataset(root, *, import_lock=None, split_version='v1', allow_new_split
     from .split_exports import export_partitions, validate_split
     root=Path(root).expanduser().resolve()
     cfg=replace(require_finalized_dataset(root),benchmark_version=split_version)
+    if export:
+        from .orientation_enhancements import load_orientation
+        load_orientation(root,cfg)  # require current upstream enhancement before solving
     folder=cfg.checkpoint(10).parent
     lock=folder/'static_split_lock.json'
     staged=folder/'import_split_lock.json'

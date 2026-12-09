@@ -1,0 +1,80 @@
+"""Fixed policy tests and upstream enhancement lineage without a real corpus."""
+import numpy as np
+import pandas as pd
+import pytest
+from opensarship import orientation_enhancements as oe, metric_grid as mg
+from opensarship import split_exports as sx
+from test_geometry_review import fixture_row
+from test_image_geometry import synthetic_rows
+
+
+@pytest.mark.parametrize("manual,speed,course,offset,status,reversed_",[
+    (90,8,90,20,"aligned_corroborated",False),
+    (270,8,90,20,"reversed_corroborated",True),
+    (270,0,180,20,"reversed_heading_manual",True),
+    (0,8,90,20,"orientation_conflict",False),
+    (270,8,180,20,"motion_conflict",False),
+    (270,8,90,121,"time_conflict",False),
+    (270,8,90,None,"time_unverified",False),
+])
+def test_policy(tmp_path,manual,speed,course,offset,status,reversed_):
+    row,g=fixture_row(tmp_path,"a","train")
+    rad=np.deg2rad(manual)
+    row.update(sar_head_x=float(np.sin(rad)),sar_head_y=float(-np.cos(rad)),sar_tail_x=0.,sar_tail_y=0.,
+               ais_speed_over_ground_knots=speed,ais_course_over_ground_deg=course,
+               derived_ais_sar_time_offset_sec=offset,ais_navigation_status_code=0)
+    g["candidate_ais_image_course_deg"]=course
+    result=oe.adjudicate(row,g)
+    assert result["orientation_status"]==status
+    assert result["manual_reversal_proposed"]==reversed_
+    assert not result["flag_directional_vqa_eligible"]
+    if status.startswith(("aligned","reversed")):
+        assert result["manual_proposed_deg"]==pytest.approx(90.)
+    else:
+        assert result["manual_proposed_deg"] is None
+
+
+def test_midpoint_nominal_grid(tmp_path):
+    row,g=fixture_row(tmp_path,"a","train")
+    row.update(range_pixel_spacing_m=10.,azimuth_pixel_spacing_m=10.,center_x=99999.)
+    image=row["image_records"][0]
+    assert oe.crop_diagnostic(row,image,12,10)=="center_outside_crop"
+    assert mg.grid_transform(row,g,False)[0] is None
+    j,basis=mg.grid_transform(row,g,False,nominal_supported=True)
+    assert np.allclose(j,np.diag([10.,10.])) and "midpoint" in basis
+    meta=mg.grid_info(row,g,41,41,20,20,False,100,nominal_supported=True)
+    assert meta["grid_step_m"]==100 and meta["grid_j"] is not None
+
+
+def test_build_before_split(tmp_path,monkeypatch):
+    from opensarship import preparation, observation_reconstruction
+    rows=synthetic_rows()
+    images=[];chars=[];geometry=[];exclusions=[];reconstruction=[]
+    for row in rows:
+        oid=row["observation_id"];iid=oid+"-image"
+        row.update(derived_ais_sar_time_offset_sec=20.,ais_speed_over_ground_knots=0.,
+                   sar_upper_left_x=row["center_x"]-5,sar_upper_left_y=row["center_y"]-5,
+                   sar_lower_right_x=row["center_x"]+5,sar_lower_right_y=row["center_y"]+5)
+        images.append(dict(image_id=iid,observation_id=oid,image_representation="Patch_Uint8"))
+        chars.append(dict(image_id=iid,decode_status="ok",image_width_px=10,image_height_px=10))
+        geometry.append(dict(image_id=iid,flag_patch_shape_match=True,xml_shape_status="extent"))
+        exclusions.append(dict(image_id=iid,flag_research_excluded=False))
+        reconstruction.append(dict(observation_id=oid,object_status="ship_candidate_not_independently_verified"))
+        row.pop("split");row.pop("image_records");row.pop("reconstruction_record")
+    t7={"df_compiled":pd.DataFrame(rows),"df_compiled_images":pd.DataFrame(images)}
+    t8={"df_image_characteristics":pd.DataFrame(chars),"df_image_geometry":pd.DataFrame(geometry),
+        "df_image_research_eligibility":pd.DataFrame(exclusions)}
+    cfg=object()
+    monkeypatch.setattr(preparation,"latest_prepared",lambda root:(cfg,None,None))
+    monkeypatch.setattr(observation_reconstruction,"load_observation_reconstruction",lambda root:pd.DataFrame(reconstruction))
+    monkeypatch.setattr(oe,"load_tables",lambda c,phase,names:{7:t7,8:t8}[phase])
+    ident={"fixture":"pre-split"}
+    dest=tmp_path/"enhancements/metadata/vessel_orientation/v0.1.0"/sx.digest(ident)
+    monkeypatch.setattr(oe,"product_path",lambda root,c:(dest,ident))
+    path,summary=oe.build_orientation(tmp_path)
+    assert path==dest and summary["observations"]==81 and summary["images"]==81
+    assert summary["candidate_count"]>0 and summary["approved_directional_labels"]==0
+    assert sum(summary["status_counts"].values())==81
+    assert sum(summary["crop_status_counts"].values())==81
+    assert "split" not in oe.load_orientation(tmp_path,cfg)[1]
+    assert oe.build_orientation(tmp_path)==(path,summary)

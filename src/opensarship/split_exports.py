@@ -18,7 +18,7 @@ from .layout import read_split_lock
 from .storage import _encode, _decode
 from .runtime import progress
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 SCHEMA = "opensarship-split-parquet-v1"
 SPLITS = ("train", "test")
 
@@ -222,7 +222,10 @@ def export_partitions(root,cfg,tables):
     assignment=validate_split(tables,lock)
     taxpath=root/"enhancements/metadata/vessel_taxonomy"/("v"+tax.VERSION)/"manifest.json"
     recpath=root/"enhancements/metadata/observation_reconstruction"/("v"+rec.VERSION)/"manifest.json"
+    from .orientation_enhancements import load_orientation
+    orientation_dir,orientation=load_orientation(root,cfg)
     identity={"schema":SCHEMA,"version":VERSION,"split_version":cfg.benchmark_version,
+              "orientation_manifest_sha256":sha256_file(orientation_dir/"manifest.json"),
               "split_lock_sha256":sha256_file(lock_path),"test_membership_sha256":membership_digest(lock["test_observation_ids"]),
               "phase10_sha256":receipt["checkpoint_sha256"],"reference_sha256":sha256_file(root/REFERENCE),
               "taxonomy_version":tax.VERSION,"taxonomy_manifest_sha256":sha256_file(taxpath),
@@ -242,6 +245,9 @@ def export_partitions(root,cfg,tables):
     characterization=load_tables(cfg,8,["df_image_characteristics","df_image_geometry","df_image_channel_statistics"])
     frame=assemble_partition_frame(tables,comp,characterization["df_image_characteristics"],tax_df,rec_df,cfg.data_root,
                                    geometry=characterization["df_image_geometry"],channel_stats=characterization["df_image_channel_statistics"])
+    require(set(orientation.observation_id)==set(frame.observation_id),"Orientation enhancement observation coverage differs")
+    lookup={r["observation_id"]:plain(r) for r in orientation.to_dict("records")}
+    frame["orientation_record"]=frame.observation_id.map(lookup)
     table,json_cols=parquet_table(frame)
     counts={}
     with tempfile.TemporaryDirectory(prefix=".stage-",dir=parent) as tmp:

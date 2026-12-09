@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.5 — Upstream directional label candidates and grid correction
+
+- Build split-independent geographic geometry and conservative AIS/manual orientation adjudication as the third enhancement. Propose exact 180-degree manual reversals, quarantine conflicts and missing/time-inconsistent evidence, preserve source values and per-image registration diagnostics.
+- Export versioned orientation records into subsequent split products; require the current enhancement before split export/optimization. Split policy and objective unchanged. Withhold all raw directed manual VQA labels until coordinate acceptance.
+- Decouple nominal metric grid eligibility from absolute chip-center registration; add visible grid lines, explicit crop diagnostic reasons and proposed manual directions in review PNGs. Add focused aligned/reversed/quarantine sampling.
+- Preserve old frozen splits and existing artifacts. Use a new v3 split for fresh experiments.
+
 ## 0.13.4 — Angular agreement modes and metric grid visualization
 
 - Add observation-level circular direction analysis with heading normalized to 180°, signed and absolute differences, mutually exclusive angular bins, and speed/navigation-status/orbit/product/time-offset breakdowns. Separate GRD candidates, withheld SLC fits and rejected geometry.

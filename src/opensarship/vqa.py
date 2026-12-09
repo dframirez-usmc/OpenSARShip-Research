@@ -13,9 +13,9 @@ from .runtime import progress
 from .split_exports import (SPLITS, SCHEMA as INPUT_SCHEMA, canonical, digest, plain,
                             read_partition, verify_manifest, require, write_json, read_json)
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 SCHEMA = "opensarship-vqa-parquet-v2"
-REGISTRY_VERSION = "0.2.0"
+REGISTRY_VERSION = "0.3.0"
 CONTEXT_VERSION = "0.2.0"
 REPRESENTATIONS = ("Patch_Uint8", "Patch_RGB", "Standalone_Uint8", "Patch", "Patch_Cal")
 DEFAULT_REPRESENTATIONS = ("Patch_Uint8",)
@@ -122,6 +122,10 @@ def target(row, field, member_ids):
     record=row["reconstruction_record"]
     if record["object_status"]!="ship_candidate_not_independently_verified":
         return None,None,None,"non_vessel_or_ambiguous_object"
+    if field=="derived_sar_image_orientation_deg":
+        # Raw manual bow can have a 180-degree ambiguity; the upstream
+        # adjudication product is candidate-only, not an approved label source.
+        return None,None,None,"directional_adjudication_pending"
     if task.get("frame_unverified"):
         raw=finite(row.get(task["source_fields"][0]))
         return None,None,None,"missing_value" if raw is None else "geographic_to_image_frame_unverified"

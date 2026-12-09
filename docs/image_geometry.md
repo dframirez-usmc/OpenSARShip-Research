@@ -106,3 +106,38 @@ Visual review v0.2.0 preserves the prior stratum selection and seed, so identica
 The optional SLC previews compare original equal-pixel rendering with a physically scaled display using the local flat-sea ground-range and native azimuth spacing. They are not resampled new raster products, orthorectified imagery, calibrated GRD, or accepted SLC bearings. SLC still requires verified chip-to-source swath/burst mapping, axis conventions and independent checks. A later derived square-ground-pixel amplitude product would require a recorded affine/resampling mapping, native phase preserved separately, and transformed annotations. The approximation does not remove SAR layover, shadow, target motion distortion or elevated scattering-center displacement.
 
 Sentinel-1 GRD/SLC definitions: https://documentation.dataspace.copernicus.eu/Data/SentinelMissions/Sentinel1.html ; AIS heading/course definitions: https://www.navcen.uscg.gov/ais-class-a-reports .
+
+
+## Upstream orientation candidates (v0.13.5)
+
+The published TRAIN angular report has 2,069 direct and 2,681 near-reversed pairs out of 5,965 valid GRD heading/manual pairs (79.6% near either endpoint). Use a fixed preliminary 15° tolerance. Keep original M if circular error <=15°, propose exactly M+180 modulo 360 if reverse error <=15°, otherwise quarantine. AIS heading is the preferred reference but not independent truth. Require recorded absolute AIS-SAR time offset <=120 s; missing time is withheld. Course corroborates when speed >=5 knots, geographic H/C agreement <=15°, and navigation status is not anchored/moored/aground. At >=5 knots, >45° course-heading disagreement or inconsistent anchored/moored/aground status quarantines; smaller or unavailable course agreement does not itself correct heading. These fixed engineering thresholds were selected on prior TRAIN diagnostics, not calibrated against new TEST labels. Source rate of turn is retained but not decoded. Huang et al., Section II-C, document positional interpolation and velocity-based Doppler compensation, not a specified heading/course/speed interpolation policy.
+
+The third enhancement consumes verified Phase 7/8 data and reconstruction, not a prior split. It estimates all geometry without fitting target labels, records proposed directions and quarantine before partition assignment, and writes:
+
+    enhancements/metadata/vessel_orientation/v0.1.0/<fingerprint>/
+        orientation_labels.parquet
+        image_orientation_eligibility.parquet
+        geometry_candidates.parquet
+        orientation_review_queue.csv
+        scene_diagnostics.json
+        adjudication_policy.json
+        summary.json
+        manifest.json
+
+All proposals are candidate-only. The crop/axis registration issue is unresolved; no automatic directed VQA eligibility. Raw manual direction is withheld in new VQA outputs (v0.3.0), as are the existing AIS directional questions. Other labels remain untouched. Observation-level orientation records and manifest lineage are included in new split inputs v0.2.0. Existing MILP objective unchanged. An approval mechanism and directional VQA activation are future steps after visual review; no silent conversion of candidates into ground truth.
+
+Run the unit and enhancements validation, then review existing v2 TRAIN images using the explicit old v0.1.0 split input directory, for example:
+
+    python tools/validate_release.py --profile unit --publish
+    python tools/validate_release.py --profile enhancements --publish
+    python scripts/inspect_image_geometry.py --input-dir <existing-v2-input-directory> --review-mode reversed
+    python scripts/inspect_image_geometry.py --input-dir <existing-v2-input-directory> --review-mode quarantine
+
+The new review output is reports/geometry_review/v0.3.0/<fingerprint>/. M* (yellow) is the proposed manual direction; it is absent for quarantined observations. The original M remains visible. The index records original crop coordinates and the exact registration failure category. Nominal metric grids no longer require an absolute center offset: a matching native patch shape suffices for a conditional midpoint-centered range/azimuth grid, labeled as assumed axes. Qualified registered cases retain the fitted EN grid; standalone JPEGs/mismatched or unverified sampling get no physical scale. No image resampling or coordinate correction.
+
+For a fresh partition, use a new named version (v3) instead of deleting frozen artifacts. This starts a new 1,000-second solve, leaves v1/v2 and the verified Phase 2–9 ETL untouched, and avoids destructive cleanup:
+
+    python tools/validate_release.py --profile benchmark --split-version v3 --allow-new-split --publish
+    python tools/validate_release.py --profile vqa --split-version v3 --publish
+
+The new split exports contain the upstream orientation candidates, but the split objective is unchanged. Keep the old splits as immutable historical evidence. Do not use old VQA products with raw manual direction as finalized training data. New labels remain gated until a documented chip-axis approval policy is implemented.

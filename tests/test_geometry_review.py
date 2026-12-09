@@ -117,6 +117,7 @@ def test_end_to_end_local_png_review(tmp_path):
     index=pd.read_csv(dest/"review_index.csv")
     assert index.observation_id.tolist()==["a"] and index.heading_plus_180_error_deg.tolist()==[0.]
     assert summary["grid_images"]==1
+    assert index.flag_directional_vqa_eligible.tolist()==[False]
     assert index.grid_step_m.tolist()==[100.]
     assert index.manual_relative_image_heading_180_deg.tolist()==[0.]
     with Image.open(dest/"geometry_review_001.png") as im: im.verify()

@@ -22,8 +22,8 @@ from .split_exports import (SCHEMA as INPUT_SCHEMA, digest, plain, read_partitio
                             verify_manifest, write_json, require)
 from .vqa import bow_orientation, resolve_image_path
 
-VERSION="0.2.0"
-SCHEMA="opensarship-geometry-visual-review-v2"
+VERSION="0.3.0"
+SCHEMA="opensarship-geometry-visual-review-v3"
 STRATUM_FIELDS=("product_code","polarization_code","polarization","representation",
                 "format","orbit_pass","source_dataset","geometry_tier")
 COLORS={"up":"white","north":"#54e5ff","heading":"#52ff7b",
@@ -51,7 +51,7 @@ def geometry_tier(record):
     return "rejected"
 
 
-def strata(rows,geometry,*,candidates_only=False):
+def strata(rows,geometry,*,candidates_only=False,review_mode="all"):
     """One image per entry, including all actually represented product/pol/format groups."""
     groups=defaultdict(list)
     parsed_cache={}
@@ -61,6 +61,11 @@ def strata(rows,geometry,*,candidates_only=False):
         oid=row["observation_id"]; g=geometry[oid]
         tier=geometry_tier(g)
         if candidates_only and tier!="GRD_candidate": continue
+        if review_mode!="all":
+            from .orientation_enhancements import adjudicate
+            label=adjudicate(row,g)
+            mode=label["angular_mode"] if label["flag_orientation_candidate"] else "quarantine"
+            if mode!=review_mode: continue
         scene=row["scene_id"]
         if scene not in parsed_cache:
             parsed_cache[scene]=parse_sentinel1_product(scene)
@@ -228,7 +233,7 @@ def render_page(items,path):
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib import patheffects
     from .metric_grid import draw_grid
-    fig=Figure(figsize=(16,5.1*len(items)+.8),layout="constrained")
+    fig=Figure(figsize=(17,5.7*len(items)+.8),layout="constrained")
     FigureCanvasAgg(fig)
     axes=fig.subplots(len(items),3,squeeze=False,gridspec_kw={"width_ratios":[1,1,1.43]})
     fig.suptitle("OpenSARShip — Geographic-to-Image Geometry Review\n"
@@ -247,17 +252,19 @@ def render_page(items,path):
         registered=meta["anchor_source_offset"] and meta["geometry_status"]=="candidate"
         arrows=[("up","UP",0,1.0),("north","N",meta["north_image_deg"],.90),
                 ("heading","H",meta["heading_image_deg"],.78),("course","C",meta["course_image_deg"],.62),
-                ("manual","M",meta["manual_image_deg"],.48)]
+                ("manual","M",meta["manual_image_deg"],.48),
+                ("enhanced","M*",meta.get("manual_proposed_deg"),.69)]
         for name,label,degree,scale in arrows:
             if degree is None: continue
             dx,dy=direction_vector(degree,length*scale)
             end=(x+dx,y+dy)
             style="-" if name=="up" or (registered and name!="manual") else "--"
+            color=COLORS.get(name,"#fff36b")
             artist=overlay.annotate("",xy=end,xytext=(x,y),annotation_clip=False,
-                arrowprops={"arrowstyle":"-|>","color":COLORS[name],"linewidth":1.9,
+                arrowprops={"arrowstyle":"-|>","color":color,"linewidth":1.9,
                             "linestyle":style,"mutation_scale":12,"shrinkA":0,"shrinkB":0})
             artist.arrow_patch.set_path_effects([patheffects.Stroke(linewidth=3.2,foreground="#121212"),patheffects.Normal()])
-            txt=overlay.annotate(label,xy=end,xytext=(3,3),textcoords="offset points",color=COLORS[name],
+            txt=overlay.annotate(label,xy=end,xytext=(3,3),textcoords="offset points",color=color,
                                  fontsize=9,fontweight="bold",annotation_clip=False)
             txt.set_path_effects([patheffects.withStroke(linewidth=2,foreground="#121212")])
         overlay.plot(x,y,marker="+",color="white",markersize=7,markeredgewidth=1.5)
@@ -280,7 +287,7 @@ def render_page(items,path):
             bbox={"facecolor":"black","alpha":.75,"edgecolor":"none","pad":2})
         info.set_axis_off()
         ytext=.98
-        def line(text,color="#222222",size=9.3,step=.050):
+        def line(text,color="#222222",size=9.3,step=.045):
             nonlocal ytext
             info.text(0,ytext,text,transform=info.transAxes,va="top",fontsize=size,color=color)
             ytext-=step
@@ -293,6 +300,8 @@ def render_page(items,path):
         line(f"Heading: {fmt(meta['heading_true_deg'])} true → {fmt(meta['heading_image_deg'])} image",color="#16713b")
         line(f"Course: {fmt(meta['course_true_deg'])} true → {fmt(meta['course_image_deg'])} image",color="#a45c00")
         line(f"Manual bow: {fmt(meta['manual_image_deg'])} image",color="#a31f86")
+        line(f"Proposed M*: {fmt(meta.get('manual_proposed_deg'))} | {meta['orientation_status']}",color="#8c6900",size=8.5)
+        line(f"Crop registration: {meta['crop_status']}",size=8.0)
         line(f"Course − heading: {fmt(meta['course_minus_heading_true_deg'])} true / {fmt(meta['course_minus_heading_image_deg'])} image")
         line(f"H − M: {fmt(meta['heading_minus_manual_signed_deg'])} | axial error: {fmt(meta['heading_manual_axial_error_deg'])}")
         line(f"Error if H + 180°: {fmt(meta['heading_plus_180_error_deg'])}")
@@ -329,12 +338,13 @@ def render_ground_preview(items,path):
 
 
 def create_review(root,input_dir,geometry_dir,*,split="train",seed=42,per_stratum=1,
-                  candidates_only=False,per_page=3,grid_m=100.,slc_ground_preview=False):
+                  candidates_only=False,per_page=3,grid_m=100.,slc_ground_preview=False,review_mode="all"):
     import matplotlib
     import pyarrow.parquet as pq
-    from . import metric_grid, angular_analysis
+    from . import metric_grid, angular_analysis, orientation_enhancements as oe
     root=Path(root);input_dir=Path(input_dir);geometry_dir=Path(geometry_dir)
     require(split in ("train","test","both"),"Unknown review split")
+    require(review_mode in ("all","aligned","reversed","quarantine"),"Unknown review mode")
     require(1<=per_page<=6 and 1<=per_stratum<=20,"Review size outside supported limits")
     require(math.isfinite(grid_m) and grid_m>0,"Grid spacing must be positive")
     inp=verify_manifest(input_dir,INPUT_SCHEMA)
@@ -344,7 +354,8 @@ def create_review(root,input_dir,geometry_dir,*,split="train",seed=42,per_stratu
             "Geometry and split input lineage differ")
     identity={"schema":SCHEMA,"version":VERSION,"split":split,"seed":seed,"per_stratum":per_stratum,
               "candidates_only":candidates_only,"per_page":per_page,"stratum_fields":list(STRATUM_FIELDS),
-              "grid_m":grid_m,"slc_ground_preview":slc_ground_preview,
+              "grid_m":grid_m,"slc_ground_preview":slc_ground_preview,"review_mode":review_mode,
+              "adjudication_sha256":sha256_file(Path(oe.__file__)),
               "grid_helper_sha256":sha256_file(Path(metric_grid.__file__)),
               "angle_helper_sha256":sha256_file(Path(angular_analysis.__file__)),
               "input_manifest_sha256":sha256_file(input_dir/"manifest.json"),
@@ -367,7 +378,7 @@ def create_review(root,input_dir,geometry_dir,*,split="train",seed=42,per_stratu
     require(all(r["observation_id"] in geom and geom[r["observation_id"]]["split"]==r["split"]
                 and geom[r["observation_id"]]["scene_id"]==r["scene_id"] for r in rows),
             "Geometry observation linkage differs")
-    groups=strata(rows,geom,candidates_only=candidates_only)
+    groups=strata(rows,geom,candidates_only=candidates_only,review_mode=review_mode)
     selected,counts=stratified_sample(groups,seed,per_stratum)
     require(bool(selected),"No eligible images for the selected review")
     print(f"Selected {len(selected)} images across {len(groups)} populated strata",flush=True)
@@ -393,7 +404,24 @@ def create_review(root,input_dir,geometry_dir,*,split="train",seed=42,per_stratu
                   "geometry_status":g["status"],"anchor_x_px":x,"anchor_y_px":y,"anchor_basis":origin,
                   "anchor_source_offset":offset,"source_x0":xy0[0] if xy0 else None,"source_y0":xy0[1] if xy0 else None,
                   "width_px":w,"height_px":h,"normalization":note,"page":f"geometry_review_{pages+1:03d}.png"}
-            meta.update(metric_grid.grid_info(row,g,w,h,x,y,offset,grid_m))
+            crop=oe.crop_diagnostic(row,image,w,h)
+            # Exact absolute source-center mapping is not required for scale.
+            # Native representation and known matching source patch dimensions
+            # provide a conditional nominal sampling basis, not georegistration.
+            geom_info=image.get("geometry") or {}
+            nominal_supported=(b["image_representation"]!="Standalone_Uint8" and
+                               geom_info.get("flag_patch_shape_match") is True)
+            label=oe.adjudicate(row,g)
+            if row.get("orientation_record"):
+                for k in ("orientation_status","manual_reversal_proposed","manual_proposed_deg"):
+                    require(label[k]==row["orientation_record"][k],"Upstream orientation candidate differs from review")
+            meta.update({"crop_status":crop,"orientation_status":label["orientation_status"],
+                         "manual_proposed_deg":label["manual_proposed_deg"],
+                         "manual_reversal_proposed":label["manual_reversal_proposed"],
+                         "heading_manual_proposed_error_deg":label["heading_manual_proposed_error_deg"],
+                         "flag_directional_vqa_eligible":False,
+                         **{k:geo.number(row.get(k)) for k in oe.CROP_FIELDS}})
+            meta.update(metric_grid.grid_info(row,g,w,h,x,y,offset,grid_m,nominal_supported=nominal_supported))
             meta.update({"manual_relative_image_heading_180_deg":angular_analysis.normalized(meta["manual_image_deg"],meta["heading_image_deg"]),
                          "course_relative_image_heading_180_deg":angular_analysis.normalized(meta["course_image_deg"],meta["heading_image_deg"]),
                          "heading_manual_bucket":angular_analysis.bucket(meta["heading_minus_manual_signed_deg"]),
@@ -401,7 +429,7 @@ def create_review(root,input_dir,geometry_dir,*,split="train",seed=42,per_stratu
                          "ais_navigation_status_code":geo.number(row.get("ais_navigation_status_code")),
                          "ais_sar_time_offset_sec":geo.number(row.get("derived_ais_sar_time_offset_sec"))})
             page.append((display,meta,row,image));index.append(meta)
-            if slc_ground_preview and row.get("product_type")=="SLC" and offset:
+            if slc_ground_preview and row.get("product_type")=="SLC" and (offset or nominal_supported):
                 spacing=geo.sampling(row)
                 if spacing is not None:
                     preview.append((display,meta,spacing,geo.number(row.get("range_pixel_spacing_m"))))

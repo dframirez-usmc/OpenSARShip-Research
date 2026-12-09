@@ -34,7 +34,7 @@ The design preserves source bytes where possible, differentiates observed from d
 
 The researcher reproduced the approved file, scientific-association, grouping and eligibility fingerprints in v0.8.0; a second run reused the final ETL. Six native single-pixel files are excluded from predictive image selection; the associated observation is additionally ineligible for the current benchmark's native-image tasks. The three valid shape-mismatch JPEGs remain in the catalog. Image-level eligibility alone is not task eligibility. See [reference snapshot](docs/reference_snapshot.md) for exact evidence and definitions.
 
-The current software is v0.13.4 (angular diagnostics and metric review grids; scientific acceptance pending). v0.12.2 passed full scientific validation; the approved canonical reference remains unchanged. Sentinel-1 download and OSSDD are deferred.
+The current software is v0.13.5 (upstream orientation adjudication; local acceptance pending). v0.12.2 passed full scientific validation; the approved canonical reference remains unchanged. Sentinel-1 download and OSSDD are deferred.
 
 ## Quick start
 
@@ -143,3 +143,5 @@ Features increment the minor version (`0.11.1` → `0.12.0`); bug fixes and mino
 For manual geographic-to-image geometry inspection, run `python scripts/inspect_image_geometry.py --split-version v2`. See [geometry review](docs/image_geometry.md#visual-review-v0133). PNGs and local CSV audit files remain under `reports/geometry_review/`.
 
 Run `python tools/validate_release.py --profile angular --split-version v2 --publish` for observation-level TRAIN angular diagnostics. The revised visual review has a local metric grid and optional flat-sea SLC display preview.
+
+See [orientation adjudication](docs/image_geometry.md#upstream-orientation-candidates-v0135) for the new pre-split enhancement, grid fix, and safe fresh split workflow.

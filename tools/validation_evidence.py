@@ -82,8 +82,20 @@ def enhancements(root):
                 "static_values_recovered": 352, "mt_width_recovered": 61}
     require(all(metrics[k] == v for k, v in expected.items()), "Enhancement completion counts differ from accepted v0.11.1 baseline: " + str(metrics))
     require(os["split_assignments_changed"] is False, "Reconstruction reports changed split")
+    from opensarship.orientation_enhancements import load_orientation, STATES, CROP_STATES
+    from opensarship.preparation import latest_prepared
+    cfg,_,_=latest_prepared(root)
+    orientation_dir,labels=load_orientation(root,cfg)
+    orient=read_json(orientation_dir/"summary.json")
+    require(orient["observations"]==metrics["observations"] and orient["images"]==metrics["physical_images"],"Orientation population differs")
+    require(sum(orient["status_counts"].values())==orient["observations"] and sum(orient["crop_status_counts"].values())==orient["images"],"Orientation coverage differs")
+    require(set(labels.observation_id)==set(o.observation_id),"Orientation identity mismatch")
+    metrics.update({"orientation_candidates":orient["candidate_count"],"orientation_reversals":orient["reversal_count"],"orientation_approved":orient["approved_directional_labels"]})
+    metrics.update({"orientation_status_"+k:orient["status_counts"].get(k,0) for k in STATES})
+    metrics.update({"orientation_crop_"+k:orient["crop_status_counts"].get(k,0) for k in CROP_STATES})
     return {"metrics": metrics, "digests": {"taxonomy_manifest": sha256_file(tp / "manifest.json"),
-                                           "reconstruction_manifest": sha256_file(op / "manifest.json")},
+                                           "reconstruction_manifest": sha256_file(op / "manifest.json"),
+                                           "orientation_manifest":sha256_file(orientation_dir/"manifest.json")},
             "local": {"taxonomy_version": tax.VERSION, "reconstruction_version": rec.VERSION}}
 
 

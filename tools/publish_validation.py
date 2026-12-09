@@ -27,7 +27,7 @@ METRIC_KEYS = {"canonical_files_verified", "physical_images", "observations", "x
 METRIC_KEYS |= {f"{s}_vqa_{k}" for s in ("train","test") for k in ("samples","possible_samples","skipped_samples","selected_images","observations_with_samples")}
 from opensarship.vqa import REGISTRY, _schema
 METRIC_KEYS |= {f"{s}_vqa_field_{field}_{k}" for s in ("train","test") for field in REGISTRY for k in ("possible","created","skipped")}
-VQA_SKIP_REASONS={"non_vessel_or_ambiguous_object","unobserved_or_inferred_taxonomy","unavailable_label","missing_value","invalid_numeric","outside_valid_range","task_ineligible","orientation_frame_unverified","not_same_vessel_recovery","recovery_not_train_disjoint","recovery_ineligible","missing_missing","missing_absent","missing_empty","missing_nonpositive","missing_nonfinite","missing_invalid_numeric","missing_out_of_range","missing_present","missing_missing_token","missing_repeated","missing_invalid_time","missing_invalid_identifier","geographic_to_image_frame_unverified","other"}
+VQA_SKIP_REASONS={"directional_adjudication_pending","non_vessel_or_ambiguous_object","unobserved_or_inferred_taxonomy","unavailable_label","missing_value","invalid_numeric","outside_valid_range","task_ineligible","orientation_frame_unverified","not_same_vessel_recovery","recovery_not_train_disjoint","recovery_ineligible","missing_missing","missing_absent","missing_empty","missing_nonpositive","missing_nonfinite","missing_invalid_numeric","missing_out_of_range","missing_present","missing_missing_token","missing_repeated","missing_invalid_time","missing_invalid_identifier","geographic_to_image_frame_unverified","other"}
 METRIC_KEYS |= {f"{s}_vqa_skip_{reason}" for s in ("train","test") for reason in VQA_SKIP_REASONS}
 METRIC_KEYS |= {"vqa_metadata_fields_removed","vqa_metadata_fields_unavailable_omitted"}
 METRIC_KEYS |= {f"{s}_vqa_metadata_{k}_null_fields" for s in ("train","test") for k in ("all","partial")}
@@ -41,7 +41,9 @@ METRIC_KEYS |= {f"{s}_geometry_{k}" for s in ("train","test") for k in STAT_KEYS
 METRIC_KEYS |= {f"{s}_geometry_status_{reason}" for s in ("train","test") for reason in REASONS}
 from opensarship.angular_analysis import allowed_metric_keys
 METRIC_KEYS |= allowed_metric_keys() | {"angular_input_observations","angular_included_observations","angular_excluded_observations"}
-DIGEST_KEYS = {"file_inventory", "image_associations", "observation_groups", "research_eligibility",
+from opensarship.orientation_enhancements import STATES, CROP_STATES
+METRIC_KEYS |= {"orientation_candidates","orientation_reversals","orientation_approved"} | {"orientation_status_"+k for k in STATES} | {"orientation_crop_"+k for k in CROP_STATES}
+DIGEST_KEYS = {"orientation_manifest","file_inventory", "image_associations", "observation_groups", "research_eligibility",
                "taxonomy_manifest", "reconstruction_manifest", "test_membership", "split_lock",
                "phase10_checkpoint", "vqa_manifest", "split_input_manifest", "geometry_manifest", "angular_manifest"}
 

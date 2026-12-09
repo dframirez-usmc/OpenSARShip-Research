@@ -4,14 +4,14 @@ import numpy as np
 from . import image_geometry as geo
 
 
-def grid_transform(row,g,registered):
+def grid_transform(row,g,registered,*,nominal_supported=False):
     """Use EN fit when qualified, otherwise nominal range/azimuth sampling.
 
     Never assign a scale to a chip with unverified crop registration. For SLC
     the nominal local plane projection assumes a flat sea surface, not the hull.
     """
-    if not registered: return None,"unavailable: unverified crop"
-    if g["status"] in ("candidate","slc_frame_unverified"):
+    if not registered and not nominal_supported: return None,"unavailable: sampling correspondence unverified"
+    if registered and g["status"] in ("candidate","slc_frame_unverified"):
         keys=("j_east_per_x","j_east_per_y","j_north_per_x","j_north_per_y")
         v=[geo.number(g.get(k)) for k in keys]
         if all(x is not None for x in v):
@@ -20,7 +20,8 @@ def grid_transform(row,g,registered):
                 return j,"local EN candidate" if g["status"]=="candidate" else "SLC EN hypothesis"
     spacing=geo.sampling(row)
     if spacing is not None:
-        return np.diag(spacing),"nominal flat-sea range/azimuth" if row["product_type"]=="SLC" else "nominal range/azimuth"
+        basis="nominal flat-sea range/azimuth" if row["product_type"]=="SLC" else "nominal range/azimuth"
+        return np.diag(spacing),basis if registered else basis+" (assumed axes; midpoint)"
     return None,"unavailable: missing sampling"
 
 
@@ -53,8 +54,8 @@ def grid_segments(j,w,h,x,y,step_m=100):
     return lines,step
 
 
-def grid_info(row,g,w,h,x,y,registered,step_m):
-    j,basis=grid_transform(row,g,registered)
+def grid_info(row,g,w,h,x,y,registered,step_m,*,nominal_supported=False):
+    j,basis=grid_transform(row,g,registered,nominal_supported=nominal_supported)
     if j is None: return {"grid_basis":basis,"grid_step_m":None,"grid_j":None}
     _,step=grid_segments(j,w,h,x,y,step_m)
     return {"grid_basis":basis,"grid_step_m":step,"grid_j":j.tolist()}
@@ -65,5 +66,5 @@ def draw_grid(ax,meta,w,h):
     lines,step=grid_segments(meta["grid_j"],w,h,meta["anchor_x_px"],meta["anchor_y_px"],meta["grid_step_m"])
     # The step is already adapted; this second calculation is idempotent.
     for a,b in lines:
-        ax.plot([a[0],b[0]],[a[1],b[1]],color="#101010",alpha=.45,lw=1.25,zorder=2)
-        ax.plot([a[0],b[0]],[a[1],b[1]],color="#f5f5f5",alpha=.64,lw=.55,ls="--",zorder=2.1)
+        ax.plot([a[0],b[0]],[a[1],b[1]],color="#101010",alpha=.8,lw=1.8,zorder=2)
+        ax.plot([a[0],b[0]],[a[1],b[1]],color="#f5f5f5",alpha=.95,lw=.9,ls="--",zorder=2.1)

@@ -148,6 +148,7 @@ def test_end_to_end_parquet_vqa(tmp_path):
         assert all("ground range plane" not in r["collection_context"] for r in rows)
     assert any(r["source_field"]=="recovered_ais_width_m" for r in pq.read_table(output/"train.parquet").to_pylist())
     assert not any(r["source_field"].startswith("recovered_") for r in pq.read_table(output/"test.parquet").to_pylist())
+    assert not any(r["source_field"]=="derived_sar_image_orientation_deg" for part in ("train","test") for r in pq.read_table(output/(part+".parquet")).to_pylist())
     assert vqa.create_vqa_samples(tmp_path,source,include_recovered_train=True)==output
     sample=pq.read_table(output/"test.parquet").to_pylist()[0]
     rt=vqa.runtime_example(sample,tmp_path/"dataset")
@@ -173,7 +174,7 @@ def test_selected_image_hash_mismatch(tmp_path):
     (tmp_path/"dataset/a.png").write_bytes(b"changed")
     with pytest.raises(ValueError,match="Selected image hash"):
         vqa.create_vqa_samples(tmp_path,source,splits=("train",))
-    assert not list((tmp_path/"enhancements/tasks/vqa/v0.2.0").glob("[0-9a-f]*"))
+    assert not list((tmp_path/"enhancements/tasks/vqa/v0.3.0").glob("[0-9a-f]*"))
 
 
 @pytest.mark.parametrize("path",["../x","/tmp/x","C:/outside.png","abc\\outside.png"])
@@ -188,7 +189,7 @@ def test_geographic_angles_are_not_relabelled_as_image_angles(tmp_path):
     row.update(ais_true_heading_deg=80.,ais_course_over_ground_deg=81.,sar_north_direction_deg=10.)
     for field in ("derived_ais_image_heading_deg","derived_ais_image_course_deg"):
         assert vqa.target(row,field,{"a"})[-1]=="geographic_to_image_frame_unverified"
-    assert vqa.target(row,"derived_sar_image_orientation_deg",{"a"})[1]=="90.0 degrees"
+    assert vqa.target(row,"derived_sar_image_orientation_deg",{"a"})[-1]=="directional_adjudication_pending"
     from opensarship.vqa_audit import orientation_audit
     audit=orientation_audit(pd.DataFrame([row]))["GRD"]
     assert audit["square_grd_comparisons"]==1
