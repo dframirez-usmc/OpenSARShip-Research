@@ -39,7 +39,9 @@
         "geometry",
         "angular",
         "vqa",
-        "full"
+        "full",
+        "unit-tests",
+        "split-data"
       ]
     },
     "state": {

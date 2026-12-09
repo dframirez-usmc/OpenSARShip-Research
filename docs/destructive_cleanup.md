@@ -9,11 +9,11 @@ The first command previews every file and directory, with counts and logical fil
 
 After cleanup:
 
-    python tools/validate_release.py --profile unit --publish
+    python tools/validate_release.py --profile unit-tests --publish
     python tools/validate_release.py --profile enhancements --publish
-    python tools/validate_release.py --profile benchmark --split-version v3 --allow-new-split --publish
-    python scripts/inspect_image_geometry.py --split-version v3 --review-mode reversed
-    python scripts/inspect_image_geometry.py --split-version v3 --review-mode quarantine
+    python tools/validate_release.py --profile split-data --split-version v3 --allow-new-split --publish
+    python scripts/experimental_split.py --diagnostic review --split-version v3 --review-mode reversed
+    python scripts/experimental_split.py --diagnostic review --split-version v3 --review-mode quarantine
     python tools/validate_release.py --profile vqa --split-version v3 --publish
 
 New fourth Enhancement, omitted_observations/v0.3.0/<fingerprint>, stores observation_eligibility.parquet, image_eligibility.parquet, omitted_observations.csv, policy.json, summary.json and manifest.json. Counts use observations, not repeated chips. Class rarity no longer omits observations. All otherwise eligible vessels are retained. Singleton filtering occurs only for individual classification VQA targets; completed taxonomy values/provenance remain intact. See the VQA documentation for the support policy. Explicit non-vessel/ambiguous structure categories, native-patch failures and identity/canonical conflicts are quarantined. Identity conflict is only evidence for review, not proof of an incorrect AIS match. Direction disagreements remain task-specific; no unverified directed labels enter VQA. Patch_RGB is mothballed due to visualization borders/color scales; original files remain intact. Native Patch/Cal, grayscale and standalone JPEG remain subject to quality gates.

@@ -29,7 +29,7 @@ def test_fixed_plan(profile, tmp_path):
     assert all(isinstance(s["argv"], list) for s in plan)
     names = [s["name"] for s in plan]
     assert ("setup" in names) == (profile in ("setup", "full"))
-    assert ("benchmark-plan" in names) == (profile in ("benchmark", "full"))
+    assert ("benchmark-plan" in names) == (profile in ("split-data", "full"))
     if "benchmark" in names:
         assert names.index("benchmark-plan") < names.index("benchmark") < names.index("benchmark-evidence")
     assert not list(tmp_path.iterdir())
@@ -202,3 +202,9 @@ def test_angular_profile_is_train_only(tmp_path):
 
 def test_public_states_are_not_orientation_states():
     assert pv.STATES=={'PASSED','FAILED','BLOCKED','CANCELLED'}
+
+
+def test_canonical_profile_aliases(tmp_path):
+    for old,new in (("unit","unit-tests"),("benchmark","split-data")):
+        assert vr.canonical_profile(old)==new
+        assert vr.make_plan(old,tmp_path)==vr.make_plan(new,tmp_path)

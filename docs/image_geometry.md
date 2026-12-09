@@ -16,7 +16,7 @@ Only GRD candidates passing the gates receive candidate bearings. SLC is withhel
 
 or without GitHub publication:
 
-    python scripts/audit_image_geometry.py --split-version v2
+    python scripts/experimental_split.py --diagnostic geometry --split-version v2
 
 Outputs:
 
@@ -44,13 +44,13 @@ Local v0.13.2 validation found 8,147 GRD candidate observations and 77/87 resolv
 
 Run from the repository root:
 
-    python scripts/inspect_image_geometry.py --split-version v2
+    python scripts/experimental_split.py --diagnostic review --split-version v2
 
 The default is TRAIN, seed 42, one random distinct observation per populated stratum, three image rows per PNG. Strata use product code (GRDH/SLC/etc.), product polarization mode, resolved image polarization (or native multiband), patch representation, actual decoded file format, orbit pass, source dataset and geometry tier (GRD candidate, SLC withheld fit, other rejected). Empty combinations are not fabricated. The stratum CSV records actual available/selected/rendered populations. This is a diagnostic sample, not an unbiased corpus estimate. To increase coverage or narrow the review:
 
-    python scripts/inspect_image_geometry.py --split-version v2 --per-stratum 3 --seed 43
-    python scripts/inspect_image_geometry.py --split-version v2 --candidates-only
-    python scripts/inspect_image_geometry.py --split-version v2 --split test
+    python scripts/experimental_split.py --diagnostic review --split-version v2 --per-stratum 3 --seed 43
+    python scripts/experimental_split.py --diagnostic review --split-version v2 --candidates-only
+    python scripts/experimental_split.py --diagnostic review --split-version v2 --split test
 
 Reserve TEST for verification after TRAIN-side coordinate decisions are frozen. No TEST manual residual is used in geometry fitting; do not use TEST figures to choose a correction. The existing geometry artifact is reused if the input and environment match; --geometry-dir PATH selects an exact existing manifest. --input-dir PATH selects an exact serialized split. Nothing is downloaded.
 
@@ -78,9 +78,9 @@ The script prints the exact directory and image/figure counts. Repeat identical 
 Run:
 
     python tools/validate_release.py --profile angular --split-version v2 --publish
-    python scripts/inspect_image_geometry.py --split-version v2 --slc-ground-preview
+    python scripts/experimental_split.py --diagnostic review --split-version v2 --slc-ground-preview
 
-The angular profile is TRAIN only; an explicit standalone analyze_angular_geometry.py --split test is available for final verification after decisions are frozen. One record per eligible ship observation, not one per image. No labels are changed. Raw geographic course-minus-heading is independent of raster mapping. Image comparisons use the prior GRD candidate or explicitly withheld SLC hypothesis; no image bearings for other rejected geometry. All missing pairs count separately. Cohort breakdowns are not statistically independent vessels.
+The angular profile is TRAIN only; an explicit `experimental_split.py --diagnostic angular --split test` is available for final verification after decisions are frozen. One record per eligible ship observation, not one per image. No labels are changed. Raw geographic course-minus-heading is independent of raster mapping. Image comparisons use the prior GRD candidate or explicitly withheld SLC hypothesis; no image bearings for other rejected geometry. All missing pairs count separately. Cohort breakdowns are not statistically independent vessels.
 
 Normalize angle A relative to reference H as 180 + wrap(A-H), with wrap in [-180,180). H=180; aligned A near 180; perpendicular near 90/270; reversed near 0/360. Analyze true C-H, image C-H, image M-H and image M-C separately. Absolute circular difference buckets are [0,15), [15,45), [45,75), [75,105), [105,135), [135,165), [165,180]. These exploratory thresholds are not acceptance criteria. Stratify by speed (<0.5, 0.5–2, 2–5, 5–10, >=10 knots), navigation-status groups, product type, orbit direction and absolute AIS-SAR time offset. Missing status/offset is explicit. A low-speed course can be noisy or represent drift/swing; heading is not interchangeable with course. No 180° correction is fitted or applied. Axial agreement is not directed agreement. Numeric rows and plots are local; only fixed aggregate metrics are published.
 
@@ -128,16 +128,16 @@ All proposals are candidate-only. The crop/axis registration issue is unresolved
 
 Run the unit and enhancements validation, then review existing v2 TRAIN images using the explicit old v0.1.0 split input directory, for example:
 
-    python tools/validate_release.py --profile unit --publish
+    python tools/validate_release.py --profile unit-tests --publish
     python tools/validate_release.py --profile enhancements --publish
-    python scripts/inspect_image_geometry.py --input-dir <existing-v2-input-directory> --review-mode reversed
-    python scripts/inspect_image_geometry.py --input-dir <existing-v2-input-directory> --review-mode quarantine
+    python scripts/experimental_split.py --diagnostic review --input-dir <existing-v2-input-directory> --review-mode reversed
+    python scripts/experimental_split.py --diagnostic review --input-dir <existing-v2-input-directory> --review-mode quarantine
 
 The new review output is reports/geometry_review/v0.3.0/<fingerprint>/. M* (yellow) is the proposed manual direction; it is absent for quarantined observations. The original M remains visible. The index records original crop coordinates and the exact registration failure category. Nominal metric grids no longer require an absolute center offset: a matching native patch shape suffices for a conditional midpoint-centered range/azimuth grid, labeled as assumed axes. Qualified registered cases retain the fitted EN grid; standalone JPEGs/mismatched or unverified sampling get no physical scale. No image resampling or coordinate correction.
 
 For a fresh partition, use a new named version (v3) instead of deleting frozen artifacts. This starts a new 1,000-second solve, leaves v1/v2 and the verified Phase 2–9 ETL untouched, and avoids destructive cleanup:
 
-    python tools/validate_release.py --profile benchmark --split-version v3 --allow-new-split --publish
+    python tools/validate_release.py --profile split-data --split-version v3 --allow-new-split --publish
     python tools/validate_release.py --profile vqa --split-version v3 --publish
 
 The new split exports contain the upstream orientation candidates, but the split objective is unchanged. Keep the old splits as immutable historical evidence. Do not use old VQA products with raw manual direction as finalized training data. New labels remain gated until a documented chip-axis approval policy is implemented.

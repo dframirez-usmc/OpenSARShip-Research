@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.5.post4 — Core script consolidation and validation names
+
+- Consolidate four orientation/geometry entry points into core scripts; keep diagnostic library functionality and explicit no-solve diagnostic modes.
+- Rename validation profiles to unit-tests and split-data, retaining legacy aliases and historical publication compatibility.
+- Document observed versus recovered VQA answer lineage and open scientific issues. No scientific generator, eligibility, split membership or VQA schema changes.
+
+
 ## 0.13.5.post3 — VQA-only singleton classification suppression
 
 - Restore otherwise eligible singleton observations; no whole-observation rarity omission.

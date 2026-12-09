@@ -60,9 +60,9 @@ Setup options: `--offline` prohibits downloads, `--yes` authorizes necessary dow
 
 The deterministic validation harness replaces routine AI-mediated testing. Select the existing Python environment, review the clean checkout, and run:
 
-    python tools/validate_release.py --profile unit --dry-run
-    python tools/validate_release.py --profile unit
-    python tools/validate_release.py --profile benchmark --verify-reuse
+    python tools/validate_release.py --profile unit-tests --dry-run
+    python tools/validate_release.py --profile unit-tests
+    python tools/validate_release.py --profile split-data --verify-reuse
 
 Commands are printed before execution, run without a shell, streamed to the native terminal, and retained in reports/validation/. The optional --publish flag sends only explicitly allowlisted aggregate evidence to public GitHub issue #1 and commit status. No automatic Git synchronization, installations, or source changes. See [Development Strategy](docs/development_strategy.md) for VS Code Tasks, authentication, reporting, and recovery.
 
@@ -140,7 +140,7 @@ The original imagery, extracted annotations, third-party data and our independen
 
 Features increment the minor version (`0.11.1` → `0.12.0`); bug fixes and minor/documentation improvements increment the patch version. Dataset references, taxonomy and other derived schemas, and benchmark membership have separate version identities. Do not change an approved reference simply because the software version changes. v1.0.0 is reserved until the intended research features and acceptance gates are complete. See [CHANGELOG.md](CHANGELOG.md).
 
-For manual geographic-to-image geometry inspection, run `python scripts/inspect_image_geometry.py --split-version v2`. See [geometry review](docs/image_geometry.md#visual-review-v0133). PNGs and local CSV audit files remain under `reports/geometry_review/`.
+For manual geographic-to-image geometry inspection, run `python scripts/experimental_split.py --diagnostic review --split-version v2`. See [geometry review](docs/image_geometry.md#visual-review-v0133). PNGs and local CSV audit files remain under `reports/geometry_review/`.
 
 Run `python tools/validate_release.py --profile angular --split-version v2 --publish` for observation-level TRAIN angular diagnostics. The revised visual review has a local metric grid and optional flat-sea SLC display preview.
 
@@ -149,3 +149,7 @@ See [orientation adjudication](docs/image_geometry.md#upstream-orientation-candi
 For v0.13.5 post-release fixes, see [cleanup and omissions](docs/destructive_cleanup.md). `python scripts/destructive_cleanup.py --scope enhancements` previews a fresh downstream rebuild while preserving the golden dataset and active preparation lineage.
 
 As of v0.13.5.post3, singleton classification suppression occurs during VQA generation only. See [classification support](docs/visual_question_answering.md#classification-support-v0135post3-vqa-v040).
+
+### Core scripts (v0.13.5.post4)
+
+The five entry points are `setup_dataset.py`, `build_enhancements.py`, `experimental_split.py`, `create_vqa_samples.py`, and `destructive_cleanup.py`. Diagnostic functions remain in the source library. Use `experimental_split.py --diagnostic geometry|angular|review` with an existing split; no optimization is invoked. For the orientation Enhancement alone use `build_enhancements.py --orientation-only`. Validation profiles `unit-tests` and `split-data` replace `unit` and `benchmark` (legacy CLI aliases are accepted). See [VQA answer provenance](docs/vqa_answer_provenance.md).

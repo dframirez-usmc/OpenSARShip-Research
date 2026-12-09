@@ -1,0 +1,56 @@
+"""Offline diagnostics on an existing experimental split; no MILP execution."""
+from pathlib import Path
+
+
+def add_diagnostic_arguments(parser):
+    group=parser.add_argument_group("Existing split diagnostics (no new split)")
+    group.add_argument("--diagnostic",choices=("geometry","angular","review"))
+    group.add_argument("--input-dir",type=Path,help="Exact existing serialized split directory")
+    group.add_argument("--geometry-dir",type=Path,help="Exact existing geometry product for angular/review")
+    group.add_argument("--split",choices=("train","test","both"),help="Review partition; defaults to TRAIN")
+    group.add_argument("--seed",type=int)
+    group.add_argument("--per-stratum",type=int)
+    group.add_argument("--per-page",type=int)
+    group.add_argument("--review-mode",choices=("all","aligned","reversed","quarantine"))
+    group.add_argument("--grid-m",type=float)
+    group.add_argument("--candidates-only",action="store_true")
+    group.add_argument("--slc-ground-preview",action="store_true")
+
+
+def review_options(args):
+    return (any(v is not None for v in (args.seed,args.per_stratum,args.per_page,args.review_mode,args.grid_m))
+            or args.candidates_only or args.slc_ground_preview)
+
+
+def has_diagnostic_options(args):
+    return (review_options(args) or any(v is not None for v in
+            (args.input_dir,args.geometry_dir,args.split)))
+
+
+def run_diagnostic(root,args,parser):
+    from .image_geometry import build_geometry
+    from .split_exports import latest_partition
+    mode=args.diagnostic
+    split=args.split or "train"
+    if mode!="review" and review_options(args):
+        parser.error("Sampling/grid options require --diagnostic review")
+    if mode=="geometry" and (args.geometry_dir is not None or args.split is not None):
+        parser.error("Geometry audit uses the entire frozen split")
+    if mode=="angular" and split=="both":
+        parser.error("Angular analysis requires one partition")
+    inputs=args.input_dir or latest_partition(root,args.split_version)
+    geometry=args.geometry_dir or build_geometry(root,inputs)
+    if mode=="geometry":
+        print("Geometry product:",geometry)
+        return geometry
+    if mode=="angular":
+        from .angular_analysis import build_angular_analysis
+        return build_angular_analysis(root,inputs,geometry,split=split)
+    from .geometry_review import create_review
+    return create_review(root,inputs,geometry,split=split,
+        seed=42 if args.seed is None else args.seed,
+        per_stratum=1 if args.per_stratum is None else args.per_stratum,
+        per_page=3 if args.per_page is None else args.per_page,
+        grid_m=100. if args.grid_m is None else args.grid_m,
+        review_mode=args.review_mode or "all",candidates_only=args.candidates_only,
+        slc_ground_preview=args.slc_ground_preview)

@@ -21,7 +21,12 @@ import xml.etree.ElementTree as ET
 from validation_evidence import read_json, write_json
 
 ROOT = Path(__file__).resolve().parents[1]
-PROFILES = ("unit", "integrity", "setup", "enhancements", "benchmark", "geometry", "angular", "vqa", "full")
+PROFILES = ("unit-tests", "integrity", "setup", "enhancements", "split-data", "geometry", "angular", "vqa", "full")
+PROFILE_ALIASES = {"unit": "unit-tests", "benchmark": "split-data"}
+
+
+def canonical_profile(value):
+    return PROFILE_ALIASES.get(value,value)
 
 
 STATUS_COLORS = {"PASSED": "1;32", "FAILED": "1;31", "RUNNING": "36",
@@ -75,6 +80,9 @@ def command_text(argv):
 
 def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1"):
     """No command is read from remote metadata or evaluated as a shell string."""
+    profile = canonical_profile(profile)
+    if profile not in PROFILES:
+        raise ValueError("Unknown validation profile")
     py = [sys.executable, "-u"]
     def step(name, args, evidence=None):
         return {"name": name, "argv": py + args, "evidence": str(evidence) if evidence else None}
@@ -82,7 +90,7 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
         dest = run / (name + ".json")
         return step(name, ["tools/validation_evidence.py", kind, "--output", str(dest), *extra], dest)
     plan = []
-    if profile in ("unit", "full"):
+    if profile in ("unit-tests", "full"):
         plan += [step("pip-check", ["-m", "pip", "check"]),
                  step("pytest", ["-m", "pytest", "-q", "--junitxml", str(run / "pytest.xml")]),
                  step("compile", ["-m", "compileall", "-q", "src", "scripts", "tools"])]
@@ -94,7 +102,7 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
     if profile in ("enhancements", "full"):
         plan += [step("enhancements", ["scripts/build_enhancements.py", "--offline"]),
                  collect("enhancements-evidence", "enhancements")]
-    if profile in ("benchmark", "full"):
+    if profile in ("split-data", "full"):
         args = ["--split-version", split_version] if split_version!="v1" else []
         if explicit:
             args += ["--import-lock", str(explicit)]
@@ -215,24 +223,24 @@ def save(run, report):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--profile", choices=PROFILES, required=True)
+    p.add_argument("--profile", type=canonical_profile, choices=PROFILES, required=True)
     p.add_argument("--expect-commit", help="Require this exact 40-character Git SHA")
     p.add_argument("--dry-run", action="store_true", help="Show commands and exit without creating reports or executing pipeline")
     p.add_argument("--yes", action="store_true", help="Explicitly approve displayed execution plan")
     p.add_argument("--publish", action="store_true", help="Publish only allowlisted aggregate evidence to public GitHub issue #1 and commit status")
     p.add_argument("--import-lock", type=Path, help="Explicit previously approved frozen lock")
     p.add_argument("--allow-new-split", action="store_true", help="Explicitly authorize new optimization only if no lock exists")
-    p.add_argument("--split-version", default="v1", help="Named benchmark version (v1 historical, v2 etc. isolated)")
-    p.add_argument("--verify-reuse", action="store_true", help="Run benchmark twice and compare checkpoint and lock hashes")
+    p.add_argument("--split-version", default="v1", help="Named experimental split version (v1 historical, v2 etc. isolated)")
+    p.add_argument("--verify-reuse", action="store_true", help="Run split-data twice and compare checkpoint and lock hashes")
     p.add_argument("--color", choices=("auto", "always", "never"), default="auto",
                    help="Color harness status labels (default: auto; honors NO_COLOR)")
     a = p.parse_args()
     if not re.fullmatch(r"v[1-9][0-9]*", a.split_version):
         p.error("Invalid split version")
-    if a.split_version != "v1" and a.profile not in ("benchmark", "geometry", "angular", "vqa", "full"):
-        p.error("Split version requires benchmark, geometry, angular, vqa or full profile")
-    if (a.import_lock or a.allow_new_split or a.verify_reuse) and a.profile not in ("benchmark", "full"):
-        p.error("Split options require benchmark or full profile")
+    if a.split_version != "v1" and a.profile not in ("split-data", "geometry", "angular", "vqa", "full"):
+        p.error("Split version requires split-data, geometry, angular, vqa or full profile")
+    if (a.import_lock or a.allow_new_split or a.verify_reuse) and a.profile not in ("split-data", "full"):
+        p.error("Split options require split-data or full profile")
     if a.import_lock and a.allow_new_split:
         p.error("Choose an explicit prior lock or allow a new split, not both")
     if a.import_lock:

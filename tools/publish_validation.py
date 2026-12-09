@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "dframirez-usmc/OpenSARShip-Research"
 ISSUE = 1
 ISSUE_URL = f"https://github.com/{REPOSITORY}/issues/{ISSUE}"
-PROFILES = {"unit", "integrity", "setup", "enhancements", "benchmark", "geometry", "angular", "vqa", "full"}
+PROFILES = {"unit-tests", "split-data", "integrity", "setup", "enhancements", "geometry", "angular", "vqa", "full", "unit", "benchmark"}  # legacy reports remain publishable
 STATES = {"PASSED", "FAILED", "BLOCKED", "CANCELLED"}
 STEP_NAMES = {"pip-check", "pytest", "compile", "setup", "setup-evidence", "integrity-evidence",
               "enhancements", "enhancements-evidence", "benchmark-plan", "benchmark",
