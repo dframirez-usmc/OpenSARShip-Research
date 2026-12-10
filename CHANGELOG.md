@@ -1,3 +1,9 @@
+# v0.15.2 — Validation schema location and contributing protocol
+
+- Recognize the existing relocation of the validation report schema to `tools/validation/report_schema.json`; test schema identity, profile and state consistency without introducing a runtime dependency.
+- Add CONTRIBUTING.md as the durable human-directed development, scientific design, validation, and release protocol; link it from the main README and validation guides.
+- No intended changes to scientific algorithms, eligibility, data schemas, split membership, or dataset generation. No data rebuild required solely for this patch.
+
 # v0.15.1 — Optional historical path migration fix
 
 - Skip absent legacy paths while refusing symlinks and reparse points; verify existing destination ancestors and preserve legacy receipts unchanged.

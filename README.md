@@ -170,3 +170,7 @@ Run `python reports/generate_reports.py --diagnostic population` after Enhanceme
     python tools/validate_release.py --profile full --enhancement-version v1 --split-version v5 --allow-new-split --publish --yes
 
 All profiles now run unit checks. Full validates the canonical source via setup, generates enhancements, generates unsplit VQA, builds a separately named TRAIN/TEST split (100-second default MILP), and generates split VQA. Named unsplit input can be generated directly with `python scripts/create_vqa_samples.py --enhancement-version v1`. Reports include a local README describing how to inspect the figures. The reference fixtures are now in `tests/reference_snapshots/`. A generated, verified or hashed developmental product is not an approved golden release.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the repository's human-directed development, scientific design, validation evidence, branching and release acceptance protocol. See [Development strategy](docs/development_strategy.md) for operational details.

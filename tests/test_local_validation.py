@@ -263,3 +263,18 @@ def test_full_publication_distinguishes_both_vqa_calls(tmp_path,monkeypatch):
     assert len(calls)==4
     assert calls[-1][1]["context"]=="local/opensarship/full/v5/enh-v2"
     assert pv.publish(path,yes=True) and len(calls)==4
+
+
+def test_report_schema_location_and_contract():
+    """The versioned local evidence contract belongs to development tooling."""
+    root = Path(__file__).resolve().parents[1]
+    path = root / "tools" / "validation" / "report_schema.json"
+    schema = json.loads(path.read_text(encoding="utf-8"))
+    properties = schema["properties"]
+    assert not (root / "validation" / "report_schema.json").exists()
+    assert properties["schema"]["const"] == sample_report()["schema"]
+    assert set(properties["profile"]["enum"]) == set(vr.PROFILES) | set(vr.PROFILE_ALIASES) == pv.PROFILES
+    states = pv.STATES | {"PENDING", "RUNNING"}
+    assert set(properties["state"]["enum"]) == states
+    assert set(properties["steps"]["items"]["properties"]["state"]["enum"]) == states
+    assert {"software_version", "split_version", "enhancement_version"} <= set(properties)

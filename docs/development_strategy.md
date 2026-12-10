@@ -102,3 +102,7 @@ All profiles run pip check, pytest and compilation first. Full is the default pr
     python tools/validate_release.py --profile full --enhancement-version v1 --split-version v5 --allow-new-split --publish --yes
 
 The full run executes setup, integrity evidence, enhancements, unsplit VQA generation and evidence, experimental split and evidence, split VQA generation and evidence. The publisher sends a summary and separate VQA evidence comments under the same run ID, software version, input version and tested commit. Reports do not publish local file paths. --yes skips the two interactive confirmations; omit it to inspect/approve interactively.
+
+## Contributor protocol and validation contract
+
+[CONTRIBUTING.md](../CONTRIBUTING.md) is the durable cross-session development and acceptance protocol. The local report format is documented by [tools/validation/report_schema.json](../tools/validation/report_schema.json). It is a declarative contract tested for identity, profiles and states; the runner and publisher retain their explicit runtime checks and publication allowlists. No additional JSON Schema runtime dependency is required.
