@@ -19,6 +19,7 @@ import uuid
 import xml.etree.ElementTree as ET
 
 from validation_evidence import read_json, write_json
+from release_series import version_at_commit, series
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILES = ("unit-tests", "integrity", "setup", "enhancements", "split-data", "geometry", "angular", "vqa", "full")
@@ -201,6 +202,7 @@ def pytest_counts(path):
 def markdown(report):
     lines = ["# OpenSARShip local validation", "", f"State: **{report['state']}**",
              f"Commit: `{report['commit']}`", f"Profile: {report['profile']}", f"Run: {report['run_id']}",
+             f"Software: {report.get('software_version', 'legacy')}", f"Experimental split: {report.get('split_version', 'v1')}",
              f"Python: {report['python']}", f"OS: {report['platform']}", ""]
     for s in report["steps"]:
         lines += [f"## {s['name']} — {s['state']}", "", f"Command: `{command_text(s['argv'])}`",
@@ -227,7 +229,7 @@ def main():
     p.add_argument("--expect-commit", help="Require this exact 40-character Git SHA")
     p.add_argument("--dry-run", action="store_true", help="Show commands and exit without creating reports or executing pipeline")
     p.add_argument("--yes", action="store_true", help="Explicitly approve displayed execution plan")
-    p.add_argument("--publish", action="store_true", help="Publish only allowlisted aggregate evidence to public GitHub issue #1 and commit status")
+    p.add_argument("--publish", action="store_true", help="Publish only allowlisted aggregate evidence to release-series GitHub issue and commit status")
     p.add_argument("--import-lock", type=Path, help="Explicit previously approved frozen lock")
     p.add_argument("--allow-new-split", action="store_true", help="Explicitly authorize new optimization only if no lock exists")
     p.add_argument("--split-version", default="v1", help="Named experimental split version (v1 historical, v2 etc. isolated)")
@@ -257,6 +259,7 @@ def main():
     spec = importlib.util.find_spec("opensarship")
     if spec is None or not spec.origin or not Path(spec.origin).resolve().is_relative_to(ROOT / "src/opensarship"):
         p.error("Select the existing environment with this checkout installed editable (python -m pip install -e .)")
+    software_version = version_at_commit(ROOT, sha)
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     base = ROOT / "reports/validation"
     run = base / run_id
@@ -267,7 +270,8 @@ def main():
     print("\nNo automatic fetch, pull, install, commit, push or merge.")
     print("Canonical writes:", "setup may perform verified staged recovery" if a.profile in ("setup", "full") else "not requested")
     print("New split:", "explicitly authorized if no lock exists" if a.allow_new_split else "prohibited")
-    print("GitHub publication:", "aggregate public issue #1 + commit status" if a.publish else "OFF")
+    print("Software:", software_version, "| Experimental split:", a.split_version)
+    print("GitHub publication:", f"aggregate public {series(software_version)} issue + commit status" if a.publish else "OFF")
     if a.dry_run:
         return 0
     if not a.yes and input("\nExecute this plan? [y/N] ").strip().lower() != "y":
@@ -283,7 +287,8 @@ def main():
     try:
         run.mkdir()
         report = {"schema": "opensarship-local-validation-v1", "run_id": run_id,
-                  "commit": sha, "branch": branch, "profile": a.profile, "state": "RUNNING",
+                  "commit": sha, "branch": branch, "software_version": software_version,
+                  "split_version": a.split_version, "profile": a.profile, "state": "RUNNING",
                   "python": platform.python_version(), "python_executable": sys.executable,
                   "platform": platform.platform(), "origin_matches": origin_matches,
                   "commit_verified": False, "started_utc": utc(), "steps": [

@@ -208,3 +208,24 @@ def test_canonical_profile_aliases(tmp_path):
     for old,new in (("unit","unit-tests"),("benchmark","split-data")):
         assert vr.canonical_profile(old)==new
         assert vr.make_plan(old,tmp_path)==vr.make_plan(new,tmp_path)
+
+
+def test_versioned_publication(tmp_path, monkeypatch):
+    report=sample_report()
+    report.update(software_version="0.14.2.post1",split_version="v4")
+    path=tmp_path/"validation_report.json"
+    path.write_text(json.dumps(report))
+    monkeypatch.setattr(pv,"version_at_commit",lambda *a: "0.14.2.post1")
+    monkeypatch.setattr(pv,"resolve_issue",lambda version: 6)
+    calls=[]
+    def post(endpoint,payload):
+        calls.append((endpoint,payload))
+        return {"html_url":f"https://github.com/{pv.REPOSITORY}/issues/6#issuecomment-123"}
+    monkeypatch.setattr(pv,"gh_post",post)
+    assert pv.publish(path,yes=True)
+    assert calls[0][0].endswith("/issues/6/comments")
+    assert calls[1][1]["context"]=="local/opensarship/benchmark/v4"
+    assert "0.14.2.post1" in calls[0][1]["body"]
+    assert "Experimental split: `v4`" in calls[0][1]["body"]
+    assert pv.publish(path,yes=True)
+    assert len(calls)==2

@@ -177,7 +177,7 @@ def test_selected_image_hash_mismatch(tmp_path):
     (tmp_path/"dataset/a.png").write_bytes(b"changed")
     with pytest.raises(ValueError,match="Selected image hash"):
         vqa.create_vqa_samples(tmp_path,source,splits=("train",))
-    assert not list((tmp_path/"enhancements/tasks/vqa/v0.6.0").glob("[0-9a-f]*"))
+    assert not list((tmp_path/"outputs/vqa/v0.6.0").glob("[0-9a-f]*"))
 
 
 @pytest.mark.parametrize("path",["../x","/tmp/x","C:/outside.png","abc\\outside.png"])

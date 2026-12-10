@@ -515,7 +515,7 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
               "classification_support_policy":CLASSIFICATION_SUPPORT_POLICY,
               "generator_sha256":sha256_file(Path(__file__)),"quality_generator_sha256":sha256_file(Path(__file__).with_name("vqa_quality.py")),"angle_helper_sha256":sha256_file(Path(__file__).with_name("angle_math.py")),"pyarrow_version":pyarrow.__version__}
     key=digest(identity)
-    parent=root/"enhancements/tasks/vqa"/("v"+VERSION)
+    parent=root/"outputs/vqa"/("v"+VERSION)
     parent.mkdir(parents=True,exist_ok=True)
     dest=parent/key
     if dest.exists():

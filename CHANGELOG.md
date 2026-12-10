@@ -1,3 +1,10 @@
+# v0.14.0 — Release-series validation and final output ownership
+
+- Route explicitly authorized aggregate validation evidence by tested software major/minor version; patches and post releases reuse the same issue.
+- Record software and experimental split versions in validation evidence; distinguish non-default split commit statuses.
+- Publish final TRAIN/TEST and VQA datasets in outputs/; preserve legacy products and embed the exact split lock in new split exports.
+- No scientific selection or answer policy changes. Full local acceptance pending.
+
 # Changelog
 
 ## 0.13.7 — Report interfaces and label-level annotation omissions

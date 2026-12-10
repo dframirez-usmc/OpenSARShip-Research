@@ -64,7 +64,7 @@ The deterministic validation harness replaces routine AI-mediated testing. Selec
     python tools/validate_release.py --profile unit-tests
     python tools/validate_release.py --profile split-data --verify-reuse
 
-Commands are printed before execution, run without a shell, streamed to the native terminal, and retained in reports/validation/. The optional --publish flag sends only explicitly allowlisted aggregate evidence to public GitHub issue #1 and commit status. No automatic Git synchronization, installations, or source changes. See [Development Strategy](docs/development_strategy.md) for VS Code Tasks, authentication, reporting, and recovery.
+Commands are printed before execution, run without a shell, streamed to the native terminal, and retained in reports/validation/. The optional --publish flag sends only explicitly allowlisted aggregate evidence to the tested software release-series GitHub issue and commit status. No automatic Git synchronization, installations, or source changes. See [Development Strategy](docs/development_strategy.md) for VS Code Tasks, authentication, reporting, and recovery.
 
 ### Notebooks and library
 
@@ -104,7 +104,9 @@ Verified original archives -> canonical dataset -> validated scientific ETL
 | `dataset/` | Canonical source imagery, XML and documentation |
 | `enhancements/` | Versioned supplementary metadata, source-scene enrichment (planned), ETL and research products |
 | `archived/` | Preserved prior dataset trees |
-| `enhancements/outputs/` | Generated ETL checkpoints, benchmark, figures |
+| `enhancements/outputs/` | Intermediate ETL checkpoints and benchmark working state |
+| `outputs/experimental_split/` | Final typed TRAIN/TEST exports, manifest and frozen lock |
+| `outputs/vqa/` | Final versioned VQA datasets and coverage manifests |
 | `reports/` | Audits and validation evidence |
 | `src/opensarship/`, `scripts/`, `notebooks/` | Shared library and interfaces |
 | `docs/` | Methods, policies, immutable references and development plans |
@@ -128,7 +130,7 @@ A finalized dataset must match the exact canonical file tree and hashes. Extras 
 
 ## VQA and versioned split inputs
 
-The experimental split writes comprehensive TRAIN and TEST Parquet files under enhancements/tasks/vqa_inputs. The new VQA script generates typed, compressed Parquet samples under enhancements/tasks/vqa, with deterministic questions, image paths, collection context, source labels and coverage accounting. Use the existing v1 split or explicitly create a fresh v2 with a 1,000-second solver budget. See [VQA implementation](docs/visual_question_answering.md) for commands and evidence policy.
+The experimental split writes comprehensive TRAIN and TEST Parquet files under outputs/experimental_split. The new VQA script generates typed, compressed Parquet samples under outputs/vqa, with deterministic questions, image paths, collection context, source labels and coverage accounting. Use the existing v1 split or explicitly create a fresh v2 with a 1,000-second solver budget. See [VQA implementation](docs/visual_question_answering.md) for commands and evidence policy.
 
 ## Citation and data rights
 

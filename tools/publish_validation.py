@@ -4,6 +4,7 @@ import argparse
 import json
 import re
 import shutil
+from release_series import series, marker, legacy, matching_issue, version_at_commit
 import subprocess
 from pathlib import Path
 
@@ -67,6 +68,13 @@ def public_markdown(report):
     lines = [f"### Local validation — {profile}: {state}", "",
              f"Commit: `{sha}`", f"Run: `{run_id}`", "",
              "| Step | State | Exit code | Seconds |", "|---|---|---:|---:|"]
+    if "software_version" in report:
+        series(report["software_version"])
+        lines[4:4] = [f"Software: `{report['software_version']}`"]
+        split = report.get("split_version", "v1")
+        if not re.fullmatch(r"v[1-9][0-9]*", split):
+            raise ValueError("Invalid split version")
+        lines[5:5] = [f"Experimental split: `{split}`"]
     for step in report.get("steps", []):
         name, status = step["name"], step["state"]
         if name not in STEP_NAMES or status not in STATES | {"RUNNING", "PENDING"}:
@@ -102,11 +110,41 @@ def gh_post(endpoint, payload):
     return json.loads(result.stdout)
 
 
+def resolve_issue(version):
+    if legacy(version):
+        return ISSUE
+    gh = shutil.which("gh")
+    if not gh:
+        raise RuntimeError("GitHub CLI not found")
+    result = subprocess.run([gh, "api", "--hostname", "github.com", "--paginate", "--slurp",
+                             f"repos/{REPOSITORY}/issues?state=all&per_page=100"],
+                            capture_output=True, text=True, encoding="utf-8", cwd=ROOT, check=True)
+    issues = [issue for page in json.loads(result.stdout) for issue in page]
+    number = matching_issue(version, issues)
+    if number is not None:
+        return number
+    created = gh_post(f"repos/{REPOSITORY}/issues", {
+        "title": f"{series(version)} - Local scientific validation",
+        "body": marker(version) + "\n\nCommit-specific aggregate validation evidence. Raw logs and data remain local. Researcher acceptance is separate."
+    })
+    number = matching_issue(version, [created])
+    if number is None:
+        raise ValueError("Issue creation was not verified")
+    return number
+
+
 def publish(report_path, *, yes=False, dry_run=False):
     report_path = Path(report_path).resolve()
     report = json.loads(report_path.read_text(encoding="utf-8"))
     body = public_markdown(report)
-    print("Public destination:", ISSUE_URL, "\n\n" + body, flush=True)
+    version = report.get("software_version")
+    if version is not None and version_at_commit(ROOT, report["commit"]) != version:
+        raise ValueError("Report software version differs from tested commit")
+    if report.get("split_version", "v1") != "v1" and version is None:
+        raise ValueError("Versionless report cannot declare a non-default split")
+    # Versionless historical reports retain the legacy destination.
+    route = "legacy issue #1" if version is None or legacy(version) else series(version)
+    print("Public destination:", route, "(release issue resolved or created after approval)\n\n" + body, flush=True)
     if dry_run:
         return False
     if not yes and input("\nPublish this aggregate report publicly? [y/N] ").strip().lower() != "y":
@@ -118,25 +156,46 @@ def publish(report_path, *, yes=False, dry_run=False):
     body_hash = hashlib.sha256(body.encode("utf-8")).hexdigest()
     if receipt and receipt.get("body_sha256") != body_hash:
         raise ValueError("Existing publication receipt refers to different evidence")
+    number = receipt.get("issue_number")
+    if number is None:
+        if receipt.get("comment_url"):
+            if not re.fullmatch(re.escape(ISSUE_URL) + r"#issuecomment-\d+", receipt["comment_url"]):
+                raise ValueError("Invalid legacy receipt")
+            if version is not None and not legacy(version):
+                raise ValueError("Legacy receipt cannot route a new release")
+            number = ISSUE
+        else:
+            number = ISSUE if version is None else resolve_issue(version)
+    elif type(number) is not int or number < 1:
+        raise ValueError("Invalid issue receipt")
+    if (version is None or legacy(version)) and number != ISSUE:
+        raise ValueError("Legacy report receipt destination differs")
+    if receipt.get("release_series", route) != route:
+        raise ValueError("Receipt release series differs")
+    issue_url = f"https://github.com/{REPOSITORY}/issues/{number}"
+    if receipt.get("comment_url") and not re.fullmatch(re.escape(issue_url) + r"#issuecomment-\d+", receipt["comment_url"]):
+        raise ValueError("Invalid existing publication receipt")
     if receipt.get("complete"):
         print("Already published:", receipt["comment_url"])
         return True
+    receipt.update(body_sha256=body_hash, issue_number=number, release_series=route)
     def save():
         tmp = receipt_path.with_suffix(".tmp")
         tmp.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
         tmp.replace(receipt_path)
+    save()
     if not receipt.get("comment_url"):
-        posted = gh_post(f"repos/{REPOSITORY}/issues/{ISSUE}/comments", {"body": body})
+        posted = gh_post(f"repos/{REPOSITORY}/issues/{number}/comments", {"body": body})
         url = posted["html_url"]
-        if not re.fullmatch(re.escape(ISSUE_URL) + r"#issuecomment-\d+", url):
+        if not re.fullmatch(re.escape(issue_url) + r"#issuecomment-\d+", url):
             raise ValueError("Unexpected GitHub comment URL")
         receipt.update(body_sha256=body_hash, comment_url=url, complete=False)
         save()
-    if not re.fullmatch(re.escape(ISSUE_URL) + r"#issuecomment-\d+", receipt["comment_url"]):
+    if not re.fullmatch(re.escape(issue_url) + r"#issuecomment-\d+", receipt["comment_url"]):
         raise ValueError("Invalid existing publication receipt")
     state = {"PASSED": "success", "FAILED": "failure", "BLOCKED": "error", "CANCELLED": "error"}[report["state"]]
     gh_post(f"repos/{REPOSITORY}/statuses/{report['commit']}",
-            {"state": state, "context": "local/opensarship/" + report["profile"],
+            {"state": state, "context": "local/opensarship/" + report["profile"] + ("/" + report["split_version"] if report.get("split_version", "v1") != "v1" and report["profile"] in {"split-data", "benchmark", "geometry", "angular", "vqa", "full"} else ""),
              "description": "Local validation " + report["state"].lower(),
              "target_url": receipt["comment_url"]})
     receipt["complete"] = True
