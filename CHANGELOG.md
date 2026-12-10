@@ -1,3 +1,8 @@
+# v0.15.1 — Optional historical path migration fix
+
+- Skip absent legacy paths while refusing symlinks and reparse points; verify existing destination ancestors and preserve legacy receipts unchanged.
+- Add empty-workspace and archive migration tests after v0.15.0 CI detected a missing-directory regression.
+
 # v0.15.0 — Unsplit VQA and comprehensive validation
 
 - New unsplit VQA from verified enhancement lineage, without MILP or TRAIN/TEST assignment.

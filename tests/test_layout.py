@@ -138,3 +138,21 @@ def test_historical_vqa_relocation(tmp_path):
     assert not old.exists() and (dest/"manifest.json").read_bytes()==manifest
     verify_manifest(dest,schema)
     migrate_historical_products(tmp_path)
+
+
+def test_migration_empty_workspace_and_legacy_receipts(tmp_path):
+    from opensarship.layout import migrate_historical_products
+    migrate_historical_products(tmp_path)
+    legacy=tmp_path/"outputs/prepared/run-old"
+    legacy.mkdir(parents=True)
+    (legacy/"receipt.json").write_bytes(b"absolute original path")
+    pointer=tmp_path/"outputs/latest_prepared.json"
+    pointer.write_bytes(b"original pointer")
+    migrate_historical_products(tmp_path)
+    runs=list((tmp_path/"archived/legacy_preparation").iterdir())
+    assert len(runs)==1
+    assert (runs[0]/"prepared/run-old/receipt.json").read_bytes()==b"absolute original path"
+    assert (runs[0]/"latest_prepared.json").read_bytes()==b"original pointer"
+    assert not legacy.exists() and not pointer.exists()
+    migrate_historical_products(tmp_path)
+    assert len(list((tmp_path/"archived/legacy_preparation").iterdir()))==1

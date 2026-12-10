@@ -88,22 +88,31 @@ def migrate_historical_products(root):
     """
     from .split_exports import verify_manifest
     root=Path(root).resolve()
+    def check_existing(path):
+        # lstat (via check_plain) refuses links/reparse points even if dangling.
+        # Missing optional paths are normal in a fresh checkout.
+        try: acq.check_plain(path)
+        except FileNotFoundError: pass
+
     for old,new,pattern in (("enhancements/tasks/vqa_inputs","outputs/experimental_split","v*/v*/*"),
                             ("enhancements/tasks/vqa","outputs/vqa","v*/*")):
         base=root/old
-        acq.check_plain(base)
+        for node in reversed((base,*base.parents)):
+            if node==root or node.is_relative_to(root): check_existing(node)
+        if not base.exists(): continue
+        if not base.is_dir(): raise ValueError(f"Historical product base is not a directory: {base}")
         for src in sorted(base.glob(pattern)):
             if not src.is_dir() or src.name.startswith("."): continue
             if not (src/"manifest.json").is_file(): continue
             for node in (*src.parents,src,*src.rglob("*")):
                 if node==root or node.is_relative_to(root): acq.check_plain(node)
             raw=json.loads((src/"manifest.json").read_text(encoding="utf-8"))
-            if raw["schema"] not in ("opensarship-split-input-parquet-v1","opensarship-vqa-parquet-v3") and "parquet" not in raw["schema"]:
+            if raw["schema"] not in ("opensarship-split-parquet-v1","opensarship-vqa-parquet-v1","opensarship-vqa-parquet-v2","opensarship-vqa-parquet-v3"):
                 raise ValueError("Unknown historical product schema")
             verify_manifest(src,raw["schema"])
             dst=root/new/src.relative_to(base)
             for node in (*dst.parents,dst):
-                if node==root or node.is_relative_to(root): acq.check_plain(node)
+                if node==root or node.is_relative_to(root): check_existing(node)
             if dst.exists():
                 verify_manifest(dst,raw["schema"])
                 # Preserve both if manifests differ. No historical product deletion.
@@ -118,13 +127,15 @@ def migrate_historical_products(root):
         acq.check_plain(legacy)
         for node in legacy.rglob("*"): acq.check_plain(node)
         archive=root/"archived/legacy_preparation"
-        acq.check_plain(archive.parent);acq.check_plain(archive)
+        check_existing(archive.parent);check_existing(archive)
+        pointer=root/"outputs/latest_prepared.json"
+        check_existing(pointer)
+        if pointer.exists() and not pointer.is_file(): raise ValueError("Unexpected historical preparation pointer type")
         archive.mkdir(parents=True,exist_ok=True)
         import tempfile
         run=Path(tempfile.mkdtemp(prefix="run-",dir=archive))
         # Never fabricate rewritten checkpoint provenance: preserve old bytes.
         acq.publish_directory(legacy,run/"prepared")
-        pointer=root/"outputs/latest_prepared.json"
         if pointer.is_file():
             acq.check_plain(pointer);pointer.rename(run/"latest_prepared.json")
         print(f"Path-bound historical ETL archived (rebuild via setup):\n\n{run.resolve()}\n",flush=True)
