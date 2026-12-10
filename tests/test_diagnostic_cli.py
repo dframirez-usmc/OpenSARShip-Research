@@ -25,3 +25,46 @@ def test_angular_rejects_both_before_io(tmp_path):
     diagnostic_cli.add_diagnostic_arguments(parser)
     args=parser.parse_args(["--diagnostic","angular","--split","both"])
     with pytest.raises(SystemExit): diagnostic_cli.run_diagnostic(tmp_path,args,parser)
+
+
+@pytest.mark.parametrize("partition,parts",[(None,("train",)),("test",("test",)),("both",("train","test"))])
+def test_all_reports_share_one_input_and_geometry(tmp_path,monkeypatch,partition,parts):
+    from opensarship import population_review, eligibility_review
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--split-version",default="v1")
+    diagnostic_cli.add_diagnostic_arguments(parser)
+    argv=["--diagnostic","all","--split-version","v5","--per-stratum","2","--per-page","4","--seed","43","--grid-m","50","--slc-ground-preview"]
+    if partition: argv+=["--split",partition]
+    args=parser.parse_args(argv)
+    seen=[]
+    monkeypatch.setattr(split_exports,"latest_partition",lambda root,version: seen.append(("input",version)) or root/"inputs")
+    monkeypatch.setattr(population_review,"build_population_review",lambda root: seen.append(("population",root)) or root/"population")
+    monkeypatch.setattr(eligibility_review,"build_eligibility_review",lambda root,inputs: seen.append(("eligibility",inputs)) or root/"eligibility")
+    monkeypatch.setattr(image_geometry,"build_geometry",lambda root,inputs: seen.append(("geometry",inputs)) or root/"geom")
+    def angular(root,inputs,geometry,**kw):
+        assert inputs==tmp_path/"inputs" and geometry==tmp_path/"geom"
+        seen.append(("angular",kw["split"]))
+        return root/("angular-"+kw["split"])
+    def review(root,inputs,geometry,**kw):
+        assert inputs==tmp_path/"inputs" and geometry==tmp_path/"geom"
+        assert kw["per_stratum"]==2 and kw["per_page"]==4 and kw["seed"]==43
+        assert kw["grid_m"]==50 and kw["slc_ground_preview"]
+        seen.append(("review",kw["split"]))
+        return root/("review-"+kw["split"])
+    monkeypatch.setattr(angular_analysis,"build_angular_analysis",angular)
+    monkeypatch.setattr(geometry_review,"create_review",review)
+    result=diagnostic_cli.run_diagnostic(tmp_path,args,parser)
+    assert seen[:4]==[("input","v5"),("population",tmp_path),("eligibility",tmp_path/"inputs"),("geometry",tmp_path/"inputs")]
+    assert seen[4:]==[(mode,split) for split in parts for mode in ("angular","review")]
+    assert list(result)==["population","eligibility","geometry"]+[f"{mode}-{split}" for split in parts for mode in ("angular","review")]
+    assert all(path.is_absolute() for path in result.values())
+
+
+@pytest.mark.parametrize("flags",[["--geometry-dir","unused"],["--per-stratum","0"],["--per-page","7"],["--grid-m","nan"],["--seed","-1"]])
+def test_all_reports_reject_invalid_options_before_io(tmp_path,monkeypatch,flags):
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--split-version",default="v1")
+    diagnostic_cli.add_diagnostic_arguments(parser)
+    args=parser.parse_args(["--diagnostic","all",*flags])
+    monkeypatch.setattr(split_exports,"latest_partition",lambda *a: pytest.fail("unexpected input lookup"))
+    with pytest.raises(SystemExit): diagnostic_cli.run_diagnostic(tmp_path,args,parser)

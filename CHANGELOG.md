@@ -1,3 +1,8 @@
+# v0.15.3 — All analytical reports command
+
+- Add `generate_reports.py --diagnostic all` to generate every report family in dependency order, resolving the split once and sharing geometry. Default TRAIN-specific angular/visual reports; explicit `--split both` produces separate TRAIN/TEST reports.
+- Document report arguments and add dispatch/invalid-option regression tests. No scientific dataset construction or baseline changes.
+
 # v0.15.2 — Validation schema location and contributing protocol
 
 - Recognize the existing relocation of the validation report schema to `tools/validation/report_schema.json`; test schema identity, profile and state consistency without introducing a runtime dependency.

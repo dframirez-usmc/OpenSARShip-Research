@@ -11,4 +11,9 @@ if __name__=="__main__":
     args=parser.parse_args()
     if not args.diagnostic:parser.error("Specify --diagnostic")
     output=run_diagnostic(Path(__file__).resolve().parents[1],args,parser)
-    print(f"Report directory:\n\n{Path(output).resolve()}\n",flush=True)
+    if isinstance(output,dict):
+        print(f"Completed {len(output)} analytical reports.",flush=True)
+        for name,path in output.items():
+            print(f"{name}:\n\n{path.resolve()}\n",flush=True)
+    else:
+        print(f"Report directory:\n\n{Path(output).resolve()}\n",flush=True)

@@ -65,7 +65,7 @@ Keep dataset-specific repair in setup, observation/image linkage and effective-l
 
 ## 6. Validation and publication
 
-All validation profiles run software preflight (pip check, pytest and compilation). The default full profile validates setup and canonical integrity, builds enhancements, generates unsplit VQA, builds an independent named split, and generates split-derived VQA. Geometry/angular and other reports can be reviewed separately. Unit tests and CI do not replace full-corpus validation.
+All validation profiles run software preflight (pip check, pytest and compilation). The default full profile validates setup and canonical integrity, builds enhancements, generates unsplit VQA, builds an independent named split, and generates split-derived VQA. Geometry/angular and other reports can be reviewed separately or together with reports/generate_reports.py --diagnostic all; see [report commands](reports/README.md). Unit tests and CI do not replace full-corpus validation.
 
 Run from the repository root with a clean checkout and the correct editable Python environment. Suggested validation commands include --publish --yes; the researcher may remove --yes to inspect and confirm interactively, or --publish to keep evidence local.
 
