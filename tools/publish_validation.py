@@ -25,9 +25,12 @@ METRIC_KEYS = {"canonical_files_verified", "physical_images", "observations", "x
                "usable_images", "solver_status", "solver_gap", "tests", "passed", "failed",
                "errors", "skipped", "vqa_readback_verified", "vqa_field_count"}
 METRIC_KEYS |= {f"{s}_vqa_{k}" for s in ("train","test") for k in ("samples","possible_samples","skipped_samples","selected_images","observations_with_samples")}
-from opensarship.vqa import REGISTRY, _schema
-METRIC_KEYS |= {f"{s}_vqa_field_{field}_{k}" for s in ("train","test") for field in REGISTRY for k in ("possible","created","skipped")}
-VQA_SKIP_REASONS={"singleton_removal","directional_adjudication_pending","non_vessel_or_ambiguous_object","unobserved_or_inferred_taxonomy","unavailable_label","missing_value","invalid_numeric","outside_valid_range","task_ineligible","orientation_frame_unverified","not_same_vessel_recovery","recovery_not_train_disjoint","recovery_ineligible","missing_missing","missing_absent","missing_empty","missing_nonpositive","missing_nonfinite","missing_invalid_numeric","missing_out_of_range","missing_present","missing_missing_token","missing_repeated","missing_invalid_time","missing_invalid_identifier","geographic_to_image_frame_unverified","other"}
+from opensarship.vqa import REGISTRY, _schema, ANSWER_PROVENANCE
+METRIC_KEYS |= {f"{s}_vqa_field_{field}_{k}" for s in ("train","test") for field in REGISTRY for k in ("possible","created","skipped","observations")}
+METRIC_KEYS |= {f"{s}_vqa_field_{field}_provenance_{prov}" for s in ("train","test") for field in REGISTRY for prov in ANSWER_PROVENANCE}
+METRIC_KEYS |= {f"{s}_vqa_{k}" for s in ("train","test") for k in ("legacy_singleton_pairs","singleton_pairs")}
+METRIC_KEYS |= {f"{s}_vqa_{field}_{k}" for s in ("train","test") for field in ("mt_gross_tonnage","mt_deadweight_t") for k in ("original_positive","completed_available","recovered","selected_image_answers")}
+VQA_SKIP_REASONS={"direction_time_unverified","singleton_removal","directional_adjudication_pending","non_vessel_or_ambiguous_object","unobserved_or_inferred_taxonomy","unavailable_label","missing_value","invalid_numeric","outside_valid_range","task_ineligible","orientation_frame_unverified","not_same_vessel_recovery","recovery_not_train_disjoint","recovery_ineligible","missing_missing","missing_absent","missing_empty","missing_nonpositive","missing_nonfinite","missing_invalid_numeric","missing_out_of_range","missing_present","missing_missing_token","missing_repeated","missing_invalid_time","missing_invalid_identifier","geographic_to_image_frame_unverified","other"}
 METRIC_KEYS |= {f"{s}_vqa_skip_{reason}" for s in ("train","test") for reason in VQA_SKIP_REASONS}
 METRIC_KEYS |= {"vqa_metadata_fields_removed","vqa_metadata_fields_unavailable_omitted"}
 from opensarship.vqa import CLASSIFICATION_FIELDS

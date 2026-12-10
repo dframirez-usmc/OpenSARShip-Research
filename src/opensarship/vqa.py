@@ -13,9 +13,9 @@ from .runtime import progress
 from .split_exports import (SPLITS, SCHEMA as INPUT_SCHEMA, canonical, digest, plain,
                             read_partition, verify_manifest, require, write_json, read_json)
 
-VERSION = "0.4.0"
-SCHEMA = "opensarship-vqa-parquet-v2"
-REGISTRY_VERSION = "0.3.0"
+VERSION = "0.5.0"
+SCHEMA = "opensarship-vqa-parquet-v3"
+REGISTRY_VERSION = "0.4.0"
 CONTEXT_VERSION = "0.2.0"
 REPRESENTATIONS = ("Patch_Uint8", "Standalone_Uint8", "Patch", "Patch_Cal")
 DEFAULT_REPRESENTATIONS = ("Patch_Uint8",)
@@ -36,7 +36,7 @@ for field, label, source, unit, flag in [
     ("ais_width_m","width",AIS,"meters","eligible_ais_width"),
     ("mt_length_overall_m","length",MT,"meters","eligible_mt_length"),
     ("mt_width_extreme_m","width",MT,"meters","eligible_mt_width")]:
-    _task(field,f"What is the {label} of the vessel as reported by {source}?",source,"positive",unit,flag)
+    _task(field,f"What is the {label} of the vessel according to the enhanced {source} annotations?",source,"positive",unit,flag,completed_static=True)
     _task("recovered_"+field,f"What is the {label} of the vessel inferred from same-vessel observations reported by {source}?",
           source,"positive",unit,recovered_static=field)
 _task("sar_manual_length_m","What is the length of the vessel as measured by manual annotation?",
@@ -44,18 +44,21 @@ _task("sar_manual_length_m","What is the length of the vessel as measured by man
 for namespace,source in (("ais",AIS),("marinetraffic",MT)):
     for level, label in (("category","broad vessel category"),("type","specific vessel type")):
         field=f"{namespace}_taxonomy_{level}"
-        _task(field,f"What is the {label} as reported by {source}?",source,"text",taxonomy=namespace,level=level)
+        _task(field,f"What is the {label} according to the enhanced {source} taxonomy?",source,"text",taxonomy=namespace,level=level)
         _task("recovered_"+field,f"What is the {label} inferred from same-vessel observations reported by {source}?",
               source,"text",taxonomy=namespace,level=level,recovered=True)
 _task("ais_speed_over_ground_knots",f"What is the speed over ground of the vessel as reported by {AIS}?",AIS,"nonnegative","knots",maximum=102.2,exploratory=True)
-# Geographic source values remain in the split input. Do not emit a transformed
-# angle until North_Direction's sign, raster mapping, and geometry are verified.
-_task("derived_ais_image_course_deg",f"What is the direction of travel of the vessel as reported by {AIS}, in degrees clockwise from image up?",AIS,"angle","degrees",exploratory=True,frame_unverified=True,source_fields=["ais_course_over_ground_deg","sar_north_direction_deg"])
-_task("derived_ais_image_heading_deg",f"What is the bow direction of the vessel as reported by {AIS}, in degrees clockwise from image up?",AIS,"angle","degrees",exploratory=True,frame_unverified=True,source_fields=["ais_true_heading_deg","sar_north_direction_deg"])
-_task("derived_sar_image_orientation_deg","What is the bow direction of the vessel as measured by manual annotation, in degrees clockwise from image up?",
-      "OpenSARShip head and tail coordinates","angle","degrees",source_fields=["sar_head_x","sar_head_y","sar_tail_x","sar_tail_y"],native_only=True)
-_task("mt_gross_tonnage",f"What is the gross tonnage (enclosed volume index) of the vessel as reported by {MT}?",MT,"positive","gross tonnage",exploratory=True)
-_task("mt_deadweight_t",f"What is the deadweight (total load-carrying capacity) of the vessel as reported by {MT}?",MT,"positive","metric tons",exploratory=True)
+# Geographic source values and provisional fitted image angles are distinct.
+# Only explicitly gated upstream candidates may generate experimental answers.
+_task("derived_ais_image_course_deg",f"What is the AIS motion course of the vessel (direction of travel), in degrees clockwise from image up?",AIS,"angle","degrees",exploratory=True,native_only=True,direction="course",source_fields=["ais_course_over_ground_deg","orientation_record.candidate_ais_image_course_deg"])
+_task("derived_ais_image_heading_deg",f"What is the AIS true heading of the vessel transformed into degrees clockwise from image up?",AIS,"angle","degrees",exploratory=True,native_only=True,direction="heading",source_fields=["ais_true_heading_deg","orientation_record.candidate_preferred_heading_deg"])
+_task("derived_sar_image_orientation_deg","What is the manual annotation heading of the vessel (bow direction), in degrees clockwise from image up?",
+      "OpenSARShip head and tail coordinates","angle","degrees",source_fields=["sar_head_x","sar_head_y","sar_tail_x","sar_tail_y","orientation_record.manual_proposed_deg"],native_only=True,direction="manual",exploratory=True)
+_task("mt_gross_tonnage",f"What is the gross tonnage (enclosed volume index) of the vessel as reported by {MT}?",MT,"positive","gross tonnage",exploratory=True,completed_static=True)
+_task("mt_deadweight_t",f"What is the deadweight (total load-carrying capacity) of the vessel as reported by {MT}?",MT,"positive","metric tons",exploratory=True,completed_static=True)
+for namespace,source,l,w in (("ais",AIS,"ais_length_m","ais_width_m"),("mt",MT,"mt_length_overall_m","mt_width_extreme_m")):
+    _task(namespace+"_aspect_ratio",f"What is the vessel length-to-width ratio according to the enhanced {source} annotations?",
+          source,"positive","",aspect_ratio=[l,w],source_fields=[l,w])
 # No raw ROT/draught encoding guesses, identities, names, flags or coordinates
 # become questions. Gross tonnage is a dimensionless index, not a mass.
 OBSERVED_FIELDS = tuple(k for k in REGISTRY if not k.startswith("recovered_"))
@@ -113,75 +116,124 @@ def format_answer(value, task):
     if kind=="angle":
         rounded%=360
     # "gross tonnage" is dimensionless; retain the name, not a mass unit.
-    return f"{rounded:.1f} {task['unit']}",None
+    return f"{rounded:.1f}"+(f" {task['unit']}" if task["unit"] else ""),None
 
 
-def target(row, field, member_ids):
-    """Resolve observed labels or strictly same-partition recovered TRAIN labels."""
-    task=REGISTRY[field]
-    record=row["reconstruction_record"]
+COMPLETED_PROVENANCE=("observed_source","same_vessel_observed_donors","cross_standard_translation")
+ANSWER_POLICY="completed_pre_split_v1"
+ANSWER_PROVENANCE=("observed_source","same_vessel_observed_donors","cross_standard_translation",
+                   "derived_completed_aspect_ratio","provisional_geographic_heading","provisional_geographic_course",
+                   "provisional_manual_aligned","provisional_manual_reversed")
+
+
+def static_answer(row,field):
+    """Prefer verified upstream completion; never estimate from image or peers here."""
+    entry=row["reconstruction_record"]["static_attributes"].get(field,{})
+    completed=entry.get("completed",{})
+    value=finite(completed.get("value"))
+    provenance=completed.get("provenance")
+    donors=[d["observation_id"] for d in completed.get("donors",[])]
+    flags=[]
+    if value is not None and value>0 and provenance in ("observed_source","same_vessel_observed_donors"):
+        if provenance=="same_vessel_observed_donors":
+            require(bool(donors),"Recovered static measurement without original donors")
+        if not row["reconstruction_record"]["task_candidates"].get(field+"_completed",True):
+            flags.append("completed_geometry_review")
+        return value,provenance,donors,flags
+    # A pair inconsistency is review evidence, not a proof that each positive
+    # original measurement is wrong. Do not replace it with a guessed value.
+    value=finite(row.get(field))
+    if value is not None and value>0:
+        if provenance=="invalid_observed_review": flags.append("original_geometry_review")
+        return value,"observed_source",[],flags
+    return None,"unavailable",[],[]
+
+
+def direction_answer(row,kind):
+    """Use existing upstream candidate angles only; never relabel true bearings."""
+    orient=row.get("orientation_record") or {}
+    if orient.get("geometry_status")!="candidate":
+        return None,"unavailable",[],[],"geographic_to_image_frame_unverified"
+    flags=["provisional_chip_axes_unverified"]
+    if kind in ("heading","manual"):
+        if orient.get("flag_orientation_candidate") is not True:
+            return None,"unavailable",[],[],"directional_adjudication_pending"
+        field="candidate_preferred_heading_deg" if kind=="heading" else "manual_proposed_deg"
+        value=finite(orient.get(field))
+        provenance=("provisional_geographic_heading" if kind=="heading" else
+                    "provisional_manual_reversed" if orient.get("manual_reversal_proposed") else "provisional_manual_aligned")
+    else:
+        # Course is direction of motion, not bow. Require geometry and
+        # contemporaneous recorded AIS, but not manual-heading agreement.
+        value=finite(orient.get("candidate_ais_image_course_deg"))
+        provenance="provisional_geographic_course"
+        offset=finite(orient.get("ais_sar_time_offset_sec"))
+        if offset is None or abs(offset)>120:
+            return None,"unavailable",[],[],"direction_time_unverified"
+        speed=finite(orient.get("speed_knots"))
+        if speed is None or speed<2: flags.append("low_speed_course_review")
+    return value,provenance,[],flags,None if value is not None else "missing_value"
+
+
+def target(row, field, member_ids=None):
+    """Select one completed target using identical TRAIN/TEST evidence rules."""
+    task=REGISTRY[field];record=row["reconstruction_record"]
     if record["object_status"]!="ship_candidate_not_independently_verified":
         return None,None,None,"non_vessel_or_ambiguous_object"
-    if field=="derived_sar_image_orientation_deg":
-        # Raw manual bow can have a 180-degree ambiguity; the upstream
-        # adjudication product is candidate-only, not an approved label source.
-        return None,None,None,"directional_adjudication_pending"
-    if task.get("frame_unverified"):
-        raw=finite(row.get(task["source_fields"][0]))
-        return None,None,None,"missing_value" if raw is None else "geographic_to_image_frame_unverified"
-    provenance="observed_source"
-    donors=[]
-    if task.get("taxonomy"):
+    provenance="observed_source";donors=[];flags=[]
+    if task.get("direction"):
+        value,provenance,donors,flags,reason=direction_answer(row,task["direction"])
+        if reason:return None,None,None,reason
+    elif task.get("taxonomy"):
         completed=record["taxonomy"]["completed"][task["taxonomy"]]
         provenance=completed["provenance"]
-        if task.get("recovered"):
-            if provenance!="same_vessel_observed_donors":
-                return None,None,None,"not_same_vessel_recovery"
-            donors=completed.get("donor_observation_ids",[])
-            if row["split"]!="train" or not donors or not set(donors)<=member_ids:
-                return None,None,None,"recovery_not_train_disjoint"
-            cls=completed.get("classification") or {}
-            value=cls.get(task["level"])
-            if field in row:
-                require(plain(row[field])==value,"Recovered taxonomy column differs from provenance")
-        else:
-            if provenance!="observed_source":
-                return None,None,None,"unobserved_or_inferred_taxonomy"
-            value=plain(row.get(field))
-    elif task.get("recovered_static"):
-        static=record["static_attributes"][task["recovered_static"]]
-        completed=static["completed"]
-        provenance=completed["provenance"]
-        if provenance!="same_vessel_observed_donors":
+        if provenance not in COMPLETED_PROVENANCE:
+            return None,None,None,"unavailable_label"
+        if task.get("recovered") and provenance!="same_vessel_observed_donors":
             return None,None,None,"not_same_vessel_recovery"
-        donors=[d["observation_id"] for d in completed.get("donors",[])]
-        if row["split"]!="train" or not donors or not set(donors)<=member_ids:
-            return None,None,None,"recovery_not_train_disjoint"
-        if not record["task_candidates"].get(task["recovered_static"]+"_completed",False):
-            return None,None,None,"recovery_ineligible"
-        value=completed.get("value")
-        if field in row:
-            require(plain(row[field])==value,"Recovered static column differs from provenance")
-    elif field=="derived_sar_image_orientation_deg":
-        value=bow_orientation(row)
-        if "derived_sar_image_orientation_deg" in row:
-            require(plain(row["derived_sar_image_orientation_deg"])==value,"Serialized orientation differs from source coordinates")
-        provenance="derived_from_manual_coordinates"
+        donors=completed.get("donor_observation_ids",[])
+        if provenance=="same_vessel_observed_donors":require(bool(donors),"Recovered taxonomy without donors")
+        value=(completed.get("classification") or {}).get(task["level"])
+        if record["taxonomy"].get("source_disagreement",{}).get("standard_crosswalk_disagreement"):
+            flags.append("taxonomy_source_disagreement")
+    elif task.get("aspect_ratio"):
+        l,lp,ld,lf=static_answer(row,task["aspect_ratio"][0])
+        w,wp,wd,wf=static_answer(row,task["aspect_ratio"][1])
+        value=l/w if l is not None and w is not None else None
+        provenance="derived_completed_aspect_ratio"
+        donors=sorted(set(ld+wd));flags=lf+wf
+        if value is not None and value<1:flags.append("width_exceeds_length_review")
+    elif task.get("completed_static") or task.get("recovered_static"):
+        value,provenance,donors,flags=static_answer(row,task.get("recovered_static",field))
+        if task.get("recovered_static") and provenance!="same_vessel_observed_donors":
+            return None,None,None,"not_same_vessel_recovery"
     else:
         value=plain(row.get(field))
         if value is None:
-            # Prefer the recorded normalization reason to a generic missing label.
             state=plain(row.get("status_"+field))
             return None,None,None,("missing_"+str(state) if state else "missing_value")
         flag=task.get("eligibility")
         if flag and plain(row.get(flag)) is not True:
             return None,None,None,"task_ineligible"
-    if value is None:
-        return None,None,None,"missing_value"
+    if value is None:return None,None,None,"missing_value"
     answer,reason=format_answer(value,task)
-    if reason:
-        return None,None,None,reason
-    return value,answer,{"provenance":provenance,"donor_observation_ids":sorted(donors)},None
+    if reason:return None,None,None,reason
+    if field=="ais_speed_over_ground_knots":
+        if value==102.2:flags.append("ais_speed_saturation_review")
+        offset=finite(row.get("derived_ais_sar_time_offset_sec"))
+        if offset is None or abs(offset)>120:flags.append("ais_speed_time_offset_review")
+    return value,answer,{"provenance":provenance,"donor_observation_ids":sorted(set(donors)),
+                         "review_flags":sorted(set(flags))},None
+
+
+def image_target_skip(task,image):
+    if not task.get("native_only"):return None
+    g=image.get("geometry") or {}
+    if (image["benchmark"]["image_representation"]=="Standalone_Uint8"
+        or g.get("flag_patch_shape_match") is not True
+        or g.get("xml_shape_status") not in ("extent","extent_plus_one")):
+        return "orientation_frame_unverified"
+    return None
 
 
 def image_metadata(record):
@@ -306,7 +358,7 @@ def _schema():
     return pa.schema([(k,st) for k in ("sample_id","observation_id","split","source_field","short_label","question",
                      "answer","collection_context","provenance","source","template_id","input_identity_sha256")]
                      +[("short_label_numeric",fl),("source_fields",pa.list_(st)),("donor_observation_ids",pa.list_(st)),
-                       ("exploratory",bo),("image",image),("collection_metadata",collection)])
+                       ("review_flags",pa.list_(st)),("exploratory",bo),("image",image),("collection_metadata",collection)])
 
 
 # Recovered tasks share the underlying source field's class population.
@@ -384,10 +436,10 @@ def generate_rows(frame,split,input_id,representations,polarizations,include_rec
     if support is None:
         support,_,_=classification_support({split:frame},representations,polarizations)
     member_ids=set(frame.observation_id.tolist())
-    fields=OBSERVED_FIELDS+(RECOVERED_FIELDS if include_recovered and split=="train" else ())
+    fields=OBSERVED_FIELDS
     for field in fields:
         if field not in stats["fields"]:
-            stats["fields"][field]={"possible":0,"created":0,"skipped":Counter()}
+            stats["fields"][field]={"possible":0,"created":0,"skipped":Counter(),"provenance":Counter(),"observations":set()}
     for row in progress(frame.to_dict("records"),desc=f"Generating {split.upper()} VQA"):
         row=plain(row)
         require(row["split"]==split,"Partition mismatch")
@@ -412,12 +464,13 @@ def generate_rows(frame,split,input_id,representations,polarizations,include_rec
                 stat["possible"]+=1
                 value,answer,evidence,skip=targets[field]
                 task=REGISTRY[field]
-                if task.get("native_only") and im["representation"]=="Standalone_Uint8":
-                    skip="orientation_frame_unverified"
+                skip=skip or image_target_skip(task,rec)
                 if skip:
                     stat["skipped"][skip]+=1
                     continue
                 stat["created"]+=1
+                stat["provenance"][evidence["provenance"]]+=1
+                stat["observations"].add(row["observation_id"])
                 stats["samples"]+=1
                 stats["evidence"][evidence["provenance"]]+=1
                 stats["observations_with_samples"].add(row["observation_id"])
@@ -452,9 +505,9 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
               "split_lock_sha256":source["identity"]["split_lock_sha256"],
               "test_membership_sha256":source["identity"]["test_membership_sha256"],
               "splits":list(splits),"representations":list(representations),"polarizations":list(polarizations),
-              "include_recovered_train":include_recovered_train,"registry_sha256":digest(REGISTRY),
+              "include_recovered_train":False,"answer_policy":ANSWER_POLICY,"registry_sha256":digest(REGISTRY),
               "classification_support_policy":CLASSIFICATION_SUPPORT_POLICY,
-              "generator_sha256":sha256_file(Path(__file__)),"pyarrow_version":pyarrow.__version__}
+              "generator_sha256":sha256_file(Path(__file__)),"quality_generator_sha256":sha256_file(Path(__file__).with_name("vqa_quality.py")),"pyarrow_version":pyarrow.__version__}
     key=digest(identity)
     parent=root/"enhancements/tasks/vqa"/("v"+VERSION)
     parent.mkdir(parents=True,exist_ok=True)
@@ -468,21 +521,24 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
     summaries={}
     frames={split:read_partition(input_dir,split)[0] for split in splits}
     support,class_report,class_omissions=classification_support(frames,representations,polarizations)
+    from .vqa_quality import build_quality_reports
+    quality,tonnage,singleton_detail=build_quality_reports(frames,representations,polarizations,class_omissions)
     emitted={s:defaultdict(set) for s in splits}
     with tempfile.TemporaryDirectory(prefix=".stage-",dir=parent) as tmp:
         stage=Path(tmp)/"product";stage.mkdir()
-        write_json(stage/"question_registry.json",{"version":REGISTRY_VERSION,"tasks":REGISTRY})
+        write_json(stage/"question_registry.json",{"version":REGISTRY_VERSION,"active_fields":list(OBSERVED_FIELDS),"legacy_aliases":list(RECOVERED_FIELDS),"tasks":REGISTRY})
         for split in splits:
             frame=frames[split]
             stats={"physical_images":0,"selected_images":0,"samples":0,"image_skips":Counter(),
                    "fields":{},"evidence":Counter(),"observations_with_samples":set(),"images_with_samples":set()}
-            fields=OBSERVED_FIELDS+(RECOVERED_FIELDS if include_recovered_train and split=="train" else ())
+            fields=OBSERVED_FIELDS
             stats["orientation_audit"]=orientation_audit(frame)
             # Count possible and predicted rows before writing the Parquet product.
             pre_selected=0
             predicted=Counter()
             member_ids=set(frame.observation_id.tolist())
             image_to_obs={}
+            expected_targets={}
             for row in progress(frame.to_dict("records"),desc=f"Preflight {split.upper()} VQA"):
                 row=plain(row)
                 chosen=[rec for rec,reason in select_images(row,representations,polarizations) if reason is None]
@@ -491,9 +547,10 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
                     require(rec["image_id"] not in image_to_obs,"Duplicate selected image")
                     image_to_obs[rec["image_id"]]=row["observation_id"]
                 for field in fields:
-                    _,_,_,reason=supported_target(row,field,member_ids,support)
-                    if reason is None:
-                        predicted[field]+=sum(not (REGISTRY[field].get("native_only") and im["benchmark"]["image_representation"]=="Standalone_Uint8") for im in chosen)
+                    resolved=supported_target(row,field,member_ids,support)
+                    expected_targets[(row["observation_id"],field)]=resolved
+                    if resolved[3] is None:
+                        predicted[field]+=sum(image_target_skip(REGISTRY[field],im) is None for im in chosen)
             print(f"{split.upper()} preflight: {pre_selected:,} selected images × {len(fields)} fields = {pre_selected*len(fields):,} possible; {sum(predicted.values()):,} predicted samples",flush=True)
             path=stage/(split+".parquet")
             with pq.ParquetWriter(path,schema,compression="zstd") as writer:
@@ -518,7 +575,9 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
             # conservation; nested data is verified by file hash and typed schema.
             seen=set()
             checked=Counter()
-            for batch in pq.ParquetFile(path).iter_batches(columns=["sample_id","observation_id","split","source_field","question","answer","short_label","short_label_numeric","provenance","donor_observation_ids","image","collection_metadata","collection_context"],batch_size=4096):
+            checked_provenance=defaultdict(Counter)
+            checked_observations=defaultdict(set)
+            for batch in pq.ParquetFile(path).iter_batches(columns=["sample_id","observation_id","split","source_field","question","answer","short_label","short_label_numeric","provenance","donor_observation_ids","review_flags","image","collection_metadata","collection_context"],batch_size=4096):
                 for sample in batch.to_pylist():
                     require(sample["sample_id"] not in seen,"Duplicate VQA sample ID")
                     seen.add(sample["sample_id"])
@@ -528,16 +587,24 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
                     raw=sample["short_label"] if REGISTRY[sample["source_field"]]["kind"]=="text" else sample["short_label_numeric"]
                     require(format_answer(raw,REGISTRY[sample["source_field"]])[0]==sample["answer"],"VQA formatted answer differs")
                     require(collection_context(sample["collection_metadata"],sample["image"])==sample["collection_context"],"VQA context differs")
-                    require(set(sample["donor_observation_ids"])<=member_ids,"Cross-partition donor")
-                    if split=="test":
-                        require(not sample["donor_observation_ids"] and sample["provenance"] in ("observed_source","derived_from_manual_coordinates"),"Inferred TEST target")
+                    expected=expected_targets[(sample["observation_id"],sample["source_field"])]
+                    require(expected[3] is None and expected[0]==raw and expected[1]==sample["answer"] and
+                            expected[2]["provenance"]==sample["provenance"] and
+                            expected[2]["donor_observation_ids"]==sample["donor_observation_ids"] and
+                            expected[2]["review_flags"]==sample["review_flags"],"VQA answer lineage differs from upstream record")
                     base=sample["source_field"].removeprefix("recovered_")
                     if base in CLASSIFICATION_FIELDS:
                         label=sample["short_label"]
                         require(support[base][label]>=CLASSIFICATION_MIN_SUPPORT,"Singleton class emitted")
                         emitted[split][(base,label)].add(sample["observation_id"])
                     checked[sample["source_field"]]+=1
+                    checked_provenance[sample["source_field"]][sample["provenance"]]+=1
+                    checked_observations[sample["source_field"]].add(sample["observation_id"])
             require(len(seen)==actual and all(checked[k]==v["created"] for k,v in stats["fields"].items()),"VQA readback counts differ")
+            for field,stat in stats["fields"].items():
+                require(checked_provenance[field]==stat["provenance"] and checked_observations[field]==stat["observations"],"VQA per-field evidence differs")
+                stat["observations"]=len(stat["observations"])
+            require(sum(x["suppressed_image_question_pairs"] for x in singleton_detail if x["split"]==split)==sum(stat["skipped"].get("singleton_removal",0) for stat in stats["fields"].values()),"Singleton image-pair accounting differs")
             stats["observations_with_samples"]=len(stats["observations_with_samples"])
             stats["images_with_samples"]=len(stats["images_with_samples"])
             stats.update({"input_observations":len(frame),"possible_samples":possible,"skipped_samples":skipped,
@@ -561,6 +628,9 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
                 all(c["emitted_by_partition"][s]>0 for s in splits) for c in report["classes"]) if len(splits)==2 else None
         write_json(stage/"classification_support.json",class_report)
         write_json(stage/"classification_label_omissions.json",class_omissions)
+        write_json(stage/"singleton_image_accounting.json",singleton_detail)
+        write_json(stage/"dimension_quality_review.json",quality)
+        write_json(stage/"tonnage_availability.json",tonnage)
         write_json(stage/"coverage.json",summaries)
         write_json(stage/"manifest.json",{"schema":SCHEMA,"identity":identity,"identity_sha256":key,
                    "counts":{s:{"samples":v["samples"],"possible_samples":v["possible_samples"],"skipped_samples":v["skipped_samples"]} for s,v in summaries.items()},

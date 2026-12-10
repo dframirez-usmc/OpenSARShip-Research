@@ -95,14 +95,16 @@ def test_collection_context_excludes_label_and_identity(tmp_path):
     assert meta["derived_ground_pixel_area_m2"]==100.0
 
 
-def test_recovered_train_donor_checks(tmp_path):
+def test_completed_label_policy_identical_for_both_partitions(tmp_path):
     row=make_observation(tmp_path,"a","train",other="b")
-    assert vqa.target(row,"recovered_ais_width_m",{"a","b"})[1]=="9.7 meters"
-    assert vqa.target(row,"recovered_marinetraffic_taxonomy_type",{"a","b"})[1]=="Bulk carrier"
-    assert vqa.target(row,"recovered_ais_width_m",{"a"})[-1]=="recovery_not_train_disjoint"
-    assert vqa.target(row,"marinetraffic_taxonomy_type",{"a","b"})[-1]=="unobserved_or_inferred_taxonomy"
-    row["split"]="test"
-    assert vqa.target(row,"recovered_ais_width_m",{"a","b"})[-1]=="recovery_not_train_disjoint"
+    for split in ("train","test"):
+        row["split"]=split
+        assert vqa.target(row,"ais_width_m",{"a"})[1]=="9.7 meters"
+        value,answer,evidence,reason=vqa.target(row,"marinetraffic_taxonomy_type",{"a"})
+        assert answer=="Bulk carrier" and reason is None
+        assert evidence["donor_observation_ids"]==["b"]
+        assert evidence["provenance"]=="same_vessel_observed_donors"
+    assert vqa.target(row,"ais_aspect_ratio",{"a"})[1]=="32.0"
 
 
 def input_fixture(tmp_path):
@@ -146,8 +148,9 @@ def test_end_to_end_parquet_vqa(tmp_path):
         assert all("range_resolution_m" not in r["collection_metadata"] for r in rows)
         assert all("metadata_radar_frequency_mhz" not in r["collection_metadata"] for r in rows)
         assert all("ground range plane" not in r["collection_context"] for r in rows)
-    assert any(r["source_field"]=="recovered_ais_width_m" for r in pq.read_table(output/"train.parquet").to_pylist())
-    assert not any(r["source_field"].startswith("recovered_") for r in pq.read_table(output/"test.parquet").to_pylist())
+    assert any(r["source_field"]=="ais_width_m" and r["provenance"]=="same_vessel_observed_donors" for r in pq.read_table(output/"train.parquet").to_pylist())
+    assert not any(r["source_field"].startswith("recovered_") for split in ("train","test") for r in pq.read_table(output/(split+".parquet")).to_pylist())
+    assert any(r["source_field"]=="ais_width_m" and r["donor_observation_ids"]==["a"] for r in pq.read_table(output/"test.parquet").to_pylist())
     assert not any(r["source_field"]=="derived_sar_image_orientation_deg" for part in ("train","test") for r in pq.read_table(output/(part+".parquet")).to_pylist())
     assert vqa.create_vqa_samples(tmp_path,source,include_recovered_train=True)==output
     sample=pq.read_table(output/"test.parquet").to_pylist()[0]
@@ -174,7 +177,7 @@ def test_selected_image_hash_mismatch(tmp_path):
     (tmp_path/"dataset/a.png").write_bytes(b"changed")
     with pytest.raises(ValueError,match="Selected image hash"):
         vqa.create_vqa_samples(tmp_path,source,splits=("train",))
-    assert not list((tmp_path/"enhancements/tasks/vqa/v0.4.0").glob("[0-9a-f]*"))
+    assert not list((tmp_path/"enhancements/tasks/vqa/v0.5.0").glob("[0-9a-f]*"))
 
 
 @pytest.mark.parametrize("path",["../x","/tmp/x","C:/outside.png","abc\\outside.png"])
@@ -189,7 +192,7 @@ def test_geographic_angles_are_not_relabelled_as_image_angles(tmp_path):
     row.update(ais_true_heading_deg=80.,ais_course_over_ground_deg=81.,sar_north_direction_deg=10.)
     for field in ("derived_ais_image_heading_deg","derived_ais_image_course_deg"):
         assert vqa.target(row,field,{"a"})[-1]=="geographic_to_image_frame_unverified"
-    assert vqa.target(row,"derived_sar_image_orientation_deg",{"a"})[-1]=="directional_adjudication_pending"
+    assert vqa.target(row,"derived_sar_image_orientation_deg",{"a"})[-1]=="geographic_to_image_frame_unverified"
     from opensarship.vqa_audit import orientation_audit
     audit=orientation_audit(pd.DataFrame([row]))["GRD"]
     assert audit["square_grd_comparisons"]==1
@@ -252,7 +255,7 @@ def test_classification_support_independent_fields_and_completed_provenance(tmp_
     assert vqa.supported_target(a,"ais_taxonomy_type",{"a"},counts)[-1]=="singleton_removal"
     assert vqa.supported_target(a,"ais_taxonomy_category",{"a"},counts)[-1] is None
     assert vqa.supported_target(a,"ais_length_m",{"a"},counts)[1]=="310.4 meters"
-    assert vqa.supported_target(b,"marinetraffic_taxonomy_type",{"b"},counts)[-1]=="unobserved_or_inferred_taxonomy"
+    assert vqa.supported_target(b,"marinetraffic_taxonomy_type",{"b"},counts)[-1] is None
     assert {o["observation_id"] for o in omissions}=={"a","b"}
     assert all(o["effective_vqa_label"] is None and o["eligibility_provenance"]=="singleton_removal" for o in omissions)
     assert a["ais_taxonomy_type"]=="Rare AIS type"
@@ -285,3 +288,38 @@ def test_singleton_gate_full_product(tmp_path):
     report=sx.read_json(dest/"classification_support.json")
     assert report["fields"]["ais_taxonomy_type"]["singleton_classes"]==1
     assert sx.verify_manifest(dest,vqa.SCHEMA)["identity"]["classification_support_policy"]["minimum_observations"]==2
+
+
+def test_provisional_direction_requires_adjudication_and_native_shape(tmp_path):
+    row=make_observation(tmp_path,"a","test")
+    row["orientation_record"]={"geometry_status":"candidate","flag_orientation_candidate":True,
+        "candidate_preferred_heading_deg":45.,"manual_proposed_deg":47.,"manual_reversal_proposed":True,
+        "candidate_ais_image_course_deg":110.,"ais_sar_time_offset_sec":20.,"speed_knots":0.1}
+    assert vqa.target(row,"derived_ais_image_heading_deg",set())[1]=="45.0 degrees"
+    assert vqa.target(row,"derived_sar_image_orientation_deg",set())[2]["provenance"]=="provisional_manual_reversed"
+    assert "low_speed_course_review" in vqa.target(row,"derived_ais_image_course_deg",set())[2]["review_flags"]
+    image=row["image_records"][0]
+    assert vqa.image_target_skip(vqa.REGISTRY["derived_ais_image_heading_deg"],image)=="orientation_frame_unverified"
+    image["geometry"]={"flag_patch_shape_match":True,"xml_shape_status":"extent"}
+    assert vqa.image_target_skip(vqa.REGISTRY["derived_ais_image_heading_deg"],image) is None
+    row["orientation_record"]["flag_orientation_candidate"]=False
+    assert vqa.target(row,"derived_ais_image_heading_deg",set())[-1]=="directional_adjudication_pending"
+    assert vqa.target(row,"derived_ais_image_course_deg",set())[1]=="110.0 degrees"
+
+
+def test_tonnage_recovery_and_geometry_review(tmp_path):
+    from opensarship import vqa_quality as q
+    row=make_observation(tmp_path,"a","test",other="b")
+    row["reconstruction_record"]["static_attributes"]["mt_gross_tonnage"]={
+        "completed":{"value":9000.,"provenance":"same_vessel_observed_donors",
+                     "donors":[{"observation_id":"b"}]}}
+    row["mt_length_overall_m"]=20.
+    row["mt_width_extreme_m"]=30.
+    value,answer,evidence,reason=vqa.target(row,"mt_gross_tonnage")
+    assert answer=="9000.0 gross tonnage" and evidence["donor_observation_ids"]==["b"]
+    assert vqa.target(row,"mt_aspect_ratio")[0]==pytest.approx(2/3)
+    assert "width_exceeds_length_review" in vqa.target(row,"mt_aspect_ratio")[2]["review_flags"]
+    quality,tonnage,detail=q.build_quality_reports({"test":pd.DataFrame([row])},("Patch_Uint8",),("VV",),[])
+    assert "mt_length_overall_m_shorter_than_mt_width_extreme_m" in quality["counts"]
+    assert tonnage["observation_groups"][0]["mt_gross_tonnage_recovered"]==1
+    assert tonnage["observation_groups"][0]["mt_gross_tonnage_selected_image_answers"]==1

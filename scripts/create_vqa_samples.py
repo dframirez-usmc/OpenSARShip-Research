@@ -12,7 +12,7 @@ if __name__=="__main__":
     p.add_argument("--split",choices=("train","test","both"),default="both")
     p.add_argument("--representations",nargs="+",choices=REPRESENTATIONS,default=["Patch_Uint8"])
     p.add_argument("--polarizations",nargs="+",choices=POLARIZATIONS,default=list(POLARIZATIONS))
-    p.add_argument("--include-recovered-train",action="store_true",help="Include same-vessel recovered TRAIN targets with all donors in TRAIN")
+    p.add_argument("--include-recovered-train",action="store_true",help="Deprecated compatibility flag; completed labels now default in both partitions")
     a=p.parse_args()
     root=Path(__file__).resolve().parents[1]
     create_vqa_samples(root,a.input_dir or latest_partition(root,a.split_version),

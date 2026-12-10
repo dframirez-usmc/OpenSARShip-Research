@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.6 — Completed-label VQA and provisional angles
+
+- Use completed taxonomy and static labels in both partitions, one question per field; retain original evidence, donor identifiers and review flags. Enable existing corroborated heading/manual candidates and temporally qualified course candidates on shape-compatible native chips as provisional, not independently verified directions.
+- Add length/width aspect ratios, cross-source geometry review, tonnage availability by source/product, and exact singleton image-pair accounting. No statistical imputation or new split solve.
+
+
 ## 0.13.5.post5 — Detailed eligibility diagnostics
 
 - Add a local-only, verified existing-split eligibility diagnostic with original/completed classification support, dual singleton intersections, omitted observation and identity details, angular availability cross-tabs and signed crop bounds hypotheses. No scientific eligibility or label changes; no new optimization.

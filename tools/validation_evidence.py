@@ -220,7 +220,7 @@ def benchmark(root, plan):
 
 def vqa_evidence(root, split_version):
     from opensarship.split_exports import latest_partition, verify_manifest
-    from opensarship.vqa import SCHEMA, VERSION, REGISTRY, DEFAULT_REPRESENTATIONS, POLARIZATIONS
+    from opensarship.vqa import SCHEMA, VERSION, REGISTRY, DEFAULT_REPRESENTATIONS, POLARIZATIONS, ANSWER_POLICY, ANSWER_PROVENANCE
     from opensarship.pipeline import sha256_file
     import pyarrow.parquet as pq
     root=Path(root)
@@ -237,6 +237,8 @@ def vqa_evidence(root, split_version):
         if (ident["input_identity_sha256"]==source["identity_sha256"]
             and ident["splits"]==["train","test"] and ident["representations"]==list(DEFAULT_REPRESENTATIONS)
             and ident["polarizations"]==list(POLARIZATIONS) and not ident["include_recovered_train"]
+            and ident.get("answer_policy")==ANSWER_POLICY
+            and ident.get("quality_generator_sha256")==sha256_file(root/"src/opensarship/vqa_quality.py")
             and ident["generator_sha256"]==sha256_file(root/"src/opensarship/vqa.py")):
             matches.append(directory)
     require(len(matches)==1,"Expected one VQA product matching default validation policy")
@@ -259,7 +261,17 @@ def vqa_evidence(root, split_version):
         for k in ("singleton_classes","singleton_observations","classes_emitted_both_partitions"):
             metrics[f"vqa_classification_{field}_{k}"]=report[k]
         require(all(not any(c["emitted_by_partition"].values()) for c in report["classes"] if c["singleton_removed"]),"Singleton emitted")
+    singleton=read_json(directory/"singleton_image_accounting.json")
+    require(len(singleton)==len(omitted_labels),"Singleton image ledger count differs")
+    tonnage=read_json(directory/"tonnage_availability.json")["observation_groups"]
     for split,c in cover.items():
+        metrics[f"{split}_vqa_legacy_singleton_pairs"]=sum(x["legacy_observed_only_suppressed_pairs"] for x in singleton if x["split"]==split)
+        metrics[f"{split}_vqa_singleton_pairs"]=sum(x["suppressed_image_question_pairs"] for x in singleton if x["split"]==split)
+        require(metrics[f"{split}_vqa_singleton_pairs"]==sum(x["skipped"].get("singleton_removal",0) for x in c["fields"].values()),"Singleton count differs")
+        for field in ("mt_gross_tonnage","mt_deadweight_t"):
+            for key in ("original_positive","completed_available","recovered","selected_image_answers"):
+                metrics[f"{split}_vqa_{field}_{key}"]=sum(x.get(field+"_"+key,0) for x in tonnage if x["split"]==split)
+            require(metrics[f"{split}_vqa_{field}_selected_image_answers"]==c["fields"][field]["created"],"Tonnage image count differs")
         null_counts=metadata["per_split"][split]
         require(all(v["null"]+v["non_null"]==c["samples"] for v in null_counts.values()),"Metadata coverage count differs")
         metrics[f"{split}_vqa_metadata_all_null_fields"]=sum(v["non_null"]==0 for v in null_counts.values())
@@ -278,6 +290,10 @@ def vqa_evidence(root, split_version):
             require(field in REGISTRY and row["possible"]==row["created"]+sum(row["skipped"].values()),"VQA field accounting differs")
             for k,v in {"possible":row["possible"],"created":row["created"],"skipped":sum(row["skipped"].values())}.items():
                 metrics[f"{split}_vqa_field_{field}_{k}"]=v
+            require(sum(row["provenance"].values())==row["created"] and set(row["provenance"])<=set(ANSWER_PROVENANCE),"Provenance counts differ")
+            metrics[f"{split}_vqa_field_{field}_observations"]=row["observations"]
+            for prov,count in row["provenance"].items():
+                metrics[f"{split}_vqa_field_{field}_provenance_{prov}"]=count
             for reason,count in row["skipped"].items():
                 public_reason=reason if reason in VQA_SKIP_REASONS else "other"
                 key=f"{split}_vqa_skip_{public_reason}"
