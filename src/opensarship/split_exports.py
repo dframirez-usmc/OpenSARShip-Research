@@ -251,7 +251,7 @@ def export_partitions(root,cfg,tables):
               "reconstruction_version":rec.VERSION,"reconstruction_manifest_sha256":sha256_file(recpath),
               "generator_sha256":sha256_file(Path(__file__)),"pyarrow_version":pyarrow.__version__}
     key=digest(identity)
-    parent=root/"enhancements/tasks/vqa_inputs"/("v"+VERSION)/cfg.benchmark_version
+    parent=root/"outputs/experimental_split"/("v"+VERSION)/cfg.benchmark_version
     parent.mkdir(parents=True,exist_ok=True)
     dest=parent/key
     if dest.exists():
@@ -289,6 +289,7 @@ def export_partitions(root,cfg,tables):
             image_count=sum(len(records) for records in frame.loc[frame.split.eq(split),"image_records"])
             counts[split]={"observations":len(sub),"images":image_count,"membership_sha256":membership_digest(members)}
             require(len(sub)==len(members), "Partition export count mismatch")
+        (stage/"static_split_lock.json").write_bytes(lock_path.read_bytes())
         write_json(stage/"manifest.json",{"schema":SCHEMA,"identity":identity,"identity_sha256":key,
                    "counts":counts,"json_columns":json_cols,"columns":list(frame.columns),
                    "audit_assignment_observations":len(assignment),"export_omitted_observations":len(assignment)-len(frame),
@@ -302,7 +303,7 @@ def export_partitions(root,cfg,tables):
 def latest_partition(root,split_version="v1"):
     """Resolve an unambiguous version; never silently select a different source fingerprint."""
     require(re.fullmatch(r"v[1-9][0-9]*",split_version) is not None,"Invalid split version")
-    parent=Path(root)/"enhancements/tasks/vqa_inputs"/("v"+VERSION)/split_version
+    parent=Path(root)/"outputs/experimental_split"/("v"+VERSION)/split_version
     import pyarrow
     candidates=[]
     if parent.is_dir():

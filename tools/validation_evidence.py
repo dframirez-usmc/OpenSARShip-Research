@@ -228,7 +228,7 @@ def vqa_evidence(root, split_version):
     import pyarrow.parquet as pq
     root=Path(root)
     inputs=latest_partition(root,split_version)
-    parent=root/"enhancements/tasks/vqa"/("v"+VERSION)
+    parent=root/"outputs/vqa"/("v"+VERSION)
     from opensarship.split_exports import SCHEMA as INPUT_SCHEMA
     source=verify_manifest(inputs,INPUT_SCHEMA)
     matches=[]

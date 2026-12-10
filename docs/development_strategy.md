@@ -54,7 +54,7 @@ PENDING, RUNNING, PASSED, FAILED, BLOCKED and CANCELLED are execution states, no
 
 ## GitHub evidence publication (optional)
 
-Public reporting destination: https://github.com/dframirez-usmc/OpenSARShip-Research/issues/1
+Public reporting destination: one issue per major/minor software series from v0.14 onward. v0.14 uses [issue #6](https://github.com/dframirez-usmc/OpenSARShip-Research/issues/6). Historical reports remain in [issue #1](https://github.com/dframirez-usmc/OpenSARShip-Research/issues/1). The tested commit's pyproject.toml determines the series; patch/post versions share the issue. Lookup uses a stable body marker across open and closed issues; duplicates block publication. A missing issue is created only after explicit authorization. Dry-run performs no network requests. Concurrent first-time issue creation is not atomic; pre-create each release issue before parallel validation.
 
 Preview without network:
 

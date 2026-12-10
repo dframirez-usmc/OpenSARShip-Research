@@ -50,3 +50,7 @@ Return the latest preparation initial/final dataset validation and scientific va
 ## Removed tracked entry points
 
 scripts/setup_data.py, scripts/split_dataset.py, scripts/harmonize_taxonomy.py, scripts/reconstruct_observations.py, scripts/bugfix_opensarship_files.py, scripts/standardize_filenames.py, scripts/capture_reference.py; notebooks/Setup_Data.ipynb, notebooks/Finalize_Dataset_Split.ipynb, notebooks/Harmonize_Vessel_Taxonomy.ipynb, notebooks/Reconstruct_Observations.ipynb; labels/README.md. Shared repair and scientific library modules remain.
+
+## v0.14 final product boundary
+
+New split exports are written to `outputs/experimental_split/` and VQA to `outputs/vqa/`. Both are immutable, manifest-addressed products. Split exports include an exact copy of the frozen lock. Historical `enhancements/tasks/` products are not moved automatically; rebuild from verified checkpoints and explicit existing lock, never authorize a new solve solely for relocation. Intermediate prepared checkpoints remain in their existing path because their receipts bind absolute paths. Cleanup does not target new final output directories. Archive legacy products and all historical locks before running destructive cleanup.
