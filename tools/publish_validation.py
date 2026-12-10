@@ -12,11 +12,12 @@ ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "dframirez-usmc/OpenSARShip-Research"
 ISSUE = 1
 ISSUE_URL = f"https://github.com/{REPOSITORY}/issues/{ISSUE}"
-PROFILES = {"unit-tests", "split-data", "integrity", "setup", "enhancements", "geometry", "angular", "vqa", "full", "unit", "benchmark"}  # legacy reports remain publishable
+from validation_profiles import PROFILES as FIXED_PROFILES, public_profile_valid, operations
+PROFILES = set(FIXED_PROFILES) | {"unit","benchmark"}  # historical fixed profiles
 STATES = {"PASSED", "FAILED", "BLOCKED", "CANCELLED"}
 STEP_NAMES = {"pip-check", "pytest", "compile", "setup", "setup-evidence", "integrity-evidence",
               "enhancements", "enhancements-evidence", "benchmark-plan", "benchmark",
-              "benchmark-evidence", "benchmark-repeat", "benchmark-repeat-evidence", "geometry-evidence", "angular-evidence", "vqa", "vqa-evidence"}
+              "benchmark-evidence", "benchmark-repeat", "benchmark-repeat-evidence", "geometry-evidence", "angular-evidence", "vqa", "vqa-evidence", "vqa-unsplit", "vqa-unsplit-evidence"}
 METRIC_KEYS = {"canonical_files_verified", "physical_images", "observations", "xml_files",
                "scientific_reference_verified", "products", "ais_completions", "mt_completions",
                "classification_disagreements", "static_values_recovered", "mt_width_recovered",
@@ -25,21 +26,21 @@ METRIC_KEYS = {"canonical_files_verified", "physical_images", "observations", "x
                "lock_exact_test_ids", "membership_preserved", "phase10_receipt_verified",
                "usable_images", "solver_status", "solver_gap", "tests", "passed", "failed",
                "errors", "skipped", "vqa_readback_verified", "vqa_field_count"}
-METRIC_KEYS |= {f"{s}_vqa_{k}" for s in ("train","test") for k in ("samples","possible_samples","skipped_samples","selected_images","observations_with_samples")}
+METRIC_KEYS |= {f"{s}_vqa_{k}" for s in ("train","test","all") for k in ("samples","possible_samples","skipped_samples","selected_images","observations_with_samples")}
 from opensarship.vqa import REGISTRY, _schema, ANSWER_PROVENANCE
-METRIC_KEYS |= {f"{s}_vqa_field_{field}_{k}" for s in ("train","test") for field in REGISTRY for k in ("possible","created","skipped","observations")}
-METRIC_KEYS |= {f"{s}_vqa_field_{field}_provenance_{prov}" for s in ("train","test") for field in REGISTRY for prov in ANSWER_PROVENANCE}
-METRIC_KEYS |= {f"{s}_vqa_{k}" for s in ("train","test") for k in ("legacy_singleton_pairs","singleton_pairs")}
-METRIC_KEYS |= {f"{s}_vqa_{field}_{k}" for s in ("train","test") for field in ("mt_gross_tonnage","mt_deadweight_t") for k in ("original_positive","completed_available","recovered","selected_image_answers")}
+METRIC_KEYS |= {f"{s}_vqa_field_{field}_{k}" for s in ("train","test","all") for field in REGISTRY for k in ("possible","created","skipped","observations")}
+METRIC_KEYS |= {f"{s}_vqa_field_{field}_provenance_{prov}" for s in ("train","test","all") for field in REGISTRY for prov in ANSWER_PROVENANCE}
+METRIC_KEYS |= {f"{s}_vqa_{k}" for s in ("train","test","all") for k in ("legacy_singleton_pairs","singleton_pairs")}
+METRIC_KEYS |= {f"{s}_vqa_{field}_{k}" for s in ("train","test","all") for field in ("mt_gross_tonnage","mt_deadweight_t") for k in ("original_positive","completed_available","recovered","selected_image_answers")}
 VQA_SKIP_REASONS={"direction_motion_conflict","identity_conflict_label_omission","direction_time_unverified","singleton_removal","directional_adjudication_pending","non_vessel_or_ambiguous_object","unobserved_or_inferred_taxonomy","unavailable_label","missing_value","invalid_numeric","outside_valid_range","task_ineligible","orientation_frame_unverified","not_same_vessel_recovery","recovery_not_train_disjoint","recovery_ineligible","missing_missing","missing_absent","missing_empty","missing_nonpositive","missing_nonfinite","missing_invalid_numeric","missing_out_of_range","missing_present","missing_missing_token","missing_repeated","missing_invalid_time","missing_invalid_identifier","geographic_to_image_frame_unverified","other"}
-METRIC_KEYS |= {f"{s}_vqa_skip_{reason}" for s in ("train","test") for reason in VQA_SKIP_REASONS}
+METRIC_KEYS |= {f"{s}_vqa_skip_{reason}" for s in ("train","test","all") for reason in VQA_SKIP_REASONS}
 METRIC_KEYS |= {"vqa_metadata_fields_removed","vqa_metadata_fields_unavailable_omitted"}
 from opensarship.vqa import CLASSIFICATION_FIELDS
 METRIC_KEYS |= {f"vqa_classification_{f}_{k}" for f in CLASSIFICATION_FIELDS for k in ("singleton_classes","singleton_observations","classes_emitted_both_partitions")}
-METRIC_KEYS |= {f"{s}_vqa_metadata_{k}_null_fields" for s in ("train","test") for k in ("all","partial")}
-METRIC_KEYS |= {f"{s}_vqa_null_{parent}_{field.name}" for s in ("train","test") for parent in ("image","collection_metadata") for field in _schema().field(parent).type}
-METRIC_KEYS |= {f"{s}_vqa_null_short_label_numeric" for s in ("train","test")}
-METRIC_KEYS |= {f"{s}_vqa_orientation_{p}_{k}" for s in ("train","test") for p in ("GRD","SLC") for k in ("observations","north_available","manual_available","heading_available","course_available","square_grd_comparisons","plus_median_circular_error_deg","minus_median_circular_error_deg")}
+METRIC_KEYS |= {f"{s}_vqa_metadata_{k}_null_fields" for s in ("train","test","all") for k in ("all","partial")}
+METRIC_KEYS |= {f"{s}_vqa_null_{parent}_{field.name}" for s in ("train","test","all") for parent in ("image","collection_metadata") for field in _schema().field(parent).type}
+METRIC_KEYS |= {f"{s}_vqa_null_short_label_numeric" for s in ("train","test","all")}
+METRIC_KEYS |= {f"{s}_vqa_orientation_{p}_{k}" for s in ("train","test","all") for p in ("GRD","SLC") for k in ("observations","north_available","manual_available","heading_available","course_available","square_grd_comparisons","plus_median_circular_error_deg","minus_median_circular_error_deg")}
 from opensarship.image_geometry import FIELDS, STAT_KEYS, REASONS
 METRIC_KEYS |= {"geometry_scenes","geometry_corner_models_resolved","geometry_corner_controls_available"}
 METRIC_KEYS |= {"geometry_available_"+field for field in FIELDS}
@@ -51,7 +52,7 @@ from opensarship.orientation_enhancements import STATES as ORIENTATION_STATES, C
 METRIC_KEYS |= {"orientation_candidates","orientation_reversals","orientation_approved"} | {"orientation_status_"+k for k in ORIENTATION_STATES} | {"orientation_crop_"+k for k in CROP_STATES}
 from opensarship.omitted_observations import OBS_REASONS, IMAGE_REASONS
 METRIC_KEYS |= {"omitted_observations","retained_observations","omitted_images","retained_images","singleton_rounds","exported_train_observations","exported_test_observations","exported_train_images","exported_test_images"} | {"omission_observation_"+k for k in OBS_REASONS} | {"omission_image_"+k for k in IMAGE_REASONS}
-DIGEST_KEYS = {"omissions_manifest","orientation_manifest","file_inventory", "image_associations", "observation_groups", "research_eligibility",
+DIGEST_KEYS = {"enhancement_input_manifest","unsplit_membership","omissions_manifest","orientation_manifest","file_inventory", "image_associations", "observation_groups", "research_eligibility",
                "taxonomy_manifest", "reconstruction_manifest", "test_membership", "split_lock",
                "phase10_checkpoint", "vqa_manifest", "split_input_manifest", "geometry_manifest", "angular_manifest"}
 
@@ -60,7 +61,7 @@ def public_markdown(report):
     """Build a public payload from explicit keys/types, never arbitrary local strings."""
     import math
     sha, profile, state, run_id = (report[k] for k in ("commit", "profile", "state", "run_id"))
-    if not (re.fullmatch(r"[0-9a-f]{40}", sha) and profile in PROFILES and state in STATES
+    if not (re.fullmatch(r"[0-9a-f]{40}", sha) and public_profile_valid(profile) and state in STATES
             and re.fullmatch(r"\d{8}T\d{6}Z-[0-9a-f]{8}", run_id)):
         raise ValueError("Invalid publication identity/state")
     if report.get("schema") != "opensarship-local-validation-v1" or report.get("commit_verified") is not True or report.get("origin_matches") is not True:
@@ -75,6 +76,10 @@ def public_markdown(report):
         if not re.fullmatch(r"v[1-9][0-9]*", split):
             raise ValueError("Invalid split version")
         lines[5:5] = [f"Experimental split: `{split}`"]
+        if "enhancement_version" in report:
+            enh=report["enhancement_version"]
+            if not isinstance(enh,str) or not re.fullmatch(r"v[1-9][0-9]*",enh): raise ValueError("Invalid enhancement version")
+            lines[6:6]=[f"Enhancement input: `{enh}`"]
     for step in report.get("steps", []):
         name, status = step["name"], step["state"]
         if name not in STEP_NAMES or status not in STATES | {"RUNNING", "PENDING"}:
@@ -94,6 +99,29 @@ def public_markdown(report):
                 lines.append(f"| ↳ {key} | `{value}` | | |")
     lines += ["", "Aggregate evidence only. Raw logs and data remain local. Researcher acceptance is separate."]
     return "\n".join(lines)
+
+
+def public_payloads(report):
+    """Split comprehensive evidence into bounded, independently attributable comments."""
+    # Validate every step, even if a report is later separated into comments.
+    full=public_markdown(report)
+    ops=operations(report["profile"])
+    if not {"vqa","vqa-unsplit"}<=set(ops) or "enhancement_version" not in report:
+        if len(full.encode("utf-8"))>60000: raise ValueError("Public payload exceeds conservative GitHub comment size limit")
+        return [full]
+    detail_names={"vqa-unsplit-evidence","vqa-evidence"}
+    summary=dict(report,steps=[{k:v for k,v in step.items() if k not in ("metrics","digests")}
+                               if step["name"] in detail_names else step for step in report["steps"]])
+    payloads=[public_markdown(summary)]
+    for step in report["steps"]:
+        if step["name"] not in detail_names or not step.get("metrics"): continue
+        mode="unsplit enhancement input" if step["name"]=="vqa-unsplit-evidence" else "experimental TRAIN/TEST split"
+        detail=public_markdown(dict(report,steps=[step]))
+        detail=detail.replace("\n\n",f" — {mode}\n\n",1)
+        payloads.append(detail)
+    if any(len(body.encode("utf-8"))>60000 for body in payloads):
+        raise ValueError("Public payload exceeds conservative GitHub comment size limit")
+    return payloads
 
 
 def gh_post(endpoint, payload):
@@ -133,10 +161,11 @@ def resolve_issue(version):
     return number
 
 
-def publish(report_path, *, yes=False, dry_run=False):
+def publish(report_path, *, yes=False, dry_run=False, show_payload=False):
     report_path = Path(report_path).resolve()
     report = json.loads(report_path.read_text(encoding="utf-8"))
-    body = public_markdown(report)
+    bodies = public_payloads(report)
+    body = "\n\n---\n\n".join(bodies)
     version = report.get("software_version")
     if version is not None and version_at_commit(ROOT, report["commit"]) != version:
         raise ValueError("Report software version differs from tested commit")
@@ -144,7 +173,11 @@ def publish(report_path, *, yes=False, dry_run=False):
         raise ValueError("Versionless report cannot declare a non-default split")
     # Versionless historical reports retain the legacy destination.
     route = "legacy issue #1" if version is None or legacy(version) else series(version)
-    print("Public destination:", route, "(release issue resolved or created after approval)\n\n" + body, flush=True)
+    print("Public destination:", route, "(release issue resolved or created after approval)", flush=True)
+    if dry_run or show_payload or not yes:
+        print("\n"+body,flush=True)
+    else:
+        print(f"{len(bodies)} sanitized GitHub comment(s); detailed evidence retained in the local validation report.",flush=True)
     if dry_run:
         return False
     if not yes and input("\nPublish this aggregate report publicly? [y/N] ").strip().lower() != "y":
@@ -173,10 +206,12 @@ def publish(report_path, *, yes=False, dry_run=False):
     if receipt.get("release_series", route) != route:
         raise ValueError("Receipt release series differs")
     issue_url = f"https://github.com/{REPOSITORY}/issues/{number}"
-    if receipt.get("comment_url") and not re.fullmatch(re.escape(issue_url) + r"#issuecomment-\d+", receipt["comment_url"]):
+    urls=receipt.get("comment_urls", [receipt["comment_url"]] if receipt.get("comment_url") else [])
+    if not isinstance(urls,list) or len(urls)>len(bodies) or any(not isinstance(url,str) or not re.fullmatch(re.escape(issue_url)+r"#issuecomment-\d+",url) for url in urls):
         raise ValueError("Invalid existing publication receipt")
     if receipt.get("complete"):
-        print("Already published:", receipt["comment_url"])
+        if len(urls)!=len(bodies): raise ValueError("Incomplete publication receipt")
+        print("Already published:", *urls, sep="\n")
         return True
     receipt.update(body_sha256=body_hash, issue_number=number, release_series=route)
     def save():
@@ -184,23 +219,23 @@ def publish(report_path, *, yes=False, dry_run=False):
         tmp.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
         tmp.replace(receipt_path)
     save()
-    if not receipt.get("comment_url"):
-        posted = gh_post(f"repos/{REPOSITORY}/issues/{number}/comments", {"body": body})
-        url = posted["html_url"]
-        if not re.fullmatch(re.escape(issue_url) + r"#issuecomment-\d+", url):
+    for payload in bodies[len(urls):]:
+        posted=gh_post(f"repos/{REPOSITORY}/issues/{number}/comments", {"body":payload})
+        url=posted["html_url"]
+        if not re.fullmatch(re.escape(issue_url)+r"#issuecomment-\d+",url):
             raise ValueError("Unexpected GitHub comment URL")
-        receipt.update(body_sha256=body_hash, comment_url=url, complete=False)
+        urls.append(url)
+        receipt.update(comment_urls=urls, comment_url=urls[0], complete=False)
         save()
-    if not re.fullmatch(re.escape(issue_url) + r"#issuecomment-\d+", receipt["comment_url"]):
-        raise ValueError("Invalid existing publication receipt")
     state = {"PASSED": "success", "FAILED": "failure", "BLOCKED": "error", "CANCELLED": "error"}[report["state"]]
+    ops=set(operations(report["profile"]))
     gh_post(f"repos/{REPOSITORY}/statuses/{report['commit']}",
-            {"state": state, "context": "local/opensarship/" + report["profile"] + ("/" + report["split_version"] if report.get("split_version", "v1") != "v1" and report["profile"] in {"split-data", "benchmark", "geometry", "angular", "vqa", "full"} else ""),
+            {"state": state, "context": "local/opensarship/" + report["profile"] + ("/" + report["split_version"] if report.get("split_version", "v1") != "v1" and ops.intersection({"split-data","geometry","angular","vqa"}) else "") + ("/enh-" + report["enhancement_version"] if "vqa-unsplit" in ops and "enhancement_version" in report else ""),
              "description": "Local validation " + report["state"].lower(),
              "target_url": receipt["comment_url"]})
     receipt["complete"] = True
     save()
-    print("Published:", receipt["comment_url"], flush=True)
+    print("Published:", *urls, sep="\n", flush=True)
     return True
 
 
@@ -209,6 +244,7 @@ def main():
     p.add_argument("--report", type=Path, help="Default: latest local validation report")
     p.add_argument("--dry-run", action="store_true", help="Print exact public payload; no network call")
     p.add_argument("--yes", action="store_true", help="Explicitly authorize public publication without prompt")
+    p.add_argument("--show-public-payload",action="store_true",help="Print sanitized GitHub tables even with --yes")
     args = p.parse_args()
     path = args.report
     if path is None:
@@ -216,7 +252,7 @@ def main():
         path = ROOT / latest["report"]
     if not path.resolve().is_relative_to((ROOT / "reports/validation").resolve()):
         p.error("Report must reside under reports/validation")
-    publish(path, yes=args.yes, dry_run=args.dry_run)
+    publish(path, yes=args.yes, dry_run=args.dry_run, show_payload=args.show_public_payload)
 
 
 # Aggregate only: independent flags may overlap.

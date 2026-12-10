@@ -38,7 +38,7 @@ def test_fixed_plan(profile, tmp_path):
 def test_benchmark_options_are_explicit_arguments(tmp_path):
     path = tmp_path / "approved with spaces.json"
     plan = vr.make_plan("benchmark", tmp_path, explicit=path, verify_reuse=True)
-    assert plan[1]["argv"][-2:] == ["--import-lock", str(path)]
+    assert next(s for s in plan if s["name"]=="benchmark")["argv"][-2:] == ["--import-lock", str(path)]
     assert "--allow-new-split" not in plan[0]["argv"]
     assert plan[-1]["name"] == "benchmark-repeat-evidence"
 
@@ -180,24 +180,24 @@ def test_colored_heartbeat_does_not_change_log(tmp_path, monkeypatch):
 
 def test_vqa_profile_and_versioned_benchmark(tmp_path):
     plan=vr.make_plan('vqa',tmp_path,split_version='v2')
-    assert [s['name'] for s in plan]==['vqa','vqa-evidence']
-    assert plan[0]['argv'][-2:]==['--split-version','v2']
+    assert [s['name'] for s in plan]==['pip-check','pytest','compile','vqa','vqa-evidence']
+    assert plan[-1]['argv'][-2:]==['--split-version','v2']
     plan=vr.make_plan('benchmark',tmp_path,split_version='v2',allow_new=True,verify_reuse=True)
-    assert '--allow-new-split' in plan[1]['argv']
-    assert '--allow-new-split' not in plan[3]['argv']
+    assert '--allow-new-split' in next(s for s in plan if s['name']=='benchmark')['argv']
+    assert '--allow-new-split' not in next(s for s in plan if s['name']=='benchmark-repeat')['argv']
     assert [s['name'] for s in vr.make_plan('full',tmp_path)][-2:]==['vqa','vqa-evidence']
 
 
 def test_geometry_profile_is_offline_and_separate(tmp_path):
     plan=vr.make_plan('geometry',tmp_path,split_version='v2')
-    assert [s['name'] for s in plan]==['geometry-evidence']
-    assert plan[0]['argv'][-2:]==['--split-version','v2']
+    assert [s['name'] for s in plan]==['pip-check','pytest','compile','geometry-evidence']
+    assert plan[-1]['argv'][-2:]==['--split-version','v2']
 
 
 def test_angular_profile_is_train_only(tmp_path):
     plan=vr.make_plan('angular',tmp_path,split_version='v2')
-    assert [s['name'] for s in plan]==['angular-evidence']
-    assert plan[0]['argv'][-2:]==['--split-version','v2']
+    assert [s['name'] for s in plan]==['pip-check','pytest','compile','angular-evidence']
+    assert plan[-1]['argv'][-2:]==['--split-version','v2']
 
 
 def test_public_states_are_not_orientation_states():
@@ -229,3 +229,86 @@ def test_versioned_publication(tmp_path, monkeypatch):
     assert "Experimental split: `v4`" in calls[0][1]["body"]
     assert pv.publish(path,yes=True)
     assert len(calls)==2
+
+
+def test_full_unsplit_then_split(tmp_path):
+    plan=vr.make_plan("full",tmp_path,allow_new=True,split_version="v5",enhancement_version="v2")
+    names=[s["name"] for s in plan]
+    assert names[:3]==["pip-check","pytest","compile"]
+    assert names.index("enhancements")<names.index("vqa-unsplit")<names.index("benchmark")<names.index("vqa")
+    assert next(s for s in plan if s["name"]=="vqa-unsplit")["argv"][-2:]==["--enhancement-version","v2"]
+    assert next(s for s in plan if s["name"]=="vqa")["argv"][-2:]==["--split-version","v5"]
+    assert len(names)==len(set(names))
+
+
+def test_full_publication_distinguishes_both_vqa_calls(tmp_path,monkeypatch):
+    report=sample_report()
+    report.update(software_version="0.15.0",profile="full",split_version="v5",enhancement_version="v2",
+        steps=[{"name":"vqa-unsplit-evidence","state":"PASSED","metrics":{"all_vqa_samples":10}},
+               {"name":"vqa-evidence","state":"PASSED","metrics":{"train_vqa_samples":8,"test_vqa_samples":2}}])
+    bodies=pv.public_payloads(report)
+    assert len(bodies)==3
+    assert "all_vqa_samples" in bodies[1] and "train_vqa_samples" not in bodies[1]
+    assert "train_vqa_samples" in bodies[2] and "all_vqa_samples" not in bodies[2]
+    assert all(report["run_id"] in body and "0.15.0" in body for body in bodies)
+    path=tmp_path/"validation_report.json";path.write_text(json.dumps(report))
+    monkeypatch.setattr(pv,"version_at_commit",lambda *a:"0.15.0")
+    monkeypatch.setattr(pv,"resolve_issue",lambda *a:8)
+    calls=[]
+    def post(endpoint,payload):
+        calls.append((endpoint,payload))
+        return {"html_url":f"https://github.com/{pv.REPOSITORY}/issues/8#issuecomment-{len(calls)}"}
+    monkeypatch.setattr(pv,"gh_post",post)
+    assert pv.publish(path,yes=True)
+    assert len(calls)==4
+    assert calls[-1][1]["context"]=="local/opensarship/full/v5/enh-v2"
+    assert pv.publish(path,yes=True) and len(calls)==4
+
+
+@pytest.mark.parametrize("profile,expected",[
+    ("enhancements-VQA",("enhancements","vqa-unsplit")),
+    ("enhancements-split-VQA",("enhancements","benchmark","vqa")),
+    ("enhancements-VQA-split-VQA",("enhancements","vqa-unsplit","benchmark","vqa")),
+    ("VQA",("vqa",)),
+    ("experimental-split",("benchmark",)),
+    ("setup-enhancements-VQA",("setup","enhancements","vqa-unsplit")),
+    ("full",("setup","enhancements","vqa-unsplit","benchmark","vqa")),
+])
+def test_ordered_workflow(tmp_path,profile,expected):
+    plan=vr.make_plan(profile,tmp_path,split_version="v5",enhancement_version="v2")
+    names=[s["name"] for s in plan]
+    assert names[:3]==["pip-check","pytest","compile"]
+    assert tuple(n for n in names if n in {"setup","enhancements","vqa-unsplit","benchmark","vqa"})==expected
+    assert len(names)==len(set(names))
+    assert pv.public_profile_valid(vr.canonical_profile(profile))
+    for step in plan:
+        if step["name"]=="vqa-unsplit": assert step["argv"][-2:]==["--enhancement-version","v2"]
+        if step["name"]=="vqa": assert step["argv"][-2:]==["--split-version","v5"]
+
+@pytest.mark.parametrize("profile",["enhancements-enhancements","split-enhancements","enhancements-vqa-vqa","vqa;ls","setup-unknown","split-split","VQA-split-VQA-VQA"])
+def test_invalid_workflow(tmp_path,profile):
+    with pytest.raises(ValueError): vr.make_plan(profile,tmp_path)
+    assert not pv.public_profile_valid(profile)
+
+def test_composite_publication_quiet_but_payload_complete(tmp_path,monkeypatch,capsys):
+    report=sample_report()
+    report.update(profile="enhancements-vqa-split-vqa",software_version="0.15.4",
+        enhancement_version="v2",split_version="v5",
+        steps=[{"name":"vqa-unsplit-evidence","state":"PASSED","metrics":{"all_vqa_samples":10}},
+               {"name":"vqa-evidence","state":"PASSED","metrics":{"train_vqa_samples":8,"test_vqa_samples":2}}])
+    path=tmp_path/"validation_report.json";path.write_text(json.dumps(report))
+    monkeypatch.setattr(pv,"version_at_commit",lambda *a:"0.15.4")
+    monkeypatch.setattr(pv,"resolve_issue",lambda *a:8)
+    calls=[]
+    def post(endpoint,payload):
+        calls.append((endpoint,payload))
+        return {"html_url":f"https://github.com/{pv.REPOSITORY}/issues/8#issuecomment-{len(calls)}"}
+    monkeypatch.setattr(pv,"gh_post",post)
+    assert pv.publish(path,yes=True)
+    terminal=capsys.readouterr().out
+    assert "| Step |" not in terminal and "all_vqa_samples" not in terminal
+    assert len(calls)==4 and "all_vqa_samples" in calls[1][1]["body"]
+    assert "test_vqa_samples" in calls[2][1]["body"]
+    assert calls[-1][1]["context"]=="local/opensarship/enhancements-vqa-split-vqa/v5/enh-v2"
+    assert not pv.publish(path,dry_run=True)
+    assert "all_vqa_samples" in capsys.readouterr().out and len(calls)==4

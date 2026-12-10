@@ -120,3 +120,39 @@ def test_benchmark_audits_published_lock_for_every_execution_path(tmp_path,mode)
     lock_path.write_text(json.dumps(tampered),encoding='utf-8')
     exec(compile(ast.Module(body=[audit],type_ignores=[]),str(stage),'exec'),ns)
     assert checks[-1]==('lock_exact_test_ids',2,0)
+
+
+def test_historical_vqa_relocation(tmp_path):
+    from opensarship.layout import migrate_historical_products
+    from opensarship.split_exports import digest,write_json,verify_manifest
+    from opensarship.pipeline import sha256_file
+    identity={"test":"historical"}
+    old=tmp_path/"enhancements/tasks/vqa/v0.6.0"/digest(identity)
+    old.mkdir(parents=True);(old/"train.parquet").write_bytes(b"fixture")
+    schema="opensarship-vqa-parquet-v3"
+    write_json(old/"manifest.json",{"schema":schema,"identity":identity,"identity_sha256":old.name,
+        "files":{"train.parquet":sha256_file(old/"train.parquet")}})
+    manifest=(old/"manifest.json").read_bytes()
+    migrate_historical_products(tmp_path)
+    dest=tmp_path/"outputs/vqa/v0.6.0"/old.name
+    assert not old.exists() and (dest/"manifest.json").read_bytes()==manifest
+    verify_manifest(dest,schema)
+    migrate_historical_products(tmp_path)
+
+
+def test_migration_empty_workspace_and_legacy_receipts(tmp_path):
+    from opensarship.layout import migrate_historical_products
+    migrate_historical_products(tmp_path)
+    legacy=tmp_path/"outputs/prepared/run-old"
+    legacy.mkdir(parents=True)
+    (legacy/"receipt.json").write_bytes(b"absolute original path")
+    pointer=tmp_path/"outputs/latest_prepared.json"
+    pointer.write_bytes(b"original pointer")
+    migrate_historical_products(tmp_path)
+    runs=list((tmp_path/"archived/legacy_preparation").iterdir())
+    assert len(runs)==1
+    assert (runs[0]/"prepared/run-old/receipt.json").read_bytes()==b"absolute original path"
+    assert (runs[0]/"latest_prepared.json").read_bytes()==b"original pointer"
+    assert not legacy.exists() and not pointer.exists()
+    migrate_historical_products(tmp_path)
+    assert len(list((tmp_path/"archived/legacy_preparation").iterdir()))==1

@@ -221,13 +221,19 @@ def benchmark(root, plan):
                       "leakage": leak.to_dict("records"), "benchmark_plan": plan}}
 
 
-def vqa_evidence(root, split_version):
+def vqa_evidence(root, split_version, enhancement_version=None):
     from opensarship.split_exports import latest_partition, verify_manifest
     from opensarship.vqa import SCHEMA, VERSION, REGISTRY, DEFAULT_REPRESENTATIONS, POLARIZATIONS, ANSWER_POLICY, ANSWER_PROVENANCE
     from opensarship.pipeline import sha256_file
     import pyarrow.parquet as pq
     root=Path(root)
-    inputs=latest_partition(root,split_version)
+    if enhancement_version:
+        from opensarship.unsplit_inputs import build_unsplit_inputs
+        inputs=build_unsplit_inputs(root,enhancement_version)
+        parts=["all"]
+    else:
+        inputs=latest_partition(root,split_version)
+        parts=["train","test"]
     parent=root/"outputs/vqa"/("v"+VERSION)
     from opensarship.split_exports import SCHEMA as INPUT_SCHEMA
     source=verify_manifest(inputs,INPUT_SCHEMA)
@@ -238,7 +244,7 @@ def vqa_evidence(root, split_version):
         m=read_json(directory/"manifest.json")
         ident=m["identity"]
         if (ident["input_identity_sha256"]==source["identity_sha256"]
-            and ident["splits"]==["train","test"] and ident["representations"]==list(DEFAULT_REPRESENTATIONS)
+            and ident["splits"]==parts and ident["representations"]==list(DEFAULT_REPRESENTATIONS)
             and ident["polarizations"]==list(POLARIZATIONS) and not ident["include_recovered_train"]
             and ident.get("answer_policy")==ANSWER_POLICY
             and ident.get("quality_generator_sha256")==sha256_file(root/"src/opensarship/vqa_quality.py")
@@ -249,14 +255,14 @@ def vqa_evidence(root, split_version):
     m=verify_manifest(directory,SCHEMA)
     cover=read_json(directory/"coverage.json")
     metadata=read_json(directory/"metadata_coverage.json")
-    require(set(cover)=={"train","test"},"Both VQA partitions required")
+    require(set(cover)==set(parts),"VQA partition coverage differs")
     metrics={"vqa_metadata_fields_removed":len(metadata["removed_all_null_fields"]),
              "vqa_metadata_fields_unavailable_omitted":len(metadata["excluded_unavailable_fields"])}
     from publish_validation import VQA_SKIP_REASONS
     from opensarship.vqa import CLASSIFICATION_FIELDS, CLASSIFICATION_SUPPORT_POLICY
     classification=read_json(directory/"classification_support.json")
     omitted_labels=read_json(directory/"classification_label_omissions.json")
-    require(classification["policy"]==CLASSIFICATION_SUPPORT_POLICY and classification["selected_partitions"]==["train","test"],"Classification policy differs")
+    require(classification["policy"]==CLASSIFICATION_SUPPORT_POLICY and classification["selected_partitions"]==parts,"Classification policy differs")
     require(set(classification["fields"])==set(CLASSIFICATION_FIELDS),"Classification field coverage differs")
     require(len(omitted_labels)==sum(v["singleton_observations"] for v in classification["fields"].values()),"Singleton ledger population differs")
     require(all(row["effective_vqa_label"] is None and row["eligibility_provenance"]=="singleton_removal" for row in omitted_labels),"Invalid singleton ledger")
@@ -305,10 +311,14 @@ def vqa_evidence(root, split_version):
         for k in ("samples","possible_samples","skipped_samples","selected_images","observations_with_samples"):
             metrics[split+"_vqa_"+k]=c[k]
     metrics["vqa_readback_verified"]=True
-    metrics["vqa_field_count"]=len(cover["train"]["fields"])
-    return {"metrics":metrics,"digests":{"vqa_manifest":sha256_file(directory/"manifest.json"),
-             "split_input_manifest":sha256_file(inputs/"manifest.json"),
-             "test_membership":source["identity"]["test_membership_sha256"]},
+    metrics["vqa_field_count"]=len(cover[parts[0]]["fields"])
+    for part in parts:
+        require(cover[part]["observations_with_samples"]<=source["counts"][part]["observations"],"VQA observation population exceeds input")
+    digests={"vqa_manifest":sha256_file(directory/"manifest.json"),
+             ("enhancement_input_manifest" if enhancement_version else "split_input_manifest"):sha256_file(inputs/"manifest.json")}
+    if enhancement_version: digests["unsplit_membership"]=source["counts"]["all"]["membership_sha256"]
+    else: digests["test_membership"]=source["identity"]["test_membership_sha256"]
+    return {"metrics":metrics,"digests":digests,
             "local":{"vqa_directory":str(directory),"coverage":cover,"metadata_coverage":metadata}}
 
 
@@ -374,6 +384,7 @@ def main():
     parser.add_argument("--import-lock", type=Path)
     parser.add_argument("--allow-new-split", action="store_true")
     parser.add_argument("--split-version",default="v1")
+    parser.add_argument("--enhancement-version")
     args = parser.parse_args()
     # Evidence outputs are confined to the local validation reports workspace.
     dest = args.output.resolve()
@@ -388,11 +399,11 @@ def main():
     elif args.kind=="angular":
         result=angular_evidence(ROOT,args.split_version)
     elif args.kind=="vqa":
-        result=vqa_evidence(ROOT,args.split_version)
+        result=vqa_evidence(ROOT,args.split_version,args.enhancement_version)
     else:
         result = {"integrity": integrity, "enhancements": enhancements}[args.kind](ROOT)
     write_json(dest, result)
-    print("Evidence collected:", args.kind, flush=True)
+    print(f"Evidence collected: {args.kind}\n\n{dest.resolve()}\n", flush=True)
 
 
 if __name__ == "__main__":

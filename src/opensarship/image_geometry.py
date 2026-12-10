@@ -366,7 +366,7 @@ def build_geometry(root,input_dir):
     source=verify_manifest(input_dir,INPUT_SCHEMA)
     identity={"schema":SCHEMA,"version":VERSION,"input_identity_sha256":source["identity_sha256"],
               "input_manifest_sha256":sha256_file(input_dir/"manifest.json"),"policy":POLICY,
-              "generator_sha256":sha256_file(Path(__file__)),"pyarrow_version":pyarrow.__version__,
+              "generator_sha256":sha256_file(Path(__file__)),"report_guide_sha256":sha256_file(Path(__file__).with_name("report_guidance.py")),"pyarrow_version":pyarrow.__version__,
               "numpy_version":np.__version__,"scipy_version":scipy.__version__,"pandas_version":pd.__version__}
     parent=root/"reports/geometry_analysis"/("v"+VERSION)
     parent.mkdir(parents=True,exist_ok=True);dest=parent/digest(identity)
@@ -414,6 +414,8 @@ def build_geometry(root,input_dir):
         require(pq.ParquetFile(stage/"geometry_candidates.parquet").metadata.num_rows==len(frame),"Geometry readback mismatch")
         write_json(stage/"scene_diagnostics.json",scenes)
         write_json(stage/"summary.json",summary)
+        from .report_guidance import write_report_guide
+        write_report_guide(stage,"geometry",identity)
         write_json(stage/"manifest.json",{"schema":SCHEMA,"identity":identity,"identity_sha256":dest.name,
                    "candidate_only":True,"files":{p.name:sha256_file(p) for p in stage.iterdir()}})
         acq.publish_directory(stage,dest)

@@ -1,3 +1,39 @@
+# v0.15.5 — Report CLI argument syntax fix
+
+- Fix report-option detection syntax identified by CI during v0.15.4 test collection. No scientific baseline changes.
+
+# v0.15.4 — Composable validation and unsplit analytical reports
+
+- Remove redundant declarative validation JSON schema and its dedicated test. Runner and publisher share the allowlisted workflow grammar; explicit Python report checks remain authoritative.
+- Compose ordered setup/enhancements/unsplit VQA/split/split VQA workflows, with software preflight once and mode-specific evidence. Suppress large publication tables in approved noninteractive runs; preserve exact payload on GitHub and preview on request.
+- Extend report CLI to enhancement-derived inputs and verified VQA products, without split optimization or label changes.
+
+# v0.15.3 — All analytical reports command
+
+- Add `generate_reports.py --diagnostic all` to generate every report family in dependency order, resolving the split once and sharing geometry. Default TRAIN-specific angular/visual reports; explicit `--split both` produces separate TRAIN/TEST reports.
+- Document report arguments and add dispatch/invalid-option regression tests. No scientific dataset construction or baseline changes.
+
+# v0.15.2 — Validation schema location and contributing protocol
+
+- Recognize the existing relocation of the validation report schema to `tools/validation/report_schema.json`; test schema identity, profile and state consistency without introducing a runtime dependency.
+- Add CONTRIBUTING.md as the durable human-directed development, scientific design, validation, and release protocol; link it from the main README and validation guides.
+- No intended changes to scientific algorithms, eligibility, data schemas, split membership, or dataset generation. No data rebuild required solely for this patch.
+
+# v0.15.1 — Optional historical path migration fix
+
+- Skip absent legacy paths while refusing symlinks and reparse points; verify existing destination ancestors and preserve legacy receipts unchanged.
+- Add empty-workspace and archive migration tests after v0.15.0 CI detected a missing-directory regression.
+
+# v0.15.0 — Unsplit VQA and comprehensive validation
+
+- New unsplit VQA from verified enhancement lineage, without MILP or TRAIN/TEST assignment.
+- Shared image eligibility; full validation runs software checks, setup, enhancements, unsplit VQA, independent split and split VQA.
+- Default new MILP budget 100 seconds. Existing locks retain original solver budget.
+- Developmental baselines may change; no golden release promotion.
+- Move reference fixtures byte-for-byte to tests/reference_snapshots; migrate verified legacy task products and archive path-bound legacy preparation.
+- Include figure interpretation guides and native absolute output paths; destructive cleanup includes developmental outputs.
+- Publish a comprehensive summary and separate evidence comments for both VQA input modes.
+
 # v0.14.0 — Release-series validation and final output ownership
 
 - Route explicitly authorized aggregate validation evidence by tested software major/minor version; patches and post releases reuse the same issue.

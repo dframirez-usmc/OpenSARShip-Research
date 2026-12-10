@@ -334,7 +334,7 @@ def create_review(root,input_dir,geometry_dir,*,split="train",seed=42,per_stratu
     import pyarrow.parquet as pq
     from . import metric_grid, angular_analysis, orientation_enhancements as oe
     root=Path(root);input_dir=Path(input_dir);geometry_dir=Path(geometry_dir)
-    require(split in ("train","test","both"),"Unknown review split")
+    require(split in ("train","test","both","all"),"Unknown review partition")
     require(review_mode in ("all","aligned","reversed","quarantine"),"Unknown review mode")
     require(1<=per_page<=6 and 1<=per_stratum<=20,"Review size outside supported limits")
     require(math.isfinite(grid_m) and grid_m>0,"Grid spacing must be positive")
@@ -351,7 +351,7 @@ def create_review(root,input_dir,geometry_dir,*,split="train",seed=42,per_stratu
               "angle_helper_sha256":sha256_file(Path(angular_analysis.__file__)),
               "input_manifest_sha256":sha256_file(input_dir/"manifest.json"),
               "geometry_manifest_sha256":sha256_file(geometry_dir/"manifest.json"),
-              "generator_sha256":sha256_file(Path(__file__)),"numpy_version":np.__version__,
+              "generator_sha256":sha256_file(Path(__file__)),"report_guide_sha256":sha256_file(Path(__file__).with_name("report_guidance.py")),"numpy_version":np.__version__,
               "matplotlib_version":matplotlib.__version__,"pandas_version":pd.__version__,
               "tifffile_version":tifffile.__version__,"pillow_version":Image.__version__}
     parent=root/"reports/geometry_review"/("v"+VERSION);parent.mkdir(parents=True,exist_ok=True)
@@ -451,6 +451,8 @@ def create_review(root,input_dir,geometry_dir,*,split="train",seed=42,per_stratu
                    "candidate_only":True,"review_not_label_acceptance":True})
         for path in stage.glob("*.png"):
             with Image.open(path) as im: im.verify()
+        from .report_guidance import write_report_guide
+        write_report_guide(stage,"review",identity)
         write_json(stage/"manifest.json",{"schema":SCHEMA,"identity":identity,"identity_sha256":dest.name,
                    "files":{p.name:sha256_file(p) for p in stage.iterdir()}})
         acq.publish_directory(stage,dest)

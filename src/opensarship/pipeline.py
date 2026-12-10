@@ -37,7 +37,7 @@ def _fingerprint(phase):
     if phase in (2,5,7): files.append(PACKAGE_ROOT/'filenames.py')
     if phase in (3,4) and (PACKAGE_ROOT/'xml.py').is_file(): files.append(PACKAGE_ROOT/'xml.py')
     if phase in (8,10): files.append(PACKAGE_ROOT/'image_eligibility.py')
-    if phase==10: files.extend([PACKAGE_ROOT/'quality.py',PACKAGE_ROOT/'selection.py'])
+    if phase==10: files.extend([PACKAGE_ROOT/'quality.py',PACKAGE_ROOT/'selection.py',PACKAGE_ROOT/'research_catalog.py'])
     return {p.name:sha256_file(p) for p in files}
 
 @dataclass(frozen=True)
@@ -216,7 +216,7 @@ def run_etl(config:RunConfig,*,resume=True,show_tables=False,population_options=
     print(f'ETL complete: {(monotonic()-start)/60:.2f} min elapsed',flush=True)
     return tables
 
-def build_benchmark(config:RunConfig,*,seed=42,test_observations=1212,solver_time_limit_sec=1000.,resume=True,show_tables=False,**options):
+def build_benchmark(config:RunConfig,*,seed=42,test_observations=1212,solver_time_limit_sec=100.,resume=True,show_tables=False,**options):
     """Create/reuse the optimized static TRAIN/TEST split (phase 10)."""
     start=monotonic()
     print("Benchmark assembly: verifying ETL lineage before optimization.",flush=True)

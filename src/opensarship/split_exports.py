@@ -196,10 +196,11 @@ def parquet_table(frame):
 def read_partition(directory, split):
     """Verify artifact bytes and decode the documented JSON columns to Python values."""
     import pyarrow.parquet as pq
-    require(split in SPLITS,"Unknown split")
+    require(split in (*SPLITS,"all"),"Unknown split")
     directory=Path(directory)
     name=split+".parquet"
     manifest=verify_manifest(directory,SCHEMA,only=[name])
+    require((manifest["identity"].get("input_mode","split")=="enhancements") == (split=="all"),"Input mode differs from partition")
     frame=pq.read_table(directory/name).to_pandas(types_mapper=pd.ArrowDtype)
     for col in manifest["json_columns"]:
         frame[col]=[json.loads(v) if isinstance(v,str) else None for v in frame[col]]
@@ -221,6 +222,28 @@ def filter_omitted(frame,omission_obs,omission_images):
         ids={im["image_id"] for im in row["image_records"]}
         result.at[idx,"dual_view_records"]=[v for v in row["dual_view_records"] if v["image_id_1"] in ids and v["image_id_2"] in ids]
     return result.reset_index(drop=True)
+
+
+def assemble_enhanced_frame(root,cfg,tables,orientation_dir,orientation,omission_obs,omission_images):
+    """Assemble exactly the same enhancement lineage for both input modes."""
+    from . import source_taxonomies as tax, observation_reconstruction as rec
+    tax_df=tax.load_vessel_taxonomy_labels(root)
+    rec_df=rec.load_observation_reconstruction(root)
+    comp=load_tables(cfg,7,["df_compiled_images"])["df_compiled_images"]
+    characterization=load_tables(cfg,8,["df_image_characteristics","df_image_geometry","df_image_channel_statistics"])
+    frame=assemble_partition_frame(tables,comp,characterization["df_image_characteristics"],tax_df,rec_df,cfg.data_root,
+                                   geometry=characterization["df_image_geometry"],channel_stats=characterization["df_image_channel_statistics"])
+    require(set(orientation.observation_id)==set(frame.observation_id),"Orientation enhancement observation coverage differs")
+    lookup={r["observation_id"]:plain(r) for r in orientation.to_dict("records")}
+    frame["orientation_record"]=frame.observation_id.map(lookup)
+    label_omissions={r["observation_id"]:json.loads(r["label_omissions_json"]) for r in omission_obs.to_dict("records")}
+    frame["label_omissions"]=frame.observation_id.map(label_omissions)
+    crop_rows=pd.read_parquet(orientation_dir/"image_orientation_eligibility.parquet")
+    crop_lookup=_records(crop_rows)
+    require(set(crop_lookup)==set(omission_images.image_id),"Crop registration image linkage differs")
+    frame["image_records"]=[[dict(im,crop_registration=crop_lookup[im["image_id"]]) for im in images] for images in frame.image_records]
+    frame=filter_omitted(frame,omission_obs,omission_images)
+    return frame
 
 
 def export_partitions(root,cfg,tables):
@@ -256,24 +279,9 @@ def export_partitions(root,cfg,tables):
     dest=parent/key
     if dest.exists():
         verify_manifest(dest,SCHEMA)
-        print("Verified existing versioned TRAIN/TEST exports",flush=True)
+        print(f"Verified existing versioned TRAIN/TEST exports:\n\n{dest.resolve()}\n",flush=True)
         return dest
-    tax_df=tax.load_vessel_taxonomy_labels(root)
-    rec_df=rec.load_observation_reconstruction(root)
-    comp=load_tables(cfg,7,["df_compiled_images"])["df_compiled_images"]
-    characterization=load_tables(cfg,8,["df_image_characteristics","df_image_geometry","df_image_channel_statistics"])
-    frame=assemble_partition_frame(tables,comp,characterization["df_image_characteristics"],tax_df,rec_df,cfg.data_root,
-                                   geometry=characterization["df_image_geometry"],channel_stats=characterization["df_image_channel_statistics"])
-    require(set(orientation.observation_id)==set(frame.observation_id),"Orientation enhancement observation coverage differs")
-    lookup={r["observation_id"]:plain(r) for r in orientation.to_dict("records")}
-    frame["orientation_record"]=frame.observation_id.map(lookup)
-    label_omissions={r["observation_id"]:json.loads(r["label_omissions_json"]) for r in omission_obs.to_dict("records")}
-    frame["label_omissions"]=frame.observation_id.map(label_omissions)
-    crop_rows=pd.read_parquet(orientation_dir/"image_orientation_eligibility.parquet")
-    crop_lookup=_records(crop_rows)
-    require(set(crop_lookup)==set(omission_images.image_id),"Crop registration image linkage differs")
-    frame["image_records"]=[[dict(im,crop_registration=crop_lookup[im["image_id"]]) for im in images] for images in frame.image_records]
-    frame=filter_omitted(frame,omission_obs,omission_images)
+    frame=assemble_enhanced_frame(root,cfg,tables,orientation_dir,orientation,omission_obs,omission_images)
     require(set(frame.loc[frame.split.eq("test"),"observation_id"])==set(lock["test_observation_ids"]),"Omitted or unusable TEST observation")
     table,json_cols=parquet_table(frame)
     counts={}
@@ -297,6 +305,7 @@ def export_partitions(root,cfg,tables):
                    "data_root_convention":"paths are relative to canonical dataset/; historical absolute paths retained for audit only"})
         acq.publish_directory(stage,dest)
     verify_manifest(dest,SCHEMA)
+    print(f"Versioned TRAIN/TEST exports:\n\n{dest.resolve()}\n",flush=True)
     return dest
 
 

@@ -159,7 +159,7 @@ def test_split_uses_shared_api(tmp_path,monkeypatch):
     monkeypatch.setattr(split_exports,'validate_split',lambda *a:None)
     def build(config,**kw):
         assert config==cfg and kw['seed']==42 and kw['test_observations']==1212
-        assert kw['solver_time_limit_sec']==1000.
+        assert kw['solver_time_limit_sec']==100.
         return {'benchmark':True}
     monkeypatch.setattr(prep,'build_benchmark',build)
     with pytest.raises(ValueError,match='No frozen split'):

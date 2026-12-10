@@ -22,12 +22,7 @@ from validation_evidence import read_json, write_json
 from release_series import version_at_commit, series
 
 ROOT = Path(__file__).resolve().parents[1]
-PROFILES = ("unit-tests", "integrity", "setup", "enhancements", "split-data", "geometry", "angular", "vqa", "full")
-PROFILE_ALIASES = {"unit": "unit-tests", "benchmark": "split-data"}
-
-
-def canonical_profile(value):
-    return PROFILE_ALIASES.get(value,value)
+from validation_profiles import PROFILES, PROFILE_ALIASES, canonical_profile, operations
 
 
 STATUS_COLORS = {"PASSED": "1;32", "FAILED": "1;31", "RUNNING": "36",
@@ -79,11 +74,10 @@ def command_text(argv):
     return subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
 
 
-def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1"):
+def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1", enhancement_version="v1"):
     """No command is read from remote metadata or evaluated as a shell string."""
     profile = canonical_profile(profile)
-    if profile not in PROFILES:
-        raise ValueError("Unknown validation profile")
+    ops = operations(profile)
     py = [sys.executable, "-u"]
     def step(name, args, evidence=None):
         return {"name": name, "argv": py + args, "evidence": str(evidence) if evidence else None}
@@ -91,19 +85,22 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
         dest = run / (name + ".json")
         return step(name, ["tools/validation_evidence.py", kind, "--output", str(dest), *extra], dest)
     plan = []
-    if profile in ("unit-tests", "full"):
-        plan += [step("pip-check", ["-m", "pip", "check"]),
+    # Every validation profile starts with software checks.
+    plan += [step("pip-check", ["-m", "pip", "check"]),
                  step("pytest", ["-m", "pytest", "-q", "--junitxml", str(run / "pytest.xml")]),
                  step("compile", ["-m", "compileall", "-q", "src", "scripts", "tools", "reports/generate_reports.py"])]
-    if profile in ("setup", "full"):
+    if "setup" in ops:
         plan += [step("setup", ["scripts/setup_dataset.py", "--offline"]),
                  collect("setup-evidence", "integrity")]
-    if profile == "integrity":
+    if "integrity" in ops:
         plan += [collect("integrity-evidence", "integrity")]
-    if profile in ("enhancements", "full"):
+    if "enhancements" in ops:
         plan += [step("enhancements", ["scripts/build_enhancements.py", "--offline"]),
                  collect("enhancements-evidence", "enhancements")]
-    if profile in ("split-data", "full"):
+    if "vqa-unsplit" in ops:
+        plan += [step("vqa-unsplit", ["scripts/create_vqa_samples.py","--enhancement-version",enhancement_version]),
+                 collect("vqa-unsplit-evidence","vqa",["--enhancement-version",enhancement_version])]
+    if "split-data" in ops:
         args = ["--split-version", split_version] if split_version!="v1" else []
         if explicit:
             args += ["--import-lock", str(explicit)]
@@ -116,11 +113,11 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
             # Verify completed receipt reuse against the same frozen membership.
             plan += [step("benchmark-repeat", ["scripts/experimental_split.py", *args]),
                      collect("benchmark-repeat-evidence", "benchmark", ["--plan", str(run / "benchmark-plan.json")])]
-    if profile == "geometry":
+    if "geometry" in ops:
         plan += [collect("geometry-evidence", "geometry", ["--split-version", split_version])]
-    if profile == "angular":
+    if "angular" in ops:
         plan += [collect("angular-evidence", "angular", ["--split-version", split_version])]
-    if profile in ("vqa", "full"):
+    if "vqa" in ops:
         plan += [step("vqa", ["scripts/create_vqa_samples.py", "--split-version", split_version]),
                  collect("vqa-evidence", "vqa", ["--split-version", split_version])]
     return plan
@@ -203,6 +200,7 @@ def markdown(report):
     lines = ["# OpenSARShip local validation", "", f"State: **{report['state']}**",
              f"Commit: `{report['commit']}`", f"Profile: {report['profile']}", f"Run: {report['run_id']}",
              f"Software: {report.get('software_version', 'legacy')}", f"Experimental split: {report.get('split_version', 'v1')}",
+             f"Enhancement input: {report.get('enhancement_version', 'v1')}",
              f"Python: {report['python']}", f"OS: {report['platform']}", ""]
     for s in report["steps"]:
         lines += [f"## {s['name']} — {s['state']}", "", f"Command: `{command_text(s['argv'])}`",
@@ -225,24 +223,32 @@ def save(run, report):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--profile", type=canonical_profile, choices=PROFILES, required=True)
+    p.add_argument("--profile", type=canonical_profile, default="full",
+                   help="Fixed profile (full, unit-tests, setup, enhancements, experimental-split, vqa, vqa-unsplit, integrity, geometry, angular) or ordered workflow, e.g. enhancements-VQA-split-VQA; case-insensitive")
     p.add_argument("--expect-commit", help="Require this exact 40-character Git SHA")
     p.add_argument("--dry-run", action="store_true", help="Show commands and exit without creating reports or executing pipeline")
     p.add_argument("--yes", action="store_true", help="Explicitly approve displayed execution plan")
     p.add_argument("--publish", action="store_true", help="Publish only allowlisted aggregate evidence to release-series GitHub issue and commit status")
+    p.add_argument("--show-public-payload",action="store_true",help="Print the complete sanitized GitHub tables even with --yes")
     p.add_argument("--import-lock", type=Path, help="Explicit previously approved frozen lock")
     p.add_argument("--allow-new-split", action="store_true", help="Explicitly authorize new optimization only if no lock exists")
+    p.add_argument("--enhancement-version",default="v1",help="Named unsplit enhancement input")
     p.add_argument("--split-version", default="v1", help="Named experimental split version (v1 historical, v2 etc. isolated)")
     p.add_argument("--verify-reuse", action="store_true", help="Run split-data twice and compare checkpoint and lock hashes")
     p.add_argument("--color", choices=("auto", "always", "never"), default="auto",
                    help="Color harness status labels (default: auto; honors NO_COLOR)")
     a = p.parse_args()
+    ops = operations(a.profile)
+    if not re.fullmatch(r"v[1-9][0-9]*", a.enhancement_version):
+        p.error("Invalid enhancement version")
+    if a.enhancement_version!="v1" and "vqa-unsplit" not in ops:
+        p.error("Enhancement version requires an unsplit VQA operation")
     if not re.fullmatch(r"v[1-9][0-9]*", a.split_version):
         p.error("Invalid split version")
-    if a.split_version != "v1" and a.profile not in ("split-data", "geometry", "angular", "vqa", "full"):
-        p.error("Split version requires split-data, geometry, angular, vqa or full profile")
-    if (a.import_lock or a.allow_new_split or a.verify_reuse) and a.profile not in ("split-data", "full"):
-        p.error("Split options require split-data or full profile")
+    if a.split_version != "v1" and not set(ops).intersection({"split-data","geometry","angular","vqa"}):
+        p.error("Split version requires a split-dependent operation")
+    if (a.import_lock or a.allow_new_split or a.verify_reuse) and "split-data" not in ops:
+        p.error("Split options require an experimental split operation")
     if a.import_lock and a.allow_new_split:
         p.error("Choose an explicit prior lock or allow a new split, not both")
     if a.import_lock:
@@ -263,14 +269,15 @@ def main():
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     base = ROOT / "reports/validation"
     run = base / run_id
-    plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split, verify_reuse=a.verify_reuse, split_version=a.split_version)
+    plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split, verify_reuse=a.verify_reuse, split_version=a.split_version, enhancement_version=a.enhancement_version)
     print(f"OpenSARShip Local Validation\nBranch: {branch}\nCommit: {sha}\nPython: {sys.executable}\nWorking directory: {ROOT}\nProfile: {a.profile}\n")
     for i, step in enumerate(plan, 1):
         print(f"{i}. {step['name']}: {command_text(step['argv'])}")
     print("\nNo automatic fetch, pull, install, commit, push or merge.")
-    print("Canonical writes:", "setup may perform verified staged recovery" if a.profile in ("setup", "full") else "not requested")
+    print("Canonical writes:", "setup may perform verified staged recovery" if "setup" in ops else "not requested")
     print("New split:", "explicitly authorized if no lock exists" if a.allow_new_split else "prohibited")
-    print("Software:", software_version, "| Experimental split:", a.split_version)
+    print("New MILP budget: 100 seconds (existing locks retain original settings)")
+    print("Software:", software_version, "| Experimental split:", a.split_version, "| Enhancement input:", a.enhancement_version)
     print("GitHub publication:", f"aggregate public {series(software_version)} issue + commit status" if a.publish else "OFF")
     if a.dry_run:
         return 0
@@ -288,7 +295,7 @@ def main():
         run.mkdir()
         report = {"schema": "opensarship-local-validation-v1", "run_id": run_id,
                   "commit": sha, "branch": branch, "software_version": software_version,
-                  "split_version": a.split_version, "profile": a.profile, "state": "RUNNING",
+                  "split_version": a.split_version, "enhancement_version": a.enhancement_version, "profile": a.profile, "state": "RUNNING",
                   "python": platform.python_version(), "python_executable": sys.executable,
                   "platform": platform.platform(), "origin_matches": origin_matches,
                   "commit_verified": False, "started_utc": utc(), "steps": [
@@ -353,13 +360,13 @@ def main():
                 report["identity_error"] = "Git commit or clean working tree could not be verified after execution"
             report["ended_utc"] = utc()
             save(run, report)
-            print(f"\nVALIDATION {status_text(report['state'], a.color)}\nLocal report: {run / 'validation_report.json'}\nMarkdown: {run / 'validation_report.md'}", flush=True)
+            print(f"\nVALIDATION {status_text(report['state'], a.color)}\nLocal report:\n\n{(run / 'validation_report.json').resolve()}\n\nMarkdown:\n\n{(run / 'validation_report.md').resolve()}\n", flush=True)
         if a.publish and report["commit_verified"]:
             from publish_validation import publish
             try:
                 # --publish authorized the destination; --yes explicitly approves
                 # the payload without a second prompt, otherwise preview it.
-                published = publish(run / "validation_report.json", yes=a.yes)
+                published = publish(run / "validation_report.json", yes=a.yes, show_payload=a.show_public_payload)
                 if not published:
                     print("Publication skipped; local report available.")
                 else:

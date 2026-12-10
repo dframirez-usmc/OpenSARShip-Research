@@ -37,9 +37,9 @@ def classification_tables(records,selected_ids,membership,label_omissions=None):
         rows.append(row)
     counts={}
     pools={"all":rows,"retained":[r for r in rows if r["split"]!="omitted"],
-           "selected":[r for r in rows if r["selected_vqa_image"]],
-           "selected_train":[r for r in rows if r["selected_vqa_image"] and r["split"]=="train"],
-           "selected_test":[r for r in rows if r["selected_vqa_image"] and r["split"]=="test"]}
+           "selected":[r for r in rows if r["selected_vqa_image"]]}
+    for part in (("all",) if "all" in membership.values() else ("train","test")):
+        pools["selected_"+part]=[r for r in rows if r["selected_vqa_image"] and r["split"]==part]
     populations=[]
     for field in FIELDS:
         for stage in ("original","completed"):
@@ -125,7 +125,7 @@ def build_eligibility_review(root,input_dir):
                      ("taxonomy_manifest_sha256",tax_manifest),("reconstruction_manifest_sha256",rec_manifest)):
         require(source["identity"][key]==sha256_file(path),"Split/Enhancement lineage differs: "+key)
     identity={"schema":SCHEMA,"version":VERSION,"split_manifest_sha256":sha256_file(input_dir/"manifest.json"),
-              "generator_sha256":sha256_file(Path(__file__)),"vqa_generator_sha256":sha256_file(Path(vqa.__file__))}
+              "generator_sha256":sha256_file(Path(__file__)),"report_guide_sha256":sha256_file(Path(__file__).with_name("report_guidance.py")),"vqa_generator_sha256":sha256_file(Path(vqa.__file__))}
     parent=root/"reports/eligibility_review"/("v"+VERSION);parent.mkdir(parents=True,exist_ok=True)
     dest=parent/digest(identity)
     if dest.exists():
@@ -133,7 +133,8 @@ def build_eligibility_review(root,input_dir):
         print("Verified existing eligibility review:",dest.resolve(),flush=True)
         return dest
     print("Reading verified full corpus and split records",flush=True)
-    frames={s:read_partition(input_dir,s)[0] for s in ("train","test")}
+    parts=("all",) if source["identity"].get("input_mode")=="enhancements" else ("train","test")
+    frames={s:read_partition(input_dir,s)[0] for s in parts}
     membership={};selected=set()
     for split,frame in frames.items():
         for raw in frame.to_dict("records"):
@@ -189,7 +190,7 @@ def build_eligibility_review(root,input_dir):
                      "raw_course_available","candidate_heading_available","candidate_course_available","candidate_north_available"],dropna=False)
                     .size().rename("observations").reset_index())
     classes=pd.DataFrame(class_counts);class_frame=pd.DataFrame(class_rows)
-    summary={"full_observations":len(obs),"retained_observations":len(membership),"selected_observations":len(selected),
+    summary={"input_mode":source["identity"].get("input_mode","split"),"partitions":list(parts),"full_observations":len(obs),"retained_observations":len(membership),"selected_observations":len(selected),
              "omitted_observations":len(omit),"conflicting_identity_groups":int(conflicts.vessel_candidate_group_id.nunique()),
              "classification_singletons_selected":{f:int(classes.loc[classes.source_field.eq(f),"singleton_selected"].sum()) for f in FIELDS},
              "dual_fine_singletons":{p:int(class_frame.loc[class_frame.selected_vqa_image if p=="selected" else
@@ -219,6 +220,8 @@ def build_eligibility_review(root,input_dir):
         crop.to_csv(stage/"crop_coordinate_detail.csv",index=False)
         crop_groups.to_csv(stage/"crop_coordinate_summary.csv",index=False)
         write_json(stage/"summary.json",summary)
+        from .report_guidance import write_report_guide
+        write_report_guide(stage,"eligibility",identity)
         write_json(stage/"manifest.json",{"schema":SCHEMA,"identity":identity,"identity_sha256":dest.name,
             "files":{p.name:sha256_file(p) for p in stage.iterdir()}})
         acq.publish_directory(stage,dest)

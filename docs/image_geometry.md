@@ -141,3 +141,7 @@ For a fresh partition, use a new named version (v3) instead of deleting frozen a
     python tools/validate_release.py --profile vqa --split-version v3 --publish
 
 The new split exports contain the upstream orientation candidates, but the split objective is unchanged. Keep the old splits as immutable historical evidence. Do not use old VQA products with raw manual direction as finalized training data. New labels remain gated until a documented chip-axis approval policy is implemented.
+
+## Run all report families (v0.15.3)
+
+See [report commands](../reports/README.md). Use `python reports/generate_reports.py --diagnostic all --split-version v5 --per-stratum 2 --slc-ground-preview` for all five families with TRAIN-specific angular and visual reviews. Explicit `--split both` produces separate TRAIN and TEST angular and visual reports, for offline review after policy decisions are frozen.

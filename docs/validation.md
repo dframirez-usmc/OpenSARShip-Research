@@ -20,3 +20,10 @@ The software regression suite checks synthetic examples, typed checkpoint round-
 Portable reference fingerprints intentionally exclude volatile paths/timestamps from scientific comparison. Serialized checkpoint bytes and execution paths can vary. Current checkpoint receipts include local paths and dependency identities: after relocation or scientific changes, rebuild rather than reuse incompatible outputs. If a reference discrepancy occurs, inspect source/code/versions and exact affected records. Never alter the approved baseline to silence warnings. Use `warn`/`off` only for explicitly labeled exploratory diagnostics, not canonical acceptance.
 
 Before clearing work products preserve the split lock and exact memberships, taxonomy outputs, repair/rename provenance and approved references. A fixed seed alone is not sufficient to reproduce an interrupted or differently optimized solver run. Publication additionally requires the [rights/release gate](dataset_publication.md).
+
+
+## v0.15 comprehensive workflow
+
+See [development strategy](development_strategy.md) for full validation and [VQA](visual_question_answering.md) for unsplit versus partitioned VQA. Every validation profile includes software checks. A complete successful run is evidence for review, not automatic golden acceptance. Reference fixtures live under `tests/reference_snapshots/`.
+
+The local evidence contract is implemented by the Python validation and publication tools. See [CONTRIBUTING.md](../CONTRIBUTING.md) for the development and release acceptance protocol.
