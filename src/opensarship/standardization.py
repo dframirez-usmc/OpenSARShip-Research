@@ -209,7 +209,7 @@ def main(argv=None):
                          reference_policy=args.reference_policy,reference_profile=profile or args.reference_profile,
                          export_csv=False,color_logs=True,
                          canonical_inventory=(not args.apply and (profile or args.reference_profile)=='standardized_consolidated'
-                                              and (root/'docs/reference_snapshots/preparation_manifest.csv.gz').is_file()))
+                                              and (root/'tests/reference_snapshots/preparation_manifest.csv.gz').is_file()))
     cfg=fresh_config(); cfg.verify_sources()
     if not cfg.canonical_inventory and {x.resolve() for x in dataset.iterdir()}!=set(cfg.dataset_paths.values()):
         raise ValueError('Filename audit requires exactly the three default source distributions')

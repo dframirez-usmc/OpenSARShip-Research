@@ -78,3 +78,53 @@ def stage_prior_split(root, output_root, *, import_lock=None):
     folder.mkdir(parents=True,exist_ok=True); acq.check_plain(folder)
     with staged.open('xb') as f:
         f.write(candidates[0].read_bytes())
+
+
+def migrate_historical_products(root):
+    """Relocate verified historical products; archive path-bound legacy ETL unchanged.
+
+    Idempotent: a verified identical destination is already migrated; conflicts
+    fail closed. Existing active preparation remains where its receipts bind it.
+    """
+    from .split_exports import verify_manifest
+    root=Path(root).resolve()
+    for old,new,pattern in (("enhancements/tasks/vqa_inputs","outputs/experimental_split","v*/v*/*"),
+                            ("enhancements/tasks/vqa","outputs/vqa","v*/*")):
+        base=root/old
+        acq.check_plain(base)
+        for src in sorted(base.glob(pattern)):
+            if not src.is_dir() or src.name.startswith("."): continue
+            if not (src/"manifest.json").is_file(): continue
+            for node in (*src.parents,src,*src.rglob("*")):
+                if node==root or node.is_relative_to(root): acq.check_plain(node)
+            raw=json.loads((src/"manifest.json").read_text(encoding="utf-8"))
+            if raw["schema"] not in ("opensarship-split-input-parquet-v1","opensarship-vqa-parquet-v3") and "parquet" not in raw["schema"]:
+                raise ValueError("Unknown historical product schema")
+            verify_manifest(src,raw["schema"])
+            dst=root/new/src.relative_to(base)
+            for node in (*dst.parents,dst):
+                if node==root or node.is_relative_to(root): acq.check_plain(node)
+            if dst.exists():
+                verify_manifest(dst,raw["schema"])
+                # Preserve both if manifests differ. No historical product deletion.
+                if (dst/"manifest.json").read_bytes()!=(src/"manifest.json").read_bytes():
+                    raise FileExistsError(f"Different historical product at {dst}")
+                continue
+            dst.parent.mkdir(parents=True,exist_ok=True)
+            acq.publish_directory(src,dst)
+            print(f"Historical product migrated:\n\n{dst.resolve()}\n",flush=True)
+    legacy=root/"outputs/prepared"
+    if legacy.exists() or legacy.is_symlink():
+        acq.check_plain(legacy)
+        for node in legacy.rglob("*"): acq.check_plain(node)
+        archive=root/"archived/legacy_preparation"
+        acq.check_plain(archive.parent);acq.check_plain(archive)
+        archive.mkdir(parents=True,exist_ok=True)
+        import tempfile
+        run=Path(tempfile.mkdtemp(prefix="run-",dir=archive))
+        # Never fabricate rewritten checkpoint provenance: preserve old bytes.
+        acq.publish_directory(legacy,run/"prepared")
+        pointer=root/"outputs/latest_prepared.json"
+        if pointer.is_file():
+            acq.check_plain(pointer);pointer.rename(run/"latest_prepared.json")
+        print(f"Path-bound historical ETL archived (rebuild via setup):\n\n{run.resolve()}\n",flush=True)

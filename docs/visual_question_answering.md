@@ -12,7 +12,7 @@ The first command verifies the accepted v1 Phase 10 benchmark and produces two i
     python scripts/experimental_split.py --split-version v2 --allow-new-split
     python scripts/create_vqa_samples.py --split-version v2
 
-This creates a distinct benchmark directory under the active prepared ETL. Default fresh-solve budget: 1,000 seconds. The time bar measures elapsed wall-clock budget, not solver convergence. It completes at the actual elapsed time if the solver returns early. Existing v1 membership and completed artifacts are not overwritten. Run subsequent v2 commands without --allow-new-split. To choose another budget, use --solver-time-limit-sec before the first solve. No implicit reoptimization of a completed version. The MILP retains the same objective, component constraints and 1,212 TEST target; time-limited feasible solutions are validated before publication.
+This creates a distinct benchmark directory under the active prepared ETL. Default fresh-solve budget: 100 seconds. The time bar measures elapsed wall-clock budget, not solver convergence. It completes at the actual elapsed time if the solver returns early. Existing v1 membership and completed artifacts are not overwritten. Run subsequent v2 commands without --allow-new-split. To choose another budget, use --solver-time-limit-sec before the first solve. No implicit reoptimization of a completed version. The MILP retains the same objective, component constraints and 1,212 TEST target; time-limited feasible solutions are validated before publication.
 
     python scripts/create_vqa_samples.py --split train
     python scripts/create_vqa_samples.py --split test
@@ -96,3 +96,12 @@ See [architecture and review](architecture_review.md) for the new pre-split repo
 ## Output layout (v0.14 onward)
 
 Final products now live under `outputs/experimental_split/` and `outputs/vqa/`. The split export includes the original frozen lock. Historical products remain unchanged; rebuild explicitly from verified inputs. Product schema versions are independent of software release versions.
+
+
+## Unsplit VQA from Enhancements (v0.15)
+
+    python scripts/create_vqa_samples.py --enhancement-version v1
+
+This reads current verified Phase 7–9 and enhancement products, uses the same physical image eligibility rules as experimental splitting, and writes an intermediate input in enhancements/vqa_inputs/v1/<identity>/all.parquet. It neither invokes Phase 10 nor assigns TRAIN/TEST membership. Final outputs/vqa/v0.6.0/<identity>/all.parquet contains the complete eligible VQA population; split is explicitly "all" (not train). The manifest records input mode and enhancement version; split lock and TEST membership hashes are null. Class rarity remains a VQA-level policy. No VQA artifact is golden by default.
+
+    python tools/validate_release.py --profile vqa-unsplit --enhancement-version v1 --publish --yes

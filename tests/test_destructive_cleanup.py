@@ -10,7 +10,7 @@ clean=importlib.util.module_from_spec(spec);spec.loader.exec_module(clean)
 def fixture(root):
     for d in ("dataset","downloads","archived","reports/preparation/run-active/final_audit","reports/preparation/run-old/final_audit",
               "enhancements/outputs/prepared/run-active/compiled","enhancements/outputs/prepared/run-active/benchmark_versions/v2",
-              "enhancements/outputs/prepared/run-old/benchmark","enhancements/metadata","enhancements/tasks","reports/validation",
+              "enhancements/outputs/prepared/run-old/benchmark","enhancements/metadata","enhancements/tasks","enhancements/vqa_inputs","outputs/experimental_split","outputs/vqa","reports/validation",
               "reports/geometry_review","reports/angular_analysis","reports/custom"):
         (root/d).mkdir(parents=True,exist_ok=True)
     p=root/"enhancements/outputs/latest_prepared.json"
@@ -23,7 +23,7 @@ def test_scope_plans(tmp_path):
     reports=rel("reports")
     assert reports=={"reports/validation","reports/geometry_review","reports/angular_analysis"}
     down=rel("downstream")
-    assert reports<down and "enhancements/tasks" in down and "enhancements/metadata" not in down
+    assert reports<down and {"enhancements/tasks","enhancements/vqa_inputs","outputs/experimental_split","outputs/vqa"}<=down and "enhancements/metadata" not in down
     full=rel("enhancements",prune_prepared=True)
     assert "enhancements/metadata" in full and "enhancements/outputs/prepared/run-old" in full
     assert "reports/preparation/run-old" in full

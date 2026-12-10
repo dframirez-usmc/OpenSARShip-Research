@@ -1,3 +1,13 @@
+# v0.15.0 — Unsplit VQA and comprehensive validation
+
+- New unsplit VQA from verified enhancement lineage, without MILP or TRAIN/TEST assignment.
+- Shared image eligibility; full validation runs software checks, setup, enhancements, unsplit VQA, independent split and split VQA.
+- Default new MILP budget 100 seconds. Existing locks retain original solver budget.
+- Developmental baselines may change; no golden release promotion.
+- Move reference fixtures byte-for-byte to tests/reference_snapshots; migrate verified legacy task products and archive path-bound legacy preparation.
+- Include figure interpretation guides and native absolute output paths; destructive cleanup includes developmental outputs.
+- Publish a comprehensive summary and separate evidence comments for both VQA input modes.
+
 # v0.14.0 — Release-series validation and final output ownership
 
 - Route explicitly authorized aggregate validation evidence by tested software major/minor version; patches and post releases reuse the same issue.

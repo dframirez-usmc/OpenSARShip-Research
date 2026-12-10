@@ -1,0 +1,41 @@
+"""Local report interpretation guides, captured in immutable report manifests."""
+import json
+from pathlib import Path
+
+GUIDES={
+"population":"""Review the entire enhancement population, before any experimental split.
+- **ais_sar_time_offsets.png**: inspect concentration and long tails relative to the 120-second eligibility gate. Missing times and overflow counts are not silently included.
+- **temporal_window_sensitivity.png**: assess how the otherwise-qualified directional population changes as the timing threshold changes. More available labels do not prove greater correctness.
+- **heading_manual_disagreement.png**: inspect near-alignment and approximately 180-degree clusters. The latter may indicate reversed manual endpoints or a convention mismatch.
+- **heading_error_vs_time.png**: inspect whether disagreement increases with temporal offset; axial error removes bow/stern ambiguity. This is not a causal test.
+- **motion_disagreement.png**: inspect low-speed course instability and large heading/course differences; course is motion, not bow orientation.
+- **crop_registration.png** and **crop_registration_samples_*.png**: compare candidate sorted-bounds offsets and crop statuses. In sample figures compare the midpoint (+) with the projected XML center (x), vessel extent, and whether endpoints are inside the raster. A plausible overlay is not proven registration.
+- **dimension_quality_review.json** and CSVs: inspect extreme or disagreeing dimensions, classification disagreements, identity-dependent label omissions, and image failures. Do not treat review flags as automatic exclusions or independent truth.""",
+"review":"""Visual checks of candidate geographic-to-raster conventions. Open **review_index.csv** for the sample number, source, page, candidate geometry and crop status. **strata_coverage.csv** gives the population and sampled/rendered counts.
+- **geometry_review_*.png**: compare each original raster and candidate-vector overlay. Inspect axis orientation, bow/stern ambiguity, center offsets, and scale. Pay special attention to unverified overlays and mismatch between vessel extent and the projected directions.
+- **slc_ground_preview_*.png**, when requested: compare native pixel view with nominal ground-range sampling hypothesis; this is not a verified orthorectification.
+- **render_failures.json**: inspect failed decodes or unsupported layouts.
+Sampling is stratified for diversity, not proportional to population. Do not promote candidates to verified labels from visual plausibility alone.""",
+"angular":"""Review angular relationships on the selected partition.
+- **angular_relationships.png**: compare distributions of circular/axial errors and normalized relative bearings. A 180-degree mode can represent a bow/stern ambiguity; inspect sample counts and missing angles.
+- **course_heading_by_speed.png**: percentages are normalized within speed bins, not across the entire corpus. Inspect whether low-speed bins exhibit greater heading/course disagreement.
+- **angular_buckets.csv** contains grouped counts, denominators and missingness; **observation_angles.parquet** contains local observation-level evidence.
+The angles are candidate transformations. Neither agreement nor a narrow distribution proves independent ground truth.""",
+"geometry":"""Review the geographic-to-image candidate geometry and its availability across partitions.
+- **scene_diagnostics.json**: inspect scene-specific controls and fitted models, including unresolved scenes.
+- **geometry_candidates.parquet**: inspect candidate north/heading/course availability, status and compatible-image counts.
+- **summary.json**: compare partition population and status counts; any candidate-only status is not acceptance of directional VQA labels.
+No independent ground-control calibration is claimed.""",
+"eligibility":"""Review the full source population versus retained partitions and VQA candidates.
+- **classification_populations.csv**, **classification_observations.csv**, **singleton_observations.csv**: compare full/retained/selected class support and identify singleton suppression.
+- **omitted_observations_detail.csv**, **identity_conflicts.csv**: inspect source annotation and observation/image exclusion reasons; identity-dependent label omissions need not exclude an image.
+- **angular_availability_by_status.csv**, **angular_observations.csv**: examine missing and candidate directional labels.
+- **crop_coordinate_summary.csv**, **crop_coordinate_detail.csv**: inspect candidate translations, ordered bounds, and unresolved crop geometry.
+Counts refer to different populations; do not compare them as if all denominators were identical."""
+}
+
+def write_report_guide(stage,kind,identity):
+    text="# OpenSARShip analytical report — "+kind+"\n\n"+GUIDES[kind]
+    text+="\n\n## Run identity and configuration\n\nThe following identity is recorded in manifest.json; hashes identify the exact input products and generation code.\n\n```json\n"+json.dumps(identity,indent=2,sort_keys=True)+"\n```\n\n"
+    text+="## Files produced\n\n"+"\n".join("- "+p.name for p in sorted(Path(stage).iterdir()) if p.is_file())+"\n\nReview summary.json first. These local files can contain observation-level records and must not be posted to public issues.\n"
+    (Path(stage)/"README.md").write_text(text,encoding="utf-8")

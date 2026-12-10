@@ -18,7 +18,7 @@ import scipy
 from opensarship.runtime import display, log as print, progress, timed_operation
 
 PHASE2_CHECKPOINT_FILE = _run_config.checkpoint(2)
-CONFIG=dict(seed=42, test_observations=1212, solver_time_limit_sec=1000.,
+CONFIG=dict(seed=42, test_observations=1212, solver_time_limit_sec=100.,
     require_test_identity=True, require_test_grayscale=True,
     quality_length_agreement_m=2., quality_width_agreement_m=1., min_class_observations=30, min_class_vessel_groups=10,
     min_class_acquisitions=3, min_image_area=16, exclude_gray_low_information=True,
@@ -157,20 +157,8 @@ print('Benchmark step 2 of 4: usable image views, identity components and class 
 
 # Establish usable image views before selecting test observations.
 # Keep the whole physical image catalog. image characterization flags are authoritative; avoid suffix collisions.
-quality=['image_width_px','image_height_px','image_area_px','image_channel_count','native_dtype','decode_status','layout_status','source_hash_status','flag_single_pixel','flag_tiny_image','flag_all_channels_constant','flag_all_zero','flag_gray_low_information','nonfinite_value_count','band_count_status']
-Q=C[['image_id','observation_id',*quality]].copy(); assert Q.set_index('image_id').observation_id.reindex(M.image_id).tolist()==M.observation_id.tolist()
-fields=['image_id','observation_id','dataset','source_dataset','scene_id','product_type','image_representation','resolved_polarization','relative_path','filepath','file_sha256','source_image_id','source_image_link_status','content_status']
-I=M[fields].merge(Q.drop(columns='observation_id'),on='image_id',validate='one_to_one')
-I=I.merge(D[['observation_id','flag_experiment_observation_usable',*GROUPS]],on='observation_id',validate='many_to_one')
-I['flag_image_usable']=I.decode_status.eq('ok')&I.source_hash_status.eq('match')&numeric(I.image_area_px).ge(CONFIG['min_image_area'])&~mask(I.flag_single_pixel)&~mask(I.flag_all_zero)&numeric(I.nonfinite_value_count).eq(0)&I.flag_experiment_observation_usable
-if CONFIG['exclude_constant_images']: I.flag_image_usable &= ~mask(I.flag_all_channels_constant)
-if CONFIG['exclude_gray_low_information']: I.flag_image_usable &= ~mask(I.flag_gray_low_information)
-I['flag_image_usable'] &= ~I.band_count_status.eq('review')
-I=I.merge(exclusions,on='image_id',validate='one_to_one')
-I['flag_image_usable'] &= ~I.flag_research_excluded
-I['flag_image_usable'] &= ~I.image_id.isin(omission_images)
-I['flag_jpeg_review']=I.image_representation.eq('Standalone_Uint8')&~I.content_status.isin(['exact_native_grayscale','high_native_similarity'])
-I['image_view']=I.image_representation+'|'+I.resolved_polarization.astype('string').fillna('native_multiband')
+from opensarship.research_catalog import research_image_catalog
+I=research_image_catalog(D,M,C,exclusions,omission_images,CONFIG)
 # Native numerical files are single file multiband views, not split into assumed polarization bands.
 # Visual dual polarization requires both usable constituent files of the same representation/observation.
 pairs=[]

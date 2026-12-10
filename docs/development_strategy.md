@@ -84,6 +84,21 @@ Accepted v0.11.1 enhancement counts and v0.12.0 benchmark population are used as
 
 ## v0.13.0 VQA validation
 
-The split-data profile now also exports versioned TRAIN/TEST inputs. The new vqa profile consumes those inputs; full includes VQA. Use --split-version v2 --allow-new-split on split-data or full to authorize a separate fresh 1,000-second solve; subsequent runs omit --allow-new-split. See [VQA](visual_question_answering.md). Existing historical v1 remains unchanged. The publisher allowlist includes only aggregate VQA sample counts and product digests, never labels or images.
+The split-data profile now also exports versioned TRAIN/TEST inputs. The new vqa profile consumes those inputs; full includes VQA. Use --split-version v2 --allow-new-split on split-data or full to authorize a separate fresh 100-second solve; subsequent runs omit --allow-new-split. See [VQA](visual_question_answering.md). Existing historical v1 remains unchanged. The publisher allowlist includes only aggregate VQA sample counts and product digests, never labels or images.
 
 As of v0.13.5.post4, `unit-tests` and `split-data` are the preferred validation profile names. `unit` and `benchmark` remain input aliases; new reports use canonical names. Legacy reports remain publishable; internal Phase 10 artifact names and step labels are unchanged.
+
+
+## Developmental and official dataset version policy
+
+A new major release indicates changes to the official golden data. It does not require a major version bump every time a candidate dataset changes during development. Dev/feature branches may evolve and regenerate candidate datasets under minor, patch and post versions, including after the first major release. Only explicitly vetted, approved and tagged major releases promote a draft dataset to official golden status. Existing released tags remain immutable. No persistent dev branch is required during v0 development. Intermediate enhancements are not golden by default. Integrity and lineage hashes of development products are not release fingerprints.
+
+A software version is a development milestone, not a Git commit counter. Multiple preparatory commits may share an unreleased, untested version; after a version is submitted for testing or validated, subsequent code changes normally increment the patch (or minor for new features). Evidence always identifies the full commit SHA.
+
+## v0.15 comprehensive validation
+
+All profiles run pip check, pytest and compilation first. Full is the default profile; use a fresh split version and --allow-new-split to explicitly authorize an independent solve. The MILP limit is 100 seconds for a new split; feasible time-limited solutions still must pass all constraints. It does not limit total workflow duration. The enhancement version groups content-addressed unsplit inputs from current verified enhancements, not a selector for arbitrary prior scientific policies.
+
+    python tools/validate_release.py --profile full --enhancement-version v1 --split-version v5 --allow-new-split --publish --yes
+
+The full run executes setup, integrity evidence, enhancements, unsplit VQA generation and evidence, experimental split and evidence, split VQA generation and evidence. The publisher sends a summary and separate VQA evidence comments under the same run ID, software version, input version and tested commit. Reports do not publish local file paths. --yes skips the two interactive confirmations; omit it to inspect/approve interactively.

@@ -125,7 +125,7 @@ def build_eligibility_review(root,input_dir):
                      ("taxonomy_manifest_sha256",tax_manifest),("reconstruction_manifest_sha256",rec_manifest)):
         require(source["identity"][key]==sha256_file(path),"Split/Enhancement lineage differs: "+key)
     identity={"schema":SCHEMA,"version":VERSION,"split_manifest_sha256":sha256_file(input_dir/"manifest.json"),
-              "generator_sha256":sha256_file(Path(__file__)),"vqa_generator_sha256":sha256_file(Path(vqa.__file__))}
+              "generator_sha256":sha256_file(Path(__file__)),"report_guide_sha256":sha256_file(Path(__file__).with_name("report_guidance.py")),"vqa_generator_sha256":sha256_file(Path(vqa.__file__))}
     parent=root/"reports/eligibility_review"/("v"+VERSION);parent.mkdir(parents=True,exist_ok=True)
     dest=parent/digest(identity)
     if dest.exists():
@@ -219,6 +219,8 @@ def build_eligibility_review(root,input_dir):
         crop.to_csv(stage/"crop_coordinate_detail.csv",index=False)
         crop_groups.to_csv(stage/"crop_coordinate_summary.csv",index=False)
         write_json(stage/"summary.json",summary)
+        from .report_guidance import write_report_guide
+        write_report_guide(stage,"eligibility",identity)
         write_json(stage/"manifest.json",{"schema":SCHEMA,"identity":identity,"identity_sha256":dest.name,
             "files":{p.name:sha256_file(p) for p in stage.iterdir()}})
         acq.publish_directory(stage,dest)

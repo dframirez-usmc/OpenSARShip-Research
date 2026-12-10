@@ -45,7 +45,7 @@ After installing the corrected reference capture (v0.6 hotfix or v0.7), from the
 ```bash
 python scripts/capture_reference.py \
     --transaction reports/filename_standardization/run-c79ie120 \
-    --output docs/reference_snapshots/standardized_consolidated.json
+    --output tests/reference_snapshots/standardized_consolidated.json
 ```
 
 The script reads the completed post-audit, checks the transaction result, verifies the full audit and proposal SHA-256, validates the eight ETL checkpoint receipts/ancestor hashes and expected checkpoint digests, and cross-checks compiled image IDs, source links, observation IDs, XML IDs, polarization and image SHA-256 against the audit. It verifies the applied image mapping and the 585 original inferred-VV decisions. It recomputes the v0.6 image-eligibility policy using the already verified characterization tables. No image files are decoded again or renamed. It refuses to overwrite an existing reference. The original local output directory referenced by the audit must still be available at its original path; checkpoint-only evidence is not a fresh filesystem scan.
@@ -67,7 +67,7 @@ python scripts/standardize_filenames.py --audit-only \
 # Substitute the newly created report directory, not the historical run.
 python scripts/capture_reference.py \
     --audit reports/filename_standardization/run-NEW \
-    --compare docs/reference_snapshots/standardized_consolidated.json
+    --compare tests/reference_snapshots/standardized_consolidated.json
 ```
 
 The first command performs a fresh complete ETL, source hash verification, and filename audit. It may exit 2 due to preserved class review flags even if no changes remain. Inspect its completed summary. The second compares the stable scientific fingerprints rather than the timestamps, absolute paths, or gzip bytes of independently generated checkpoints. A mismatch exits nonzero and identifies the affected digest block; investigate differences rather than overwrite the reference. Exact content/association checks are stronger than counts, but may reveal legitimate algorithm, dependency, or data-version changes; record and explicitly approve those as a new versioned baseline. The baseline does not fix a future benchmark TRAIN/TEST split; split membership and solver output must be frozen separately.
@@ -79,7 +79,7 @@ The first command performs a fresh complete ETL, source hash verification, and f
 - Original approved filename audit, committed transaction result/summary, applied image mapping, documentation consolidation manifest, and post-rename audit/summary.
 - ETL checkpoint receipts and compressed checkpoints, especially compiled observation/image tables and characterization/eligibility data.
 
-The full scientific reference is generated only from the user's actual successful run. v0.7 additionally includes a pinned preparation manifest derived from the approved pre-rename audit. The committed manifest has since been cross-checked against the final reference. Historically, the first successful capture from the fresh audit used `--audit reports/filename_standardization/run-fj16bfq8 --output docs/reference_snapshots/standardized_consolidated.json`. The `--compare` mode requires an existing reviewed JSON.
+The full scientific reference is generated only from the user's actual successful run. v0.7 additionally includes a pinned preparation manifest derived from the approved pre-rename audit. The committed manifest has since been cross-checked against the final reference. Historically, the first successful capture from the fresh audit used `--audit reports/filename_standardization/run-fj16bfq8 --output tests/reference_snapshots/standardized_consolidated.json`. The `--compare` mode requires an existing reviewed JSON.
 
 ## v0.8 approved reference and user additions
 
@@ -93,4 +93,4 @@ The supplied fresh run `reports/preparation/run-3uuqdona/` completed the eight-s
 
 ## v0.11.1 width schema migration
 
-The historical manifest and reference above remain immutable upstream anchors. Setup derives a new physical inventory from the exact verified XML transformation, and checks the old image-association digest by restoring only the historical header for the comparison. Observation grouping, eligibility and population fingerprints must match unchanged. The first successful current-schema ETL writes `reference_snapshots/standardized_width.json` including per-XML old/new hashes. Future setup compares all current fingerprint blocks and the migration ledger. See [width schema migration](width_migration.md).
+The historical manifest and reference above remain immutable upstream anchors. Setup derives a new physical inventory from the exact verified XML transformation, and checks the old image-association digest by restoring only the historical header for the comparison. Observation grouping, eligibility and population fingerprints must match unchanged. The first successful current-schema ETL writes `tests/reference_snapshots/standardized_width.json` including per-XML old/new hashes. Future setup compares all current fingerprint blocks and the migration ledger. See [width schema migration](width_migration.md).

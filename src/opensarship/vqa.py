@@ -500,16 +500,20 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
     import pyarrow.parquet as pq
     root=Path(root).resolve()
     input_dir=Path(input_dir).resolve()
-    require(set(splits)<=set(SPLITS) and set(representations)<=set(REPRESENTATIONS) and set(polarizations)<=set(POLARIZATIONS),"Unknown selection")
-    splits=tuple(s for s in SPLITS if s in splits)
+    require(set(splits)<=set((*SPLITS,"all")) and set(representations)<=set(REPRESENTATIONS) and set(polarizations)<=set(POLARIZATIONS),"Unknown selection")
+    require("all" not in splits or set(splits)=={"all"},"Unsplit and split selections cannot be mixed")
+    splits=tuple(s for s in (*SPLITS,"all") if s in splits)
     representations=tuple(r for r in REPRESENTATIONS if r in representations)
     polarizations=tuple(p for p in POLARIZATIONS if p in polarizations)
     require(splits and representations and polarizations,"Empty split or image selection")
     source=verify_manifest(input_dir,INPUT_SCHEMA,only=[s+".parquet" for s in splits])
-    identity={"schema":SCHEMA,"version":VERSION,"registry_version":REGISTRY_VERSION,"context_version":CONTEXT_VERSION,
+    mode=source["identity"].get("input_mode","split")
+    require((mode=="enhancements") == (splits==("all",)),"Input mode differs from VQA selection")
+    identity={"schema":SCHEMA,"version":VERSION,"registry_version":REGISTRY_VERSION,"context_version":CONTEXT_VERSION,"input_mode":mode,
+              "enhancement_version":source["identity"].get("enhancement_version"),"split_version":source["identity"].get("split_version"),
               "input_identity_sha256":source["identity_sha256"],"input_manifest_sha256":sha256_file(input_dir/"manifest.json"),
-              "split_lock_sha256":source["identity"]["split_lock_sha256"],
-              "test_membership_sha256":source["identity"]["test_membership_sha256"],
+              "split_lock_sha256":source["identity"].get("split_lock_sha256"),
+              "test_membership_sha256":source["identity"].get("test_membership_sha256"),
               "splits":list(splits),"representations":list(representations),"polarizations":list(polarizations),
               "include_recovered_train":False,"answer_policy":ANSWER_POLICY,"registry_sha256":digest(REGISTRY),
               "classification_support_policy":CLASSIFICATION_SUPPORT_POLICY,
@@ -520,7 +524,7 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
     dest=parent/key
     if dest.exists():
         manifest=verify_manifest(dest,SCHEMA)
-        print("Verified existing VQA product:",dest,flush=True)
+        print(f"Verified existing VQA product:\n\n{dest.resolve()}\n",flush=True)
         return dest
     schema=_schema()
     from .vqa_audit import orientation_audit, metadata_audit, prune_all_null
@@ -643,7 +647,7 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
                    "model_inputs":["image pixels","collection_context","question"],"answer_field":"answer","removed_all_null_fields":pruned})
         acq.publish_directory(stage,dest)
     verify_manifest(dest,SCHEMA)
-    print("Versioned VQA output:",dest,flush=True)
+    print(f"Versioned VQA output:\n\n{dest.resolve()}\n",flush=True)
     return dest
 
 

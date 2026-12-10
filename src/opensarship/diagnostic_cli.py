@@ -9,7 +9,7 @@ def add_diagnostic_arguments(parser):
     group.add_argument("--geometry-dir",type=Path,help="Exact existing geometry product for angular/review")
     group.add_argument("--split",choices=("train","test","both"),help="Review partition; defaults to TRAIN")
     group.add_argument("--seed",type=int)
-    group.add_argument("--per-stratum",type=int)
+    group.add_argument("--per-stratum",type=int,help="Sample up to N distinct observations per populated product/polarization/representation/format/orbit/source/geometry stratum (one image each)")
     group.add_argument("--per-page",type=int)
     group.add_argument("--review-mode",choices=("all","aligned","reversed","quarantine"))
     group.add_argument("--grid-m",type=float)

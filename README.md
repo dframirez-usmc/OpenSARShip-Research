@@ -130,7 +130,7 @@ A finalized dataset must match the exact canonical file tree and hashes. Extras 
 
 ## VQA and versioned split inputs
 
-The experimental split writes comprehensive TRAIN and TEST Parquet files under outputs/experimental_split. The new VQA script generates typed, compressed Parquet samples under outputs/vqa, with deterministic questions, image paths, collection context, source labels and coverage accounting. Use the existing v1 split or explicitly create a fresh v2 with a 1,000-second solver budget. See [VQA implementation](docs/visual_question_answering.md) for commands and evidence policy.
+The experimental split writes comprehensive TRAIN and TEST Parquet files under outputs/experimental_split. The new VQA script generates typed, compressed Parquet samples under outputs/vqa, with deterministic questions, image paths, collection context, source labels and coverage accounting. Use the existing v1 split or explicitly create a fresh v2 with a 100-second solver budget. See [VQA implementation](docs/visual_question_answering.md) for commands and evidence policy.
 
 ## Citation and data rights
 
@@ -163,3 +163,10 @@ Historical v0.13.6 experimental VQA reused the frozen v3 input export: `python t
 ### Reporting and annotation curation (v0.13.7)
 
 Run `python reports/generate_reports.py --diagnostic population` after Enhancements; no split is needed. For split-linked diagnostics run `python reports/generate_reports.py --diagnostic eligibility|geometry|angular|review --split-version v4` (choose one diagnostic). Reports are read-only analytical outputs. See [architecture and review](docs/architecture_review.md). New omission policy requires a new split version; preserve historical v3.
+
+
+## v0.15 comprehensive development workflow
+
+    python tools/validate_release.py --profile full --enhancement-version v1 --split-version v5 --allow-new-split --publish --yes
+
+All profiles now run unit checks. Full validates the canonical source via setup, generates enhancements, generates unsplit VQA, builds a separately named TRAIN/TEST split (100-second default MILP), and generates split VQA. Named unsplit input can be generated directly with `python scripts/create_vqa_samples.py --enhancement-version v1`. Reports include a local README describing how to inspect the figures. The reference fixtures are now in `tests/reference_snapshots/`. A generated, verified or hashed developmental product is not an approved golden release.

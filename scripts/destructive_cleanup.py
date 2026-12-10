@@ -69,9 +69,9 @@ def plan(root,scope,*,prune_prepared=False):
     for family in ("validation","geometry_review","angular_analysis","eligibility_review","population_review","geometry_analysis"):
         add(root/"reports"/family)
     if scope!="reports":
-        # New final outputs are not cleanup targets. Legacy task products and
-        # working benchmark locks remain subject to explicit destructive cleanup.
-        add(root/"enhancements/tasks")
+        # Developmental downstream products are regenerable. Never target outputs/README.md.
+        for name in ("enhancements/tasks","enhancements/vqa_inputs","outputs/experimental_split","outputs/vqa"):
+            add(root/name)
         # Remove legacy benchmark locks, checkpoints, visualizations and embedded reports,
         # but retain prepared Phase 2–9 and the current pointer.
         for base in (root/"enhancements/outputs/prepared",root/"outputs/prepared"):
@@ -121,7 +121,7 @@ def check_tracked(root,targets):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--scope",choices=("reports","downstream","enhancements"),default="downstream",
-                   help="reports only; downstream split/VQA/reports; or also all supplementary metadata")
+                   help="reports only; downstream developmental split/VQA/reports; or also all supplementary metadata")
     p.add_argument("--prune-prepared",action="store_true",help="Also delete inactive prepared runs/audits; preserve active Phase 2–9")
     p.add_argument("--apply",action="store_true",help="Actually delete listed paths; otherwise preview")
     a=p.parse_args();root=ROOT.resolve()

@@ -334,3 +334,24 @@ def test_identity_label_omission_preserves_manual_length(tmp_path):
     assert vqa.completed_class(row,"ais_taxonomy_type")[0] is None
     assert vqa.static_answer(row,"ais_length_m")[0] is None
     assert vqa.target(row,"sar_manual_length_m")[1]=="100.0 meters"
+
+
+def test_unsplit_vqa_has_no_train_test_membership(tmp_path):
+    import pyarrow.parquet as pq
+    rows=[make_observation(tmp_path,"a","all",other="b"),make_observation(tmp_path,"b","all",other="a")]
+    table,cols=sx.parquet_table(pd.DataFrame(rows))
+    identity={"input_mode":"enhancements","enhancement_version":"v1"}
+    dest=tmp_path/"inputs"/sx.digest(identity);dest.mkdir(parents=True)
+    pq.write_table(table,dest/"all.parquet")
+    sx.write_json(dest/"manifest.json",{"schema":sx.SCHEMA,"identity":identity,"identity_sha256":dest.name,
+        "counts":{"all":{"observations":2,"images":4,"membership_sha256":sx.membership_digest(["a","b"])}},
+        "json_columns":cols,"files":{"all.parquet":sha256_file(dest/"all.parquet")}})
+    output=vqa.create_vqa_samples(tmp_path,dest,splits=("all",))
+    manifest=sx.verify_manifest(output,vqa.SCHEMA)
+    assert manifest["identity"]["input_mode"]=="enhancements"
+    assert manifest["identity"]["test_membership_sha256"] is None
+    assert manifest["identity"]["enhancement_version"]=="v1"
+    assert set(manifest["counts"])=={"all"}
+    assert set(pq.read_table(output/"all.parquet")["split"].to_pylist())=={"all"}
+    assert not (output/"test.parquet").exists()
+    with pytest.raises(ValueError):vqa.create_vqa_samples(tmp_path,dest,splits=("all","train"))

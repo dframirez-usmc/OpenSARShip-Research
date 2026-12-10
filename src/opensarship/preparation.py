@@ -23,14 +23,14 @@ from .standardization import make_audit, save_reports, snapshot
 from .reference_capture import digest_rows, snapshot_manifest, compare_reference, expected_counts, FILE_COLUMNS
 from .pipeline import RunConfig, load_tables, sha256_file, _verify_checkpoint, _identity, build_benchmark, checkpoint_identity_matches
 from .runtime import progress, log
-from .layout import migrate_legacy_layout, stage_prior_split
+from .layout import migrate_legacy_layout, migrate_historical_products, stage_prior_split
 from .width_migration import (derive_width_manifest, apply_width_migration, UnverifiedXML,
                               LEGACY_FIELD, WIDTH_FIELD, SCHEMA as WIDTH_SCHEMA)
 
 REQUIRED_ARCHIVES = tuple(acq.SOURCE_NAMES[k] for k in acq.DEFAULT_SOURCES)
-MANIFEST = 'docs/reference_snapshots/preparation_manifest.csv.gz'
-LEGACY_REFERENCE = 'docs/reference_snapshots/standardized_consolidated.json'
-REFERENCE = 'docs/reference_snapshots/standardized_width.json'
+MANIFEST = 'tests/reference_snapshots/preparation_manifest.csv.gz'
+LEGACY_REFERENCE = 'tests/reference_snapshots/standardized_consolidated.json'
+REFERENCE = 'tests/reference_snapshots/standardized_width.json'
 LEGACY_REFERENCE_SHA256 = '7db40173bc51188e3b7a3485f99b432d52b7238c5a80898d964081ef6ae795cd'
 MANIFEST_SHA256 = 'ec0db40c1d2081ee8294c0bf4ebc8f1f0bc00308b5adae3be0df79db5ac11471'
 ROOT_NAMES = {'OpenSARShip_1':'OpenSARShip-1','OpenSARShip_2':'OpenSARShip-2','OpenSARShip_uint8':'OpenSARShip-uint8'}
@@ -346,6 +346,8 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None):
                 observed=validate_scientific_audit(cfg,audit,manifest,root)
                 acq.atomic_json(report/'scientific_validation.json',observed)
                 log('Scientific reference comparison: PASSED. Canonical dataset ready.')
+                migrate_historical_products(root)
+                print(f'Preparation report:\n\n{report.resolve()}\n',flush=True)
                 return cfg
         else:
             if manifest is not None:
@@ -408,7 +410,9 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None):
         acq.atomic_json(work/'verified.json',{'complete':True,'audit_sha256':sha})
         verified=True
         acq.atomic_json(root/'enhancements/outputs/latest_prepared.json',{'complete':True,'manifest_sha256':MANIFEST_SHA256,'width_schema':WIDTH_SCHEMA,'output_root':output.relative_to(root).as_posix(),'audit_root':audit_dir.relative_to(root).as_posix(),'audit_sha256':sha})
-        log(f'Canonical dataset ready. Reports: {report}; ETL: {output}')
+        log('Canonical dataset ready.')
+        migrate_historical_products(root)
+        print(f'Preparation report:\n\n{report.resolve()}\n\nPrepared ETL:\n\n{output.resolve()}\n',flush=True)
         return cfg
     except BaseException as exc:
         # Report failures best-effort; an unavailable report directory must not
@@ -520,7 +524,7 @@ def split_dataset(root, *, import_lock=None, split_version='v1', allow_new_split
             raise ValueError('No frozen split in this version; explicitly use --allow-new-split')
         prior=read_split_lock(lock if lock.exists() else staged) if lock.exists() or staged.exists() else None
         budget=float(solver_time_limit_sec if solver_time_limit_sec is not None else
-                     (prior['config']['solver_time_limit_sec'] if prior and lock.exists() else 1000.))
+                     (prior['config']['solver_time_limit_sec'] if prior and lock.exists() else 100.))
         if lock.exists() and budget!=float(prior['config']['solver_time_limit_sec']):
             raise ValueError('Existing split lock uses a different budget; use a new version')
         tables=build_benchmark(cfg,seed=42,test_observations=1212,solver_time_limit_sec=budget,**omission_options)

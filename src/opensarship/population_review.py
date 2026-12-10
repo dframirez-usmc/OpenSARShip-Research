@@ -163,7 +163,7 @@ def build_population_review(root):
     recs=rec.load_observation_reconstruction(root)
     recpath=root/"enhancements/metadata/observation_reconstruction"/("v"+rec.VERSION)/"manifest.json"
     from . import vqa_quality, vqa, geometry_review
-    identity={"schema":SCHEMA,"version":VERSION,"generator_sha256":sha256_file(Path(__file__)),
+    identity={"schema":SCHEMA,"version":VERSION,"generator_sha256":sha256_file(Path(__file__)),"report_guide_sha256":sha256_file(Path(__file__).with_name("report_guidance.py")),
               "dimension_helper_sha256":sha256_file(Path(vqa_quality.__file__)),"answer_helper_sha256":sha256_file(Path(vqa.__file__)),
               "display_helper_sha256":sha256_file(Path(geometry_review.__file__)),
               "orientation_manifest_sha256":sha256_file(op/"manifest.json"),
@@ -257,6 +257,8 @@ def build_population_review(root):
         render_figures(ang,sweep,crop,stage)
         summary["crop_visual_samples"]=render_crop_samples(crop,obs,ang,q["df_image_characteristics"],catalog,cfg.data_root,stage)
         write_json(stage/"summary.json",summary)
+        from .report_guidance import write_report_guide
+        write_report_guide(stage,"population",identity)
         write_json(stage/"manifest.json",{"schema":SCHEMA,"identity":identity,"identity_sha256":dest.name,"files":{p.name:sha256_file(p) for p in stage.iterdir()}})
         acq.publish_directory(stage,dest)
     verify_manifest(dest,SCHEMA);print("Population review:",dest.resolve(),flush=True);print(summary,flush=True)

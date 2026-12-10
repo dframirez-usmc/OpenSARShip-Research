@@ -10,4 +10,5 @@ if __name__=="__main__":
     add_diagnostic_arguments(parser)
     args=parser.parse_args()
     if not args.diagnostic:parser.error("Specify --diagnostic")
-    run_diagnostic(Path(__file__).resolve().parents[1],args,parser)
+    output=run_diagnostic(Path(__file__).resolve().parents[1],args,parser)
+    print(f"Report directory:\n\n{Path(output).resolve()}\n",flush=True)

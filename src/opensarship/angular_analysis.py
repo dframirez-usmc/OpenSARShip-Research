@@ -182,7 +182,7 @@ def build_angular_analysis(root,input_dir,geometry_dir,*,split="train"):
             and gm["identity"]["input_manifest_sha256"]==sha256_file(input_dir/"manifest.json"),"Input geometry lineage mismatch")
     ident={"schema":SCHEMA,"version":VERSION,"split":split,"input_manifest_sha256":sha256_file(input_dir/"manifest.json"),
            "geometry_manifest_sha256":sha256_file(geometry_dir/"manifest.json"),"bins":list(BINS),
-           "generator_sha256":sha256_file(Path(__file__)),"bearing_helper_sha256":sha256_file(Path(geometry_review.__file__)),
+           "generator_sha256":sha256_file(Path(__file__)),"report_guide_sha256":sha256_file(Path(__file__).with_name("report_guidance.py")),"bearing_helper_sha256":sha256_file(Path(geometry_review.__file__)),
            "numpy_version":np.__version__,"pandas_version":pd.__version__,"matplotlib_version":matplotlib.__version__}
     parent=root/"reports/angular_analysis"/("v"+VERSION);parent.mkdir(parents=True,exist_ok=True);dest=parent/digest(ident)
     if dest.exists(): verify_manifest(dest,SCHEMA);print("Existing angular analysis:",dest.resolve(),flush=True);return dest
@@ -209,6 +209,8 @@ def build_angular_analysis(root,input_dir,geometry_dir,*,split="train"):
         require(pq.ParquetFile(stage/"observation_angles.parquet").metadata.num_rows==len(rows),"Angular row count mismatch")
         write_json(stage/"summary.json",{"split":split,"input_observations":len(frame),"included_observations":len(rows),
                    "excluded_nonvessel_or_ambiguous":excluded,"metrics":metrics,"candidate_only":True})
+        from .report_guidance import write_report_guide
+        write_report_guide(stage,"angular",ident)
         write_json(stage/"manifest.json",{"schema":SCHEMA,"identity":ident,"identity_sha256":dest.name,
                    "files":{p.name:sha256_file(p) for p in stage.iterdir()}})
         acq.publish_directory(stage,dest)
