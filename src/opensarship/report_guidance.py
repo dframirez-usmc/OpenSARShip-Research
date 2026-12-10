@@ -3,6 +3,12 @@ import json
 from pathlib import Path
 
 GUIDES={
+"vqa":"""Review emitted VQA data, not input image eligibility alone.
+- **sample_coverage.png**: compare created versus skipped image/question pairs for each source field and partition. A large skipped population identifies availability or eligibility limits, not necessarily incorrect labels.
+- **field_coverage.csv**: counts read back from the released-format Parquet and verified against the generator coverage; compare fields and partitions using their actual denominators.
+- **answer_provenance.csv**: inspect observed, recovered, translated and provisional answer provenance. Candidate directional answers are not independent ground truth.
+- **skip_reasons.csv**: use the generator accounting to identify missing labels, singleton suppression and direction eligibility limits.
+- **summary.json**: verified product identity, counts and input mode. No sample generation, policy change or split creation occurs.""",
 "population":"""Review the entire enhancement population, before any experimental split.
 - **ais_sar_time_offsets.png**: inspect concentration and long tails relative to the 120-second eligibility gate. Missing times and overflow counts are not silently included.
 - **temporal_window_sensitivity.png**: assess how the otherwise-qualified directional population changes as the timing threshold changes. More available labels do not prove greater correctness.

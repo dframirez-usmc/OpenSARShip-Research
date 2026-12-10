@@ -265,16 +265,50 @@ def test_full_publication_distinguishes_both_vqa_calls(tmp_path,monkeypatch):
     assert pv.publish(path,yes=True) and len(calls)==4
 
 
-def test_report_schema_location_and_contract():
-    """The versioned local evidence contract belongs to development tooling."""
-    root = Path(__file__).resolve().parents[1]
-    path = root / "tools" / "validation" / "report_schema.json"
-    schema = json.loads(path.read_text(encoding="utf-8"))
-    properties = schema["properties"]
-    assert not (root / "validation" / "report_schema.json").exists()
-    assert properties["schema"]["const"] == sample_report()["schema"]
-    assert set(properties["profile"]["enum"]) == set(vr.PROFILES) | set(vr.PROFILE_ALIASES) == pv.PROFILES
-    states = pv.STATES | {"PENDING", "RUNNING"}
-    assert set(properties["state"]["enum"]) == states
-    assert set(properties["steps"]["items"]["properties"]["state"]["enum"]) == states
-    assert {"software_version", "split_version", "enhancement_version"} <= set(properties)
+@pytest.mark.parametrize("profile,expected",[
+    ("enhancements-VQA",("enhancements","vqa-unsplit")),
+    ("enhancements-split-VQA",("enhancements","benchmark","vqa")),
+    ("enhancements-VQA-split-VQA",("enhancements","vqa-unsplit","benchmark","vqa")),
+    ("VQA",("vqa",)),
+    ("experimental-split",("benchmark",)),
+    ("setup-enhancements-VQA",("setup","enhancements","vqa-unsplit")),
+    ("full",("setup","enhancements","vqa-unsplit","benchmark","vqa")),
+])
+def test_ordered_workflow(tmp_path,profile,expected):
+    plan=vr.make_plan(profile,tmp_path,split_version="v5",enhancement_version="v2")
+    names=[s["name"] for s in plan]
+    assert names[:3]==["pip-check","pytest","compile"]
+    assert tuple(n for n in names if n in {"setup","enhancements","vqa-unsplit","benchmark","vqa"})==expected
+    assert len(names)==len(set(names))
+    assert pv.public_profile_valid(vr.canonical_profile(profile))
+    for step in plan:
+        if step["name"]=="vqa-unsplit": assert step["argv"][-2:]==["--enhancement-version","v2"]
+        if step["name"]=="vqa": assert step["argv"][-2:]==["--split-version","v5"]
+
+@pytest.mark.parametrize("profile",["enhancements-enhancements","split-enhancements","enhancements-vqa-vqa","vqa;ls","setup-unknown","split-split","VQA-split-VQA-VQA"])
+def test_invalid_workflow(tmp_path,profile):
+    with pytest.raises(ValueError): vr.make_plan(profile,tmp_path)
+    assert not pv.public_profile_valid(profile)
+
+def test_composite_publication_quiet_but_payload_complete(tmp_path,monkeypatch,capsys):
+    report=sample_report()
+    report.update(profile="enhancements-vqa-split-vqa",software_version="0.15.4",
+        enhancement_version="v2",split_version="v5",
+        steps=[{"name":"vqa-unsplit-evidence","state":"PASSED","metrics":{"all_vqa_samples":10}},
+               {"name":"vqa-evidence","state":"PASSED","metrics":{"train_vqa_samples":8,"test_vqa_samples":2}}])
+    path=tmp_path/"validation_report.json";path.write_text(json.dumps(report))
+    monkeypatch.setattr(pv,"version_at_commit",lambda *a:"0.15.4")
+    monkeypatch.setattr(pv,"resolve_issue",lambda *a:8)
+    calls=[]
+    def post(endpoint,payload):
+        calls.append((endpoint,payload))
+        return {"html_url":f"https://github.com/{pv.REPOSITORY}/issues/8#issuecomment-{len(calls)}"}
+    monkeypatch.setattr(pv,"gh_post",post)
+    assert pv.publish(path,yes=True)
+    terminal=capsys.readouterr().out
+    assert "| Step |" not in terminal and "all_vqa_samples" not in terminal
+    assert len(calls)==4 and "all_vqa_samples" in calls[1][1]["body"]
+    assert "test_vqa_samples" in calls[2][1]["body"]
+    assert calls[-1][1]["context"]=="local/opensarship/enhancements-vqa-split-vqa/v5/enh-v2"
+    assert not pv.publish(path,dry_run=True)
+    assert "all_vqa_samples" in capsys.readouterr().out and len(calls)==4

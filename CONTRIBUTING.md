@@ -43,7 +43,6 @@ Prioritize correctness, simplicity and reproducibility of an identified revision
 | notebooks/ | Corresponding interactive workflows, nearly one-to-one with scripts; share library functionality instead of copying algorithms. |
 | reports/ | Analytical review scripts and local diagnostic/validation outputs. Reports are not mandatory for normal dataset construction. |
 | tools/ | Development/validation/publication utilities and their contracts; may be omitted from a public distribution if appropriate. |
-| tools/validation/report_schema.json | Declarative local validation report contract. Runtime validation and the public payload allowlist remain explicit in code. |
 | tests/ | Unit/regression tests and reviewed reference fixtures/checksums under tests/reference_snapshots/. |
 | docs/ | Feature-oriented methodological and operational documentation. |
 | archived/ | Preserved historical/recovery material; not an active dataset input. |
@@ -91,3 +90,5 @@ Validation evidence is attributed to a run ID, full tested commit, software vers
 Before requesting merge, confirm that the PR documents its intent and scientific impact, the exact tested revision is identifiable, applicable CI and local validation pass, any changed reference or baseline is explicitly reviewed, and required documentation and notebook/CLI interfaces agree. Disclose unresolved scientific questions and untested paths. For a documentation or tooling-only patch, explicitly state that no scientific rebuild is required solely by that patch.
 
 Before tagging a major golden release, obtain explicit researcher approval of canonical data, split and task-specific datasets in scope, their scientific methodology, portable and physical fingerprints, reproducibility instructions, applicable source rights, and release metadata. See [dataset publication](docs/dataset_publication.md), [reference snapshot](docs/reference_snapshot.md), and [VQA](docs/visual_question_answering.md). Never infer golden acceptance from GitHub issue status, tests or counts alone.
+
+See [composable validation profiles](docs/development_strategy.md#composable-validation-profiles-v0154) for ordered workflows, mode-specific evidence and compact authorized publication output.

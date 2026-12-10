@@ -68,3 +68,33 @@ def test_all_reports_reject_invalid_options_before_io(tmp_path,monkeypatch,flags
     args=parser.parse_args(["--diagnostic","all",*flags])
     monkeypatch.setattr(split_exports,"latest_partition",lambda *a: pytest.fail("unexpected input lookup"))
     with pytest.raises(SystemExit): diagnostic_cli.run_diagnostic(tmp_path,args,parser)
+
+
+def test_all_reports_unsplit_and_vqa(tmp_path,monkeypatch):
+    from opensarship import population_review, eligibility_review, unsplit_inputs, unsplit_geometry_report, vqa_review
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--split-version")
+    diagnostic_cli.add_diagnostic_arguments(parser)
+    args=parser.parse_args(["--diagnostic","all","--enhancement-version","v1","--include-vqa"])
+    seen=[]
+    monkeypatch.setattr(unsplit_inputs,"build_unsplit_inputs",lambda root,version: seen.append(("input",version)) or root/"unsplit")
+    monkeypatch.setattr(split_exports,"latest_partition",lambda *a: pytest.fail("Unexpected split lookup"))
+    monkeypatch.setattr(population_review,"build_population_review",lambda root: seen.append(("population",root)) or root/"population")
+    monkeypatch.setattr(eligibility_review,"build_eligibility_review",lambda root,inputs: seen.append(("eligibility",inputs)) or root/"eligibility")
+    monkeypatch.setattr(unsplit_geometry_report,"build_unsplit_geometry",lambda root,inputs: seen.append(("geometry",inputs)) or root/"geom")
+    monkeypatch.setattr(angular_analysis,"build_angular_analysis",lambda root,inputs,geometry,**kw: seen.append(("angular",kw["split"])) or root/"angular")
+    monkeypatch.setattr(geometry_review,"create_review",lambda root,inputs,geometry,**kw: seen.append(("review",kw["split"])) or root/"review")
+    monkeypatch.setattr(vqa_review,"resolve_vqa_product",lambda root,inputs,exact: root/"vqa-input")
+    monkeypatch.setattr(vqa_review,"build_vqa_review",lambda root,product: seen.append(("vqa",product)) or root/"vqa-report")
+    result=diagnostic_cli.run_diagnostic(tmp_path,args,parser)
+    assert list(result)==["population","eligibility","geometry","angular-all","review-all","vqa"]
+    assert seen[0]==("input","v1") and seen[-3:]==[("angular","all"),("review","all"),("vqa",tmp_path/"vqa-input")]
+
+def test_unsplit_rejects_test_partition(tmp_path,monkeypatch):
+    from opensarship import unsplit_inputs
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--split-version")
+    diagnostic_cli.add_diagnostic_arguments(parser)
+    args=parser.parse_args(["--diagnostic","all","--enhancement-version","v1","--split","test"])
+    monkeypatch.setattr(unsplit_inputs,"build_unsplit_inputs",lambda *a: pytest.fail("unexpected input construction"))
+    with pytest.raises(SystemExit): diagnostic_cli.run_diagnostic(tmp_path,args,parser)

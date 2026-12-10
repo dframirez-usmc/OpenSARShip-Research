@@ -1,3 +1,9 @@
+# v0.15.4 — Composable validation and unsplit analytical reports
+
+- Remove redundant declarative validation JSON schema and its dedicated test. Runner and publisher share the allowlisted workflow grammar; explicit Python report checks remain authoritative.
+- Compose ordered setup/enhancements/unsplit VQA/split/split VQA workflows, with software preflight once and mode-specific evidence. Suppress large publication tables in approved noninteractive runs; preserve exact payload on GitHub and preview on request.
+- Extend report CLI to enhancement-derived inputs and verified VQA products, without split optimization or label changes.
+
 # v0.15.3 — All analytical reports command
 
 - Add `generate_reports.py --diagnostic all` to generate every report family in dependency order, resolving the split once and sharing geometry. Default TRAIN-specific angular/visual reports; explicit `--split both` produces separate TRAIN/TEST reports.

@@ -105,4 +105,18 @@ The full run executes setup, integrity evidence, enhancements, unsplit VQA gener
 
 ## Contributor protocol and validation contract
 
-[CONTRIBUTING.md](../CONTRIBUTING.md) is the durable cross-session development and acceptance protocol. The local report format is documented by [tools/validation/report_schema.json](../tools/validation/report_schema.json). It is a declarative contract tested for identity, profiles and states; the runner and publisher retain their explicit runtime checks and publication allowlists. No additional JSON Schema runtime dependency is required.
+[CONTRIBUTING.md](../CONTRIBUTING.md) is the durable cross-session protocol. Python runtime checks and the shared allowlisted workflow grammar in tools/validation_profiles.py are authoritative; the redundant JSON schema was removed in v0.15.4.
+
+## Composable validation profiles (v0.15.4)
+
+Every profile performs pip check, pytest and compilation once. Fixed names remain available (including experimental-split, an alias of split-data; VQA is case-insensitive). Ordered combinations of setup, enhancements, VQA and split are also supported. VQA before split in a composite workflow is unsplit; VQA after split is split-derived. Standalone VQA uses the existing named split; standalone vqa-unsplit uses current enhancements. No operation is repeated except one VQA per source mode. Split generation still requires --allow-new-split when no lock exists; existing named locks are reused and verified.
+
+```bash
+python tools/validate_release.py --profile enhancements-VQA --enhancement-version v1 --publish --yes
+python tools/validate_release.py --profile enhancements-split-VQA --split-version v5 --publish --yes
+python tools/validate_release.py --profile enhancements-VQA-split-VQA --enhancement-version v1 --split-version v5 --publish --yes
+python tools/validate_release.py --profile VQA --split-version v5 --publish --yes
+python tools/validate_release.py --profile experimental-split --split-version v5 --publish --yes
+```
+
+Use --dry-run to inspect the exact planned commands. With --publish --yes the terminal prints the destination, concise confirmation and comment URLs, not the full publication tables. The complete sanitized comments are still posted and local reports retained. --show-public-payload restores the tables; interactive approval and standalone publisher --dry-run retain exact payload preview. Composites containing both VQA modes publish separate evidence comments tied to the same run ID. No arbitrary shell execution.

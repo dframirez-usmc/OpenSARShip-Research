@@ -334,7 +334,7 @@ def create_review(root,input_dir,geometry_dir,*,split="train",seed=42,per_stratu
     import pyarrow.parquet as pq
     from . import metric_grid, angular_analysis, orientation_enhancements as oe
     root=Path(root);input_dir=Path(input_dir);geometry_dir=Path(geometry_dir)
-    require(split in ("train","test","both"),"Unknown review split")
+    require(split in ("train","test","both","all"),"Unknown review partition")
     require(review_mode in ("all","aligned","reversed","quarantine"),"Unknown review mode")
     require(1<=per_page<=6 and 1<=per_stratum<=20,"Review size outside supported limits")
     require(math.isfinite(grid_m) and grid_m>0,"Grid spacing must be positive")

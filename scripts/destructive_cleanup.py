@@ -66,7 +66,7 @@ def plan(root,scope,*,prune_prepared=False):
     def add(p):
         if p.exists() or p.is_symlink(): targets.append(p)
     # Report families are explicitly allowlisted. Never delete preparation audit.
-    for family in ("validation","geometry_review","angular_analysis","eligibility_review","population_review","geometry_analysis"):
+    for family in ("validation","geometry_review","angular_analysis","eligibility_review","population_review","geometry_analysis","vqa_review"):
         add(root/"reports"/family)
     if scope!="reports":
         # Developmental downstream products are regenerable. Never target outputs/README.md.

@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "dframirez-usmc/OpenSARShip-Research"
 ISSUE = 1
 ISSUE_URL = f"https://github.com/{REPOSITORY}/issues/{ISSUE}"
-PROFILES = {"unit-tests", "split-data", "integrity", "setup", "enhancements", "geometry", "angular", "vqa", "vqa-unsplit", "full", "unit", "benchmark"}  # legacy reports remain publishable
+from validation_profiles import PROFILES as FIXED_PROFILES, public_profile_valid, operations
+PROFILES = set(FIXED_PROFILES) | {"unit","benchmark"}  # historical fixed profiles
 STATES = {"PASSED", "FAILED", "BLOCKED", "CANCELLED"}
 STEP_NAMES = {"pip-check", "pytest", "compile", "setup", "setup-evidence", "integrity-evidence",
               "enhancements", "enhancements-evidence", "benchmark-plan", "benchmark",
@@ -60,7 +61,7 @@ def public_markdown(report):
     """Build a public payload from explicit keys/types, never arbitrary local strings."""
     import math
     sha, profile, state, run_id = (report[k] for k in ("commit", "profile", "state", "run_id"))
-    if not (re.fullmatch(r"[0-9a-f]{40}", sha) and profile in PROFILES and state in STATES
+    if not (re.fullmatch(r"[0-9a-f]{40}", sha) and public_profile_valid(profile) and state in STATES
             and re.fullmatch(r"\d{8}T\d{6}Z-[0-9a-f]{8}", run_id)):
         raise ValueError("Invalid publication identity/state")
     if report.get("schema") != "opensarship-local-validation-v1" or report.get("commit_verified") is not True or report.get("origin_matches") is not True:
@@ -104,7 +105,9 @@ def public_payloads(report):
     """Split comprehensive evidence into bounded, independently attributable comments."""
     # Validate every step, even if a report is later separated into comments.
     full=public_markdown(report)
-    if report["profile"]!="full" or "enhancement_version" not in report:
+    ops=operations(report["profile"])
+    if not {"vqa","vqa-unsplit"}<=set(ops) or "enhancement_version" not in report:
+        if len(full.encode("utf-8"))>60000: raise ValueError("Public payload exceeds conservative GitHub comment size limit")
         return [full]
     detail_names={"vqa-unsplit-evidence","vqa-evidence"}
     summary=dict(report,steps=[{k:v for k,v in step.items() if k not in ("metrics","digests")}
@@ -158,7 +161,7 @@ def resolve_issue(version):
     return number
 
 
-def publish(report_path, *, yes=False, dry_run=False):
+def publish(report_path, *, yes=False, dry_run=False, show_payload=False):
     report_path = Path(report_path).resolve()
     report = json.loads(report_path.read_text(encoding="utf-8"))
     bodies = public_payloads(report)
@@ -170,7 +173,11 @@ def publish(report_path, *, yes=False, dry_run=False):
         raise ValueError("Versionless report cannot declare a non-default split")
     # Versionless historical reports retain the legacy destination.
     route = "legacy issue #1" if version is None or legacy(version) else series(version)
-    print("Public destination:", route, "(release issue resolved or created after approval)\n\n" + body, flush=True)
+    print("Public destination:", route, "(release issue resolved or created after approval)", flush=True)
+    if dry_run or show_payload or not yes:
+        print("\n"+body,flush=True)
+    else:
+        print(f"{len(bodies)} sanitized GitHub comment(s); detailed evidence retained in the local validation report.",flush=True)
     if dry_run:
         return False
     if not yes and input("\nPublish this aggregate report publicly? [y/N] ").strip().lower() != "y":
@@ -221,8 +228,9 @@ def publish(report_path, *, yes=False, dry_run=False):
         receipt.update(comment_urls=urls, comment_url=urls[0], complete=False)
         save()
     state = {"PASSED": "success", "FAILED": "failure", "BLOCKED": "error", "CANCELLED": "error"}[report["state"]]
+    ops=set(operations(report["profile"]))
     gh_post(f"repos/{REPOSITORY}/statuses/{report['commit']}",
-            {"state": state, "context": "local/opensarship/" + report["profile"] + ("/" + report["split_version"] if report.get("split_version", "v1") != "v1" and report["profile"] in {"split-data", "benchmark", "geometry", "angular", "vqa", "full"} else "") + ("/enh-" + report["enhancement_version"] if report["profile"] in {"vqa-unsplit","full"} and "enhancement_version" in report else ""),
+            {"state": state, "context": "local/opensarship/" + report["profile"] + ("/" + report["split_version"] if report.get("split_version", "v1") != "v1" and ops.intersection({"split-data","geometry","angular","vqa"}) else "") + ("/enh-" + report["enhancement_version"] if "vqa-unsplit" in ops and "enhancement_version" in report else ""),
              "description": "Local validation " + report["state"].lower(),
              "target_url": receipt["comment_url"]})
     receipt["complete"] = True
@@ -236,6 +244,7 @@ def main():
     p.add_argument("--report", type=Path, help="Default: latest local validation report")
     p.add_argument("--dry-run", action="store_true", help="Print exact public payload; no network call")
     p.add_argument("--yes", action="store_true", help="Explicitly authorize public publication without prompt")
+    p.add_argument("--show-public-payload",action="store_true",help="Print sanitized GitHub tables even with --yes")
     args = p.parse_args()
     path = args.report
     if path is None:
@@ -243,7 +252,7 @@ def main():
         path = ROOT / latest["report"]
     if not path.resolve().is_relative_to((ROOT / "reports/validation").resolve()):
         p.error("Report must reside under reports/validation")
-    publish(path, yes=args.yes, dry_run=args.dry_run)
+    publish(path, yes=args.yes, dry_run=args.dry_run, show_payload=args.show_public_payload)
 
 
 # Aggregate only: independent flags may overlap.

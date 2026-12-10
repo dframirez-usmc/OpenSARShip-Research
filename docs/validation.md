@@ -26,4 +26,4 @@ Before clearing work products preserve the split lock and exact memberships, tax
 
 See [development strategy](development_strategy.md) for full validation and [VQA](visual_question_answering.md) for unsplit versus partitioned VQA. Every validation profile includes software checks. A complete successful run is evidence for review, not automatic golden acceptance. Reference fixtures live under `tests/reference_snapshots/`.
 
-The local evidence format is documented in [tools/validation/report_schema.json](../tools/validation/report_schema.json). See [CONTRIBUTING.md](../CONTRIBUTING.md) for the development and release acceptance protocol.
+The local evidence contract is implemented by the Python validation and publication tools. See [CONTRIBUTING.md](../CONTRIBUTING.md) for the development and release acceptance protocol.

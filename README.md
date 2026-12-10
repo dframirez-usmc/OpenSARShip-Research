@@ -174,3 +174,5 @@ All profiles now run unit checks. Full validates the canonical source via setup,
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the repository's human-directed development, scientific design, validation evidence, branching and release acceptance protocol. See [Development strategy](docs/development_strategy.md) for operational details.
+
+For partial pipelines, use ordered validation profiles such as `enhancements-VQA` or `enhancements-VQA-split-VQA`; see [development strategy](docs/development_strategy.md) for input selection and publication options.

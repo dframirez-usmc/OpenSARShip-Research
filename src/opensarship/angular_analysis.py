@@ -176,7 +176,7 @@ def build_angular_analysis(root,input_dir,geometry_dir,*,split="train"):
     import pyarrow.parquet as pq
     from . import geometry_review
     root=Path(root);input_dir=Path(input_dir);geometry_dir=Path(geometry_dir)
-    require(split in ("train","test"),"Select one partition")
+    require(split in ("train","test","all"),"Select one partition or unsplit all")
     im=verify_manifest(input_dir,INPUT_SCHEMA);gm=verify_manifest(geometry_dir,geo.SCHEMA)
     require(gm["candidate_only"] is True and gm["identity"]["input_identity_sha256"]==im["identity_sha256"]
             and gm["identity"]["input_manifest_sha256"]==sha256_file(input_dir/"manifest.json"),"Input geometry lineage mismatch")
