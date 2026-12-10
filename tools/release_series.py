@@ -1,6 +1,5 @@
 """Release-series routing for sanitized local validation evidence."""
 import re
-import json
 import subprocess
 from pathlib import Path
 
@@ -8,7 +7,7 @@ VERSION_RE = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:\.
 LEGACY_SERIES = {(0, n) for n in range(14)}
 
 def series(version):
-    match = VERSION_RE.fullmatch(version)
+    match = VERSION_RE.fullmatch(version) if isinstance(version, str) else None
     if not match:
         raise ValueError("Invalid software release version")
     return f"v{match[1]}.{match[2]}"

@@ -69,7 +69,8 @@ def public_markdown(report):
              f"Commit: `{sha}`", f"Run: `{run_id}`", "",
              "| Step | State | Exit code | Seconds |", "|---|---|---:|---:|"]
     if "software_version" in report:
-        lines[4:4] = [f"Software: `{report['software_version']}`" if series(report["software_version"]) else ""]
+        series(report["software_version"])
+        lines[4:4] = [f"Software: `{report['software_version']}`"]
         split = report.get("split_version", "v1")
         if not re.fullmatch(r"v[1-9][0-9]*", split):
             raise ValueError("Invalid split version")
@@ -126,7 +127,10 @@ def resolve_issue(version):
         "title": f"{series(version)} - Local scientific validation",
         "body": marker(version) + "\n\nCommit-specific aggregate validation evidence. Raw logs and data remain local. Researcher acceptance is separate."
     })
-    return matching_issue(version, [created]) or (_ for _ in ()).throw(ValueError("Issue creation was not verified"))
+    number = matching_issue(version, [created])
+    if number is None:
+        raise ValueError("Issue creation was not verified")
+    return number
 
 
 def publish(report_path, *, yes=False, dry_run=False):
@@ -136,6 +140,8 @@ def publish(report_path, *, yes=False, dry_run=False):
     version = report.get("software_version")
     if version is not None and version_at_commit(ROOT, report["commit"]) != version:
         raise ValueError("Report software version differs from tested commit")
+    if report.get("split_version", "v1") != "v1" and version is None:
+        raise ValueError("Versionless report cannot declare a non-default split")
     # Versionless historical reports retain the legacy destination.
     route = "legacy issue #1" if version is None or legacy(version) else series(version)
     print("Public destination:", route, "(release issue resolved or created after approval)\n\n" + body, flush=True)

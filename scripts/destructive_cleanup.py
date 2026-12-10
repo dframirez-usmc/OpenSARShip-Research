@@ -69,8 +69,8 @@ def plan(root,scope,*,prune_prepared=False):
     for family in ("validation","geometry_review","angular_analysis","eligibility_review","population_review","geometry_analysis"):
         add(root/"reports"/family)
     if scope!="reports":
-        # Historical and published products are preserved; do not erase frozen locks.
-        # Explicit manual archival is required for final outputs and legacy task products.
+        # New final outputs are not cleanup targets. Legacy task products and
+        # working benchmark locks remain subject to explicit destructive cleanup.
         add(root/"enhancements/tasks")
         # Remove legacy benchmark locks, checkpoints, visualizations and embedded reports,
         # but retain prepared Phase 2–9 and the current pointer.
