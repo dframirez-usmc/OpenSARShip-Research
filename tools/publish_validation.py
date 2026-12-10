@@ -30,7 +30,7 @@ METRIC_KEYS |= {f"{s}_vqa_field_{field}_{k}" for s in ("train","test") for field
 METRIC_KEYS |= {f"{s}_vqa_field_{field}_provenance_{prov}" for s in ("train","test") for field in REGISTRY for prov in ANSWER_PROVENANCE}
 METRIC_KEYS |= {f"{s}_vqa_{k}" for s in ("train","test") for k in ("legacy_singleton_pairs","singleton_pairs")}
 METRIC_KEYS |= {f"{s}_vqa_{field}_{k}" for s in ("train","test") for field in ("mt_gross_tonnage","mt_deadweight_t") for k in ("original_positive","completed_available","recovered","selected_image_answers")}
-VQA_SKIP_REASONS={"direction_time_unverified","singleton_removal","directional_adjudication_pending","non_vessel_or_ambiguous_object","unobserved_or_inferred_taxonomy","unavailable_label","missing_value","invalid_numeric","outside_valid_range","task_ineligible","orientation_frame_unverified","not_same_vessel_recovery","recovery_not_train_disjoint","recovery_ineligible","missing_missing","missing_absent","missing_empty","missing_nonpositive","missing_nonfinite","missing_invalid_numeric","missing_out_of_range","missing_present","missing_missing_token","missing_repeated","missing_invalid_time","missing_invalid_identifier","geographic_to_image_frame_unverified","other"}
+VQA_SKIP_REASONS={"direction_motion_conflict","identity_conflict_label_omission","direction_time_unverified","singleton_removal","directional_adjudication_pending","non_vessel_or_ambiguous_object","unobserved_or_inferred_taxonomy","unavailable_label","missing_value","invalid_numeric","outside_valid_range","task_ineligible","orientation_frame_unverified","not_same_vessel_recovery","recovery_not_train_disjoint","recovery_ineligible","missing_missing","missing_absent","missing_empty","missing_nonpositive","missing_nonfinite","missing_invalid_numeric","missing_out_of_range","missing_present","missing_missing_token","missing_repeated","missing_invalid_time","missing_invalid_identifier","geographic_to_image_frame_unverified","other"}
 METRIC_KEYS |= {f"{s}_vqa_skip_{reason}" for s in ("train","test") for reason in VQA_SKIP_REASONS}
 METRIC_KEYS |= {"vqa_metadata_fields_removed","vqa_metadata_fields_unavailable_omitted"}
 from opensarship.vqa import CLASSIFICATION_FIELDS
@@ -160,5 +160,9 @@ def main():
     publish(path, yes=args.yes, dry_run=args.dry_run)
 
 
+# Aggregate only: independent flags may overlap.
+METRIC_KEYS |= {"identity_label_review_observations","orientation_reordered_bounds_candidates"} | {"orientation_independent_"+k for k in ("flag_heading_manual_disagreement","flag_motion_disagreement","flag_temporal_disagreement","flag_geometry_unverified","flag_manual_unavailable","flag_heading_unavailable","flag_vessel_ineligible")}
+
 if __name__ == "__main__":
     main()
+

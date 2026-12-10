@@ -16,10 +16,14 @@ def test_singletons_do_not_remove_observations():
     images=pd.DataFrame([{"image_id":k+rep,"observation_id":k,"image_representation":rep} for k,_,_ in pairs for rep in ("Patch_Uint8","Patch_RGB")])
     q=pd.DataFrame({"image_id":images.image_id,"flag_research_excluded":False})
     rows,ims,summary=om.classify(obs,tax,rec,images,q)
-    assert {r["observation_id"] for r in rows if not r["flag_observation_omitted"]}=={"a","b","c","d","f","h"}
+    assert {r["observation_id"] for r in rows if not r["flag_observation_omitted"]}=={"a","b","c","d","f","g","h"}
     assert summary["singleton_rounds"]==0
-    assert summary["observation_reason_counts"]["identity_conflict"]==1
-    assert summary["omitted_images"]==10
+    assert summary["identity_label_review_observations"]==1
+    assert "identity_conflict" not in summary["observation_reason_counts"]
+    g=next(r for r in rows if r["observation_id"]=="g")
+    assert g["flag_identity_label_review"] and not g["flag_observation_omitted"]
+    assert "sar_manual_length_m" not in __import__("json").loads(g["label_omissions_json"])
+    assert summary["omitted_images"]==9
     assert all(r["flag_image_omitted"] for r in ims if r["representation"]=="Patch_RGB")
     assert summary["source_type_support_after"]["marinetraffic"]["X"]==1
     assert summary["source_type_support_after"]["ais"]["A"]==2

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.7 — Report interfaces and label-level annotation omissions
+
+- Move analytical CLI to reports/generate_reports.py, retain shared methods in src. Add pre-split population figures, conflict detail, time-window sensitivity, and crop-registration diagnostics.
+- Preserve observations with conflicting identity evidence where otherwise usable; set identity-dependent effective labels to null in an explicit upstream ledger, keep original evidence. Keep independent manual length. Suppress affected VQA and split task eligibility.
+- Normalize signed crop bounds under assumed unchanged raster axes, record candidate center offsets and independently evaluated disagreement flags. Reorder primary directional status; retain 120-second temporal threshold pending review. No unverified flips or new independent geometry approval.
+
+
 ## 0.13.6 — Completed-label VQA and provisional angles
 
 - Use completed taxonomy and static labels in both partitions, one question per field; retain original evidence, donor identifiers and review flags. Enable existing corroborated heading/manual candidates and temporally qualified course candidates on shape-compatible native chips as provisional, not independently verified directions.

@@ -2,7 +2,7 @@
 
 Run with the existing verified v3 inputs and the Enhancements that produced them:
 
-    python scripts/experimental_split.py --split-version v3 --diagnostic eligibility
+    python reports/generate_reports.py --split-version v4 --diagnostic eligibility
 
 No MILP, source download, label modification or VQA generation. Both partitions and full verified upstream catalog are required. Local report path printed on completion:
 

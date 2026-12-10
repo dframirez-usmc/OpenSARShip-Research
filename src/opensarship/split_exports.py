@@ -18,7 +18,7 @@ from .layout import read_split_lock
 from .storage import _encode, _decode
 from .runtime import progress
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 SCHEMA = "opensarship-split-parquet-v1"
 SPLITS = ("train", "test")
 
@@ -132,7 +132,7 @@ def assemble_partition_frame(tables, compiled_images, characteristics, taxonomy,
     obs=obs.merge(taxonomy,on="observation_id",validate="one_to_one")
     rec = {r["observation_id"]:plain(r) for r in reconstruction.to_dict("records")}
     obs["reconstruction_record"]=obs.observation_id.map(rec)
-    from .vqa import bow_orientation
+    from .angle_math import bow_orientation
     obs["derived_sar_image_orientation_deg"]=[bow_orientation(row) for row in obs.to_dict("records")]
     for field in ("ais_length_m","ais_width_m","mt_length_overall_m","mt_width_extreme_m"):
         obs["recovered_"+field]=[r["static_attributes"][field]["completed"]["value"] if r["static_attributes"][field]["completed"]["provenance"]=="same_vessel_observed_donors" else None for r in obs["reconstruction_record"]]
@@ -267,6 +267,12 @@ def export_partitions(root,cfg,tables):
     require(set(orientation.observation_id)==set(frame.observation_id),"Orientation enhancement observation coverage differs")
     lookup={r["observation_id"]:plain(r) for r in orientation.to_dict("records")}
     frame["orientation_record"]=frame.observation_id.map(lookup)
+    label_omissions={r["observation_id"]:json.loads(r["label_omissions_json"]) for r in omission_obs.to_dict("records")}
+    frame["label_omissions"]=frame.observation_id.map(label_omissions)
+    crop_rows=pd.read_parquet(orientation_dir/"image_orientation_eligibility.parquet")
+    crop_lookup=_records(crop_rows)
+    require(set(crop_lookup)==set(omission_images.image_id),"Crop registration image linkage differs")
+    frame["image_records"]=[[dict(im,crop_registration=crop_lookup[im["image_id"]]) for im in images] for images in frame.image_records]
     frame=filter_omitted(frame,omission_obs,omission_images)
     require(set(frame.loc[frame.split.eq("test"),"observation_id"])==set(lock["test_observation_ids"]),"Omitted or unusable TEST observation")
     table,json_cols=parquet_table(frame)

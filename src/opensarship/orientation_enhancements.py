@@ -12,11 +12,11 @@ from . import acquisition as acq, image_geometry as geo
 from .pipeline import load_tables, _verify_checkpoint, sha256_file
 from .split_exports import digest, plain, require, verify_manifest, write_json, read_json
 
-VERSION="0.1.0"
+VERSION="0.2.0"
 SCHEMA="opensarship-orientation-enhancement-v1"
 POLICY={"manual_tolerance_deg":15.,"course_support_deg":15.,"course_conflict_deg":45.,
         "course_support_min_knots":5.,"max_ais_sar_offset_sec":120.,
-        "allowed_geometry_status":"candidate","approval":"candidate_only"}
+        "allowed_geometry_status":"candidate","approval":"candidate_only","crop_convention":"sorted_bounds_native_axes_v1","primary_order":["manual","raw_heading","heading_manual","motion","time","geometry","vessel"]}
 STATES=("non_vessel_or_ambiguous","geometry_unverified","heading_unavailable",
         "manual_unavailable","orientation_conflict","time_unverified","time_conflict",
         "motion_conflict","aligned_corroborated","reversed_corroborated",
@@ -26,24 +26,41 @@ CROP_STATES=("standalone_unverified","shape_unverified","coordinates_missing",
 CROP_FIELDS=("sar_upper_left_x","sar_upper_left_y","sar_lower_right_x","sar_lower_right_y","center_x","center_y")
 
 
-def crop_diagnostic(row,image,w,h):
+def crop_registration(row,image,w,h):
+    """Sorted XML bounds, assumed unchanged native raster axes; not verified axes."""
     g=image.get("geometry") or {}
-    rep=image["benchmark"]["image_representation"]
-    if rep=="Standalone_Uint8": return "standalone_unverified"
+    result={"crop_status":"shape_unverified","crop_convention":POLICY["crop_convention"],
+            "crop_origin_x_px":None,"crop_origin_y_px":None,"crop_center_x_px":None,"crop_center_y_px":None,
+            "crop_signed_delta_x":None,"crop_signed_delta_y":None,"flag_crop_bounds_reordered":False,
+            "flag_crop_axes_verified":False}
+    if image["benchmark"]["image_representation"]=="Standalone_Uint8":
+        result["crop_status"]="standalone_unverified";return result
     if g.get("flag_patch_shape_match") is not True or g.get("xml_shape_status") not in ("extent","extent_plus_one"):
-        return "shape_unverified"
+        return result
     coords=[geo.number(row.get(k)) for k in CROP_FIELDS]
-    if any(v is None for v in coords): return "coordinates_missing"
+    if any(v is None for v in coords):
+        result["crop_status"]="coordinates_missing";return result
     x0,y0,x1,y1,cx,cy=coords
-    if x1<x0 or y1<y0: return "corner_order_unverified"
-    if w not in (x1-x0,x1-x0+1) or h not in (y1-y0,y1-y0+1): return "extent_mismatch"
-    if not (0<=cx-x0<w and 0<=cy-y0<h): return "center_outside_crop"
-    return "offset_candidate"
+    dx,dy=x1-x0,y1-y0
+    result.update(crop_signed_delta_x=dx,crop_signed_delta_y=dy,flag_crop_bounds_reordered=dx<0 or dy<0)
+    if w not in (abs(dx),abs(dx)+1) or h not in (abs(dy),abs(dy)+1):
+        result["crop_status"]="extent_mismatch";return result
+    xmin,ymin=min(x0,x1),min(y0,y1)
+    x,y=cx-xmin,cy-ymin
+    if not (0<=x<w and 0<=y<h):
+        result["crop_status"]="center_outside_crop";return result
+    result.update(crop_status="offset_candidate",crop_origin_x_px=xmin,crop_origin_y_px=ymin,
+                  crop_center_x_px=x,crop_center_y_px=y)
+    return result
+
+
+def crop_diagnostic(row,image,w,h):
+    return crop_registration(row,image,w,h)["crop_status"]
 
 
 def adjudicate(row,g):
     """Compute fixed policy on one observation, independent of split membership."""
-    from .vqa import bow_orientation
+    from .angle_math import bow_orientation
     ht=geo.valid_angle(row.get("ais_true_heading_deg"))
     ct=geo.valid_angle(row.get("ais_course_over_ground_deg"))
     m=bow_orientation(row)
@@ -62,14 +79,19 @@ def adjudicate(row,g):
     mode="unavailable" if err is None else ("aligned" if err<=POLICY["manual_tolerance_deg"] else
           "reversed" if 180-err<=POLICY["manual_tolerance_deg"] else "conflict")
     proposed=(m if mode=="aligned" else (m+180)%360 if mode=="reversed" else None)
-    if row["reconstruction_record"]["object_status"]!="ship_candidate_not_independently_verified": state="non_vessel_or_ambiguous"
-    elif g["status"]!="candidate": state="geometry_unverified"
-    elif ht is None or h is None: state="heading_unavailable"
-    elif m is None: state="manual_unavailable"
-    elif mode=="conflict": state="orientation_conflict"
-    elif time is None: state="time_unverified"
-    elif abs(time)>POLICY["max_ais_sar_offset_sec"]: state="time_conflict"
+    # Independent flags are tri-state: None means the comparison is unavailable.
+    orientation_conflict=(mode=="conflict") if err is not None else None
+    motion_assessable=moving and (ce is not None or nav in (1,5,6))
+    time_conflict=abs(time)>POLICY["max_ais_sar_offset_sec"] if time is not None else None
+    vessel_ok=row["reconstruction_record"]["object_status"]=="ship_candidate_not_independently_verified"
+    if m is None: state="manual_unavailable"
+    elif ht is None: state="heading_unavailable"
+    elif orientation_conflict: state="orientation_conflict"
     elif motion_conflict: state="motion_conflict"
+    elif time is None: state="time_unverified"
+    elif time_conflict: state="time_conflict"
+    elif g["status"]!="candidate" or h is None: state="geometry_unverified"
+    elif not vessel_ok: state="non_vessel_or_ambiguous"
     else: state=mode+("_corroborated" if supportive else "_heading_manual")
     candidate=state.startswith(("aligned_","reversed_"))
     # Only accepted-by-heuristic candidates get a proposed enhanced label.
@@ -80,6 +102,11 @@ def adjudicate(row,g):
             "candidate_north_image_deg":geo.valid_angle(g.get("candidate_north_image_deg")),
             "manual_original_deg":m,"manual_proposed_deg":proposed if candidate else None,
             "manual_reversal_proposed":candidate and mode=="reversed",
+            "manual_corrected_deg":proposed if candidate else None,
+            "manual_correction_provenance":("provisional_manual_reversed" if mode=="reversed" else "provisional_manual_aligned") if candidate else "omitted_directional_review",
+            "flag_heading_manual_disagreement":orientation_conflict,"flag_motion_disagreement":bool(motion_conflict) if motion_assessable else None,
+            "flag_temporal_disagreement":time_conflict,"flag_geometry_unverified":g["status"]!="candidate",
+            "flag_manual_unavailable":m is None,"flag_heading_unavailable":ht is None,"flag_vessel_ineligible":not vessel_ok,
             "candidate_preferred_heading_deg":h if candidate else None,
             "candidate_axial_orientation_deg":proposed%180 if candidate else None,
             "heading_manual_error_deg":err,"heading_manual_axial_error_deg":min(err,180-err) if err is not None else None,
@@ -87,12 +114,14 @@ def adjudicate(row,g):
             "heading_course_true_error_deg":ce,"speed_knots":speed,"navigation_status_code":nav,
             "ais_sar_time_offset_sec":time,"ais_rate_of_turn_raw":plain(row.get("ais_rate_of_turn_raw")),
             "course_corroborates":bool(supportive),"angular_mode":mode,"orientation_status":state,
-            "flag_orientation_candidate":candidate,"flag_directional_vqa_eligible":False,
+            "flag_orientation_candidate":candidate,"flag_provisional_heading_manual_eligible":candidate,
+            "flag_provisional_course_eligible":bool(vessel_ok and g["status"]=="candidate" and ct is not None and c is not None and time_conflict is False and not motion_conflict),
+            "flag_directional_vqa_eligible":False,
             "flag_course_vqa_eligible":False}
 
 
 def identity(root,cfg):
-    from . import observation_reconstruction as rec, vqa
+    from . import observation_reconstruction as rec, angle_math
     from .preparation import REFERENCE
     import pyarrow, scipy
     return {"schema":SCHEMA,"version":VERSION,"policy":POLICY,
@@ -101,7 +130,7 @@ def identity(root,cfg):
             "phase8_sha256":_verify_checkpoint(cfg,8)["checkpoint_sha256"],
             "reconstruction_manifest_sha256":sha256_file(root/"enhancements/metadata/observation_reconstruction"/("v"+rec.VERSION)/"manifest.json"),
             "generator_sha256":sha256_file(Path(__file__)),"geometry_sha256":sha256_file(Path(geo.__file__)),
-            "bow_helper_sha256":sha256_file(Path(vqa.__file__)),
+            "bow_helper_sha256":sha256_file(Path(angle_math.__file__)),
             "numpy_version":np.__version__,"pandas_version":pd.__version__,"scipy_version":scipy.__version__,"pyarrow_version":pyarrow.__version__}
 
 
@@ -163,9 +192,9 @@ def build_orientation(root):
         label=adjudicate(row,geometry[oid]);labels.append(label)
         for im in row["image_records"]:
             c=im["characterization"]
-            status=crop_diagnostic(row,im,c.get("image_width_px"),c.get("image_height_px"))
+            crop=crop_registration(row,im,c.get("image_width_px"),c.get("image_height_px"))
             image_rows.append({"observation_id":oid,"image_id":im["image_id"],
-                   "representation":im["benchmark"]["image_representation"],"crop_status":status,
+                   "representation":im["benchmark"]["image_representation"],**crop,
                    "flag_orientation_candidate":label["flag_orientation_candidate"],
                    "flag_directional_vqa_eligible":False})
     require(len(labels)==len(obs) and len(image_rows)==len(images),"Orientation coverage differs")
@@ -173,7 +202,9 @@ def build_orientation(root):
     summary={"observations":len(labels),"images":len(image_rows),"status_counts":dict(statuses),
              "crop_status_counts":dict(crops),"candidate_count":sum(r["flag_orientation_candidate"] for r in labels),
              "reversal_count":sum(r["manual_reversal_proposed"] for r in labels),
-             "approved_directional_labels":0,"candidate_only":True}
+             "approved_directional_labels":0,"candidate_only":True,
+             "reordered_bounds_candidates":sum(r["crop_status"]=="offset_candidate" and r["flag_crop_bounds_reordered"] for r in image_rows),
+             "independent_flag_counts":{k:sum(r.get(k) is True for r in labels) for k in ("flag_heading_manual_disagreement","flag_motion_disagreement","flag_temporal_disagreement","flag_geometry_unverified","flag_manual_unavailable","flag_heading_unavailable","flag_vessel_ineligible")}}
     dest.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".stage-",dir=dest.parent) as tmp:
         stage=Path(tmp)/"product";stage.mkdir()

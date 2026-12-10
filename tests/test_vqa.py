@@ -177,7 +177,7 @@ def test_selected_image_hash_mismatch(tmp_path):
     (tmp_path/"dataset/a.png").write_bytes(b"changed")
     with pytest.raises(ValueError,match="Selected image hash"):
         vqa.create_vqa_samples(tmp_path,source,splits=("train",))
-    assert not list((tmp_path/"enhancements/tasks/vqa/v0.5.0").glob("[0-9a-f]*"))
+    assert not list((tmp_path/"enhancements/tasks/vqa/v0.6.0").glob("[0-9a-f]*"))
 
 
 @pytest.mark.parametrize("path",["../x","/tmp/x","C:/outside.png","abc\\outside.png"])
@@ -323,3 +323,14 @@ def test_tonnage_recovery_and_geometry_review(tmp_path):
     assert "mt_length_overall_m_shorter_than_mt_width_extreme_m" in quality["counts"]
     assert tonnage["observation_groups"][0]["mt_gross_tonnage_recovered"]==1
     assert tonnage["observation_groups"][0]["mt_gross_tonnage_selected_image_answers"]==1
+
+
+def test_identity_label_omission_preserves_manual_length(tmp_path):
+    from opensarship.omitted_observations import identity_label_omissions
+    row=make_observation(tmp_path,"a","train")
+    row.update(sar_manual_length_m=100.,eligible_sar_manual_length=True)
+    row["label_omissions"]=identity_label_omissions({"flag_identity_conflict":True})
+    assert vqa.target(row,"ais_taxonomy_type")[-1]=="identity_conflict_label_omission"
+    assert vqa.completed_class(row,"ais_taxonomy_type")[0] is None
+    assert vqa.static_answer(row,"ais_length_m")[0] is None
+    assert vqa.target(row,"sar_manual_length_m")[1]=="100.0 meters"

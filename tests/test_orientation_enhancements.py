@@ -78,3 +78,24 @@ def test_build_before_split(tmp_path,monkeypatch):
     assert sum(summary["crop_status_counts"].values())==81
     assert "split" not in oe.load_orientation(tmp_path,cfg)[1]
     assert oe.build_orientation(tmp_path)==(path,summary)
+
+
+def test_sorted_crop_bounds_and_independent_flags(tmp_path):
+    row,g=fixture_row(tmp_path,"a","train")
+    row.update(sar_upper_left_x=112,sar_lower_right_x=100,
+               sar_upper_left_y=210,sar_lower_right_y=200,
+               derived_ais_sar_time_offset_sec=400.)
+    im=row["image_records"][0]
+    crop=oe.crop_registration(row,im,12,10)
+    assert crop["crop_status"]=="offset_candidate"
+    assert crop["flag_crop_bounds_reordered"] and not crop["flag_crop_axes_verified"]
+    assert (crop["crop_center_x_px"],crop["crop_center_y_px"])==(6,5)
+    result=oe.adjudicate(row,g)
+    assert result["orientation_status"]=="motion_conflict"
+    assert result["flag_motion_disagreement"] and result["flag_temporal_disagreement"]
+    assert result["flag_heading_manual_disagreement"] is False
+    row["ais_true_heading_deg"]=None
+    g["status"]="invalid_control";g["candidate_ais_image_heading_deg"]=None
+    result=oe.adjudicate(row,g)
+    assert result["orientation_status"]=="heading_unavailable" and result["flag_geometry_unverified"]
+    assert result["flag_heading_manual_disagreement"] is None

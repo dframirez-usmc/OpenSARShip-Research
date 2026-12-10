@@ -93,11 +93,14 @@ def enhancements(root):
     metrics.update({"orientation_candidates":orient["candidate_count"],"orientation_reversals":orient["reversal_count"],"orientation_approved":orient["approved_directional_labels"]})
     metrics.update({"orientation_status_"+k:orient["status_counts"].get(k,0) for k in STATES})
     metrics.update({"orientation_crop_"+k:orient["crop_status_counts"].get(k,0) for k in CROP_STATES})
+    metrics["orientation_reordered_bounds_candidates"]=orient["reordered_bounds_candidates"]
+    metrics.update({"orientation_independent_"+k:v for k,v in orient["independent_flag_counts"].items()})
     from opensarship.omitted_observations import load_omissions, OBS_REASONS, IMAGE_REASONS
     omission_dir,omission_obs,omission_images=load_omissions(root,cfg)
     om=read_json(omission_dir/"summary.json")
     require(set(omission_obs.observation_id)==set(o.observation_id) and len(omission_images)==metrics["physical_images"],"Omission population differs")
     for k in ("omitted_observations","retained_observations","omitted_images","retained_images","singleton_rounds"): metrics[k]=om[k]
+    metrics["identity_label_review_observations"]=om["identity_label_review_observations"]
     metrics.update({"omission_observation_"+k:om["observation_reason_counts"].get(k,0) for k in OBS_REASONS})
     metrics.update({"omission_image_"+k:om["image_reason_counts"].get(k,0) for k in IMAGE_REASONS})
     return {"metrics": metrics, "digests": {"omissions_manifest":sha256_file(omission_dir/"manifest.json"),"taxonomy_manifest": sha256_file(tp / "manifest.json"),

@@ -11,19 +11,20 @@ from . import acquisition as acq, image_geometry as geo, vqa
 from .pipeline import load_tables, sha256_file
 from .split_exports import plain, digest, require, verify_manifest, read_partition, read_json, write_json, SCHEMA as INPUT_SCHEMA
 
-VERSION="0.1.0"
+VERSION="0.2.0"
 SCHEMA="opensarship-eligibility-review-v1"
 FIELDS=vqa.CLASSIFICATION_FIELDS
 CORNERS=("sar_upper_left_x","sar_upper_left_y","sar_lower_right_x","sar_lower_right_y","center_x","center_y")
 
 
-def classification_tables(records,selected_ids,membership):
+def classification_tables(records,selected_ids,membership,label_omissions=None):
     """Count labels by observation, before and after completion and selection."""
     rows=[]
     for rec in records:
         oid=rec["observation_id"]
         row={"observation_id":oid,"split":membership.get(oid,"omitted"),
-             "selected_vqa_image":oid in selected_ids,"reconstruction_record":rec}
+             "selected_vqa_image":oid in selected_ids,"reconstruction_record":rec,
+             "label_omissions":(label_omissions or {}).get(oid,{})}
         for field in FIELDS:
             task=vqa.REGISTRY[field]
             original=rec["taxonomy"]["original"][task["taxonomy"]]
@@ -32,7 +33,7 @@ def classification_tables(records,selected_ids,membership):
             value,provenance=vqa.completed_class(row,field)
             row[field+"_completed"]=value
             row[field+"_provenance"]=provenance
-        row.pop("reconstruction_record")
+        row.pop("reconstruction_record");row.pop("label_omissions")
         rows.append(row)
     counts={}
     pools={"all":rows,"retained":[r for r in rows if r["split"]!="omitted"],
@@ -77,8 +78,8 @@ def crop_hypotheses(g,obs):
     out["delta_x"]=dx;out["delta_y"]=dy
     out["x_order"]=dx.map(lambda x:"missing" if pd.isna(x) else "decreasing" if x<0 else "increasing" if x>0 else "equal")
     out["y_order"]=dy.map(lambda x:"missing" if pd.isna(x) else "decreasing" if x<0 else "increasing" if x>0 else "equal")
-    out["absolute_extent_match"]=(w.eq(dx.abs())&h.eq(dy.abs()))|(w.eq(dx.abs()+1)&h.eq(dy.abs()+1))
-    out["swapped_extent_match"]=(w.eq(dy.abs())&h.eq(dx.abs()))|(w.eq(dy.abs()+1)&h.eq(dx.abs()+1))
+    out["absolute_extent_match"]=(w.eq(dx.abs())|w.eq(dx.abs()+1))&(h.eq(dy.abs())|h.eq(dy.abs()+1))
+    out["swapped_extent_match"]=(w.eq(dy.abs())|w.eq(dy.abs()+1))&(h.eq(dx.abs())|h.eq(dx.abs()+1))
     xmin=x0.where(x0<=x1,x1);ymin=y0.where(y0<=y1,y1)
     xmax=x0.where(x0>=x1,x1);ymax=y0.where(y0>=y1,y1)
     out["center_in_sorted_bounds"]=cx.ge(xmin)&cx.le(xmax)&cy.ge(ymin)&cy.le(ymax)
@@ -149,7 +150,9 @@ def build_eligibility_review(root,input_dir):
     require(obs.observation_id.is_unique and ids==set(omissions.observation_id)==set(orientation.observation_id)==set(reconstruction.observation_id),"Full observation linkage differs")
     require(set(membership)==set(omissions.loc[~omissions.flag_observation_omitted,"observation_id"]),"Retained split and omission ledger differ")
     records=[plain(r) for r in reconstruction.to_dict("records")]
-    class_rows,class_counts,counts=classification_tables(records,selected,membership)
+    import json
+    label_omissions={r["observation_id"]:json.loads(r["label_omissions_json"]) for r in omissions.to_dict("records")}
+    class_rows,class_counts,counts=classification_tables(records,selected,membership,label_omissions)
     # Reuse the production class-support calculation, independent of the full-corpus report.
     exact,_,_=vqa.classification_support(frames,vqa.DEFAULT_REPRESENTATIONS,vqa.POLARIZATIONS)
     require(all(exact[f]==counts[f,"completed","selected"] for f in FIELDS),"Classification support differs from VQA policy")
@@ -192,7 +195,7 @@ def build_eligibility_review(root,input_dir):
              "dual_fine_singletons":{p:int(class_frame.loc[class_frame.selected_vqa_image if p=="selected" else
                  class_frame.split.ne("omitted") if p=="retained" else class_frame.observation_id.notna(),"dual_fine_singleton_"+p].sum()) for p in ("all","retained","selected")},
              "angular_availability":{},"crop_status_counts":{str(k):int(v) for k,v in crop.crop_status.value_counts().items()},
-             "corner_order_translation_candidates":int((crop.crop_status.eq("corner_order_unverified")&crop.sorted_bounds_translation_candidate).sum()),
+             "corner_order_translation_candidates":int(((crop.x_order.eq("decreasing")|crop.y_order.eq("decreasing"))&crop.sorted_bounds_translation_candidate).sum()),
              "candidate_only":True}
     for label,pop in (("full",ang),("retained",ang.loc[ang.split.ne("omitted")]),("unresolved_full",ang.loc[~ang.flag_orientation_candidate]),
                       ("unresolved_retained",ang.loc[ang.split.ne("omitted")&~ang.flag_orientation_candidate])):

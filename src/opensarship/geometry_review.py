@@ -163,21 +163,12 @@ def decode_display(raw,expected_format,representation):
 
 
 def anchor(row,image,w,h):
-    """Source-center offset when dimensions agree; otherwise geometric midpoint.
-    No axis permutation, flip or registration is inferred from a square crop.
-    """
-    g=image.get("geometry") or {}
-    rep=image["benchmark"]["image_representation"]
-    shape_ok=(rep!="Standalone_Uint8" and g.get("flag_patch_shape_match") is True
-              and g.get("xml_shape_status") in ("extent","extent_plus_one"))
-    fields=("sar_upper_left_x","sar_upper_left_y","sar_lower_right_x","sar_lower_right_y","center_x","center_y")
-    values=[geo.number(row.get(k)) for k in fields]
-    if shape_ok and all(v is not None for v in values):
-        x0,y0,x1,y1,cx,cy=values
-        if x1>=x0 and y1>=y0 and w in (x1-x0,x1-x0+1) and h in (y1-y0,y1-y0+1):
-            x,y=cx-x0,cy-y0
-            if 0<=x<w and 0<=y<h:
-                return x,y,"XML source-center offset (assumed axes)",True,(x0,y0)
+    """Native-axis sorted-bounds candidate, with explicit midpoint fallback."""
+    from .orientation_enhancements import crop_registration
+    c=crop_registration(row,image,w,h)
+    if c["crop_status"]=="offset_candidate":
+        return (c["crop_center_x_px"],c["crop_center_y_px"],"XML sorted bounds (assumed native axes)",True,
+                (c["crop_origin_x_px"],c["crop_origin_y_px"]))
     return (w-1)/2,(h-1)/2,"geometric midpoint; source registration unverified",False,None
 
 
@@ -413,7 +404,8 @@ def create_review(root,input_dir,geometry_dir,*,split="train",seed=42,per_stratu
                                geom_info.get("flag_patch_shape_match") is True)
             label=oe.adjudicate(row,g)
             if row.get("orientation_record"):
-                for k in ("orientation_status","manual_reversal_proposed","manual_proposed_deg"):
+                # Historical products predate the new primary-status ordering.
+                for k in ("manual_reversal_proposed","manual_proposed_deg"):
                     require(label[k]==row["orientation_record"][k],"Upstream orientation candidate differs from review")
             meta.update({"crop_status":crop,"orientation_status":label["orientation_status"],
                          "manual_proposed_deg":label["manual_proposed_deg"],

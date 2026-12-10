@@ -3,7 +3,7 @@ from .pipeline import (RunConfig, run_etl, build_benchmark, load_compiled, load_
                        load_tables, load_benchmark, render_eda, show_prior_figures,
                        export_benchmark_parquet, select_samples)
 from .quality import metadata_quality
-__version__='0.13.6'
+__version__='0.13.7'
 
 from .preparation import prepare_dataset, split_dataset, audit_dataset, require_finalized_dataset
 

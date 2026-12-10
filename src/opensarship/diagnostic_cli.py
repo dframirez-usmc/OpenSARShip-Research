@@ -1,10 +1,10 @@
-"""Offline diagnostics on an existing experimental split; no MILP execution."""
+"""Report dispatch shared by CLI/notebooks; no MILP or label mutation."""
 from pathlib import Path
 
 
 def add_diagnostic_arguments(parser):
-    group=parser.add_argument_group("Existing split diagnostics (no new split)")
-    group.add_argument("--diagnostic",choices=("geometry","angular","review","eligibility"))
+    group=parser.add_argument_group("Analytical report options (no new split)")
+    group.add_argument("--diagnostic",choices=("geometry","angular","review","eligibility","population"))
     group.add_argument("--input-dir",type=Path,help="Exact existing serialized split directory")
     group.add_argument("--geometry-dir",type=Path,help="Exact existing geometry product for angular/review")
     group.add_argument("--split",choices=("train","test","both"),help="Review partition; defaults to TRAIN")
@@ -40,6 +40,11 @@ def run_diagnostic(root,args,parser):
         parser.error("Angular analysis requires one partition")
     if mode=="eligibility" and (args.split is not None or args.geometry_dir is not None):
         parser.error("Eligibility review covers the full corpus and both existing partitions")
+    if mode=="population":
+        if args.input_dir is not None or args.geometry_dir is not None or args.split is not None:
+            parser.error("Population report uses current pre-split Enhancements")
+        from .population_review import build_population_review
+        return build_population_review(root)
     inputs=args.input_dir or latest_partition(root,args.split_version)
     if mode=="eligibility":
         from .eligibility_review import build_eligibility_review

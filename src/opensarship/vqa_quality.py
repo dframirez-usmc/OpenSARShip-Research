@@ -40,7 +40,7 @@ def geometry_review(row):
             "ratios":ratios,"nominal_crop_diagonal_m":diagonal,"review_flags":sorted(set(flags))}
 
 
-def build_quality_reports(frames,representations,polarizations,omissions):
+def build_quality_reports(frames,representations,polarizations,omissions,*,include_geometry=True):
     geometry=[];ton=defaultdict(Counter);selected={};per_rep=defaultdict(Counter)
     for split,frame in frames.items():
         for raw in frame.to_dict("records"):
@@ -48,7 +48,7 @@ def build_quality_reports(frames,representations,polarizations,omissions):
             if row["reconstruction_record"]["object_status"]!="ship_candidate_not_independently_verified":continue
             images=[im for im,why in vqa.select_images(row,representations,polarizations) if why is None]
             selected[row["observation_id"]]=len(images)
-            geometry.append(geometry_review(row))
+            if include_geometry:geometry.append(geometry_review(row))
             group=(split,str(row.get("dataset","unknown")),str(row.get("product_type","unknown")))
             c=ton[group];c["observations"]+=1;c["selected_images"]+=len(images)
             for field in TONNAGE:

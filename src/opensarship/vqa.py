@@ -13,9 +13,9 @@ from .runtime import progress
 from .split_exports import (SPLITS, SCHEMA as INPUT_SCHEMA, canonical, digest, plain,
                             read_partition, verify_manifest, require, write_json, read_json)
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 SCHEMA = "opensarship-vqa-parquet-v3"
-REGISTRY_VERSION = "0.4.0"
+REGISTRY_VERSION = "0.5.0"
 CONTEXT_VERSION = "0.2.0"
 REPRESENTATIONS = ("Patch_Uint8", "Standalone_Uint8", "Patch", "Patch_Cal")
 DEFAULT_REPRESENTATIONS = ("Patch_Uint8",)
@@ -72,15 +72,7 @@ def finite(value):
     return None
 
 
-def bow_orientation(row):
-    """Image-plane annotation, not true bearing: x right, y down, head minus tail."""
-    coords=[finite(row.get(k)) for k in ("sar_head_x","sar_head_y","sar_tail_x","sar_tail_y")]
-    if any(v is None for v in coords):
-        return None
-    hx,hy,tx,ty=coords
-    if hx==tx and hy==ty:
-        return None
-    return math.degrees(math.atan2(hx-tx,ty-hy))%360.0
+from .angle_math import bow_orientation
 
 
 ALIASES = {"search and rescue":"Search and rescue vessel",
@@ -120,14 +112,19 @@ def format_answer(value, task):
 
 
 COMPLETED_PROVENANCE=("observed_source","same_vessel_observed_donors","cross_standard_translation")
-ANSWER_POLICY="completed_pre_split_v1"
+ANSWER_POLICY="completed_pre_split_v2"
 ANSWER_PROVENANCE=("observed_source","same_vessel_observed_donors","cross_standard_translation",
                    "derived_completed_aspect_ratio","provisional_geographic_heading","provisional_geographic_course",
                    "provisional_manual_aligned","provisional_manual_reversed")
 
 
+def label_omitted(row,field):
+    return field in (row.get("label_omissions") or {})
+
+
 def static_answer(row,field):
     """Prefer verified upstream completion; never estimate from image or peers here."""
+    if label_omitted(row,field):return None,"omitted_identity_conflict",[],["identity_conflict_review"]
     entry=row["reconstruction_record"]["static_attributes"].get(field,{})
     completed=entry.get("completed",{})
     value=finite(completed.get("value"))
@@ -156,9 +153,9 @@ def direction_answer(row,kind):
         return None,"unavailable",[],[],"geographic_to_image_frame_unverified"
     flags=["provisional_chip_axes_unverified"]
     if kind in ("heading","manual"):
-        if orient.get("flag_orientation_candidate") is not True:
+        if orient.get("flag_provisional_heading_manual_eligible",orient.get("flag_orientation_candidate")) is not True:
             return None,"unavailable",[],[],"directional_adjudication_pending"
-        field="candidate_preferred_heading_deg" if kind=="heading" else "manual_proposed_deg"
+        field="candidate_preferred_heading_deg" if kind=="heading" else ("manual_corrected_deg" if "manual_corrected_deg" in orient else "manual_proposed_deg")
         value=finite(orient.get(field))
         provenance=("provisional_geographic_heading" if kind=="heading" else
                     "provisional_manual_reversed" if orient.get("manual_reversal_proposed") else "provisional_manual_aligned")
@@ -168,8 +165,12 @@ def direction_answer(row,kind):
         value=finite(orient.get("candidate_ais_image_course_deg"))
         provenance="provisional_geographic_course"
         offset=finite(orient.get("ais_sar_time_offset_sec"))
+        if orient.get("flag_motion_disagreement") is True:
+            return None,"unavailable",[],[],"direction_motion_conflict"
         if offset is None or abs(offset)>120:
             return None,"unavailable",[],[],"direction_time_unverified"
+        if orient.get("flag_provisional_course_eligible") is False:
+            return None,"unavailable",[],[],"directional_adjudication_pending"
         speed=finite(orient.get("speed_knots"))
         if speed is None or speed<2: flags.append("low_speed_course_review")
     return value,provenance,[],flags,None if value is not None else "missing_value"
@@ -178,6 +179,8 @@ def direction_answer(row,kind):
 def target(row, field, member_ids=None):
     """Select one completed target using identical TRAIN/TEST evidence rules."""
     task=REGISTRY[field];record=row["reconstruction_record"]
+    if label_omitted(row,field.removeprefix("recovered_")):
+        return None,None,None,"identity_conflict_label_omission"
     if record["object_status"]!="ship_candidate_not_independently_verified":
         return None,None,None,"non_vessel_or_ambiguous_object"
     provenance="observed_source";donors=[];flags=[]
@@ -229,6 +232,8 @@ def target(row, field, member_ids=None):
 def image_target_skip(task,image):
     if not task.get("native_only"):return None
     g=image.get("geometry") or {}
+    crop=image.get("crop_registration")
+    if crop is not None and crop.get("crop_status")!="offset_candidate":return "orientation_frame_unverified"
     if (image["benchmark"]["image_representation"]=="Standalone_Uint8"
         or g.get("flag_patch_shape_match") is not True
         or g.get("xml_shape_status") not in ("extent","extent_plus_one")):
@@ -375,6 +380,7 @@ CLASSIFICATION_SUPPORT_POLICY = {
 
 def completed_class(row,field):
     task=REGISTRY[field]
+    if label_omitted(row,field):return None,"omitted_identity_conflict"
     if task.get("taxonomy"):
         c=row["reconstruction_record"]["taxonomy"]["completed"][task["taxonomy"]]
         provenance=c["provenance"]
@@ -507,7 +513,7 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
               "splits":list(splits),"representations":list(representations),"polarizations":list(polarizations),
               "include_recovered_train":False,"answer_policy":ANSWER_POLICY,"registry_sha256":digest(REGISTRY),
               "classification_support_policy":CLASSIFICATION_SUPPORT_POLICY,
-              "generator_sha256":sha256_file(Path(__file__)),"quality_generator_sha256":sha256_file(Path(__file__).with_name("vqa_quality.py")),"pyarrow_version":pyarrow.__version__}
+              "generator_sha256":sha256_file(Path(__file__)),"quality_generator_sha256":sha256_file(Path(__file__).with_name("vqa_quality.py")),"angle_helper_sha256":sha256_file(Path(__file__).with_name("angle_math.py")),"pyarrow_version":pyarrow.__version__}
     key=digest(identity)
     parent=root/"enhancements/tasks/vqa"/("v"+VERSION)
     parent.mkdir(parents=True,exist_ok=True)
@@ -522,7 +528,7 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
     frames={split:read_partition(input_dir,split)[0] for split in splits}
     support,class_report,class_omissions=classification_support(frames,representations,polarizations)
     from .vqa_quality import build_quality_reports
-    quality,tonnage,singleton_detail=build_quality_reports(frames,representations,polarizations,class_omissions)
+    _,tonnage,singleton_detail=build_quality_reports(frames,representations,polarizations,class_omissions,include_geometry=False)
     emitted={s:defaultdict(set) for s in splits}
     with tempfile.TemporaryDirectory(prefix=".stage-",dir=parent) as tmp:
         stage=Path(tmp)/"product";stage.mkdir()
@@ -629,7 +635,6 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
         write_json(stage/"classification_support.json",class_report)
         write_json(stage/"classification_label_omissions.json",class_omissions)
         write_json(stage/"singleton_image_accounting.json",singleton_detail)
-        write_json(stage/"dimension_quality_review.json",quality)
         write_json(stage/"tonnage_availability.json",tonnage)
         write_json(stage/"coverage.json",summaries)
         write_json(stage/"manifest.json",{"schema":SCHEMA,"identity":identity,"identity_sha256":key,

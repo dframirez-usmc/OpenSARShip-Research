@@ -88,3 +88,7 @@ See [VQA answer provenance](vqa_answer_provenance.md) for a field-by-field sourc
 ## v0.13.6 completed-label policy
 
 VQA v0.5.0 supersedes the earlier observed-only and recovered-TRAIN-only policy. See [detailed answer lineage](vqa_answer_provenance.md). Both partitions consume pre-split completed records, with separate provenance and review flags. Directional answers are explicitly provisional on shape-compatible native chips; no geographic bearing is mislabeled as an image angle. Separate recovered questions are no longer emitted. The legacy include-recovered-train flag is accepted but has no effect. Two new aspect ratio tasks are available. Existing v3 serialized inputs can be used directly; no solve required.
+
+## v0.13.7 reporting and effective-label omissions
+
+See [architecture and review](architecture_review.md) for the new pre-split reporting entry point and v4 split instructions. The prior v3 and VQA v0.5.0 instructions describe historical products; the new split export version is v0.4.0 and VQA version is v0.6.0. Identity-dependent labels are explicitly omitted by the upstream null ledger; general dimension review is now a report, not a VQA output.

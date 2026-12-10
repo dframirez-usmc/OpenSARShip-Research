@@ -140,7 +140,7 @@ The original imagery, extracted annotations, third-party data and our independen
 
 Features increment the minor version (`0.11.1` → `0.12.0`); bug fixes and minor/documentation improvements increment the patch version. Dataset references, taxonomy and other derived schemas, and benchmark membership have separate version identities. Do not change an approved reference simply because the software version changes. v1.0.0 is reserved until the intended research features and acceptance gates are complete. See [CHANGELOG.md](CHANGELOG.md).
 
-For manual geographic-to-image geometry inspection, run `python scripts/experimental_split.py --diagnostic review --split-version v2`. See [geometry review](docs/image_geometry.md#visual-review-v0133). PNGs and local CSV audit files remain under `reports/geometry_review/`.
+For manual geographic-to-image geometry inspection, run `python reports/generate_reports.py --diagnostic review --split-version v2`. See [geometry review](docs/image_geometry.md#visual-review-v0133). PNGs and local CSV audit files remain under `reports/geometry_review/`.
 
 Run `python tools/validate_release.py --profile angular --split-version v2 --publish` for observation-level TRAIN angular diagnostics. The revised visual review has a local metric grid and optional flat-sea SLC display preview.
 
@@ -152,8 +152,12 @@ As of v0.13.5.post3, singleton classification suppression occurs during VQA gene
 
 ### Core scripts (v0.13.5.post4)
 
-The five entry points are `setup_dataset.py`, `build_enhancements.py`, `experimental_split.py`, `create_vqa_samples.py`, and `destructive_cleanup.py`. Diagnostic functions remain in the source library. Use `experimental_split.py --diagnostic geometry|angular|review` with an existing split; no optimization is invoked. For the orientation Enhancement alone use `build_enhancements.py --orientation-only`. Validation profiles `unit-tests` and `split-data` replace `unit` and `benchmark` (legacy CLI aliases are accepted). See [VQA answer provenance](docs/vqa_answer_provenance.md).
+The five entry points are `setup_dataset.py`, `build_enhancements.py`, `experimental_split.py`, `create_vqa_samples.py`, and `destructive_cleanup.py`. Diagnostic functions remain in the source library. Use `reports/generate_reports.py --diagnostic geometry|angular|review` with an existing split; no optimization is invoked. For the orientation Enhancement alone use `build_enhancements.py --orientation-only`. Validation profiles `unit-tests` and `split-data` replace `unit` and `benchmark` (legacy CLI aliases are accepted). See [VQA answer provenance](docs/vqa_answer_provenance.md).
 
-For local classification populations, omission details, angular availability and crop convention diagnostics, run `python scripts/experimental_split.py --split-version v3 --diagnostic eligibility`. See [eligibility review](docs/eligibility_review.md).
+For local classification populations, omission details, angular availability and crop convention diagnostics, run `python reports/generate_reports.py --split-version v4 --diagnostic eligibility`. See [eligibility review](docs/eligibility_review.md).
 
-For v0.13.6 experimental VQA, reuse the existing frozen v3 input export: `python tools/validate_release.py --profile vqa --split-version v3 --publish`. This uses upstream completed classifications and static measurements in both partitions and emits provisional angular candidates. See [field-level provenance and known limitations](docs/vqa_answer_provenance.md).
+Historical v0.13.6 experimental VQA reused the frozen v3 input export: `python tools/validate_release.py --profile vqa --split-version v3 --publish`. This uses upstream completed classifications and static measurements in both partitions and emits provisional angular candidates. See [field-level provenance and known limitations](docs/vqa_answer_provenance.md).
+
+### Reporting and annotation curation (v0.13.7)
+
+Run `python reports/generate_reports.py --diagnostic population` after Enhancements; no split is needed. For split-linked diagnostics run `python reports/generate_reports.py --diagnostic eligibility|geometry|angular|review --split-version v4` (choose one diagnostic). Reports are read-only analytical outputs. See [architecture and review](docs/architecture_review.md). New omission policy requires a new split version; preserve historical v3.

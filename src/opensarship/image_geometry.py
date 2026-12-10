@@ -259,7 +259,7 @@ def analyze(frame):
     """Pool only geographic control coordinates from both partitions.
     No target labels influence geometry or gate selection.
     """
-    from .vqa import bow_orientation
+    from .angle_math import bow_orientation
     rows=[plain(r) for r in frame.to_dict("records")]
     groups=defaultdict(list)
     for row in rows: groups[row["scene_id"]].append(row)
@@ -368,7 +368,7 @@ def build_geometry(root,input_dir):
               "input_manifest_sha256":sha256_file(input_dir/"manifest.json"),"policy":POLICY,
               "generator_sha256":sha256_file(Path(__file__)),"pyarrow_version":pyarrow.__version__,
               "numpy_version":np.__version__,"scipy_version":scipy.__version__,"pandas_version":pd.__version__}
-    parent=root/"enhancements/metadata/image_geometry"/("v"+VERSION)
+    parent=root/"reports/geometry_analysis"/("v"+VERSION)
     parent.mkdir(parents=True,exist_ok=True);dest=parent/digest(identity)
     if dest.exists():
         verify_manifest(dest,SCHEMA);return dest
@@ -389,7 +389,7 @@ def build_geometry(root,input_dir):
         require(len(raw)==len(lookup),"Duplicate upstream geometry observations")
         scenes=read_json(matches[0]/"scene_diagnostics.json")
         records=[]
-        from .vqa import bow_orientation
+        from .angle_math import bow_orientation
         for row in frame.to_dict("records"):
             row=plain(row);g=dict(lookup[row["observation_id"]])
             require(g["scene_id"]==row["scene_id"],"Upstream geometry scene differs")

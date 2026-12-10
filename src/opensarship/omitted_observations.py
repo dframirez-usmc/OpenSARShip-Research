@@ -2,21 +2,37 @@
 from collections import Counter
 from pathlib import Path
 import tempfile
+import json
 import pandas as pd
 from . import acquisition as acq
 from .pipeline import load_tables, _verify_checkpoint, sha256_file
 from .split_exports import plain, digest, require, verify_manifest, write_json, read_json
 
-VERSION="0.3.0"
-SCHEMA="opensarship-omissions-v3"
+VERSION="0.4.0"
+SCHEMA="opensarship-omissions-v4"
 SOURCES=("ais","marinetraffic")
 OBS_REASONS=("non_vessel_or_ambiguous","identity_conflict","canonical_component_conflict",
              "native_patch_quality")
 IMAGE_REASONS=("omitted_observation","patch_rgb_mothballed","source_research_exclusion")
 POLICY={"classification_support":"deferred to VQA generation; never omit an observation for class rarity",
         "missing_type":"retain subject to quality gates",
-        "identity_conflict":"quarantine observation; not proof of wrong AIS match",
+        "identity_conflict":"omit identity-dependent effective labels; retain image and original evidence; review required",
         "orientation_conflict":"directional labels only","mothballed_representations":["Patch_RGB"]}
+
+
+# Identity conflict implicates the AIS association and linked registry attributes.
+# Manual SAR length is independent; corrected manual heading uses AIS and is held.
+IDENTITY_LABEL_FIELDS=("ais_taxonomy_category","ais_taxonomy_type","marinetraffic_taxonomy_category",
+    "marinetraffic_taxonomy_type","ais_length_m","ais_width_m","mt_length_overall_m","mt_width_extreme_m",
+    "mt_gross_tonnage","mt_deadweight_t","mt_year_built","ais_aspect_ratio","mt_aspect_ratio",
+    "ais_true_heading_deg","ais_course_over_ground_deg","ais_speed_over_ground_knots","ais_rate_of_turn_raw",
+    "ais_navigation_status_code","ais_draught_raw","derived_ais_image_heading_deg","derived_ais_image_course_deg",
+    "derived_sar_image_orientation_deg")
+
+def identity_label_omissions(row):
+    if row.get("flag_identity_conflict") is not True:return {}
+    return {f:{"effective_value":None,"provenance":"omitted_identity_conflict","review_required":True}
+            for f in IDENTITY_LABEL_FIELDS}
 
 
 def completed_type(row,source):
@@ -31,11 +47,11 @@ def classify(observations,taxonomy,reconstruction,images,image_eligibility):
     rec={r["observation_id"]:plain(r) for r in reconstruction.to_dict("records")}
     require(len(o)==len(observations) and len(t)==len(taxonomy) and len(rec)==len(reconstruction) and set(o)==set(t)==set(rec),"Omission observation coverage differs")
     reasons={k:[] for k in o}
-    types={k:{s:completed_type(t[k],s) for s in SOURCES} for k in o}
+    label_omissions={k:identity_label_omissions(row) for k,row in o.items()}
+    types={k:{s:None if label_omissions[k] else completed_type(t[k],s) for s in SOURCES} for k in o}
     for k,row in o.items():
         x=rec[k]
         if x["object_status"]!="ship_candidate_not_independently_verified": reasons[k].append("non_vessel_or_ambiguous")
-        if row.get("flag_identity_conflict") is True: reasons[k].append("identity_conflict")
         if row.get("flag_canonical_component_conflict") is True: reasons[k].append("canonical_component_conflict")
         if x["native_patch_candidate"] is not True: reasons[k].append("native_patch_quality")
     eligible={k for k in o if not reasons[k]}
@@ -44,9 +60,10 @@ def classify(observations,taxonomy,reconstruction,images,image_eligibility):
     rounds=0
     support=before
     obs_rows=[{"observation_id":k,"flag_observation_omitted":bool(reasons[k]),"omission_reasons":reasons[k],
-               "singleton_iteration":None,
+               "singleton_iteration":None,"flag_identity_label_review":bool(label_omissions[k]),
+               "label_omissions_json":json.dumps(label_omissions[k],sort_keys=True),
                **{s+"_completed_type":types[k][s] for s in SOURCES},
-               **{s+"_taxonomy_provenance":plain(t[k].get(s+"_taxonomy_provenance")) for s in SOURCES},
+               **{s+"_taxonomy_provenance":"omitted_identity_conflict" if label_omissions[k] else plain(t[k].get(s+"_taxonomy_provenance")) for s in SOURCES},
                **{s+"_type_support_before":before[s].get(types[k][s],0) if types[k][s] is not None else None for s in SOURCES},
                **{s+"_type_support_after":support[s].get(types[k][s],0) if types[k][s] is not None else None for s in SOURCES}} for k in sorted(o)]
     quality={r["image_id"]:plain(r) for r in image_eligibility.to_dict("records")}
@@ -67,6 +84,8 @@ def classify(observations,taxonomy,reconstruction,images,image_eligibility):
              "retained_observations":len(eligible),"omitted_images":sum(r["flag_image_omitted"] for r in image_rows),
              "retained_images":sum(not r["flag_image_omitted"] for r in image_rows),"singleton_rounds":rounds,
              "observation_reason_counts":dict(counts),"image_reason_counts":dict(image_counts),
+             "identity_label_review_observations":sum(bool(v) for v in label_omissions.values()),
+             "label_omission_counts":dict(Counter(f for v in label_omissions.values() for f in v)),
              "source_type_support_before":{s:dict(before[s]) for s in SOURCES},
              "source_type_support_after":{s:dict(support[s]) for s in SOURCES}}
     return obs_rows,image_rows,summary

@@ -93,7 +93,7 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
     if profile in ("unit-tests", "full"):
         plan += [step("pip-check", ["-m", "pip", "check"]),
                  step("pytest", ["-m", "pytest", "-q", "--junitxml", str(run / "pytest.xml")]),
-                 step("compile", ["-m", "compileall", "-q", "src", "scripts", "tools"])]
+                 step("compile", ["-m", "compileall", "-q", "src", "scripts", "tools", "reports/generate_reports.py"])]
     if profile in ("setup", "full"):
         plan += [step("setup", ["scripts/setup_dataset.py", "--offline"]),
                  collect("setup-evidence", "integrity")]

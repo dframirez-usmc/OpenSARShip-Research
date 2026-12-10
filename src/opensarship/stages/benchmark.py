@@ -99,6 +99,7 @@ if CONFIG['exclude_single_pixel_observation']: D['flag_experiment_observation_us
 # never TEST candidates or eligible for research tasks. Export removes them.
 omission_images=set()
 D['flag_observation_omitted']=False
+D['flag_identity_label_review']=False
 if CONFIG.get('omissions_manifest_sha256'):
     from opensarship.omitted_observations import load_omissions
     omission_dir,omission_obs,omission_im=load_omissions(_run_config.code_root,_run_config)
@@ -106,6 +107,8 @@ if CONFIG.get('omissions_manifest_sha256'):
     assert set(omission_obs.observation_id)==set(D.observation_id) and set(omission_im.image_id)==set(M.image_id)
     D['flag_observation_omitted']=D.observation_id.isin(omission_obs.loc[omission_obs.flag_observation_omitted,'observation_id'])
     D['flag_experiment_observation_usable'] &= ~D.flag_observation_omitted
+    if 'flag_identity_label_review' in omission_obs:
+        D['flag_identity_label_review']=D.observation_id.isin(omission_obs.loc[omission_obs.flag_identity_label_review,'observation_id'])
     omission_images=set(omission_im.loc[omission_im.flag_image_omitted,'image_id'])
 D['flag_review_mt_length']=numeric(D.mt_length_overall_m).gt(CONFIG['mt_length_review_above_m'])
 D['flag_review_mt_width']=numeric(D.mt_width_extreme_m).gt(CONFIG['mt_width_review_above_m'])
@@ -114,13 +117,14 @@ D['flag_review_ais_geometry']=mask(D.flag_ais_width_gt_length)
 base=mask(D.flag_experiment_observation_usable)
 for task in REG:
     ok=base&mask(D[f'flag_task_{task}_candidate'])
+    if task!='sar_manual_length': ok &= ~D.flag_identity_label_review
     if CONFIG['exclude_review_regression_targets'] and task in ('mt_length','mt_width'): ok &= ~D[f'flag_review_{task}']
     D[f'eligible_{task}']=ok
 for family in ['ais','mt']:
     D[f'eligible_{family}_geometry']=base&mask(D[f'flag_task_{family}_geometry_candidate'])&D[f'eligible_{family}_length']&D[f'eligible_{family}_width']
 labels=[]; class_tasks={}
 for task,(field,flag) in CLASS.items():
-    ok=base&mask(D[flag])&D[field].notna()
+    ok=base&mask(D[flag])&D[field].notna()&~D.flag_identity_label_review
     # Preserve original MT labels in metadata, but exclude known non-vessels/ambiguous labels from training proposals.
     if task.startswith('mt_'): ok &= D.taxonomy_status.isin(['specific_label','coarse_or_hazard_label'])
     D[f'eligible_{task}']=ok
