@@ -27,8 +27,10 @@ def review_options(args):
 
 
 def has_diagnostic_options(args):
-    return (review_options(args) or any(v is not None for v in
-            (args.input_dir,args.geometry_dir,args.split,getattr(args,"enhancement_version",None),getattr(args,"vqa_dir",None))) or getattr(args,"include_vqa",False)
+    names=("input_dir","geometry_dir","split","enhancement_version","vqa_dir")
+    return (review_options(args)
+            or any(getattr(args,name,None) is not None for name in names)
+            or getattr(args,"include_vqa",False))
 
 
 def resolve_report_input(root,args,parser):

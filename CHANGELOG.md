@@ -1,3 +1,7 @@
+# v0.15.5 — Report CLI argument syntax fix
+
+- Fix report-option detection syntax identified by CI during v0.15.4 test collection. No scientific baseline changes.
+
 # v0.15.4 — Composable validation and unsplit analytical reports
 
 - Remove redundant declarative validation JSON schema and its dedicated test. Runner and publisher share the allowlisted workflow grammar; explicit Python report checks remain authoritative.
