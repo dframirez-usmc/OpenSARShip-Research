@@ -18,7 +18,7 @@ import scipy
 from opensarship.runtime import display, log as print, progress, timed_operation
 
 PHASE2_CHECKPOINT_FILE = _run_config.checkpoint(2)
-CONFIG=dict(seed=42, test_observations=1212, solver_time_limit_sec=120.,
+CONFIG=dict(seed=42, test_observations=1212, solver_time_limit_sec=1000.,
     require_test_identity=True, require_test_grayscale=True,
     quality_length_agreement_m=2., quality_width_agreement_m=1., min_class_observations=30, min_class_vessel_groups=10,
     min_class_acquisitions=3, min_image_area=16, exclude_gray_low_information=True,
@@ -71,7 +71,7 @@ for p in range(3,10):
     if p==9:
         X=cp['dataframes']['df_phase9_observation_eda']; T=cp['dataframes']['df_mt_taxonomy']; prior_class=cp['dataframes']['df_phase9_class_support']
     parent_hashes[f'phase{p}_sha256']=sha256_file(path); del cp; gc.collect()
-PHASE10_OUTPUT_ROOT=OUTPUT_ROOT/'benchmark'
+PHASE10_OUTPUT_ROOT=_run_config.checkpoint(10).parent
 # Existing v1 outputs are superseded by v2. The static split lock prevents accidental reallocation.
 for d in ['dataframes','reports','figures']: (PHASE10_OUTPUT_ROOT/d).mkdir(parents=True,exist_ok=True)
 for d,k in [(O,'observation_id'),(X,'observation_id'),(M,'image_id'),(C,'image_id')]: require_key(d,k)
@@ -95,6 +95,21 @@ CLASS={'ais_class':('ais_ship_type_group','flag_task_ais_class_candidate'),
        'mt_subtype':('proposed_subtype','flag_task_mt_class_candidate')}
 D['flag_experiment_observation_usable']=True
 if CONFIG['exclude_single_pixel_observation']: D['flag_experiment_observation_usable']=numeric(D.patch_area_px).gt(1)
+# Preserve the full constraint graph and audit catalog; omitted observations are
+# never TEST candidates or eligible for research tasks. Export removes them.
+omission_images=set()
+D['flag_observation_omitted']=False
+D['flag_identity_label_review']=False
+if CONFIG.get('omissions_manifest_sha256'):
+    from opensarship.omitted_observations import load_omissions
+    omission_dir,omission_obs,omission_im=load_omissions(_run_config.code_root,_run_config)
+    assert sha256_file(omission_dir/'manifest.json')==CONFIG['omissions_manifest_sha256']
+    assert set(omission_obs.observation_id)==set(D.observation_id) and set(omission_im.image_id)==set(M.image_id)
+    D['flag_observation_omitted']=D.observation_id.isin(omission_obs.loc[omission_obs.flag_observation_omitted,'observation_id'])
+    D['flag_experiment_observation_usable'] &= ~D.flag_observation_omitted
+    if 'flag_identity_label_review' in omission_obs:
+        D['flag_identity_label_review']=D.observation_id.isin(omission_obs.loc[omission_obs.flag_identity_label_review,'observation_id'])
+    omission_images=set(omission_im.loc[omission_im.flag_image_omitted,'image_id'])
 D['flag_review_mt_length']=numeric(D.mt_length_overall_m).gt(CONFIG['mt_length_review_above_m'])
 D['flag_review_mt_width']=numeric(D.mt_width_extreme_m).gt(CONFIG['mt_width_review_above_m'])
 D['flag_review_mt_geometry']=D.flag_review_mt_length|D.flag_review_mt_width|mask(D.flag_mt_width_gt_length)
@@ -102,13 +117,14 @@ D['flag_review_ais_geometry']=mask(D.flag_ais_width_gt_length)
 base=mask(D.flag_experiment_observation_usable)
 for task in REG:
     ok=base&mask(D[f'flag_task_{task}_candidate'])
+    if task!='sar_manual_length': ok &= ~D.flag_identity_label_review
     if CONFIG['exclude_review_regression_targets'] and task in ('mt_length','mt_width'): ok &= ~D[f'flag_review_{task}']
     D[f'eligible_{task}']=ok
 for family in ['ais','mt']:
     D[f'eligible_{family}_geometry']=base&mask(D[f'flag_task_{family}_geometry_candidate'])&D[f'eligible_{family}_length']&D[f'eligible_{family}_width']
 labels=[]; class_tasks={}
 for task,(field,flag) in CLASS.items():
-    ok=base&mask(D[flag])&D[field].notna()
+    ok=base&mask(D[flag])&D[field].notna()&~D.flag_identity_label_review
     # Preserve original MT labels in metadata, but exclude known non-vessels/ambiguous labels from training proposals.
     if task.startswith('mt_'): ok &= D.taxonomy_status.isin(['specific_label','coarse_or_hazard_label'])
     D[f'eligible_{task}']=ok
@@ -152,6 +168,7 @@ if CONFIG['exclude_gray_low_information']: I.flag_image_usable &= ~mask(I.flag_g
 I['flag_image_usable'] &= ~I.band_count_status.eq('review')
 I=I.merge(exclusions,on='image_id',validate='one_to_one')
 I['flag_image_usable'] &= ~I.flag_research_excluded
+I['flag_image_usable'] &= ~I.image_id.isin(omission_images)
 I['flag_jpeg_review']=I.image_representation.eq('Standalone_Uint8')&~I.content_status.isin(['exact_native_grayscale','high_native_similarity'])
 I['image_view']=I.image_representation+'|'+I.resolved_polarization.astype('string').fillna('native_multiband')
 # Native numerical files are single file multiband views, not split into assumed polarization bands.
@@ -279,7 +296,7 @@ if lock_path.exists() or import_path.exists():
     else:
         from opensarship.layout import read_split_lock
         lock=read_split_lock(import_path)
-        assert lock['revision']==lock_payload['revision'] and lock['config']==CONFIG and lock['class_allowlist']==CLASS_ALLOWLIST, 'Imported split policy differs'
+        assert lock['revision']==lock_payload['revision'] and {k:v for k,v in lock['config'].items() if k!='solver_time_limit_sec'}=={k:v for k,v in CONFIG.items() if k!='solver_time_limit_sec'} and lock['class_allowlist']==CLASS_ALLOWLIST, 'Imported split policy differs'
         imported=True
     test_ids=set(lock['test_observation_ids']); assert len(test_ids)==N and test_ids<=set(ids)
     locked_groups=set(D.loc[D.observation_id.isin(test_ids),'protocol_component_id'])
@@ -289,7 +306,8 @@ if lock_path.exists() or import_path.exists():
 else:
     print('Optimizing TEST coverage, annotation quality and TRAIN class reservation.')
     print(f"Solver time limit: {CONFIG['solver_time_limit_sec']:g} seconds (excluding model preparation).")
-    with timed_operation('Mixed-integer TEST optimization'):
+    from opensarship.solver_progress import solver_budget
+    with timed_operation('Mixed-integer TEST optimization'), solver_budget(CONFIG['solver_time_limit_sec'], enabled=_run_config.progress_bars):
         result=milp(**selection_problem,options={'time_limit':CONFIG['solver_time_limit_sec'],'mip_rel_gap':0.0})
     if result.x is None: raise RuntimeError(f'No feasible exact-size split found: {result.message}. Increase solver time or review test policies; no constraints were relaxed.')
     raw=result.x[:ng]; x=np.rint(raw).astype(int)
@@ -310,6 +328,7 @@ if not reused or imported:
     if imported:
         new_lock['imported_lock_sha256']=sha256_file(import_path)
         new_lock['imported_solver_scipy_version']=lock.get('scipy_version')
+        new_lock['imported_solver_time_limit_sec']=lock.get('config',{}).get('solver_time_limit_sec')
     temp=lock_path.with_suffix('.tmp');temp.write_text(json.dumps(new_lock,indent=2),encoding='utf-8');temp.replace(lock_path)
 D['split']=assignment
 print(f'TRAIN observations: {int((assignment=="train").sum()):,}')
@@ -537,6 +556,8 @@ check('active_protocols_nonempty_partitions',sum(set(df_experimental_splits.loc[
 check('unknown_split_values',(~df_experimental_splits.split.isin(SPLITS)).sum(),0)
 check('image_observation_coverage',I.observation_id.isin(D.observation_id).sum(),len(I))
 check('explicit_research_exclusions_in_usable_images',(I.flag_image_usable&I.flag_research_excluded).sum(),0)
+check('omitted_images_in_usable_images',(I.flag_image_usable&I.image_id.isin(omission_images)).sum(),0)
+check('omitted_observations_in_test',(D.split.eq('test')&D.flag_observation_omitted).sum(),0)
 check('degenerate_observations_in_usable_images',(I.flag_image_usable&~I.flag_experiment_observation_usable).sum(),0)
 # Each image source reference inherits the same observation and all global split assignments.
 lookup=I.set_index('image_id').observation_id
@@ -567,7 +588,7 @@ check('dual_view_split_disagreement',df_experimental_dual_views.split.ne(df_expe
 from opensarship.layout import read_split_lock
 check('lock_exact_test_ids',len(set(read_split_lock(lock_path)['test_observation_ids']).symmetric_difference(set(D.loc[D.split.eq('test'),'observation_id']))),0)
 df_phase10_readiness=pd.DataFrame(checks)
-review=[('original_observations',len(D)),('physical_files',len(I)),('usable_image_files',int(I.flag_image_usable.sum())),('single_pixel_observations_excluded',int((~D.flag_experiment_observation_usable).sum())),('mt_length_review_observations',int(D.flag_review_mt_length.sum())),('mt_width_review_observations',int(D.flag_review_mt_width.sum())),('train_observations',int(D.split.eq('train').sum())),('test_observations',int(D.split.eq('test').sum())),('fine_subtypes_in_both',int(df_static_class_coverage.query("task=='mt_subtype' and status=='both'").shape[0])),('fine_subtypes_train_only',int(df_static_class_coverage.query("task=='mt_subtype' and status!='both'").shape[0])),('few_shot_incomplete_class_k_cases',int((~df_few_shot_support.flag_complete.astype(bool)).sum())),('few_shot_samples',len(shot)),('baseline_predictions',len(P)),('figure_files',len(figure_rows))]
+review=[('original_observations',len(D)),('physical_files',len(I)),('usable_image_files',int(I.flag_image_usable.sum())),('single_pixel_observations_excluded',int(numeric(D.patch_area_px).eq(1).sum())),('policy_omitted_observations',int(D.flag_observation_omitted.sum())),('mt_length_review_observations',int(D.flag_review_mt_length.sum())),('mt_width_review_observations',int(D.flag_review_mt_width.sum())),('train_observations',int(D.split.eq('train').sum())),('test_observations',int(D.split.eq('test').sum())),('fine_subtypes_in_both',int(df_static_class_coverage.query("task=='mt_subtype' and status=='both'").shape[0])),('fine_subtypes_train_only',int(df_static_class_coverage.query("task=='mt_subtype' and status!='both'").shape[0])),('few_shot_incomplete_class_k_cases',int((~df_few_shot_support.flag_complete.astype(bool)).sum())),('few_shot_samples',len(shot)),('baseline_predictions',len(P)),('figure_files',len(figure_rows))]
 df_phase10_review_metrics=pd.DataFrame(review,columns=['metric','value'])
 display(df_phase10_readiness);display(df_phase10_review_metrics)
 print(f'Structural checks passed: {int(df_phase10_readiness.flag_matches_target.sum())}/{len(df_phase10_readiness)}')

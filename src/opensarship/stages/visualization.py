@@ -79,10 +79,10 @@ assert cp['structural_ready'] and cp['split_assigned'] and cp['active_protocols'
 configuration=cp['configuration']; EXPERIMENT_CONFIG=cp['experiment_config']
 CONFIG['expected_test_observations']=EXPERIMENT_CONFIG['test_observations']
 OUTPUT_ROOT=Path(configuration['output_root'])
-assert PHASE10_CHECKPOINT_FILE.resolve().parent==(OUTPUT_ROOT/'benchmark').resolve()
+assert PHASE10_CHECKPOINT_FILE.resolve().parent==_run_config.checkpoint(10).parent.resolve()
 parent_hashes={f'phase{p}_sha256':cp[f'phase{p}_sha256'] for p in range(2,10)}
 parent_hashes['phase10_sha256']=CP10_HASH
-LOCK_PATH=OUTPUT_ROOT/'benchmark'/'static_split_lock.json'
+LOCK_PATH=PHASE10_CHECKPOINT_FILE.parent/'static_split_lock.json'
 LOCK_HASH=sha256_file(LOCK_PATH)
 assert LOCK_HASH==cp['static_split_lock_sha256'], 'Static split lock has changed.'
 lock=json.loads(LOCK_PATH.read_text(encoding='utf-8'))
@@ -125,7 +125,7 @@ assert I.observation_id.eq(I.source_image_id.map(image_index.observation_id)).al
 del cp,T; gc.collect()
 assert 0 <= CONFIG['bright_tail_start'] <= 255
 assert CONFIG['measurement_linthresh_m'] > 0
-PHASE11_OUTPUT_ROOT=OUTPUT_ROOT/'visualization'
+PHASE11_OUTPUT_ROOT=_run_config.checkpoint(11).parent
 for d in ['dataframes','reports','figures_v3']: (PHASE11_OUTPUT_ROOT/d).mkdir(parents=True,exist_ok=True)
 print(f'Frozen split verified: {len(O)-len(TEST_IDS):,} TRAIN / {len(TEST_IDS):,} TEST observations; {len(I):,} files')
 print('benchmark SHA-256:',CP10_HASH,'\nStatic lock SHA-256:',LOCK_HASH)

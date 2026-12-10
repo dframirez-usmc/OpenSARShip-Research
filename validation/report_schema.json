@@ -36,7 +36,12 @@
         "setup",
         "enhancements",
         "benchmark",
-        "full"
+        "geometry",
+        "angular",
+        "vqa",
+        "full",
+        "unit-tests",
+        "split-data"
       ]
     },
     "state": {

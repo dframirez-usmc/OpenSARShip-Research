@@ -29,7 +29,7 @@ def test_fixed_plan(profile, tmp_path):
     assert all(isinstance(s["argv"], list) for s in plan)
     names = [s["name"] for s in plan]
     assert ("setup" in names) == (profile in ("setup", "full"))
-    assert ("benchmark-plan" in names) == (profile in ("benchmark", "full"))
+    assert ("benchmark-plan" in names) == (profile in ("split-data", "full"))
     if "benchmark" in names:
         assert names.index("benchmark-plan") < names.index("benchmark") < names.index("benchmark-evidence")
     assert not list(tmp_path.iterdir())
@@ -176,3 +176,35 @@ def test_colored_heartbeat_does_not_change_log(tmp_path, monkeypatch):
     assert b"\x1b[36mRUNNING\x1b[0m" in b"".join(output)
     assert b"[RUNNING" in log.read_bytes() and b"\x1b" not in log.read_bytes()
     assert b"done" in log.read_bytes()
+
+
+def test_vqa_profile_and_versioned_benchmark(tmp_path):
+    plan=vr.make_plan('vqa',tmp_path,split_version='v2')
+    assert [s['name'] for s in plan]==['vqa','vqa-evidence']
+    assert plan[0]['argv'][-2:]==['--split-version','v2']
+    plan=vr.make_plan('benchmark',tmp_path,split_version='v2',allow_new=True,verify_reuse=True)
+    assert '--allow-new-split' in plan[1]['argv']
+    assert '--allow-new-split' not in plan[3]['argv']
+    assert [s['name'] for s in vr.make_plan('full',tmp_path)][-2:]==['vqa','vqa-evidence']
+
+
+def test_geometry_profile_is_offline_and_separate(tmp_path):
+    plan=vr.make_plan('geometry',tmp_path,split_version='v2')
+    assert [s['name'] for s in plan]==['geometry-evidence']
+    assert plan[0]['argv'][-2:]==['--split-version','v2']
+
+
+def test_angular_profile_is_train_only(tmp_path):
+    plan=vr.make_plan('angular',tmp_path,split_version='v2')
+    assert [s['name'] for s in plan]==['angular-evidence']
+    assert plan[0]['argv'][-2:]==['--split-version','v2']
+
+
+def test_public_states_are_not_orientation_states():
+    assert pv.STATES=={'PASSED','FAILED','BLOCKED','CANCELLED'}
+
+
+def test_canonical_profile_aliases(tmp_path):
+    for old,new in (("unit","unit-tests"),("benchmark","split-data")):
+        assert vr.canonical_profile(old)==new
+        assert vr.make_plan(old,tmp_path)==vr.make_plan(new,tmp_path)

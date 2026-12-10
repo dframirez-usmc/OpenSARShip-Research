@@ -9,7 +9,7 @@
         "-u",
         "tools/validate_release.py",
         "--profile",
-        "unit"
+        "unit-tests"
       ],
       "options": {
         "cwd": "${workspaceFolder}"
@@ -97,7 +97,7 @@
         "-u",
         "tools/validate_release.py",
         "--profile",
-        "benchmark"
+        "split-data"
       ],
       "options": {
         "cwd": "${workspaceFolder}"
@@ -161,7 +161,7 @@
         "-u",
         "tools/validate_release.py",
         "--profile",
-        "benchmark",
+        "split-data",
         "--publish"
       ],
       "options": {
@@ -198,6 +198,28 @@
         "showReuseMessage": true
       },
       "problemMatcher": []
+    },
+    {
+      "label": "OpenSARShip: Generate and validate VQA",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "-u",
+        "tools/validate_release.py",
+        "--profile",
+        "vqa"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true,
+        "clear": true,
+        "showReuseMessage": true
+      },
+      "problemMatcher": []
     }
   ],
   "inputs": [
@@ -206,14 +228,15 @@
       "type": "pickString",
       "description": "Choose the validation profile (setup/full may repair canonical data)",
       "options": [
-        "unit",
+        "unit-tests",
         "integrity",
         "setup",
         "enhancements",
-        "benchmark",
+        "split-data",
+        "vqa",
         "full"
       ],
-      "default": "unit"
+      "default": "unit-tests"
     }
   ]
 }

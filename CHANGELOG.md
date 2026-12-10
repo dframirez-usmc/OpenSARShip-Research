@@ -1,5 +1,90 @@
 # Changelog
 
+## 0.13.7 — Report interfaces and label-level annotation omissions
+
+- Move analytical CLI to reports/generate_reports.py, retain shared methods in src. Add pre-split population figures, conflict detail, time-window sensitivity, and crop-registration diagnostics.
+- Preserve observations with conflicting identity evidence where otherwise usable; set identity-dependent effective labels to null in an explicit upstream ledger, keep original evidence. Keep independent manual length. Suppress affected VQA and split task eligibility.
+- Normalize signed crop bounds under assumed unchanged raster axes, record candidate center offsets and independently evaluated disagreement flags. Reorder primary directional status; retain 120-second temporal threshold pending review. No unverified flips or new independent geometry approval.
+
+
+## 0.13.6 — Completed-label VQA and provisional angles
+
+- Use completed taxonomy and static labels in both partitions, one question per field; retain original evidence, donor identifiers and review flags. Enable existing corroborated heading/manual candidates and temporally qualified course candidates on shape-compatible native chips as provisional, not independently verified directions.
+- Add length/width aspect ratios, cross-source geometry review, tonnage availability by source/product, and exact singleton image-pair accounting. No statistical imputation or new split solve.
+
+
+## 0.13.5.post5 — Detailed eligibility diagnostics
+
+- Add a local-only, verified existing-split eligibility diagnostic with original/completed classification support, dual singleton intersections, omitted observation and identity details, angular availability cross-tabs and signed crop bounds hypotheses. No scientific eligibility or label changes; no new optimization.
+
+
+## 0.13.5.post4 — Core script consolidation and validation names
+
+- Consolidate four orientation/geometry entry points into core scripts; keep diagnostic library functionality and explicit no-solve diagnostic modes.
+- Rename validation profiles to unit-tests and split-data, retaining legacy aliases and historical publication compatibility.
+- Document observed versus recovered VQA answer lineage and open scientific issues. No scientific generator, eligibility, split membership or VQA schema changes.
+
+
+## 0.13.5.post3 — VQA-only singleton classification suppression
+
+- Restore otherwise eligible singleton observations; no whole-observation rarity omission.
+- VQA v0.4.0 counts completed classification support per observation, field and selected population, with equal observed/recovered/inferred support. Suppress only singleton classification questions; preserve original labels and provenance. Audit per-class completed and emitted partition support and null effective-label records. Existing TEST/recovered TRAIN emission safeguards unchanged.
+
+
+## 0.13.5.post2 — Destructive cleanup and dual-singleton policy
+
+- Rename cleanup_debug.py to destructive_cleanup.py. Preserve the enclosing active preparation report run containing final_audit. Preview every file and directory with sizes; recheck inventory before applying.
+- Omit only when both completed fine-grained types are singletons. Include recovered and inferred classifications equally, retain provenance and support counts; missing types are not singleton evidence. Omission product v0.2.0.
+
+
+## 0.13.5.post1 — Reporting fix, cleanup and upstream omission ledger
+
+- Fix publication state namespace collision. Preserve validation-state allowlist.
+- Add explicit dry-run-first cleanup for generated reports, split/VQA products, and optional Enhancement metadata and inactive preparation runs. Preserve active Phase 2–9 and source data.
+- Add split-independent omissions: non-vessel/ambiguous objects, conflicting identity/canonical groups, native-patch quality and iterative observed fine-grained singleton pruning in either taxonomy. Mothball Patch_RGB. Keep full audit catalog and constraint graph; export only usable, retained observations/images. Pin omission policy to new split lock. Reuse upstream geometry rather than refit filtered controls.
+
+
+## 0.13.5 — Upstream directional label candidates and grid correction
+
+- Build split-independent geographic geometry and conservative AIS/manual orientation adjudication as the third enhancement. Propose exact 180-degree manual reversals, quarantine conflicts and missing/time-inconsistent evidence, preserve source values and per-image registration diagnostics.
+- Export versioned orientation records into subsequent split products; require the current enhancement before split export/optimization. Split policy and objective unchanged. Withhold all raw directed manual VQA labels until coordinate acceptance.
+- Decouple nominal metric grid eligibility from absolute chip-center registration; add visible grid lines, explicit crop diagnostic reasons and proposed manual directions in review PNGs. Add focused aligned/reversed/quarantine sampling.
+- Preserve old frozen splits and existing artifacts. Use a new v3 split for fresh experiments.
+
+## 0.13.4 — Angular agreement modes and metric grid visualization
+
+- Add observation-level circular direction analysis with heading normalized to 180°, signed and absolute differences, mutually exclusive angular bins, and speed/navigation-status/orbit/product/time-offset breakdowns. Separate GRD candidates, withheld SLC fits and rejected geometry.
+- Add a local ground metric grid to visual inspection: fitted EN Jacobian where available; otherwise nominal range/azimuth scale conditional on crop registration. Preserve exact sampling sequence and original raster orientation. Add optional flat-sea SLC aspect preview.
+- Add TRAIN-only angular validation and aggregate GitHub reporting. No source mutation, label reversal, SLC label activation or VQA regeneration.
+
+## 0.13.3 — Local visual review of geographic-to-image geometry
+
+- Add seeded stratified image sampling by product, polarization, representation, actual file signature, orbit pass, source dataset and geometry tier. TRAIN is the default; SLC/rejected cases remain diagnostic only.
+- Render side-by-side native-orientation SAR images and direction overlays with raw AIS and XML values, Jacobian-derived north/heading/course, manual bow, circular differences and reversal diagnostic. Render uint8, color, numeric and complex TIFF without changing raster axes; explicitly mark unregistered chips and withheld hypotheses.
+- Write fingerprinted local PNG contact sheets, per-image and stratum CSVs, display failure accounting and verified manifests. No automatic correction, VQA label changes or source downloads.
+
+## 0.13.2 — Offline geographic-to-raster geometry candidate enhancement
+
+- Add a local pixel-to-east/north Jacobian estimator using author-provided SAR center coordinates, held-out local control residuals and independent scene-corner orientation checks; do not use vessel heading, course or manual bow annotations in fitting.
+- Generate versioned observation-level geometry and candidate AIS directional labels, with conservative spatial support, scale, residual, stability and raster-shape gates. SLC remains withheld pending swath/burst registration. All candidates are separate from accepted VQA outputs.
+- Add an opt-in geometry validation profile publishing only aggregate availability, residual and rejection metrics. No source downloads, split changes or VQA regeneration required.
+
+## 0.13.1 — VQA language, collection geometry and metadata coverage
+
+- Standardize vessel terminology, length/width wording, manual annotation prompts, tonnage explanations and chip-aware collection context.
+- Add explicitly derived grazing angle, local ground-range sampling and native/ground sampling geometry; omit unverified squint and spatial resolution placeholders.
+- Do not label geographic AIS course/heading as image angles. Retain the source values in inputs and audit competing North_Direction rotation signs on nominally square GRD images. Defer transformed targets until the source frame is verified.
+- Audit actual serialized metadata nulls and remove globally all-null optional nested fields, retaining essential image-loading fields and a common TRAIN/TEST schema. Publish allowlisted coverage and complete aggregate skip accounting.
+- Increase the default fresh-solve MILP budget to 1,000 seconds; existing frozen split versions are unchanged. Preserve known non-vessel exclusions and the original evidence catalog. K-fold is deferred.
+
+## 0.13.0 — Versioned split exports and SAR visual question answering
+
+- Preserve the accepted v1 benchmark; allow isolated named split variants with explicit fresh-solve authorization, a default 600-second MILP budget and elapsed-budget progress display.
+- Export comprehensive independent TRAIN and TEST observation-level Parquet inputs with nested full physical image catalogs, taxonomy and reconstruction evidence, verified manifests and exact membership fingerprints.
+- Generate deterministic typed Parquet VQA records with source-specific questions, raw short labels, formatted answers, collection metadata and context, image format/geometry/polarization metadata, explicit skip accounting and readback checks.
+- Default to eligible Patch_Uint8 views, observed labels and source-raster manual orientation. Optional same-vessel recovered TRAIN labels require all donors in TRAIN; TEST remains observed-only apart from derived manual orientation. No cross-standard translation targets or identity leakage in prompts.
+- Add Create_VQA_Samples notebook, VQA validation profile and public aggregate evidence. No full-scene download, OSSDD boxes, model training or canonical dataset changes.
+
 ## 0.12.2 — Validation terminal status colors
 
 - Color validation step, heartbeat, final and publication status labels in interactive terminals. Add --color auto/always/never and honor NO_COLOR in auto mode. Keep structured evidence and published reports unchanged.

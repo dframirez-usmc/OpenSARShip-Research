@@ -23,7 +23,9 @@ datasets/
 /downloads/
 /dataset/
 /dataset_clean/
-/reports/
+/reports/*
+!/reports/generate_reports.py
+!/reports/README.md
 /reports_clean/
 /setup_work/
 /fix_work/

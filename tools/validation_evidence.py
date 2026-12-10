@@ -82,8 +82,30 @@ def enhancements(root):
                 "static_values_recovered": 352, "mt_width_recovered": 61}
     require(all(metrics[k] == v for k, v in expected.items()), "Enhancement completion counts differ from accepted v0.11.1 baseline: " + str(metrics))
     require(os["split_assignments_changed"] is False, "Reconstruction reports changed split")
-    return {"metrics": metrics, "digests": {"taxonomy_manifest": sha256_file(tp / "manifest.json"),
-                                           "reconstruction_manifest": sha256_file(op / "manifest.json")},
+    from opensarship.orientation_enhancements import load_orientation, STATES, CROP_STATES
+    from opensarship.preparation import latest_prepared
+    cfg,_,_=latest_prepared(root)
+    orientation_dir,labels=load_orientation(root,cfg)
+    orient=read_json(orientation_dir/"summary.json")
+    require(orient["observations"]==metrics["observations"] and orient["images"]==metrics["physical_images"],"Orientation population differs")
+    require(sum(orient["status_counts"].values())==orient["observations"] and sum(orient["crop_status_counts"].values())==orient["images"],"Orientation coverage differs")
+    require(set(labels.observation_id)==set(o.observation_id),"Orientation identity mismatch")
+    metrics.update({"orientation_candidates":orient["candidate_count"],"orientation_reversals":orient["reversal_count"],"orientation_approved":orient["approved_directional_labels"]})
+    metrics.update({"orientation_status_"+k:orient["status_counts"].get(k,0) for k in STATES})
+    metrics.update({"orientation_crop_"+k:orient["crop_status_counts"].get(k,0) for k in CROP_STATES})
+    metrics["orientation_reordered_bounds_candidates"]=orient["reordered_bounds_candidates"]
+    metrics.update({"orientation_independent_"+k:v for k,v in orient["independent_flag_counts"].items()})
+    from opensarship.omitted_observations import load_omissions, OBS_REASONS, IMAGE_REASONS
+    omission_dir,omission_obs,omission_images=load_omissions(root,cfg)
+    om=read_json(omission_dir/"summary.json")
+    require(set(omission_obs.observation_id)==set(o.observation_id) and len(omission_images)==metrics["physical_images"],"Omission population differs")
+    for k in ("omitted_observations","retained_observations","omitted_images","retained_images","singleton_rounds"): metrics[k]=om[k]
+    metrics["identity_label_review_observations"]=om["identity_label_review_observations"]
+    metrics.update({"omission_observation_"+k:om["observation_reason_counts"].get(k,0) for k in OBS_REASONS})
+    metrics.update({"omission_image_"+k:om["image_reason_counts"].get(k,0) for k in IMAGE_REASONS})
+    return {"metrics": metrics, "digests": {"omissions_manifest":sha256_file(omission_dir/"manifest.json"),"taxonomy_manifest": sha256_file(tp / "manifest.json"),
+                                           "reconstruction_manifest": sha256_file(op / "manifest.json"),
+                                           "orientation_manifest":sha256_file(orientation_dir/"manifest.json")},
             "local": {"taxonomy_version": tax.VERSION, "reconstruction_version": rec.VERSION}}
 
 
@@ -110,14 +132,19 @@ def choose_membership(active, candidates, explicit=None, allow_new=False):
     return {"membership_sha256": by_path[selected], "selected_lock": str(selected), "candidate_count": len(paths)}
 
 
-def benchmark_plan(root, explicit=None, allow_new=False):
+def benchmark_plan(root, explicit=None, allow_new=False, split_version="v1"):
     from opensarship.preparation import latest_prepared
     from opensarship.pipeline import sha256_file
     cfg, _, _ = latest_prepared(root)
-    active = cfg.output_root / "benchmark/static_split_lock.json"
-    staged = cfg.output_root / "benchmark/import_split_lock.json"
+    from dataclasses import replace
+    cfg=replace(cfg,benchmark_version=split_version)
+    folder=cfg.checkpoint(10).parent
+    active=folder/"static_split_lock.json"
+    staged=folder/"import_split_lock.json"
     candidates = list((root / "outputs/prepared").glob("run-*/benchmark/static_split_lock.json"))
     candidates += list((root / "enhancements/outputs/prepared").glob("run-*/benchmark/static_split_lock.json"))
+    if split_version!="v1":
+        candidates=[active] if active.is_file() else []
     # An interrupted prior import is also an existing membership commitment.
     if staged.is_file():
         candidates.append(staged)
@@ -128,6 +155,7 @@ def benchmark_plan(root, explicit=None, allow_new=False):
                 "Staged import differs from selected membership; preserve artifacts and review")
     result["active_lock_sha256"] = sha256_file(active) if active.is_file() else None
     result["output_root"] = str(cfg.output_root)
+    result["split_version"] = split_version
     print("Frozen membership preflight:", "preserve existing IDs" if result["membership_sha256"] else "explicitly authorized fresh solve", flush=True)
     return result
 
@@ -138,7 +166,9 @@ def benchmark(root, plan):
     from opensarship.layout import read_split_lock
     cfg, _, _ = latest_prepared(root)
     require(str(cfg.output_root) == plan["output_root"], "Prepared output changed during benchmark")
-    path = cfg.output_root / "benchmark/static_split_lock.json"
+    from dataclasses import replace
+    cfg=replace(cfg,benchmark_version=plan.get("split_version","v1"))
+    path = cfg.checkpoint(10).parent/"static_split_lock.json"
     lock = read_split_lock(path)
     digest = membership_digest(lock["test_observation_ids"])
     old_digest = plan["membership_sha256"]
@@ -172,6 +202,15 @@ def benchmark(root, plan):
                "membership_preserved": old_digest is not None, "phase10_receipt_verified": True,
                "physical_images": int(review["physical_files"]), "usable_images": int(review["usable_image_files"]),
                "solver_status": int(row.solver_status)}
+    if lock["config"].get("omissions_manifest_sha256"):
+        from opensarship.split_exports import latest_partition, read_partition
+        inputs=latest_partition(root,plan.get("split_version","v1"))
+        for part in ("train","test"):
+            data,manifest=read_partition(inputs,part)
+            metrics["exported_"+part+"_observations"]=len(data)
+            metrics["exported_"+part+"_images"]=sum(len(v) for v in data.image_records)
+            require(metrics["exported_"+part+"_images"]==manifest["counts"][part]["images"],"Exported image count differs")
+            if part=="test": require(set(data.observation_id)==ids,"Exported TEST membership differs")
     import math
     gap = lock.get("solver_gap")
     if isinstance(gap, (float, int)) and math.isfinite(gap):
@@ -182,22 +221,174 @@ def benchmark(root, plan):
                       "leakage": leak.to_dict("records"), "benchmark_plan": plan}}
 
 
+def vqa_evidence(root, split_version):
+    from opensarship.split_exports import latest_partition, verify_manifest
+    from opensarship.vqa import SCHEMA, VERSION, REGISTRY, DEFAULT_REPRESENTATIONS, POLARIZATIONS, ANSWER_POLICY, ANSWER_PROVENANCE
+    from opensarship.pipeline import sha256_file
+    import pyarrow.parquet as pq
+    root=Path(root)
+    inputs=latest_partition(root,split_version)
+    parent=root/"enhancements/tasks/vqa"/("v"+VERSION)
+    from opensarship.split_exports import SCHEMA as INPUT_SCHEMA
+    source=verify_manifest(inputs,INPUT_SCHEMA)
+    matches=[]
+    for directory in sorted(parent.iterdir()):
+        if not directory.is_dir() or not (directory/"manifest.json").is_file():
+            continue
+        m=read_json(directory/"manifest.json")
+        ident=m["identity"]
+        if (ident["input_identity_sha256"]==source["identity_sha256"]
+            and ident["splits"]==["train","test"] and ident["representations"]==list(DEFAULT_REPRESENTATIONS)
+            and ident["polarizations"]==list(POLARIZATIONS) and not ident["include_recovered_train"]
+            and ident.get("answer_policy")==ANSWER_POLICY
+            and ident.get("quality_generator_sha256")==sha256_file(root/"src/opensarship/vqa_quality.py")
+            and ident["generator_sha256"]==sha256_file(root/"src/opensarship/vqa.py")):
+            matches.append(directory)
+    require(len(matches)==1,"Expected one VQA product matching default validation policy")
+    directory=matches[0]
+    m=verify_manifest(directory,SCHEMA)
+    cover=read_json(directory/"coverage.json")
+    metadata=read_json(directory/"metadata_coverage.json")
+    require(set(cover)=={"train","test"},"Both VQA partitions required")
+    metrics={"vqa_metadata_fields_removed":len(metadata["removed_all_null_fields"]),
+             "vqa_metadata_fields_unavailable_omitted":len(metadata["excluded_unavailable_fields"])}
+    from publish_validation import VQA_SKIP_REASONS
+    from opensarship.vqa import CLASSIFICATION_FIELDS, CLASSIFICATION_SUPPORT_POLICY
+    classification=read_json(directory/"classification_support.json")
+    omitted_labels=read_json(directory/"classification_label_omissions.json")
+    require(classification["policy"]==CLASSIFICATION_SUPPORT_POLICY and classification["selected_partitions"]==["train","test"],"Classification policy differs")
+    require(set(classification["fields"])==set(CLASSIFICATION_FIELDS),"Classification field coverage differs")
+    require(len(omitted_labels)==sum(v["singleton_observations"] for v in classification["fields"].values()),"Singleton ledger population differs")
+    require(all(row["effective_vqa_label"] is None and row["eligibility_provenance"]=="singleton_removal" for row in omitted_labels),"Invalid singleton ledger")
+    for field,report in classification["fields"].items():
+        for k in ("singleton_classes","singleton_observations","classes_emitted_both_partitions"):
+            metrics[f"vqa_classification_{field}_{k}"]=report[k]
+        require(all(not any(c["emitted_by_partition"].values()) for c in report["classes"] if c["singleton_removed"]),"Singleton emitted")
+    singleton=read_json(directory/"singleton_image_accounting.json")
+    require(len(singleton)==len(omitted_labels),"Singleton image ledger count differs")
+    tonnage=read_json(directory/"tonnage_availability.json")["observation_groups"]
+    for split,c in cover.items():
+        metrics[f"{split}_vqa_legacy_singleton_pairs"]=sum(x["legacy_observed_only_suppressed_pairs"] for x in singleton if x["split"]==split)
+        metrics[f"{split}_vqa_singleton_pairs"]=sum(x["suppressed_image_question_pairs"] for x in singleton if x["split"]==split)
+        require(metrics[f"{split}_vqa_singleton_pairs"]==sum(x["skipped"].get("singleton_removal",0) for x in c["fields"].values()),"Singleton count differs")
+        for field in ("mt_gross_tonnage","mt_deadweight_t"):
+            for key in ("original_positive","completed_available","recovered","selected_image_answers"):
+                metrics[f"{split}_vqa_{field}_{key}"]=sum(x.get(field+"_"+key,0) for x in tonnage if x["split"]==split)
+            require(metrics[f"{split}_vqa_{field}_selected_image_answers"]==c["fields"][field]["created"],"Tonnage image count differs")
+        null_counts=metadata["per_split"][split]
+        require(all(v["null"]+v["non_null"]==c["samples"] for v in null_counts.values()),"Metadata coverage count differs")
+        metrics[f"{split}_vqa_metadata_all_null_fields"]=sum(v["non_null"]==0 for v in null_counts.values())
+        metrics[f"{split}_vqa_metadata_partial_null_fields"]=sum(v["non_null"]>0 and v["null"]>0 for v in null_counts.values())
+        for name,v in null_counts.items():
+            metrics[f"{split}_vqa_null_{name.replace('.','_')}"]=v["null"]
+        for product,group in c["orientation_audit"].items():
+            if product in ("GRD","SLC"):
+                for k,v in group.items():
+                    if v is not None:
+                        metrics[f"{split}_vqa_orientation_{product}_{k}"]=v
+        require(c["readback_verified"] and c["samples"]>0,"Empty or unverified VQA")
+        require(c["possible_samples"]==c["samples"]+c["skipped_samples"],"VQA conservation differs")
+        require(pq.ParquetFile(directory/(split+".parquet")).metadata.num_rows==c["samples"],"VQA row count differs")
+        for field,row in c["fields"].items():
+            require(field in REGISTRY and row["possible"]==row["created"]+sum(row["skipped"].values()),"VQA field accounting differs")
+            for k,v in {"possible":row["possible"],"created":row["created"],"skipped":sum(row["skipped"].values())}.items():
+                metrics[f"{split}_vqa_field_{field}_{k}"]=v
+            require(sum(row["provenance"].values())==row["created"] and set(row["provenance"])<=set(ANSWER_PROVENANCE),"Provenance counts differ")
+            metrics[f"{split}_vqa_field_{field}_observations"]=row["observations"]
+            for prov,count in row["provenance"].items():
+                metrics[f"{split}_vqa_field_{field}_provenance_{prov}"]=count
+            for reason,count in row["skipped"].items():
+                public_reason=reason if reason in VQA_SKIP_REASONS else "other"
+                key=f"{split}_vqa_skip_{public_reason}"
+                metrics[key]=metrics.get(key,0)+count
+        require(sum(v for k,v in metrics.items() if k.startswith(f"{split}_vqa_skip_"))==c["skipped_samples"],"Published skip reasons do not conserve counts")
+        for k in ("samples","possible_samples","skipped_samples","selected_images","observations_with_samples"):
+            metrics[split+"_vqa_"+k]=c[k]
+    metrics["vqa_readback_verified"]=True
+    metrics["vqa_field_count"]=len(cover["train"]["fields"])
+    return {"metrics":metrics,"digests":{"vqa_manifest":sha256_file(directory/"manifest.json"),
+             "split_input_manifest":sha256_file(inputs/"manifest.json"),
+             "test_membership":source["identity"]["test_membership_sha256"]},
+            "local":{"vqa_directory":str(directory),"coverage":cover,"metadata_coverage":metadata}}
+
+
+def geometry_evidence(root,split_version):
+    from opensarship.image_geometry import build_geometry, SCHEMA, STAT_KEYS, REASONS, FIELDS
+    from opensarship.split_exports import latest_partition, verify_manifest, read_json
+    from opensarship.pipeline import sha256_file
+    import pyarrow.parquet as pq
+    inputs=latest_partition(root,split_version)
+    directory=build_geometry(root,inputs)
+    manifest=verify_manifest(directory,SCHEMA)
+    require(manifest["candidate_only"] is True,"Geometry is not an approved label product")
+    summary=read_json(directory/"summary.json")
+    metrics={"geometry_scenes":summary["scene_count"],
+             "geometry_corner_models_resolved":summary["corner_models_resolved"],
+             "geometry_corner_controls_available":summary["corner_controls_available"]}
+    for field,count in summary["field_coverage"].items():
+        require(field in FIELDS,"Unexpected geometry field")
+        metrics["geometry_available_"+field]=count
+    total=0
+    for split,report in summary["partitions"].items():
+        n=report["metrics"]["observations"];total+=n
+        require(sum(report["reasons"].values())==n,"Geometry status accounting differs")
+        for key,value in report["metrics"].items():
+            require(key in STAT_KEYS,"Unexpected geometry metric")
+            metrics[f"{split}_geometry_{key}"]=value
+        for reason,count in report["reasons"].items():
+            require(reason in REASONS,"Unexpected geometry rejection reason")
+            metrics[f"{split}_geometry_status_{reason}"]=count
+    require(pq.ParquetFile(directory/"geometry_candidates.parquet").metadata.num_rows==total,"Geometry record count differs")
+    return {"metrics":metrics,"digests":{"geometry_manifest":sha256_file(directory/"manifest.json"),
+             "split_input_manifest":sha256_file(inputs/"manifest.json")},
+             "local":{"geometry_directory":str(directory),"summary":summary}}
+
+
+def angular_evidence(root,split_version):
+    from opensarship.angular_analysis import build_angular_analysis, SCHEMA, allowed_metric_keys
+    from opensarship.image_geometry import build_geometry
+    from opensarship.split_exports import latest_partition, verify_manifest, read_json
+    from opensarship.pipeline import sha256_file
+    inputs=latest_partition(root,split_version)
+    geometry=build_geometry(root,inputs)
+    directory=build_angular_analysis(root,inputs,geometry,split="train")
+    verify_manifest(directory,SCHEMA)
+    summary=read_json(directory/"summary.json")
+    require(summary["split"]=="train" and summary["candidate_only"] is True,"Unexpected angular analysis policy")
+    require(set(summary["metrics"])<=allowed_metric_keys(),"Unexpected angular aggregate metric")
+    require(summary["included_observations"]+summary["excluded_nonvessel_or_ambiguous"]==summary["input_observations"],"Angular population mismatch")
+    return {"metrics":{**summary["metrics"],"angular_input_observations":summary["input_observations"],
+                       "angular_included_observations":summary["included_observations"],
+                       "angular_excluded_observations":summary["excluded_nonvessel_or_ambiguous"]},
+            "digests":{"angular_manifest":sha256_file(directory/"manifest.json"),
+                       "geometry_manifest":sha256_file(geometry/"manifest.json"),
+                       "split_input_manifest":sha256_file(inputs/"manifest.json")},
+            "local":{"angular_directory":str(directory),"summary":summary}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark"])
+    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa"])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--import-lock", type=Path)
     parser.add_argument("--allow-new-split", action="store_true")
+    parser.add_argument("--split-version",default="v1")
     args = parser.parse_args()
     # Evidence outputs are confined to the local validation reports workspace.
     dest = args.output.resolve()
     require(dest.is_relative_to((ROOT / "reports/validation").resolve()), "Evidence output outside reports/validation")
     if args.kind == "benchmark-plan":
-        result = benchmark_plan(ROOT, args.import_lock, args.allow_new_split)
+        result = benchmark_plan(ROOT, args.import_lock, args.allow_new_split,args.split_version)
     elif args.kind == "benchmark":
         require(args.plan is not None, "Benchmark plan required")
         result = benchmark(ROOT, read_json(args.plan))
+    elif args.kind=="geometry":
+        result=geometry_evidence(ROOT,args.split_version)
+    elif args.kind=="angular":
+        result=angular_evidence(ROOT,args.split_version)
+    elif args.kind=="vqa":
+        result=vqa_evidence(ROOT,args.split_version)
     else:
         result = {"integrity": integrity, "enhancements": enhancements}[args.kind](ROOT)
     write_json(dest, result)

@@ -34,7 +34,7 @@ The design preserves source bytes where possible, differentiates observed from d
 
 The researcher reproduced the approved file, scientific-association, grouping and eligibility fingerprints in v0.8.0; a second run reused the final ETL. Six native single-pixel files are excluded from predictive image selection; the associated observation is additionally ineligible for the current benchmark's native-image tasks. The three valid shape-mismatch JPEGs remain in the catalog. Image-level eligibility alone is not task eligibility. See [reference snapshot](docs/reference_snapshot.md) for exact evidence and definitions.
 
-The current software is v0.12.2 (colored local validation status labels; acceptance pending). v0.12.1 unit validation and GitHub evidence publication passed. v0.12.0 full-corpus checks were reported successful by the researcher; the new harness records independent evidence. The researcher approved v0.11.1 including width migration, taxonomy 0.2.1 and reconstruction 0.1.1. The canonical reference is unchanged. Current products are taxonomy 0.2.2 and reconstruction 0.1.2, with unchanged scientific policy but updated generator provenance. Sentinel-1, OSSDD, new benchmarks, VQA and public distribution remain planned.
+The current software is v0.13.5 (upstream orientation adjudication; local acceptance pending). v0.12.2 passed full scientific validation; the approved canonical reference remains unchanged. Sentinel-1 download and OSSDD are deferred.
 
 ## Quick start
 
@@ -47,6 +47,7 @@ python -m pytest -q
 python scripts/setup_dataset.py
 python scripts/build_enhancements.py --offline
 python scripts/experimental_split.py
+python scripts/create_vqa_samples.py
 ```
 
 Setup is the sole canonical writer. It verifies the three original archives, prepares the golden corpus, and builds or reuses scientific ETL. Subsequent commands require successful setup, validate source hashes and ETL lineage, and never repair or download source archives. The enhancement command builds independent AIS/MT classifications followed by observation reconstruction. The split command preserves historical TEST membership where available.
@@ -59,9 +60,9 @@ Setup options: `--offline` prohibits downloads, `--yes` authorizes necessary dow
 
 The deterministic validation harness replaces routine AI-mediated testing. Select the existing Python environment, review the clean checkout, and run:
 
-    python tools/validate_release.py --profile unit --dry-run
-    python tools/validate_release.py --profile unit
-    python tools/validate_release.py --profile benchmark --verify-reuse
+    python tools/validate_release.py --profile unit-tests --dry-run
+    python tools/validate_release.py --profile unit-tests
+    python tools/validate_release.py --profile split-data --verify-reuse
 
 Commands are printed before execution, run without a shell, streamed to the native terminal, and retained in reports/validation/. The optional --publish flag sends only explicitly allowlisted aggregate evidence to public GitHub issue #1 and commit status. No automatic Git synchronization, installations, or source changes. See [Development Strategy](docs/development_strategy.md) for VS Code Tasks, authentication, reporting, and recovery.
 
@@ -85,6 +86,7 @@ df_images = load_research_images(config)
 | `Setup_Dataset.ipynb` | Prepare and inspect the canonical catalog |
 | `Build_Enhancements.ipynb` | Generate and inspect source classifications, observation graph and recovered metadata |
 | `Experimental_Split.ipynb` | Construct or reuse the frozen benchmark |
+| `Create_VQA_Samples.ipynb` | Generate and inspect versioned VQA samples |
 | `Exploratory_Data_Analysis.ipynb` | Inspect benchmark results and render publication figures |
 
 ## Data architecture
@@ -93,7 +95,7 @@ df_images = load_research_images(config)
 Verified original archives -> canonical dataset -> validated scientific ETL
                                                 -> supplementary metadata
                                                 -> frozen research partitions
-                                                -> task-specific datasets [planned]
+                                                -> task-specific datasets (VQA)
 ```
 
 | Location | Responsibility |
@@ -121,8 +123,12 @@ A finalized dataset must match the exact canonical file tree and hashes. Extras 
 | Improvement 6: Sentinel-1 product enrichment | [Planned](docs/sentinel1_enrichment.md) |
 | Improvement 7: OSSDD integration | [Planned](docs/ossdd_integration.md) |
 | Research benchmarks | [Current static protocol; extensions planned](docs/research_benchmarks.md) |
-| Metadata-derived VQA and quantitative tasks | [Planned](docs/visual_question_answering.md) |
+| Metadata-derived VQA and quantitative tasks | [Implemented; local acceptance pending](docs/visual_question_answering.md) |
 | Improvement 8: research-ready distribution | [Planned; rights clearance required](docs/dataset_publication.md) |
+
+## VQA and versioned split inputs
+
+The experimental split writes comprehensive TRAIN and TEST Parquet files under enhancements/tasks/vqa_inputs. The new VQA script generates typed, compressed Parquet samples under enhancements/tasks/vqa, with deterministic questions, image paths, collection context, source labels and coverage accounting. Use the existing v1 split or explicitly create a fresh v2 with a 1,000-second solver budget. See [VQA implementation](docs/visual_question_answering.md) for commands and evidence policy.
 
 ## Citation and data rights
 
@@ -133,3 +139,25 @@ The original imagery, extracted annotations, third-party data and our independen
 ## Versioning
 
 Features increment the minor version (`0.11.1` → `0.12.0`); bug fixes and minor/documentation improvements increment the patch version. Dataset references, taxonomy and other derived schemas, and benchmark membership have separate version identities. Do not change an approved reference simply because the software version changes. v1.0.0 is reserved until the intended research features and acceptance gates are complete. See [CHANGELOG.md](CHANGELOG.md).
+
+For manual geographic-to-image geometry inspection, run `python reports/generate_reports.py --diagnostic review --split-version v2`. See [geometry review](docs/image_geometry.md#visual-review-v0133). PNGs and local CSV audit files remain under `reports/geometry_review/`.
+
+Run `python tools/validate_release.py --profile angular --split-version v2 --publish` for observation-level TRAIN angular diagnostics. The revised visual review has a local metric grid and optional flat-sea SLC display preview.
+
+See [orientation adjudication](docs/image_geometry.md#upstream-orientation-candidates-v0135) for the new pre-split enhancement, grid fix, and safe fresh split workflow.
+
+For v0.13.5 post-release fixes, see [cleanup and omissions](docs/destructive_cleanup.md). `python scripts/destructive_cleanup.py --scope enhancements` previews a fresh downstream rebuild while preserving the golden dataset and active preparation lineage.
+
+As of v0.13.5.post3, singleton classification suppression occurs during VQA generation only. See [classification support](docs/visual_question_answering.md#classification-support-v0135post3-vqa-v040).
+
+### Core scripts (v0.13.5.post4)
+
+The five entry points are `setup_dataset.py`, `build_enhancements.py`, `experimental_split.py`, `create_vqa_samples.py`, and `destructive_cleanup.py`. Diagnostic functions remain in the source library. Use `reports/generate_reports.py --diagnostic geometry|angular|review` with an existing split; no optimization is invoked. For the orientation Enhancement alone use `build_enhancements.py --orientation-only`. Validation profiles `unit-tests` and `split-data` replace `unit` and `benchmark` (legacy CLI aliases are accepted). See [VQA answer provenance](docs/vqa_answer_provenance.md).
+
+For local classification populations, omission details, angular availability and crop convention diagnostics, run `python reports/generate_reports.py --split-version v4 --diagnostic eligibility`. See [eligibility review](docs/eligibility_review.md).
+
+Historical v0.13.6 experimental VQA reused the frozen v3 input export: `python tools/validate_release.py --profile vqa --split-version v3 --publish`. This uses upstream completed classifications and static measurements in both partitions and emits provisional angular candidates. See [field-level provenance and known limitations](docs/vqa_answer_provenance.md).
+
+### Reporting and annotation curation (v0.13.7)
+
+Run `python reports/generate_reports.py --diagnostic population` after Enhancements; no split is needed. For split-linked diagnostics run `python reports/generate_reports.py --diagnostic eligibility|geometry|angular|review --split-version v4` (choose one diagnostic). Reports are read-only analytical outputs. See [architecture and review](docs/architecture_review.md). New omission policy requires a new split version; preserve historical v3.

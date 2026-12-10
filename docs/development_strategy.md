@@ -6,8 +6,8 @@ ChatGPT Web is the design and GitHub implementation partner. GitHub is the autho
 
 1. Keep the existing repository and local dataset, metadata, archives, checkpoints and frozen locks. Close other pipeline writers and notebook kernels. Review Git status, fetch the approved branch, review incoming differences and fast-forward manually. Never reset or clean the workspace indiscriminately.
 2. Select the existing OpenSARShip Python environment with VS Code's Python: Select Interpreter. In its native terminal confirm python --version and python -m pip check. The existing editable package must resolve to this checkout's src/opensarship. Only if needed, explicitly run python -m pip install -e . (or your normal requirements installation). No additional Python dependencies are introduced.
-3. From the repo root run python tools/validate_release.py --profile unit --dry-run. It shows the exact absolute interpreter, working directory, commit and commands without creating reports or executing a pipeline.
-4. Run python tools/validate_release.py --profile unit and approve the displayed plan. Inspect the full terminal and local report.
+3. From the repo root run python tools/validate_release.py --profile unit-tests --dry-run. It shows the exact absolute interpreter, working directory, commit and commands without creating reports or executing a pipeline.
+4. Run python tools/validate_release.py --profile unit-tests and approve the displayed plan. Inspect the full terminal and local report.
 5. Optional: install official GitHub CLI (Windows: winget install --id GitHub.cli -e), reopen the terminal, then gh auth login --hostname github.com --web and gh auth status --hostname github.com. No GitHub CLI is required for local validation. Use the intended GitHub account, and never print/copy a token into a chat or a repo. For least privilege, use a fine-grained personal access token restricted to this repository with Issues: write and Commit statuses: write (Metadata read is implicit) via GH_TOKEN supplied securely to the publishing terminal; the normal gh login uses its own OAuth credential and may grant broader access. Review credential storage and organization policies. The harness does not install or configure credentials.
 
 Official documentation: https://cli.github.com/manual/gh_auth_login and https://docs.github.com/en/rest/commits/statuses and https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens.
@@ -18,22 +18,22 @@ Run one command from an activated OpenSARShip terminal or choose Tasks: Run Task
 
 | Profile | Fixed operations |
 | --- | --- |
-| unit | pip check, pytest with JUnit XML, compileall |
+| unit-tests | pip check, pytest with JUnit XML, compileall |
 | integrity | Read-only exact golden source and scientific ETL verification |
 | setup | Existing offline setup script, then independent integrity evidence; setup may perform verified staged recovery |
 | enhancements | Offline enhancement script, then verified manifests and baseline count comparison |
-| benchmark | Frozen-lock preflight, existing split script, then checkpoint/readiness/leakage evidence |
-| full | Unit, offline setup and integrity, enhancements, benchmark |
+| split-data | Frozen-lock preflight, existing split script, then checkpoint/readiness/leakage evidence |
+| full | Unit tests, offline setup and integrity, enhancements, split-data, VQA |
 
 Example:
 
-    python tools/validate_release.py --profile benchmark --verify-reuse
+    python tools/validate_release.py --profile split-data --verify-reuse
 
-The optional --verify-reuse adds a second benchmark execution and verifies identical checkpoint and lock digests. The full profile may modify dataset/ through the existing authorized setup workflow; use integrity, enhancements or benchmark when source modifications are not desired. None of these profiles automatically downloads original archives, installs packages or modifies tracked code. Running any reviewed code locally is not a sandbox.
+The optional --verify-reuse adds a second benchmark execution and verifies identical checkpoint and lock digests. The full profile may modify dataset/ through the existing authorized setup workflow; use integrity, enhancements or split-data when source modifications are not desired. None of these profiles automatically downloads original archives, installs packages or modifies tracked code. Running any reviewed code locally is not a sandbox.
 
 The benchmark preflight inspects the active lock and known historical outputs/prepared and enhancements/outputs/prepared paths, plus an active staged import. If no lock exists, stop; explicitly approve a fresh optimization with --allow-new-split. If locks conflict, specify the approved prior lock using --import-lock PATH. This must agree with any active or staged lock; no automatic replacement. Archived locks outside the known directories must be supplied explicitly. Record the prior membership as a digest of sorted IDs and preserve existing active lock bytes. Never treat newly optimized membership as preservation.
 
-    python tools/validate_release.py --profile benchmark --import-lock "PATH_TO_APPROVED_LOCK.json"
+    python tools/validate_release.py --profile split-data --import-lock "PATH_TO_APPROVED_LOCK.json"
 
 Optional --expect-commit FULL_SHA pins the approved revision. Without it the displayed current clean checkout is the revision you approve. The harness does not fetch or execute a newly pushed commit automatically. To synchronize, use your normal Git review, git fetch origin, git diff HEAD origin/release/v0.12.0, then git pull --ff-only only when appropriate.
 
@@ -66,7 +66,7 @@ Publish the latest existing completed report:
 
 Or execute and publish in one invocation:
 
-    python tools/validate_release.py --profile benchmark --verify-reuse --publish
+    python tools/validate_release.py --profile split-data --verify-reuse --publish
 
 The runner asks for execution approval and then shows the exact sanitized public payload before asking for publication approval. To explicitly authorize both in advance, use --yes --publish after reviewing a dry run and publication policy. There is no automatic publication unless requested. Native task OpenSARShip: Publish latest validation (public GitHub) publishes an existing run, and OpenSARShip: Validate experimental split and publish (public GitHub) combines both. The task OpenSARShip: Validate and publish (select profile, public GitHub) lets you select any profile. The CLI also accepts --report PATH for a specific prior local report.
 
@@ -81,3 +81,9 @@ After publication, return to ChatGPT Web and request review of the latest local 
 No scheduled polling, self-hosted GitHub runner, autonomous fixes or automatic merge. Routine testing no longer depends on the Codex extension. The researcher reviews requirements, code and validation, and authorizes the release. The harness is an execution/evidence layer; it does not change any scientific algorithm, reference, data product version or split policy.
 
 Accepted v0.11.1 enhancement counts and v0.12.0 benchmark population are used as regression gates. A future intentional scientific change must update the explicit expected metrics with researcher approval; do not weaken them to make a failing test pass. Integrity evidence is obtained by exact comparison with the approved reference rather than merely reading historic report files.
+
+## v0.13.0 VQA validation
+
+The split-data profile now also exports versioned TRAIN/TEST inputs. The new vqa profile consumes those inputs; full includes VQA. Use --split-version v2 --allow-new-split on split-data or full to authorize a separate fresh 1,000-second solve; subsequent runs omit --allow-new-split. See [VQA](visual_question_answering.md). Existing historical v1 remains unchanged. The publisher allowlist includes only aggregate VQA sample counts and product digests, never labels or images.
+
+As of v0.13.5.post4, `unit-tests` and `split-data` are the preferred validation profile names. `unit` and `benchmark` remain input aliases; new reports use canonical names. Legacy reports remain publishable; internal Phase 10 artifact names and step labels are unchanged.

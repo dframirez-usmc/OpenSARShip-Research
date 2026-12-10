@@ -21,7 +21,12 @@ import xml.etree.ElementTree as ET
 from validation_evidence import read_json, write_json
 
 ROOT = Path(__file__).resolve().parents[1]
-PROFILES = ("unit", "integrity", "setup", "enhancements", "benchmark", "full")
+PROFILES = ("unit-tests", "integrity", "setup", "enhancements", "split-data", "geometry", "angular", "vqa", "full")
+PROFILE_ALIASES = {"unit": "unit-tests", "benchmark": "split-data"}
+
+
+def canonical_profile(value):
+    return PROFILE_ALIASES.get(value,value)
 
 
 STATUS_COLORS = {"PASSED": "1;32", "FAILED": "1;31", "RUNNING": "36",
@@ -73,8 +78,11 @@ def command_text(argv):
     return subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
 
 
-def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False):
+def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1"):
     """No command is read from remote metadata or evaluated as a shell string."""
+    profile = canonical_profile(profile)
+    if profile not in PROFILES:
+        raise ValueError("Unknown validation profile")
     py = [sys.executable, "-u"]
     def step(name, args, evidence=None):
         return {"name": name, "argv": py + args, "evidence": str(evidence) if evidence else None}
@@ -82,10 +90,10 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
         dest = run / (name + ".json")
         return step(name, ["tools/validation_evidence.py", kind, "--output", str(dest), *extra], dest)
     plan = []
-    if profile in ("unit", "full"):
+    if profile in ("unit-tests", "full"):
         plan += [step("pip-check", ["-m", "pip", "check"]),
                  step("pytest", ["-m", "pytest", "-q", "--junitxml", str(run / "pytest.xml")]),
-                 step("compile", ["-m", "compileall", "-q", "src", "scripts", "tools"])]
+                 step("compile", ["-m", "compileall", "-q", "src", "scripts", "tools", "reports/generate_reports.py"])]
     if profile in ("setup", "full"):
         plan += [step("setup", ["scripts/setup_dataset.py", "--offline"]),
                  collect("setup-evidence", "integrity")]
@@ -94,16 +102,26 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
     if profile in ("enhancements", "full"):
         plan += [step("enhancements", ["scripts/build_enhancements.py", "--offline"]),
                  collect("enhancements-evidence", "enhancements")]
-    if profile in ("benchmark", "full"):
-        args = ["--import-lock", str(explicit)] if explicit else []
+    if profile in ("split-data", "full"):
+        args = ["--split-version", split_version] if split_version!="v1" else []
+        if explicit:
+            args += ["--import-lock", str(explicit)]
         pre = args + (["--allow-new-split"] if allow_new else [])
+        execute = pre
         plan += [collect("benchmark-plan", "benchmark-plan", pre),
-                 step("benchmark", ["scripts/experimental_split.py", *args]),
+                 step("benchmark", ["scripts/experimental_split.py", *execute]),
                  collect("benchmark-evidence", "benchmark", ["--plan", str(run / "benchmark-plan.json")])]
         if verify_reuse:
             # Verify completed receipt reuse against the same frozen membership.
             plan += [step("benchmark-repeat", ["scripts/experimental_split.py", *args]),
                      collect("benchmark-repeat-evidence", "benchmark", ["--plan", str(run / "benchmark-plan.json")])]
+    if profile == "geometry":
+        plan += [collect("geometry-evidence", "geometry", ["--split-version", split_version])]
+    if profile == "angular":
+        plan += [collect("angular-evidence", "angular", ["--split-version", split_version])]
+    if profile in ("vqa", "full"):
+        plan += [step("vqa", ["scripts/create_vqa_samples.py", "--split-version", split_version]),
+                 collect("vqa-evidence", "vqa", ["--split-version", split_version])]
     return plan
 
 
@@ -205,19 +223,24 @@ def save(run, report):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--profile", choices=PROFILES, required=True)
+    p.add_argument("--profile", type=canonical_profile, choices=PROFILES, required=True)
     p.add_argument("--expect-commit", help="Require this exact 40-character Git SHA")
     p.add_argument("--dry-run", action="store_true", help="Show commands and exit without creating reports or executing pipeline")
     p.add_argument("--yes", action="store_true", help="Explicitly approve displayed execution plan")
     p.add_argument("--publish", action="store_true", help="Publish only allowlisted aggregate evidence to public GitHub issue #1 and commit status")
     p.add_argument("--import-lock", type=Path, help="Explicit previously approved frozen lock")
     p.add_argument("--allow-new-split", action="store_true", help="Explicitly authorize new optimization only if no lock exists")
-    p.add_argument("--verify-reuse", action="store_true", help="Run benchmark twice and compare checkpoint and lock hashes")
+    p.add_argument("--split-version", default="v1", help="Named experimental split version (v1 historical, v2 etc. isolated)")
+    p.add_argument("--verify-reuse", action="store_true", help="Run split-data twice and compare checkpoint and lock hashes")
     p.add_argument("--color", choices=("auto", "always", "never"), default="auto",
                    help="Color harness status labels (default: auto; honors NO_COLOR)")
     a = p.parse_args()
-    if (a.import_lock or a.allow_new_split or a.verify_reuse) and a.profile not in ("benchmark", "full"):
-        p.error("Split options require benchmark or full profile")
+    if not re.fullmatch(r"v[1-9][0-9]*", a.split_version):
+        p.error("Invalid split version")
+    if a.split_version != "v1" and a.profile not in ("split-data", "geometry", "angular", "vqa", "full"):
+        p.error("Split version requires split-data, geometry, angular, vqa or full profile")
+    if (a.import_lock or a.allow_new_split or a.verify_reuse) and a.profile not in ("split-data", "full"):
+        p.error("Split options require split-data or full profile")
     if a.import_lock and a.allow_new_split:
         p.error("Choose an explicit prior lock or allow a new split, not both")
     if a.import_lock:
@@ -237,7 +260,7 @@ def main():
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     base = ROOT / "reports/validation"
     run = base / run_id
-    plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split, verify_reuse=a.verify_reuse)
+    plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split, verify_reuse=a.verify_reuse, split_version=a.split_version)
     print(f"OpenSARShip Local Validation\nBranch: {branch}\nCommit: {sha}\nPython: {sys.executable}\nWorking directory: {ROOT}\nProfile: {a.profile}\n")
     for i, step in enumerate(plan, 1):
         print(f"{i}. {step['name']}: {command_text(step['argv'])}")
