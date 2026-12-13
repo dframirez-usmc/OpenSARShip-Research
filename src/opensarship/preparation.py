@@ -307,30 +307,41 @@ def latest_prepared(root):
     return cfg,audit,record
 
 
-def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None):
+def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None, canonical_only=False):
     """Converge on the canonical corpus, then create/reuse one final ETL.
 
     No source selection or apply flags. Never overwrite a previous dataset until
     a fully verified replacement exists. Roll back publication on ordinary
     failures; interrupted work is retained for inspection.
+    canonical_only verifies an existing current canonical tree and rebuilds only
+    derived ETL/audit products. It never accesses archives or repairs sources.
     """
     root=Path(root).expanduser().resolve(); legacy=load_preparation_manifest(root)
     for name in ('setup_work','fix_work','rename_work','prepare_work'):
         if (root/name).exists() or (root/name).is_symlink(): raise RuntimeError(f'Unfinished or concurrent operation: {root/name}; preserve for recovery')
+    if canonical_only and not (root/REFERENCE).is_file():
+        raise FileNotFoundError('Canonical-only setup requires the committed scientific reference')
     work=root/'prepare_work'; work.mkdir(); dataset=root/'dataset'
     report=None; backup=work/'previous_dataset'; stage=work/'dataset'; verified=False; publication_started=False; preserve_work=False
     try:
         for name in ('reports','enhancements','archived'):
             p=root/name; p.mkdir(exist_ok=True); acq.check_plain(p)
-        migrate_legacy_layout(root)
+        if not canonical_only: migrate_legacy_layout(root)
         outputs=root/'enhancements/outputs'; outputs.mkdir(exist_ok=True); acq.check_plain(outputs)
         parent=root/'reports/preparation'; parent.mkdir(exist_ok=True); acq.check_plain(parent)
         report=Path(tempfile.mkdtemp(prefix='run-',dir=parent))
-        log('\nStep 1 of 4: Verify all three required original ZIPs')
-        records=verify_archives(root,assume_yes=assume_yes,offline=offline)
+        if canonical_only:
+            log('\nStep 1 of 4: Canonical-only preparation; archive access disabled')
+            records=[]
+            acq.atomic_json(report/'preparation_mode.json',{'canonical_only':True,'archives_verified':False,'source_repair_authorized':False})
+        else:
+            log('\nStep 1 of 4: Verify all three required original ZIPs')
+            records=verify_archives(root,assume_yes=assume_yes,offline=offline)
         log('\nStep 2 of 4: Validate canonical dataset')
         diff,manifest,pending=inspect_width_dataset(dataset,legacy); acq.atomic_json(report/'initial_dataset_validation.json',diff)
         log(f"Canonical files verified: {diff['verified_expected_files']:,}/{diff['expected_files']:,}; additional files: {len(diff['unexpected']):,}")
+        if canonical_only and (not diff['exact_matches'] or manifest is None or pending):
+            raise ValueError('Canonical-only setup requires the exact current golden dataset; no source repair or archive access authorized. See initial_dataset_validation.json.')
         if manifest is not None and (diff['unexpected'] or diff['unexpected_directories']):
             raise ValueError('Golden dataset contains extra files/directories. See initial_dataset_validation.json; relocate them outside dataset/ and rerun setup_dataset.py. Nothing was removed.')
         if diff['matches']:
@@ -338,7 +349,9 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None):
             acq.atomic_json(report/'final_dataset_validation.json',diff)
             log('Existing dataset matches every approved path and content hash. No extraction or renaming needed.')
             try: cfg,audit,receipt=latest_prepared(root)
-            except (FileNotFoundError,ValueError,KeyError,RuntimeError): cfg=None
+            except (FileNotFoundError,ValueError,KeyError,RuntimeError) as exc:
+                log(f'Existing preparation unavailable or incompatible: {exc}. Rebuilding derived ETL.')
+                cfg=None
             if cfg is not None:
                 log('\nStep 3 of 4: Verify existing scientific ETL')
                 log('Compatible ETL checkpoints found. Image reprocessing skipped.')
@@ -346,7 +359,7 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None):
                 observed=validate_scientific_audit(cfg,audit,manifest,root)
                 acq.atomic_json(report/'scientific_validation.json',observed)
                 log('Scientific reference comparison: PASSED. Canonical dataset ready.')
-                migrate_historical_products(root)
+                if not canonical_only: migrate_historical_products(root)
                 print(f'Preparation report:\n\n{report.resolve()}\n',flush=True)
                 return cfg
         else:
@@ -411,7 +424,7 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None):
         verified=True
         acq.atomic_json(root/'enhancements/outputs/latest_prepared.json',{'complete':True,'manifest_sha256':MANIFEST_SHA256,'width_schema':WIDTH_SCHEMA,'output_root':output.relative_to(root).as_posix(),'audit_root':audit_dir.relative_to(root).as_posix(),'audit_sha256':sha})
         log('Canonical dataset ready.')
-        migrate_historical_products(root)
+        if not canonical_only: migrate_historical_products(root)
         print(f'Preparation report:\n\n{report.resolve()}\n\nPrepared ETL:\n\n{output.resolve()}\n',flush=True)
         return cfg
     except BaseException as exc:
@@ -456,7 +469,7 @@ def require_finalized_dataset(root, *, offline=True, assume_yes=False, sevenzip=
     try:
         cfg,audit,_=latest_prepared(root)
     except (FileNotFoundError,ValueError,KeyError,RuntimeError) as exc:
-        raise RuntimeError('No compatible finalized ETL; run setup_dataset.py first') from exc
+        raise RuntimeError('Canonical source verification passed, but no compatible finalized ETL exists. Run python scripts/setup_dataset.py --canonical-only --offline first.') from exc
     validate_scientific_audit(cfg,audit,manifest,root)
     return cfg
 
