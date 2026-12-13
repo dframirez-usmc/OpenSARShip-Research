@@ -149,7 +149,8 @@ def static_answer(row,field):
 def direction_answer(row,kind):
     """Independent provisional targets; preserve raw measurements for review."""
     orient=row.get("orientation_record") or {}
-    if kind!="manual" and orient.get("geometry_status")!="candidate":
+    native_manual_only=(kind=="manual" and orient.get("orientation_status")=="manual_uncorroborated" and orient.get("flag_manual_orientation_eligible") is True)
+    if orient.get("geometry_status")!="candidate" and not native_manual_only:
         return None,"unavailable",[],[],"geographic_to_image_frame_unverified"
     flags=["provisional_chip_axes_unverified"]
     key={"heading":"flag_heading_eligible","course":"flag_course_eligible","manual":"flag_manual_orientation_eligible"}[kind]

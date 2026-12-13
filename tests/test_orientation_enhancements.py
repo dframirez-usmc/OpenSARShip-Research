@@ -121,7 +121,7 @@ def test_independent_directional_policy(tmp_path,heading,course,speed,manual,exp
     result=oe.adjudicate(row,g)
     assert tuple(result[k] for k in ("flag_heading_eligible","flag_course_eligible","flag_manual_orientation_eligible"))==expected
     assert result["flag_temporal_disagreement"]
-    if heading is None and expected[2]: assert result["manual_reference"]=="course"
+    if heading is None and expected[2]: assert result["manual_reference"]==("course" if expected[1] else None)
 
 @pytest.mark.parametrize("status",["candidate","slc_frame_unverified","control_residual"])
 def test_manual_only_without_geographic_transform(tmp_path,status):

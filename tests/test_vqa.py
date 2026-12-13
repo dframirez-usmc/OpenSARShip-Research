@@ -357,3 +357,18 @@ def test_unsplit_vqa_has_no_train_test_membership(tmp_path):
     assert set(pq.read_table(output/"all.parquet")["split"].to_pylist())=={"all"}
     assert not (output/"test.parquet").exists()
     with pytest.raises(ValueError):vqa.create_vqa_samples(tmp_path,dest,splits=("all","train"))
+
+
+def test_uncorroborated_manual_native_only(tmp_path):
+    row=make_observation(tmp_path,"a","train")
+    row["orientation_record"]={"geometry_status":"slc_frame_unverified","orientation_status":"manual_uncorroborated",
+        "flag_manual_orientation_eligible":True,"manual_corrected_deg":270.}
+    value,answer,evidence,reason=vqa.target(row,"derived_sar_image_orientation_deg",{"a"})
+    assert reason is None and value==270.
+    assert evidence["provenance"]=="provisional_manual_uncorroborated"
+    assert "manual_direction_uncorroborated" in evidence["review_flags"]
+    for field in ("derived_ais_image_heading_deg","derived_ais_image_course_deg"):
+        assert vqa.target(row,field,{"a"})[-1]=="geographic_to_image_frame_unverified"
+    assert vqa.image_target_skip(vqa.REGISTRY["derived_sar_image_orientation_deg"],row["image_records"][0])=="orientation_frame_unverified"
+    row["orientation_record"]["orientation_status"]="geometry_unverified"
+    assert vqa.target(row,"derived_sar_image_orientation_deg",{"a"})[-1]=="geographic_to_image_frame_unverified"
