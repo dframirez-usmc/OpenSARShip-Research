@@ -278,7 +278,7 @@ def render_page(items,path):
             bbox={"facecolor":"black","alpha":.75,"edgecolor":"none","pad":2})
         info.set_axis_off()
         ytext=.98
-        def line(text,color="#222222",size=9.3,step=.045):
+        def line(text,color="#222222",size=9.3,step=.039):
             nonlocal ytext
             info.text(0,ytext,text,transform=info.transAxes,va="top",fontsize=size,color=color)
             ytext-=step

@@ -327,7 +327,7 @@ def test_tonnage_recovery_and_geometry_review(tmp_path):
     assert tonnage["observation_groups"][0]["mt_gross_tonnage_selected_image_answers"]==1
 
 
-def test_identity_label_omission_preserves_manual_length(tmp_path):
+def test_identity_label_omission_quarantines_manual_length(tmp_path):
     from opensarship.omitted_observations import identity_label_omissions
     row=make_observation(tmp_path,"a","train")
     row.update(sar_manual_length_m=100.,eligible_sar_manual_length=True)
@@ -335,7 +335,7 @@ def test_identity_label_omission_preserves_manual_length(tmp_path):
     assert vqa.target(row,"ais_taxonomy_type")[-1]=="identity_conflict_label_omission"
     assert vqa.completed_class(row,"ais_taxonomy_type")[0] is None
     assert vqa.static_answer(row,"ais_length_m")[0] is None
-    assert vqa.target(row,"sar_manual_length_m")[1]=="100.0 meters"
+    assert vqa.target(row,"sar_manual_length_m")[-1]=="identity_conflict_label_omission"
 
 
 def test_unsplit_vqa_has_no_train_test_membership(tmp_path):

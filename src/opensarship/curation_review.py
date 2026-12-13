@@ -27,9 +27,9 @@ def matrix(stage,name,title,table,xlabel):
     ax.set(title=title,xlabel=xlabel);fig.savefig(stage/name,dpi=170);fig.clear()
 
 def build_diagnostics(stage,obs,ang,geometry,crop):
-    keys=["observation_id","ais_true_heading_raw","status_ais_true_heading_raw","ais_length_m","ais_width_m","mt_length_overall_m","mt_width_extreme_m","sar_manual_length_m","match_length_error_m","match_length_error_rate","ais_vessel_name","ais_mmsi","ais_imo","sar_datetime_utc","ais_datetime_utc","vessel_group_accepted_mmsi_count","vessel_group_accepted_imo_count"]
+    keys=["observation_id","ais_true_heading_raw","status_ais_true_heading_raw","ais_message_id","status_ais_message_id","ais_length_m","ais_width_m","mt_length_overall_m","mt_width_extreme_m","sar_manual_length_m","match_length_error_m","match_length_error_rate","ais_vessel_name","ais_mmsi","ais_imo","sar_datetime_utc","ais_datetime_utc","vessel_group_accepted_mmsi_count","vessel_group_accepted_imo_count"]
     d=ang.merge(obs[[k for k in keys if k in obs and (k=="observation_id" or k not in ang)]],on="observation_id",validate="one_to_one")
-    d["raw_HCM"]=np.where(d.ais_true_heading_deg.notna(),"H","-")+np.where(d.ais_course_over_ground_deg.notna(),"C","-")+np.where(d.manual_original_deg.notna(),"M","-") if False else ["".join(k if ok else "-" for k,ok in zip("HCM",bits)) for bits in zip(d.ais_true_heading_deg.notna(),d.ais_course_over_ground_deg.notna(),d.manual_original_deg.notna())]
+    d["raw_HCM"]=["".join(k if ok else "-" for k,ok in zip("HCM",bits)) for bits in zip(d.ais_true_heading_deg.notna(),d.ais_course_over_ground_deg.notna(),d.manual_original_deg.notna())]
     d["effective_HCM"]=["".join(k if ok and not omitted else "-" for k,ok in zip("HCM",bits)) for *bits,omitted in zip(d.flag_heading_eligible,d.flag_course_eligible,d.flag_manual_orientation_eligible,d.flag_observation_omitted)]
     d["heading_source_state"]=d.get("status_ais_true_heading_raw",pd.Series("unknown",index=d.index)).fillna("unknown").astype(str)
     raw=pd.to_numeric(d.get("ais_true_heading_raw",pd.Series(np.nan,index=d.index)),errors="coerce")
@@ -43,10 +43,17 @@ def build_diagnostics(stage,obs,ang,geometry,crop):
     matrix(stage,"directional_availability.png","Retained observations: raw versus effective H/C/M",pd.crosstab(d.loc[~d.flag_observation_omitted,"raw_HCM"],d.loc[~d.flag_observation_omitted,"effective_HCM"]),"Effective availability")
     heading=d.groupby(["product_type","heading_source_state","heading_final_reason"]).size().rename("observations").reset_index()
     heading.to_csv(stage/"heading_loss_breakdown.csv",index=False)
+    source_groups=["product_type","heading_source_state"]+(["ais_message_id"] if "ais_message_id" in d else [])
+    d.groupby(source_groups,dropna=False).size().rename("observations").reset_index().to_csv(stage/"heading_source_missingness.csv",index=False)
+    d.loc[d.ais_true_heading_deg.isna() & d.ais_course_over_ground_deg.notna() & d.manual_original_deg.notna()].to_csv(stage/"course_manual_without_heading.csv",index=False)
+    valid_h=d.loc[d.ais_true_heading_deg.notna()]
+    figure(stage,"valid_heading_loss_breakdown.png","Only observations with valid original H: eligibility and loss",valid_h.heading_final_reason.value_counts())
+    figure(stage,"course_manual_without_heading.png","C and M present, original H missing",d.loc[d.raw_HCM.eq("-CM"),"heading_source_state"].value_counts())
     figure(stage,"heading_loss_breakdown.png","Available and withheld image-relative H (all observations)",d.heading_final_reason.value_counts())
     figure(stage,"heading_source_missingness.png","Source heading normalization states",d.heading_source_state.value_counts())
     m=d.loc[d.heading_course_true_error_deg.le(15)&d.heading_manual_axial_error_deg.gt(45)&~d.flag_observation_omitted].copy()
     m.to_csv(stage/"suspect_manual_axes.csv",index=False)
+    figure(stage,"suspect_manual_axes.png","H–C corroborated manual-axis review by product",m.product_type.value_counts())
     fig=Figure(figsize=(10,6),layout="constrained");FigureCanvasAgg(fig);ax=fig.subplots()
     pair=d.loc[~d.flag_observation_omitted].dropna(subset=["heading_manual_axial_error_deg","heading_course_true_error_deg"])
     if len(pair):
@@ -77,6 +84,10 @@ def build_diagnostics(stage,obs,ang,geometry,crop):
         ax.set(xscale="log",yscale="log",xlabel=x+" (m)",ylabel=y+" (m)",title=f"N={int(ok.sum()):,}");ax.legend(fontsize=7)
     fig.savefig(stage/"dimension_agreement.png",dpi=170);fig.clear();dim.to_csv(stage/"dimension_agreement.csv",index=False)
     g=geometry.copy();g.to_csv(stage/"geometry_sensitivity.csv",index=False)
+    angular=g.get("flag_angular_checks_passed",pd.Series(False,index=g.index)).eq(True)
+    sensitivity=g.assign(angular_checks_passed=angular).groupby(["product_type","status","angular_checks_passed"],dropna=False).size().rename("observations").reset_index()
+    sensitivity.to_csv(stage/"geometry_sensitivity_summary.csv",index=False)
+    matrix(stage,"geometry_sensitivity_summary.png","Position rejection versus passed angular checks (conditional)",pd.crosstab(g.status,angular),"Angular checks passed")
     figure(stage,"geometry_rejection_reasons.png","Geographic transform status",g.status.value_counts())
     fig=Figure(figsize=(12,5),layout="constrained");FigureCanvasAgg(fig)
     for ax,y in zip(fig.subplots(1,2),("inner_outer_direction_error_deg","corner_direction_error_deg")):
@@ -86,6 +97,9 @@ def build_diagnostics(stage,obs,ang,geometry,crop):
             ax.set_xscale("symlog",linthresh=1);ax.axvline(3,color="red",ls="--");ax.axhline(5 if y.startswith("inner") else 15,color="orange",ls="--");ax.legend()
         ax.set(xlabel="Held-out position residual (pixels)",ylabel=y+" (degrees)",title="Conditional fit diagnostics")
     fig.savefig(stage/"geometry_position_vs_angle.png",dpi=170);fig.clear()
+    # A companion summary for the full row ledger, distinct from raw/effective cross-tab.
+    figure(stage,"directional_curation.png","Effective directional combinations (retained only)",d.loc[~d.flag_observation_omitted,"effective_HCM"].value_counts())
+    figure(stage,"identity_conflict_details.png","Quarantined observations by source product",conflicts.groupby(["dataset","product_type"]).size())
 
 def csv_counts(stage,filename,columns,title,weight=None):
     data=pd.read_csv(stage/filename)

@@ -20,8 +20,8 @@ POLICY={"classification_support":"deferred to VQA generation; never omit an obse
         "orientation_conflict":"directional labels only","mothballed_representations":["Patch_RGB"]}
 
 
-# Identity conflict implicates the AIS association and linked registry attributes.
-# Manual SAR length is independent; corrected manual heading uses AIS and is held.
+# Identity conflict quarantines all research images and labels, including manual length.
+# Original source records are retained for forensic review.
 IDENTITY_LABEL_FIELDS=("ais_taxonomy_category","ais_taxonomy_type","marinetraffic_taxonomy_category",
     "marinetraffic_taxonomy_type","ais_length_m","ais_width_m","mt_length_overall_m","mt_width_extreme_m",
     "mt_gross_tonnage","mt_deadweight_t","mt_year_built","ais_aspect_ratio","mt_aspect_ratio",

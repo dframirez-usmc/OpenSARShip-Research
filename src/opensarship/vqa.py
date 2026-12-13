@@ -13,9 +13,9 @@ from .runtime import progress
 from .split_exports import (SPLITS, SCHEMA as INPUT_SCHEMA, canonical, digest, plain,
                             read_partition, verify_manifest, require, write_json, read_json)
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 SCHEMA = "opensarship-vqa-parquet-v3"
-REGISTRY_VERSION = "0.5.0"
+REGISTRY_VERSION = "0.6.0"
 CONTEXT_VERSION = "0.2.0"
 REPRESENTATIONS = ("Patch_Uint8", "Standalone_Uint8", "Patch", "Patch_Cal")
 DEFAULT_REPRESENTATIONS = ("Patch_Uint8",)

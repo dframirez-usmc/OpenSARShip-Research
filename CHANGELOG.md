@@ -1,3 +1,7 @@
+# v0.16.1 — Quarantine regression and diagnostic coverage
+
+- Correct legacy test expectation for quarantined manual length. Add synthetic report rendering test, source-heading missingness detail, C/M-without-H count and conditional geometry summary. New VQA product version v0.7.0 and registry v0.6.0.
+
 # v0.16.0 — VQA improvements
 
 - Independent provisional H/C/M curation; 30° manual tolerance, 2.5 knot course minimum, >45° moving H–C conflict, no temporal omission; C fallback for manual. Quarantine conflicting identity observations and images. New scientific baseline and split required.

@@ -9,3 +9,5 @@ Population: heading_loss_breakdown.csv/png, heading_source_missingness.png, dire
 ## Validation
 
 Run enhancements-VQA with enhancement v2 first and inspect unsplit reports. Then run enhancements-VQA-split-VQA with v2, v6, --allow-new-split. Do not reuse v5 lock under changed omission policy. No destructive cleanup required if original v5 products are retained as historical developmental evidence. No golden promotion.
+
+Source heading detail: heading_source_missingness.csv includes message type when recorded; course_manual_without_heading.csv enumerates exact C/M without H, valid_heading_loss_breakdown.png isolates valid source heading losses. Geometry_sensitivity_summary.csv counts residual failures that passed angular checks, not validated new labels. Scalar speed remains unchanged. VQA output version v0.7.0.
