@@ -1,3 +1,7 @@
+# v0.17.3 — Developmental reference regression correction
+
+- Replace the obsolete historical-equivalence test with explicit synthetic checks for matching and divergent scientific interpretations, missing committed references, strict canonical inventory/width-migration fingerprints and reference immutability. No changes to preparation runtime policy, geometry algorithms or data-product versions.
+
 # v0.17.2 — Ground-plane raster manifest correction
 
 - Verify nested raster/mask artifacts with a dedicated strict manifest, including record coverage and prepublication checks; correct TIFF signature dispatch. Preserve previous unverified candidate products. No geometric threshold or golden-source changes. Treat historical interpretation counts/fingerprints as comparison evidence; reconcile preparation, enhancements and split against current records and preserve strict physical source and lineage gates.
