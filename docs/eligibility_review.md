@@ -19,3 +19,7 @@ No MILP, source download, label modification or VQA generation. Both partitions 
 - summary.json and manifest.json: population accounting and output hashes.
 
 The production VQA support policy counts completed labels across both selected partitions, not actual emitted answer support. Existing VQA classification_support.json separately reports emitted counts. The diagnostic does not recompute or change emitted answers. All detailed reports, including identifiers, are local and not published through GitHub. Share only appropriate aggregate summaries or deidentified excerpts. The destructive cleanup script recognizes this report family.
+
+## Current v0.16 policy
+
+See [directional curation and review](vqa_curation.md), which supersedes historical thresholds and identity omission descriptions above.

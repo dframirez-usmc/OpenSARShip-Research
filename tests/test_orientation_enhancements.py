@@ -14,8 +14,8 @@ from test_image_geometry import synthetic_rows
     (270,0,180,20,"reversed_heading_manual",True),
     (0,8,90,20,"orientation_conflict",False),
     (270,8,180,20,"motion_conflict",False),
-    (270,8,90,121,"time_conflict",False),
-    (270,8,90,None,"time_unverified",False),
+    (270,8,90,121,"reversed_corroborated",True),
+    (270,8,90,None,"reversed_corroborated",True),
 ])
 def test_policy(tmp_path,manual,speed,course,offset,status,reversed_):
     row,g=fixture_row(tmp_path,"a","train")
@@ -97,5 +97,28 @@ def test_sorted_crop_bounds_and_independent_flags(tmp_path):
     row["ais_true_heading_deg"]=None
     g["status"]="invalid_control";g["candidate_ais_image_heading_deg"]=None
     result=oe.adjudicate(row,g)
-    assert result["orientation_status"]=="heading_unavailable" and result["flag_geometry_unverified"]
+    assert result["orientation_status"]=="geometry_unverified" and result["flag_geometry_unverified"]
     assert result["flag_heading_manual_disagreement"] is None
+
+@pytest.mark.parametrize("heading,course,speed,manual,expected",[
+    (90,90,2.49,0,(True,False,False)),
+    (90,90,2.5,65,(True,True,True)),
+    (90,90,2.5,245,(True,True,True)),
+    (90,135,2.5,90,(True,True,True)),
+    (90,136,2.5,90,(False,False,False)),
+    (90,136,2.49,90,(True,False,True)),
+    (None,90,2.5,270,(False,True,True)),
+    (None,90,2.49,270,(False,False,False)),
+    (90,None,None,90,(True,False,True)),
+])
+def test_independent_directional_policy(tmp_path,heading,course,speed,manual,expected):
+    row,g=fixture_row(tmp_path,"a","train")
+    rad=np.deg2rad(manual)
+    row.update(ais_true_heading_deg=heading,ais_course_over_ground_deg=course,
+               ais_speed_over_ground_knots=speed,derived_ais_sar_time_offset_sec=99999.,
+               sar_head_x=float(np.sin(rad)),sar_head_y=float(-np.cos(rad)),sar_tail_x=0.,sar_tail_y=0.)
+    g.update(candidate_ais_image_heading_deg=heading,candidate_ais_image_course_deg=course)
+    result=oe.adjudicate(row,g)
+    assert tuple(result[k] for k in ("flag_heading_eligible","flag_course_eligible","flag_manual_orientation_eligible"))==expected
+    assert result["flag_temporal_disagreement"]
+    if heading is None and expected[2]: assert result["manual_reference"]=="course"

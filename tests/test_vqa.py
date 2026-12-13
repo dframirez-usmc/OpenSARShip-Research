@@ -293,16 +293,18 @@ def test_singleton_gate_full_product(tmp_path):
 def test_provisional_direction_requires_adjudication_and_native_shape(tmp_path):
     row=make_observation(tmp_path,"a","test")
     row["orientation_record"]={"geometry_status":"candidate","flag_orientation_candidate":True,
-        "candidate_preferred_heading_deg":45.,"manual_proposed_deg":47.,"manual_reversal_proposed":True,
+        "flag_heading_eligible":True,"flag_manual_orientation_eligible":True,"flag_course_eligible":False,"course_omission_reason":"course_low_speed","manual_corrected_deg":47.,"candidate_preferred_heading_deg":45.,"manual_proposed_deg":47.,"manual_reversal_proposed":True,
         "candidate_ais_image_course_deg":110.,"ais_sar_time_offset_sec":20.,"speed_knots":0.1}
     assert vqa.target(row,"derived_ais_image_heading_deg",set())[1]=="45.0 degrees"
     assert vqa.target(row,"derived_sar_image_orientation_deg",set())[2]["provenance"]=="provisional_manual_reversed"
-    assert "low_speed_course_review" in vqa.target(row,"derived_ais_image_course_deg",set())[2]["review_flags"]
+    assert vqa.target(row,"derived_ais_image_course_deg",set())[-1]=="course_low_speed"
     image=row["image_records"][0]
     assert vqa.image_target_skip(vqa.REGISTRY["derived_ais_image_heading_deg"],image)=="orientation_frame_unverified"
     image["geometry"]={"flag_patch_shape_match":True,"xml_shape_status":"extent"}
     assert vqa.image_target_skip(vqa.REGISTRY["derived_ais_image_heading_deg"],image) is None
     row["orientation_record"]["flag_orientation_candidate"]=False
+    row["orientation_record"]["flag_heading_eligible"]=False
+    row["orientation_record"]["flag_course_eligible"]=True
     assert vqa.target(row,"derived_ais_image_heading_deg",set())[-1]=="directional_adjudication_pending"
     assert vqa.target(row,"derived_ais_image_course_deg",set())[1]=="110.0 degrees"
 

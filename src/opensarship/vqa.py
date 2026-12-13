@@ -147,32 +147,23 @@ def static_answer(row,field):
 
 
 def direction_answer(row,kind):
-    """Use existing upstream candidate angles only; never relabel true bearings."""
+    """Independent provisional targets; preserve raw measurements for review."""
     orient=row.get("orientation_record") or {}
     if orient.get("geometry_status")!="candidate":
         return None,"unavailable",[],[],"geographic_to_image_frame_unverified"
     flags=["provisional_chip_axes_unverified"]
-    if kind in ("heading","manual"):
-        if orient.get("flag_provisional_heading_manual_eligible",orient.get("flag_orientation_candidate")) is not True:
-            return None,"unavailable",[],[],"directional_adjudication_pending"
-        field="candidate_preferred_heading_deg" if kind=="heading" else ("manual_corrected_deg" if "manual_corrected_deg" in orient else "manual_proposed_deg")
-        value=finite(orient.get(field))
-        provenance=("provisional_geographic_heading" if kind=="heading" else
-                    "provisional_manual_reversed" if orient.get("manual_reversal_proposed") else "provisional_manual_aligned")
-    else:
-        # Course is direction of motion, not bow. Require geometry and
-        # contemporaneous recorded AIS, but not manual-heading agreement.
-        value=finite(orient.get("candidate_ais_image_course_deg"))
-        provenance="provisional_geographic_course"
-        offset=finite(orient.get("ais_sar_time_offset_sec"))
-        if orient.get("flag_motion_disagreement") is True:
-            return None,"unavailable",[],[],"direction_motion_conflict"
-        if offset is None or abs(offset)>120:
-            return None,"unavailable",[],[],"direction_time_unverified"
-        if orient.get("flag_provisional_course_eligible") is False:
-            return None,"unavailable",[],[],"directional_adjudication_pending"
-        speed=finite(orient.get("speed_knots"))
-        if speed is None or speed<2: flags.append("low_speed_course_review")
+    key={"heading":"flag_heading_eligible","course":"flag_course_eligible","manual":"flag_manual_orientation_eligible"}[kind]
+    reason_key={"heading":"heading_omission_reason","course":"course_omission_reason","manual":"manual_omission_reason"}[kind]
+    if orient.get(key) is not True:
+        return None,"unavailable",[],[],orient.get(reason_key) or "directional_adjudication_pending"
+    field={"heading":"candidate_preferred_heading_deg","course":"candidate_ais_image_course_deg","manual":"manual_corrected_deg"}[kind]
+    value=finite(orient.get(field))
+    provenance=("provisional_geographic_heading" if kind=="heading" else
+                "provisional_geographic_course" if kind=="course" else
+                "provisional_manual_reversed" if orient.get("manual_reversal_proposed") else "provisional_manual_aligned")
+    offset=finite(orient.get("ais_sar_time_offset_sec"))
+    if offset is None or abs(offset)>120: flags.append("direction_time_offset_review")
+    if kind=="manual" and orient.get("manual_reference")=="course": flags.append("manual_course_reference")
     return value,provenance,[],flags,None if value is not None else "missing_value"
 
 

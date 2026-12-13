@@ -12,15 +12,15 @@ from . import acquisition as acq, image_geometry as geo
 from .pipeline import load_tables, _verify_checkpoint, sha256_file
 from .split_exports import digest, plain, require, verify_manifest, write_json, read_json
 
-VERSION="0.2.0"
+VERSION="0.3.0"
 SCHEMA="opensarship-orientation-enhancement-v1"
-POLICY={"manual_tolerance_deg":15.,"course_support_deg":15.,"course_conflict_deg":45.,
-        "course_support_min_knots":5.,"max_ais_sar_offset_sec":120.,
-        "allowed_geometry_status":"candidate","approval":"candidate_only","crop_convention":"sorted_bounds_native_axes_v1","primary_order":["manual","raw_heading","heading_manual","motion","time","geometry","vessel"]}
+POLICY={"manual_tolerance_deg":30.,"course_support_deg":15.,"course_conflict_deg":45.,
+        "course_support_min_knots":2.5,"temporal_exclusion":False,"max_ais_sar_offset_sec":120.,
+        "allowed_geometry_status":"candidate","approval":"candidate_only","crop_convention":"sorted_bounds_native_axes_v1","primary_order":["identity","vessel","geometry","motion","independent_fields"]}
 STATES=("non_vessel_or_ambiguous","geometry_unverified","heading_unavailable",
         "manual_unavailable","orientation_conflict","time_unverified","time_conflict",
         "motion_conflict","aligned_corroborated","reversed_corroborated",
-        "aligned_heading_manual","reversed_heading_manual")
+        "aligned_heading_manual","reversed_heading_manual","aligned_course_manual","reversed_course_manual","identity_conflict","reference_unavailable")
 CROP_STATES=("standalone_unverified","shape_unverified","coordinates_missing",
              "corner_order_unverified","extent_mismatch","center_outside_crop","offset_candidate")
 CROP_FIELDS=("sar_upper_left_x","sar_upper_left_y","sar_lower_right_x","sar_lower_right_y","center_x","center_y")
@@ -72,28 +72,37 @@ def adjudicate(row,g):
     err=geo.circular_error(h,m) if h is not None and m is not None else None
     ce=geo.circular_error(ht,ct) if ht is not None and ct is not None else None
     moving=speed is not None and speed>=POLICY["course_support_min_knots"]
-    supportive=moving and nav not in (1,5,6) and ce is not None and ce<=POLICY["course_support_deg"]
-    # High-speed inconsistent course warrants review even if navigation status
-    # is stale; below the threshold course does not veto heading.
-    motion_conflict=moving and ((ce is not None and ce>POLICY["course_conflict_deg"]) or nav in (1,5,6))
-    mode="unavailable" if err is None else ("aligned" if err<=POLICY["manual_tolerance_deg"] else
-          "reversed" if 180-err<=POLICY["manual_tolerance_deg"] else "conflict")
-    proposed=(m if mode=="aligned" else (m+180)%360 if mode=="reversed" else None)
-    # Independent flags are tri-state: None means the comparison is unavailable.
-    orientation_conflict=(mode=="conflict") if err is not None else None
-    motion_assessable=moving and (ce is not None or nav in (1,5,6))
+    supportive=ce is not None and ce<=POLICY["course_support_deg"]
+    motion_conflict=moving and ce is not None and ce>POLICY["course_conflict_deg"]
+    motion_assessable=moving and ce is not None
     time_conflict=abs(time)>POLICY["max_ais_sar_offset_sec"] if time is not None else None
     vessel_ok=row["reconstruction_record"]["object_status"]=="ship_candidate_not_independently_verified"
-    if m is None: state="manual_unavailable"
-    elif ht is None: state="heading_unavailable"
-    elif orientation_conflict: state="orientation_conflict"
+    identity_conflict=row.get("flag_identity_conflict") is True
+    common=("identity_conflict" if identity_conflict else "non_vessel_or_ambiguous" if not vessel_ok else
+            "geometry_unverified" if g["status"]!="candidate" else None)
+    heading_reason=common or ("heading_unavailable" if ht is None or h is None else
+                             "direction_motion_conflict" if motion_conflict else None)
+    course_reason=common or ("course_unavailable" if ct is None or c is None else
+                            "course_speed_unavailable" if speed is None else "course_low_speed" if not moving else
+                            "direction_motion_conflict" if motion_conflict else None)
+    # On severe H/C disagreement, raw H may support a hypothetical review
+    # correction, but neither instrument can authorize an emitted M.
+    reference=h if heading_reason is None else c if course_reason is None else None
+    ref_kind="heading" if heading_reason is None else "course" if course_reason is None else None
+    diagnostic_ref=reference if reference is not None else h
+    re=geo.circular_error(diagnostic_ref,m) if diagnostic_ref is not None and m is not None else None
+    mode="unavailable" if re is None else ("aligned" if re<=POLICY["manual_tolerance_deg"] else
+          "reversed" if 180-re<=POLICY["manual_tolerance_deg"] else "conflict")
+    proposed=m if mode=="aligned" else (m+180)%360 if mode=="reversed" else None
+    orientation_conflict=(min(err,180-err)>POLICY["manual_tolerance_deg"]) if err is not None else None
+    if common: state=common
+    elif m is None: state="manual_unavailable"
     elif motion_conflict: state="motion_conflict"
-    elif time is None: state="time_unverified"
-    elif time_conflict: state="time_conflict"
-    elif g["status"]!="candidate" or h is None: state="geometry_unverified"
-    elif not vessel_ok: state="non_vessel_or_ambiguous"
-    else: state=mode+("_corroborated" if supportive else "_heading_manual")
+    elif reference is None: state="heading_unavailable" if ht is None else "reference_unavailable"
+    elif mode=="conflict": state="orientation_conflict"
+    else: state=mode+("_course_manual" if ref_kind=="course" else "_corroborated" if supportive else "_heading_manual")
     candidate=state.startswith(("aligned_","reversed_"))
+    manual_reason=None if candidate else state
     # Only accepted-by-heuristic candidates get a proposed enhanced label.
     # All remain candidate-only until chip axes and bow direction are reviewed.
     return {"observation_id":row["observation_id"],"scene_id":row["scene_id"],
@@ -107,15 +116,20 @@ def adjudicate(row,g):
             "flag_heading_manual_disagreement":orientation_conflict,"flag_motion_disagreement":bool(motion_conflict) if motion_assessable else None,
             "flag_temporal_disagreement":time_conflict,"flag_geometry_unverified":g["status"]!="candidate",
             "flag_manual_unavailable":m is None,"flag_heading_unavailable":ht is None,"flag_vessel_ineligible":not vessel_ok,
-            "candidate_preferred_heading_deg":h if candidate else None,
+            "candidate_preferred_heading_deg":h if heading_reason is None else None,
+            "flag_heading_eligible":heading_reason is None,"flag_course_eligible":course_reason is None,
+            "flag_manual_orientation_eligible":candidate,"heading_omission_reason":heading_reason,
+            "course_omission_reason":course_reason,"manual_omission_reason":manual_reason,
+            "manual_reference":ref_kind,"manual_hypothetical_deg":proposed,
+            "manual_reference_error_deg":re,
             "candidate_axial_orientation_deg":proposed%180 if candidate else None,
             "heading_manual_error_deg":err,"heading_manual_axial_error_deg":min(err,180-err) if err is not None else None,
-            "heading_manual_proposed_error_deg":geo.circular_error(h,proposed) if candidate else None,
+            "heading_manual_proposed_error_deg":geo.circular_error(reference,proposed) if candidate else None,
             "heading_course_true_error_deg":ce,"speed_knots":speed,"navigation_status_code":nav,
             "ais_sar_time_offset_sec":time,"ais_rate_of_turn_raw":plain(row.get("ais_rate_of_turn_raw")),
             "course_corroborates":bool(supportive),"angular_mode":mode,"orientation_status":state,
-            "flag_orientation_candidate":candidate,"flag_provisional_heading_manual_eligible":candidate,
-            "flag_provisional_course_eligible":bool(vessel_ok and g["status"]=="candidate" and ct is not None and c is not None and time_conflict is False and not motion_conflict),
+            "flag_orientation_candidate":candidate,"flag_provisional_heading_manual_eligible":candidate and heading_reason is None,
+            "flag_provisional_course_eligible":course_reason is None,
             "flag_directional_vqa_eligible":False,
             "flag_course_vqa_eligible":False}
 
@@ -175,7 +189,7 @@ def build_orientation(root):
         b["flag_image_usable"]=not bool(exclusions[iid]) and c["decode_status"]=="ok"
         by_obs[b["observation_id"]].append({"image_id":iid,"benchmark":plain(b),"geometry":gc[iid],"characterization":c})
     needed=set(geo.FIELDS)|set(CROP_FIELDS)|{"observation_id","scene_id","product_type","metadata_pass",
-          "ais_true_heading_deg","ais_course_over_ground_deg","ais_speed_over_ground_knots","ais_navigation_status_code",
+          "ais_true_heading_deg","ais_course_over_ground_deg","ais_speed_over_ground_knots","ais_navigation_status_code","flag_identity_conflict",
           "derived_ais_sar_time_offset_sec","ais_rate_of_turn_raw","sar_head_x","sar_head_y","sar_tail_x","sar_tail_y"}
     # Essential geometry inputs must exist; no implicit fabrication.
     require(set(geo.FIELDS[:4])<=set(obs.columns),"Required center metadata missing")
@@ -202,6 +216,7 @@ def build_orientation(root):
     summary={"observations":len(labels),"images":len(image_rows),"status_counts":dict(statuses),
              "crop_status_counts":dict(crops),"candidate_count":sum(r["flag_orientation_candidate"] for r in labels),
              "reversal_count":sum(r["manual_reversal_proposed"] for r in labels),
+             "independent_eligibility_counts":{k:sum(r[k] for r in labels) for k in ("flag_heading_eligible","flag_course_eligible","flag_manual_orientation_eligible")},
              "approved_directional_labels":0,"candidate_only":True,
              "reordered_bounds_candidates":sum(r["crop_status"]=="offset_candidate" and r["flag_crop_bounds_reordered"] for r in image_rows),
              "independent_flag_counts":{k:sum(r.get(k) is True for r in labels) for k in ("flag_heading_manual_disagreement","flag_motion_disagreement","flag_temporal_disagreement","flag_geometry_unverified","flag_manual_unavailable","flag_heading_unavailable","flag_vessel_ineligible")}}

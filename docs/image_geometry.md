@@ -145,3 +145,7 @@ The new split exports contain the upstream orientation candidates, but the split
 ## Run all report families (v0.15.3)
 
 See [report commands](../reports/README.md). Use `python reports/generate_reports.py --diagnostic all --split-version v5 --per-stratum 2 --slc-ground-preview` for all five families with TRAIN-specific angular and visual reviews. Explicit `--split both` produces separate TRAIN and TEST angular and visual reports, for offline review after policy decisions are frozen.
+
+## Current v0.16 policy
+
+See [directional curation and review](vqa_curation.md), which supersedes historical thresholds and identity omission descriptions above.

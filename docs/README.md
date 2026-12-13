@@ -41,3 +41,5 @@ For the current XML and table naming migration, see [Width schema migration](wid
 - [Development Strategy: deterministic local validation and GitHub evidence](development_strategy.md)
 
 - [VQA answer provenance](vqa_answer_provenance.md): individual field lineage, active and withheld tasks, optional recovery and scientific limitations.
+
+- [Directional VQA curation and review](vqa_curation.md)

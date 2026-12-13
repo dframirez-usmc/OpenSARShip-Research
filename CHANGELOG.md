@@ -1,3 +1,7 @@
+# v0.16.0 — VQA improvements
+
+- Independent provisional H/C/M curation; 30° manual tolerance, 2.5 knot course minimum, >45° moving H–C conflict, no temporal omission; C fallback for manual. Quarantine conflicting identity observations and images. New scientific baseline and split required.
+
 # v0.15.5 — Report CLI argument syntax fix
 
 - Fix report-option detection syntax identified by CI during v0.15.4 test collection. No scientific baseline changes.

@@ -32,3 +32,7 @@ python reports/generate_reports.py --diagnostic all --split-version v5 --include
 ```
 
 Enhancement mode builds/verifies only an intermediate unsplit input, not Phase 10, and uses the existing verified pre-split geometry fit. Population, eligibility, geometry, angular and visual reports refer to the unsplit population. No TRAIN/TEST assignment exists. The optional VQA report audits an existing matching product (all.parquet or train/test parquet) against its manifest and coverage. It does not create samples. If multiple matching VQA products exist, select the exact directory with --vqa-dir; if none exists, generate VQA separately first. A VQA-only report can also be run with --diagnostic vqa --vqa-dir PATH without resolving a current enhancement/split. --include-vqa is explicit so enhancement-only runs do not depend on VQA output. Reports are disposable local analytical products, including reports/vqa_review.
+
+## v0.16 scientific curation
+
+See [curation review](../docs/vqa_curation.md) and notebooks/Review_Curation.ipynb. Use `--diagnostic all --enhancement-version v2 --include-vqa` after the unsplit validation; use split v6 after independent splitting.

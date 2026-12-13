@@ -9,7 +9,7 @@ from .split_exports import digest,plain,require,verify_manifest,write_json
 from .pipeline import load_tables,sha256_file
 from . import acquisition as acq
 
-VERSION="0.1.0"
+VERSION="0.2.0"
 SCHEMA="opensarship-population-review-v1"
 WINDOWS=(30,60,120,180,300,600,1200,1800,3600)
 FLAGS=("flag_heading_manual_disagreement","flag_motion_disagreement","flag_temporal_disagreement",
@@ -59,30 +59,31 @@ def render_figures(ang,sweep,crop,stage):
     t=pd.to_numeric(ang.ais_sar_time_offset_sec,errors="coerce").dropna().abs()/60
     # Fixed upper range with an explicit overflow count; all values in CSV.
     ax.hist(t[t<=60],bins=np.arange(0,61,1),edgecolor="white")
-    ax.axvline(2,color="red",linestyle="--",label="Current 120 s gate")
+    ax.axvline(2,color="red",linestyle="--",label="Former 120 s gate (diagnostic)")
     ax.set(title=f"AIS–SAR Absolute Time Offset (overflow >60 min: {(t>60).sum():,}; missing: {len(ang)-len(t):,})",
            xlabel="Absolute time difference (minutes)",ylabel="Observations")
+    ax.axvline(10,color="orange",linestyle=":",label="600 s reference (diagnostic)")
     ax.legend();fig.tight_layout();fig.savefig(stage/"ais_sar_time_offsets.png",dpi=180);plt.close(fig)
     fig,ax=plt.subplots(figsize=(9,5))
     ax.plot(sweep.window_seconds/60,sweep.otherwise_eligible_within_window,marker="o")
-    ax.axvline(2,color="red",linestyle="--");ax.set(xlabel="Absolute time threshold (minutes)",ylabel="Otherwise qualified observations",title="Orientation Coverage vs. Temporal Threshold")
+    ax.axvline(2,color="red",linestyle="--",label="Former gate");ax.axvline(10,color="orange",linestyle=":",label="600 s reference");ax.legend();ax.set(xlabel="Absolute time threshold (minutes)",ylabel="Otherwise qualified observations",title="Orientation Coverage vs. Temporal Threshold")
     ax.grid(alpha=.25);fig.tight_layout();fig.savefig(stage/"temporal_window_sensitivity.png",dpi=180);plt.close(fig)
     fig,ax=plt.subplots(figsize=(10,5))
     err=pd.to_numeric(ang.heading_manual_error_deg,errors="coerce").dropna()
     ax.hist(err,bins=np.arange(0,181,5),edgecolor="white")
-    for x in (15,165):ax.axvline(x,color="red",linestyle="--")
+    for x in (30,150):ax.axvline(x,color="red",linestyle="--")
     ax.set(xlabel="Circular directed difference (degrees)",ylabel="Observations",title=f"AIS Heading vs. Manual Annotation (assessable: {len(err):,})")
     fig.tight_layout();fig.savefig(stage/"heading_manual_disagreement.png",dpi=180);plt.close(fig)
     fig,ax=plt.subplots(figsize=(9,5))
     subset=ang.dropna(subset=["ais_sar_time_offset_sec","heading_manual_axial_error_deg"])
     ax.scatter(subset.ais_sar_time_offset_sec.abs()/60,subset.heading_manual_axial_error_deg,s=5,alpha=.22)
-    ax.set_xscale("symlog",linthresh=1);ax.axvline(2,color="red",linestyle="--");ax.axhline(15,color="red",linestyle="--")
+    ax.set_xscale("symlog",linthresh=1);ax.axvline(2,color="red",linestyle="--");ax.axhline(30,color="red",linestyle="--")
     ax.set(xlabel="Absolute AIS–SAR time offset (minutes; symlog)",ylabel="Axial heading–manual error (degrees)",title="Heading Disagreement vs. Temporal Offset")
     fig.tight_layout();fig.savefig(stage/"heading_error_vs_time.png",dpi=180);plt.close(fig)
     fig,ax=plt.subplots(figsize=(9,5))
     subset=ang.dropna(subset=["speed_knots","heading_course_true_error_deg"])
     ax.scatter(subset.speed_knots,subset.heading_course_true_error_deg,s=5,alpha=.2)
-    ax.axvline(5,color="red",linestyle="--");ax.axhline(45,color="red",linestyle="--")
+    ax.axvline(2.5,color="red",linestyle="--");ax.axhline(45,color="red",linestyle="--")
     ax.set(xlabel="AIS speed (knots)",ylabel="True heading–course difference (degrees)",title="Motion Agreement by Speed")
     fig.tight_layout();fig.savefig(stage/"motion_disagreement.png",dpi=180);plt.close(fig)
     fig,ax=plt.subplots(figsize=(10,5))
@@ -162,9 +163,9 @@ def build_population_review(root):
     mp,omissions,image_omissions=om.load_omissions(root,cfg)
     recs=rec.load_observation_reconstruction(root)
     recpath=root/"enhancements/metadata/observation_reconstruction"/("v"+rec.VERSION)/"manifest.json"
-    from . import vqa_quality, vqa, geometry_review
+    from . import vqa_quality, vqa, geometry_review, curation_review
     identity={"schema":SCHEMA,"version":VERSION,"generator_sha256":sha256_file(Path(__file__)),"report_guide_sha256":sha256_file(Path(__file__).with_name("report_guidance.py")),
-              "dimension_helper_sha256":sha256_file(Path(vqa_quality.__file__)),"answer_helper_sha256":sha256_file(Path(vqa.__file__)),
+              "curation_report_sha256":sha256_file(Path(curation_review.__file__)),"dimension_helper_sha256":sha256_file(Path(vqa_quality.__file__)),"answer_helper_sha256":sha256_file(Path(vqa.__file__)),
               "display_helper_sha256":sha256_file(Path(geometry_review.__file__)),
               "orientation_manifest_sha256":sha256_file(op/"manifest.json"),
               "omissions_manifest_sha256":sha256_file(mp/"manifest.json"),
@@ -255,6 +256,8 @@ def build_population_review(root):
         failed.to_csv(stage/"native_patch_failures.csv",index=False)
         write_json(stage/"dimension_quality_review.json",dimension_summary)
         render_figures(ang,sweep,crop,stage)
+        curation_review.build_diagnostics(stage,obs,ang,pd.read_parquet(op/"geometry_candidates.parquet"),crop)
+        curation_review.population_csv_figures(stage)
         summary["crop_visual_samples"]=render_crop_samples(crop,obs,ang,q["df_image_characteristics"],catalog,cfg.data_root,stage)
         write_json(stage/"summary.json",summary)
         from .report_guidance import write_report_guide

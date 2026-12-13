@@ -8,7 +8,7 @@ from . import acquisition as acq
 from .pipeline import load_tables, _verify_checkpoint, sha256_file
 from .split_exports import plain, digest, require, verify_manifest, write_json, read_json
 
-VERSION="0.4.0"
+VERSION="0.5.0"
 SCHEMA="opensarship-omissions-v4"
 SOURCES=("ais","marinetraffic")
 OBS_REASONS=("non_vessel_or_ambiguous","identity_conflict","canonical_component_conflict",
@@ -16,7 +16,7 @@ OBS_REASONS=("non_vessel_or_ambiguous","identity_conflict","canonical_component_
 IMAGE_REASONS=("omitted_observation","patch_rgb_mothballed","source_research_exclusion")
 POLICY={"classification_support":"deferred to VQA generation; never omit an observation for class rarity",
         "missing_type":"retain subject to quality gates",
-        "identity_conflict":"omit identity-dependent effective labels; retain image and original evidence; review required",
+        "identity_conflict":"quarantine entire observation and all associated images from research outputs; preserve original evidence",
         "orientation_conflict":"directional labels only","mothballed_representations":["Patch_RGB"]}
 
 
@@ -27,7 +27,7 @@ IDENTITY_LABEL_FIELDS=("ais_taxonomy_category","ais_taxonomy_type","marinetraffi
     "mt_gross_tonnage","mt_deadweight_t","mt_year_built","ais_aspect_ratio","mt_aspect_ratio",
     "ais_true_heading_deg","ais_course_over_ground_deg","ais_speed_over_ground_knots","ais_rate_of_turn_raw",
     "ais_navigation_status_code","ais_draught_raw","derived_ais_image_heading_deg","derived_ais_image_course_deg",
-    "derived_sar_image_orientation_deg")
+    "derived_sar_image_orientation_deg","sar_manual_length_m")
 
 def identity_label_omissions(row):
     if row.get("flag_identity_conflict") is not True:return {}
@@ -51,6 +51,7 @@ def classify(observations,taxonomy,reconstruction,images,image_eligibility):
     types={k:{s:None if label_omissions[k] else completed_type(t[k],s) for s in SOURCES} for k in o}
     for k,row in o.items():
         x=rec[k]
+        if label_omissions[k]: reasons[k].append("identity_conflict")
         if x["object_status"]!="ship_candidate_not_independently_verified": reasons[k].append("non_vessel_or_ambiguous")
         if row.get("flag_canonical_component_conflict") is True: reasons[k].append("canonical_component_conflict")
         if x["native_patch_candidate"] is not True: reasons[k].append("native_patch_quality")

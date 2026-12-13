@@ -93,6 +93,7 @@ def enhancements(root):
     metrics.update({"orientation_candidates":orient["candidate_count"],"orientation_reversals":orient["reversal_count"],"orientation_approved":orient["approved_directional_labels"]})
     metrics.update({"orientation_status_"+k:orient["status_counts"].get(k,0) for k in STATES})
     metrics.update({"orientation_crop_"+k:orient["crop_status_counts"].get(k,0) for k in CROP_STATES})
+    metrics.update({"orientation_independent_"+k:v for k,v in orient.get("independent_eligibility_counts",{}).items()})
     metrics["orientation_reordered_bounds_candidates"]=orient["reordered_bounds_candidates"]
     metrics.update({"orientation_independent_"+k:v for k,v in orient["independent_flag_counts"].items()})
     from opensarship.omitted_observations import load_omissions, OBS_REASONS, IMAGE_REASONS

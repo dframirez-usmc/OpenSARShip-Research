@@ -292,6 +292,8 @@ def render_page(items,path):
         line(f"Course: {fmt(meta['course_true_deg'])} true → {fmt(meta['course_image_deg'])} image",color="#a45c00")
         line(f"Manual bow: {fmt(meta['manual_image_deg'])} image",color="#a31f86")
         line(f"Proposed M*: {fmt(meta.get('manual_proposed_deg'))} | {meta['orientation_status']}",color="#8c6900",size=8.5)
+        line(f"H/C/M eligible: {meta.get('flag_heading_eligible')}/{meta.get('flag_course_eligible')}/{meta.get('flag_manual_orientation_eligible')}",size=8)
+        line(f"Hypothetical M*: {fmt(meta.get('manual_hypothetical_deg'))} | AIS–SAR: {meta.get('ais_sar_time_offset_sec')} s",size=8)
         line(f"Crop registration: {meta['crop_status']}",size=8.0)
         line(f"Course − heading: {fmt(meta['course_minus_heading_true_deg'])} true / {fmt(meta['course_minus_heading_image_deg'])} image")
         line(f"H − M: {fmt(meta['heading_minus_manual_signed_deg'])} | axial error: {fmt(meta['heading_manual_axial_error_deg'])}")
@@ -409,6 +411,7 @@ def create_review(root,input_dir,geometry_dir,*,split="train",seed=42,per_stratu
                     require(label[k]==row["orientation_record"][k],"Upstream orientation candidate differs from review")
             meta.update({"crop_status":crop,"orientation_status":label["orientation_status"],
                          "manual_proposed_deg":label["manual_proposed_deg"],
+                         **{k:label[k] for k in ("flag_heading_eligible","flag_course_eligible","flag_manual_orientation_eligible","manual_hypothetical_deg","manual_reference","heading_omission_reason","course_omission_reason","manual_omission_reason")},
                          "manual_reversal_proposed":label["manual_reversal_proposed"],
                          "heading_manual_proposed_error_deg":label["heading_manual_proposed_error_deg"],
                          "flag_directional_vqa_eligible":False,

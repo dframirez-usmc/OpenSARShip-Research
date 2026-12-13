@@ -11,7 +11,7 @@ from . import acquisition as acq, image_geometry as geo, vqa
 from .pipeline import load_tables, sha256_file
 from .split_exports import plain, digest, require, verify_manifest, read_partition, read_json, write_json, SCHEMA as INPUT_SCHEMA
 
-VERSION="0.2.0"
+VERSION="0.3.0"
 SCHEMA="opensarship-eligibility-review-v1"
 FIELDS=vqa.CLASSIFICATION_FIELDS
 CORNERS=("sar_upper_left_x","sar_upper_left_y","sar_lower_right_x","sar_lower_right_y","center_x","center_y")
@@ -124,7 +124,8 @@ def build_eligibility_review(root,input_dir):
     for key,path in (("orientation_manifest_sha256",op/"manifest.json"),("omissions_manifest_sha256",mp/"manifest.json"),
                      ("taxonomy_manifest_sha256",tax_manifest),("reconstruction_manifest_sha256",rec_manifest)):
         require(source["identity"][key]==sha256_file(path),"Split/Enhancement lineage differs: "+key)
-    identity={"schema":SCHEMA,"version":VERSION,"split_manifest_sha256":sha256_file(input_dir/"manifest.json"),
+    from . import curation_review
+    identity={"curation_report_sha256":sha256_file(Path(curation_review.__file__)),"schema":SCHEMA,"version":VERSION,"split_manifest_sha256":sha256_file(input_dir/"manifest.json"),
               "generator_sha256":sha256_file(Path(__file__)),"report_guide_sha256":sha256_file(Path(__file__).with_name("report_guidance.py")),"vqa_generator_sha256":sha256_file(Path(vqa.__file__))}
     parent=root/"reports/eligibility_review"/("v"+VERSION);parent.mkdir(parents=True,exist_ok=True)
     dest=parent/digest(identity)
@@ -219,6 +220,7 @@ def build_eligibility_review(root,input_dir):
         angular_groups.to_csv(stage/"angular_availability_by_status.csv",index=False)
         crop.to_csv(stage/"crop_coordinate_detail.csv",index=False)
         crop_groups.to_csv(stage/"crop_coordinate_summary.csv",index=False)
+        curation_review.eligibility_csv_figures(stage)
         write_json(stage/"summary.json",summary)
         from .report_guidance import write_report_guide
         write_report_guide(stage,"eligibility",identity)

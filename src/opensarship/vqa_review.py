@@ -9,7 +9,7 @@ from .split_exports import digest, read_json, require, verify_manifest, write_js
 from .report_guidance import write_report_guide
 
 SCHEMA="opensarship-vqa-review-v1"
-VERSION="0.1.0"
+VERSION="0.2.0"
 
 def resolve_vqa_product(root,inputs,exact=None):
     """Resolve one existing product with the exact input manifest; no generation."""
@@ -42,7 +42,8 @@ def build_vqa_review(root,directory):
     require(parts==("all",) if mode=="enhancements" else bool(parts) and set(parts)<={"train","test"},"Invalid VQA partitions")
     cover=read_json(directory/"coverage.json")
     require(set(cover)==set(parts)==set(m["counts"]),"VQA coverage partition mismatch")
-    identity={"schema":SCHEMA,"version":VERSION,"vqa_manifest_sha256":sha256_file(directory/"manifest.json"),
+    from . import curation_review
+    identity={"curation_report_sha256":sha256_file(Path(curation_review.__file__)),"schema":SCHEMA,"version":VERSION,"vqa_manifest_sha256":sha256_file(directory/"manifest.json"),
               "input_manifest_sha256":ident["input_manifest_sha256"],"input_mode":mode,
               "enhancement_version":ident.get("enhancement_version"),"split_version":ident.get("split_version"),
               "partitions":list(parts),"generator_sha256":sha256_file(Path(__file__)),
@@ -83,6 +84,7 @@ def build_vqa_review(root,directory):
         ax.barh(labels,frame.skipped,left=frame.created,label="Skipped")
         ax.invert_yaxis();ax.set(xlabel="Image/question pairs",title="VQA sample coverage by field and partition");ax.legend()
         fig.savefig(stage/"sample_coverage.png",dpi=180);fig.clear()
+        curation_review.vqa_csv_figures(stage)
         write_json(stage/"summary.json",{"input_mode":mode,"counts":counts,"readback_verified":True})
         write_report_guide(stage,"vqa",identity)
         write_json(stage/"manifest.json",{"schema":SCHEMA,"identity":identity,"identity_sha256":dest.name,
