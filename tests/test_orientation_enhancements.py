@@ -132,3 +132,28 @@ def test_manual_only_without_geographic_transform(tmp_path,status):
     assert result["orientation_status"]=="manual_uncorroborated"
     assert result["flag_manual_orientation_eligible"] and result["manual_proposed_deg"]==270
     assert not result["manual_reversal_proposed"]
+
+@pytest.mark.parametrize("heading,course,speed,manual,expected,reason,corrected",[
+    (None,90,2.5,270,(False,True,True),None,90),
+    (None,90,2.5,0,(False,False,True),"course_manual_conflict",0),
+    (None,90,2.5,140,(False,False,True),"course_manual_conflict",140),
+    (None,90,2.5,135,(False,True,False),None,None),
+    (90,90,5,0,(True,False,False),"course_manual_conflict",None),
+    (90,135,5,70,(True,False,True),"course_manual_conflict",70),
+    (90,135,5,90,(True,True,True),None,90),
+    (90,180,5,270,(True,False,True),"direction_motion_conflict",90),
+    (None,90,2.49,270,(False,False,True),"course_low_speed",270),
+])
+def test_course_manual_veto(tmp_path,heading,course,speed,manual,expected,reason,corrected):
+    row,g=fixture_row(tmp_path,"veto","train")
+    rad=np.deg2rad(manual)
+    row.update(ais_true_heading_deg=heading,ais_course_over_ground_deg=course,ais_speed_over_ground_knots=speed,
+        sar_head_x=float(np.sin(rad)),sar_head_y=float(-np.cos(rad)),sar_tail_x=0.,sar_tail_y=0.)
+    g.update(candidate_ais_image_heading_deg=heading,candidate_ais_image_course_deg=course)
+    result=oe.adjudicate(row,g)
+    assert tuple(result[k] for k in ("flag_heading_eligible","flag_course_eligible","flag_manual_orientation_eligible"))==expected
+    assert result["course_omission_reason"]==reason
+    if corrected is None: assert result["manual_corrected_deg"] is None
+    else: assert result["manual_corrected_deg"]==pytest.approx(corrected)
+    if reason=="course_manual_conflict": assert result["flag_course_manual_disagreement"]
+    if reason=="course_low_speed": assert result["flag_course_manual_disagreement"] is None

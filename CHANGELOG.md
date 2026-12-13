@@ -1,3 +1,7 @@
+# v0.16.4 — Course/manual conflict and dynamic enhancement accounting
+
+- Remove historical completion-count lock; reconcile current manifest-verified record accounting. Keep source fingerprints and population checks. Apply speed-first C eligibility and a >45° C/manual veto without suppressing H; retain uncorroborated M when C is rejected and H absent. Preserve existing numeric recovery gates and add detailed donor sensitivity reports for review. No SLC resampling or geometric recovery.
+
 # v0.16.3 — Final review regression fixes
 
 - Restrict the manual-only geographic exception to explicitly eligible uncorroborated M. Correct the diagnostic fixture and manual reference assertion; test native M-only VQA behavior and chronology rendering. Synchronize the review notebook and guidance.

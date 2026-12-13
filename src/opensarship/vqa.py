@@ -13,7 +13,7 @@ from .runtime import progress
 from .split_exports import (SPLITS, SCHEMA as INPUT_SCHEMA, canonical, digest, plain,
                             read_partition, verify_manifest, require, write_json, read_json)
 
-VERSION = "0.8.0"
+VERSION = "0.8.1"
 SCHEMA = "opensarship-vqa-parquet-v3"
 REGISTRY_VERSION = "0.7.0"
 CONTEXT_VERSION = "0.2.0"
@@ -168,6 +168,7 @@ def direction_answer(row,kind):
     if kind=="manual" and orient.get("orientation_status")=="manual_uncorroborated": flags.append("manual_direction_uncorroborated")
     if kind=="heading" and orient.get("flag_motion_disagreement"): flags.append("heading_course_disagreement_review")
     if kind=="manual" and orient.get("manual_reference")=="course": flags.append("manual_course_reference")
+    if kind=="manual" and orient.get("flag_course_manual_disagreement"): flags.append("course_manual_disagreement_review")
     return value,provenance,[],flags,None if value is not None else "missing_value"
 
 

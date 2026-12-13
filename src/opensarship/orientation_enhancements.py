@@ -12,9 +12,9 @@ from . import acquisition as acq, image_geometry as geo
 from .pipeline import load_tables, _verify_checkpoint, sha256_file
 from .split_exports import digest, plain, require, verify_manifest, write_json, read_json
 
-VERSION="0.4.0"
+VERSION="0.4.1"
 SCHEMA="opensarship-orientation-enhancement-v1"
-POLICY={"manual_tolerance_deg":30.,"course_support_deg":15.,"course_conflict_deg":45.,
+POLICY={"manual_tolerance_deg":30.,"course_support_deg":15.,"course_conflict_deg":45.,"course_manual_conflict_deg":45.,
         "course_support_min_knots":2.5,"temporal_exclusion":False,"max_ais_sar_offset_sec":120.,
         "allowed_geometry_status":"candidate","approval":"candidate_only","crop_convention":"sorted_bounds_native_axes_v1","primary_order":["identity","vessel","geometry","motion","independent_fields"]}
 STATES=("non_vessel_or_ambiguous","geometry_unverified","heading_unavailable",
@@ -81,9 +81,20 @@ def adjudicate(row,g):
     common=("identity_conflict" if identity_conflict else "non_vessel_or_ambiguous" if not vessel_ok else None)
     geographic_common=common or ("geometry_unverified" if g["status"]!="candidate" else None)
     heading_reason=geographic_common or ("heading_unavailable" if ht is None or h is None else None)
-    course_reason=geographic_common or ("course_unavailable" if ct is None or c is None else
+    course_reason=common or ("course_unavailable" if ct is None else
                             "course_speed_unavailable" if speed is None else "course_low_speed" if not moving else
-                            "direction_motion_conflict" if motion_conflict else None)
+                            geographic_common or ("course_unavailable" if c is None else
+                            "direction_motion_conflict" if motion_conflict else None))
+    # H remains the preferred reference. When H corroborates the manual axis,
+    # compare C to that directed M*. Otherwise test the nearest manual axis.
+    cm_raw=geo.circular_error(c,m) if c is not None and m is not None else None
+    cm_axial=min(cm_raw,180-cm_raw) if cm_raw is not None else None
+    hm_aligned=m if err is not None and err<=POLICY["manual_tolerance_deg"] else ((m+180)%360 if err is not None and 180-err<=POLICY["manual_tolerance_deg"] else None)
+    cm_test=None; cm_conflict=False
+    if course_reason is None and cm_axial is not None:
+        cm_test=geo.circular_error(c,hm_aligned) if heading_reason is None and hm_aligned is not None else cm_axial
+        cm_conflict=cm_test>POLICY["course_manual_conflict_deg"]
+        if cm_conflict: course_reason="course_manual_conflict"
     # Preserve valid H during course disagreement; only C is withheld.
     reference=h if heading_reason is None else c if course_reason is None else None
     ref_kind="heading" if heading_reason is None else "course" if course_reason is None else None
@@ -95,12 +106,12 @@ def adjudicate(row,g):
     orientation_conflict=(min(err,180-err)>POLICY["manual_tolerance_deg"]) if err is not None else None
     if common: state=common
     elif m is None: state="manual_unavailable"
-    elif reference is None and ht is None and (ct is None or not moving):
+    elif reference is None and ht is None and (ct is None or not moving or cm_conflict):
         state="manual_uncorroborated";proposed=m;mode="uncorroborated"
     elif geographic_common: state=geographic_common
     elif reference is None: state="reference_unavailable"
     elif mode=="conflict": state="orientation_conflict"
-    else: state=mode+("_course_manual" if ref_kind=="course" else "_corroborated" if supportive else "_heading_manual")
+    else: state=mode+("_course_manual" if ref_kind=="course" else "_corroborated" if supportive and course_reason is None else "_heading_manual")
     candidate=state.startswith(("aligned_","reversed_")) or state=="manual_uncorroborated"
     manual_reason=None if candidate else state
     # Only accepted-by-heuristic candidates get a proposed enhanced label.
@@ -125,9 +136,11 @@ def adjudicate(row,g):
             "candidate_axial_orientation_deg":proposed%180 if candidate else None,
             "heading_manual_error_deg":err,"heading_manual_axial_error_deg":min(err,180-err) if err is not None else None,
             "heading_manual_proposed_error_deg":geo.circular_error(reference,proposed) if candidate and reference is not None else None,
-            "heading_course_true_error_deg":ce,"speed_knots":speed,"navigation_status_code":nav,
+            "heading_course_true_error_deg":ce,"course_manual_raw_error_deg":cm_raw,
+            "course_manual_axial_error_deg":cm_axial,"course_manual_test_error_deg":cm_test,
+            "flag_course_manual_disagreement":cm_conflict if cm_test is not None else None,"speed_knots":speed,"navigation_status_code":nav,
             "ais_sar_time_offset_sec":time,"ais_rate_of_turn_raw":plain(row.get("ais_rate_of_turn_raw")),
-            "course_corroborates":bool(supportive),"angular_mode":mode,"orientation_status":state,
+            "course_corroborates":bool(supportive and course_reason is None),"angular_mode":mode,"orientation_status":state,
             "flag_orientation_candidate":candidate,"flag_provisional_heading_manual_eligible":candidate and heading_reason is None,
             "flag_provisional_course_eligible":course_reason is None,
             "flag_directional_vqa_eligible":False,
@@ -220,7 +233,7 @@ def build_orientation(root):
              "independent_eligibility_counts":{k:sum(r[k] for r in labels) for k in ("flag_heading_eligible","flag_course_eligible","flag_manual_orientation_eligible")},
              "approved_directional_labels":0,"candidate_only":True,
              "reordered_bounds_candidates":sum(r["crop_status"]=="offset_candidate" and r["flag_crop_bounds_reordered"] for r in image_rows),
-             "independent_flag_counts":{k:sum(r.get(k) is True for r in labels) for k in ("flag_heading_manual_disagreement","flag_motion_disagreement","flag_temporal_disagreement","flag_geometry_unverified","flag_manual_unavailable","flag_heading_unavailable","flag_vessel_ineligible")}}
+             "independent_flag_counts":{k:sum(r.get(k) is True for r in labels) for k in ("flag_heading_manual_disagreement","flag_motion_disagreement","flag_course_manual_disagreement","flag_temporal_disagreement","flag_geometry_unverified","flag_manual_unavailable","flag_heading_unavailable","flag_vessel_ineligible")}}
     dest.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".stage-",dir=dest.parent) as tmp:
         stage=Path(tmp)/"product";stage.mkdir()

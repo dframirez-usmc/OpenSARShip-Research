@@ -9,10 +9,10 @@ from .split_exports import digest,plain,require,verify_manifest,write_json
 from .pipeline import load_tables,sha256_file
 from . import acquisition as acq
 
-VERSION="0.3.0"
+VERSION="0.3.1"
 SCHEMA="opensarship-population-review-v1"
 WINDOWS=(30,60,120,180,300,600,1200,1800,3600)
-FLAGS=("flag_heading_manual_disagreement","flag_motion_disagreement","flag_temporal_disagreement",
+FLAGS=("flag_heading_manual_disagreement","flag_motion_disagreement","flag_course_manual_disagreement","flag_temporal_disagreement",
        "flag_geometry_unverified","flag_manual_unavailable","flag_heading_unavailable","flag_vessel_ineligible")
 
 def group_disagreements(records):
@@ -165,9 +165,9 @@ def build_population_review(root):
     mp,omissions,image_omissions=om.load_omissions(root,cfg)
     recs=rec.load_observation_reconstruction(root)
     recpath=root/"enhancements/metadata/observation_reconstruction"/("v"+rec.VERSION)/"manifest.json"
-    from . import vqa_quality, vqa, geometry_review, curation_review
+    from . import vqa_quality, vqa, geometry_review, curation_review, donor_review
     identity={"schema":SCHEMA,"version":VERSION,"generator_sha256":sha256_file(Path(__file__)),"report_guide_sha256":sha256_file(Path(__file__).with_name("report_guidance.py")),
-              "curation_report_sha256":sha256_file(Path(curation_review.__file__)),"dimension_helper_sha256":sha256_file(Path(vqa_quality.__file__)),"answer_helper_sha256":sha256_file(Path(vqa.__file__)),
+              "curation_report_sha256":sha256_file(Path(curation_review.__file__)),"donor_review_sha256":sha256_file(Path(donor_review.__file__)),"dimension_helper_sha256":sha256_file(Path(vqa_quality.__file__)),"answer_helper_sha256":sha256_file(Path(vqa.__file__)),
               "display_helper_sha256":sha256_file(Path(geometry_review.__file__)),
               "orientation_manifest_sha256":sha256_file(op/"manifest.json"),
               "omissions_manifest_sha256":sha256_file(mp/"manifest.json"),
@@ -260,6 +260,10 @@ def build_population_review(root):
         render_figures(ang,sweep,crop,stage)
         curation_review.build_diagnostics(stage,obs,ang,pd.read_parquet(op/"geometry_candidates.parquet"),crop)
         curation_review.population_csv_figures(stage)
+        donor_review.write_donor_review(stage,recs,omissions)
+        cm=ang.loc[ang.flag_course_manual_disagreement.eq(True)].copy()
+        cm.to_csv(stage/"course_manual_conflicts.csv",index=False)
+        curation_review.figure(stage,"course_manual_conflicts.png","C withheld for C–M disagreement by product",cm.product_type.value_counts())
         summary["crop_visual_samples"]=render_crop_samples(crop,obs,ang,q["df_image_characteristics"],catalog,cfg.data_root,stage)
         write_json(stage/"summary.json",summary)
         from .report_guidance import write_report_guide

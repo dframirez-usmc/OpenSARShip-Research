@@ -38,3 +38,7 @@ Enhancement mode builds/verifies only an intermediate unsplit input, not Phase 1
 See [curation review](../docs/vqa_curation.md) and notebooks/Review_Curation.ipynb. Use `--diagnostic all --enhancement-version v2 --include-vqa` after the unsplit validation; use split v6 after independent splitting.
 
 Geometry review v0.4.0: `--per-page 2` (default, maximum) gives four image panels, two observations with original/overlay plus text. `slc_ground_preview_*.png` in the same report directory compare native and approximate ground aspect; `review_index.csv` identifies each preview page. They are not resampled training chips. Population review includes identity_chronology.csv/png and motion_threshold_sensitivity.csv/png.
+
+## v0.16.4 review
+
+Use enhancement v4. Review `course_manual_conflicts.csv/png`, `static_donor_summary.csv/png`, `static_donor_sensitivity.csv/png`, and the detailed `static_donor_review.csv` in the population review. The donor sensitivity alternatives are read-only and not active recovery policies.
