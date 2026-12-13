@@ -17,15 +17,19 @@ from . import acquisition as acq
 from . import image_geometry as geo
 from .unsplit_geometry_report import build_unsplit_geometry
 from .angle_math import bow_orientation
+from .ground_plane_manifest import verify_ground_manifest
 
 PRODUCT_SCHEMA="opensarship-ground-plane-candidate-v1"
 
 def decode(raw, representation):
-    if raw[:4] in (b"II*\\x00",b"MM\\x00*",b"II+\\x00",b"MM\\x00+"):
+    if raw[:4] in (b"II*\x00",b"MM\x00*",b"II+\x00",b"MM\x00+"):
         with tifffile.TiffFile(BytesIO(raw)) as tf:
             if sum(np.prod(s.shape) for s in tf.series)>16000000:
                 raise ValueError("Raster size limit")
             if len(tf.series)!=1:
+                series=list(tf.series)
+                if all(s.axes=="YX" and s.shape==series[0].shape and s.dtype==series[0].dtype for s in series):
+                    return np.stack([s.asarray() for s in series],axis=-1)
                 raise ValueError("Multiple TIFF series unresolved")
             s=tf.series[0]
             if s.axes=="YX": return s.asarray()
@@ -63,13 +67,13 @@ def build(root, inputs):
     gs={r["observation_id"]:plain(r) for r in pd.read_parquet(geometry/"geometry_candidates.parquet").to_dict("records")}
     refs=grd_reference(rows)
     import scipy
-    identity={"schema":PRODUCT_SCHEMA,"input_manifest":sha256_file(inputs/"manifest.json"),"geometry_manifest":sha256_file(geometry/"manifest.json"),"code":sha256_file(Path(__file__)),"math":sha256_file(Path(__file__).with_name("ground_plane.py")),"numpy":np.__version__,"scipy":scipy.__version__,"tifffile":tifffile.__version__,"reference":refs}
-    parent=root/"enhancements/imagery/slc_ground_plane/v0.1.0"
+    identity={"schema":PRODUCT_SCHEMA,"input_manifest":sha256_file(inputs/"manifest.json"),"geometry_manifest":sha256_file(geometry/"manifest.json"),"code":sha256_file(Path(__file__)),"math":sha256_file(Path(__file__).with_name("ground_plane.py")),"manifest_verifier":sha256_file(Path(__file__).with_name("ground_plane_manifest.py")),"numpy":np.__version__,"scipy":scipy.__version__,"tifffile":tifffile.__version__,"reference":refs}
+    parent=root/"enhancements/imagery/slc_ground_plane/v0.1.1"
     parent.mkdir(parents=True,exist_ok=True); dest=parent/digest(identity)
     if dest.exists():
-        verify_manifest(dest,PRODUCT_SCHEMA); return dest
+        verify_ground_manifest(dest); return dest
     with tempfile.TemporaryDirectory(dir=parent,prefix=".stage-") as tmp:
-        stage=Path(tmp)/"product"; stage.mkdir(); (stage/"rasters").mkdir()
+        stage=Path(tmp)/dest.name; stage.mkdir(); (stage/"rasters").mkdir()
         records=[]; counts=Counter()
         for row in rows:
             if row.get("product_type")!="SLC": continue
@@ -101,6 +105,7 @@ def build(root, inputs):
                 tifffile.imwrite(stage/raster,out,metadata={"axes":"YX" if out.ndim==2 else "YXS"},photometric="minisblack" if out.ndim==2 else None)
                 tifffile.imwrite(stage/mask_path,mask.astype(np.uint8),photometric="minisblack")
                 require(np.array_equal(tifffile.imread(stage/raster),out),"Raster readback mismatch")
+                require(np.array_equal(tifffile.imread(stage/mask_path),mask.astype(np.uint8)),"Mask readback mismatch")
                 angles={"M":bow_orientation(row),"M_star":(row.get("orientation_record") or {}).get("manual_proposed_deg")}
                 if record["direction"]=="conditional_pass":
                     j=np.array([[g["j_east_per_x"],g["j_east_per_y"]],[g["j_north_per_x"],g["j_north_per_y"]]])
@@ -120,6 +125,7 @@ def build(root, inputs):
         pd.DataFrame([{k:v for k,v in r.items() if not isinstance(v,(dict,list))} for r in records]).to_csv(stage/"review_index.csv",index=False)
         write_json(stage/"summary.json",{"counts":dict(counts),"grd_reference":refs,"reasons":dict(Counter(r.get("reason","candidate") for r in records))})
         write_json(stage/"manifest.json",{"schema":PRODUCT_SCHEMA,"identity":identity,"identity_sha256":dest.name,"files":{p.relative_to(stage).as_posix():sha256_file(p) for p in stage.rglob("*") if p.is_file()}})
+        verify_ground_manifest(stage)
         acq.publish_directory(stage,dest)
-    verify_manifest(dest,PRODUCT_SCHEMA)
+    verify_ground_manifest(dest)
     return dest

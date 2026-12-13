@@ -4,3 +4,7 @@ Run unsplit validation first, then scripts/build_ground_plane.py --enhancement-v
 ## v0.17.1 clean-baseline recovery
 
 First run `python tools/validate_release.py --profile setup --canonical-only --publish --yes` when preparation checkpoints were removed. This rebuilds only derived ETL and audit state from the verified canonical dataset, then independently validates scientific integrity. Continue with `python tools/validate_release.py --profile enhancements-VQA --enhancement-version unsplit_v1 --publish --yes` only after success. No split solve or archive access is requested.
+
+## v0.17.2 raster manifest correction
+
+The initial flat manifest verifier rejected legitimate nested rasters after publication. The dedicated ground-plane verifier checks safe raster names, exact directory/file coverage, no links/reparse points, hashes and one-to-one record association, both before publication and on reuse. Correct TIFF magic bytes and support compatible stacked scalar TIFF series. Rebuild into imagery/slc_ground_plane/v0.1.1; retain the prior unverified v0.1.0 product for review. Existing ETL and unsplit input need not be rebuilt for this correction.

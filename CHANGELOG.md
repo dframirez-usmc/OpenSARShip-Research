@@ -1,3 +1,7 @@
+# v0.17.2 — Ground-plane raster manifest correction
+
+- Verify nested raster/mask artifacts with a dedicated strict manifest, including record coverage and prepublication checks; correct TIFF signature dispatch. Preserve previous unverified candidate products. No geometric threshold or golden-source changes.
+
 # v0.17.1 — Canonical-only ETL recovery
 
 - Recover from a stale or missing finalized preparation checkpoint after cleanup using explicit canonical-only setup. Require exact current canonical source and the existing reference; skip archives, repair, XML migration and legacy relocation. Rebuild and verify Phase 2–9, then update the active preparation pointer. Keep integrity read-only and preserve failed-run evidence. No scientific label or raster algorithm changes.
