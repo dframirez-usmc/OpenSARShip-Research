@@ -48,7 +48,7 @@ def expected_counts(profile):
             'strict_split_groups':1,'native_decode_ok':119485,'verified_source_hashes':119485}
 
 
-def snapshot_manifest(audit, observations, images, characteristics, *, profile):
+def snapshot_manifest(audit, observations, images, characteristics, *, profile, strict_counts=True):
     if profile not in ('standardized','standardized_consolidated'):
         raise ValueError('Capture only a completed standardized layout')
     if not audit.original_relative_path.eq(audit.proposed_relative_path).all() or audit.status.eq('blocked').any():
@@ -84,7 +84,7 @@ def snapshot_manifest(audit, observations, images, characteristics, *, profile):
     # An observation is catalog-eligible if ANY representation is eligible.
     # The single-pixel SAR observation has two larger Patch_RGB renderings;
     # benchmark eligibility separately rejects that observation's native Patch.
-    if counts!=expected:
+    if strict_counts and counts!=expected:
         differences={k:{'expected':expected.get(k),'observed':counts.get(k)} for k in sorted(set(counts)|set(expected)) if counts.get(k)!=expected.get(k)}
         raise ValueError(f'Reference population differs from approved expected counts: {differences}')
     # These are scientific equivalence checks, separate from serialized checkpoint hashes.

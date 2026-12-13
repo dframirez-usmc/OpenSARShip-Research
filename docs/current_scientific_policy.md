@@ -26,3 +26,8 @@ python reports/generate_reports.py --diagnostic all --split-version v7 --include
 ```
 
 Review current static donor support counts, exact donor and omission accounting, observed versus recovered provenance, unchanged angular and identity policy, partition coverage, exact membership, required leakage constraints and report manifests. Do not force counts to predicted values. Merge only after researcher acceptance. Next feature: [v0.17 handoff](v017_geometry_handoff.md).
+
+
+## v0.17.2 interpretation versus golden source
+
+The developmental interpretation is not frozen. Canonical file inventory and width migration remain strict; preparation compares historical scientific counts and fingerprints as review evidence while requiring current audit/compiled associations to reconcile. New ETL uses warn for historical stage counts; existing verified strict ETL may be reused. Validation publishes actual measured counts and separate source/accounting and historical-reference booleans. Enhancement population is reconciled to the current compiled tables; split population to current IDs and configured lock. The historical reference is not replaced. See CONTRIBUTING.md. Final scientific release expectations require researcher approval.

@@ -323,3 +323,14 @@ def test_canonical_only_setup_plan(tmp_path):
     assert "--canonical-only" not in next(s for s in vr.make_plan("setup",tmp_path) if s["name"]=="setup")["argv"]
     with pytest.raises(ValueError,match="requires a setup operation"):
         vr.make_plan("integrity",tmp_path,canonical_only=True)
+
+
+def test_integrity_reports_current_counts_not_old_reference(tmp_path,monkeypatch):
+    from types import SimpleNamespace
+    from opensarship import preparation as prep
+    ref={"counts":{"files":4,"images":2,"observations":1,"xml_files":1},"approved_reference_status":"REVIEW","reference_differences":["counts"],"count_deltas":{"observations":{"reference":99,"observed":1}},**{k:{"sha256":"a"*64} for k in ve.FINGERPRINTS}}
+    monkeypatch.setattr(prep,"require_finalized_dataset",lambda root,**kw:(SimpleNamespace(output_root=tmp_path),ref))
+    e=ve.integrity(tmp_path)
+    assert e["metrics"]["observations"]==1 and e["metrics"]["canonical_source_verified"]
+    assert e["metrics"]["scientific_reference_verified"] is False
+    assert e["local"]["reference_differences"]==["counts"]

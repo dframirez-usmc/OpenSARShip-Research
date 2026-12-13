@@ -1,6 +1,6 @@
 # v0.17.2 — Ground-plane raster manifest correction
 
-- Verify nested raster/mask artifacts with a dedicated strict manifest, including record coverage and prepublication checks; correct TIFF signature dispatch. Preserve previous unverified candidate products. No geometric threshold or golden-source changes.
+- Verify nested raster/mask artifacts with a dedicated strict manifest, including record coverage and prepublication checks; correct TIFF signature dispatch. Preserve previous unverified candidate products. No geometric threshold or golden-source changes. Treat historical interpretation counts/fingerprints as comparison evidence; reconcile preparation, enhancements and split against current records and preserve strict physical source and lineage gates.
 
 # v0.17.1 — Canonical-only ETL recovery
 

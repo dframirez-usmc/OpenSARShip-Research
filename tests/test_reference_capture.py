@@ -43,9 +43,13 @@ def test_snapshot_manifest_crosschecks_images_and_keeps_shape_mismatch(monkeypat
     monkeypatch.setattr(cr,'expected_counts',lambda profile:expected)
     result=cr.snapshot_manifest(a,obs,im,char,profile='standardized_consolidated')
     assert result['counts']==expected
+    monkeypatch.setattr(cr,'expected_counts',lambda profile:{**expected,'observations':99})
+    with pytest.raises(ValueError,match='Reference population differs'):
+        cr.snapshot_manifest(a,obs,im,char,profile='standardized_consolidated')
+    assert cr.snapshot_manifest(a,obs,im,char,profile='standardized_consolidated',strict_counts=False)['counts']==expected
     im.loc[1,'source_image_id']='b'
     with pytest.raises(ValueError,match='checkpoint disagree'):
-        cr.snapshot_manifest(a,obs,im,char,profile='standardized_consolidated')
+        cr.snapshot_manifest(a,obs,im,char,profile='standardized_consolidated',strict_counts=False)
 
 
 def test_catalog_eligible_observation_can_have_only_rendered_representations():

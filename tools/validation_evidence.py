@@ -36,18 +36,20 @@ def reference(root):
 
 def integrity(root):
     from opensarship.preparation import require_finalized_dataset
-    cfg = require_finalized_dataset(root)
-    ref = reference(root)
-    # require_finalized_dataset independently verifies the physical tree, all ETL
-    # receipts, and exact scientific equivalence to the committed reference.
+    cfg, ref = require_finalized_dataset(root,return_scientific_audit=True)
+    # Report measured current scientific evidence, not the historical snapshot.
     return {"metrics": {"canonical_files_verified": ref["counts"]["files"],
                         "physical_images": ref["counts"]["images"],
                         "observations": ref["counts"]["observations"],
                         "xml_files": ref["counts"]["xml_files"],
-                        "scientific_reference_verified": True},
+                        "canonical_source_verified": True,
+                        "developmental_accounting_verified": True,
+                        "scientific_reference_verified": ref["approved_reference_status"]=="PASSED"},
             "digests": {k: ref[k]["sha256"] for k in FINGERPRINTS},
             "local": {"etl_output": str(cfg.output_root),
-                      "basis": "Exact source scan and scientific reference comparison passed."}}
+                      "basis": "Exact source scan and current scientific accounting passed.",
+                      "historical_comparison": ref["approved_reference_status"],
+                      "reference_differences":ref["reference_differences"],"count_deltas":ref["count_deltas"]}}
 
 
 def verify_completion_accounting(taxonomy, reconstruction, ts, os):
@@ -101,10 +103,15 @@ def enhancements(root):
     tp = base / "vessel_taxonomy" / ("v" + tax.VERSION)
     op = base / "observation_reconstruction" / ("v" + rec.VERSION)
     ts, os = read_json(tp / "summary.json"), read_json(op / "summary.json")
-    ref = reference(root)
+    from opensarship.preparation import latest_prepared
+    from opensarship.pipeline import load_tables
+    cfg,_,_=latest_prepared(root)
+    current=load_tables(cfg,7,["df_compiled","df_compiled_images"])
+    obs,images=current["df_compiled"],current["df_compiled_images"]
+    require(obs.observation_id.is_unique and images.image_id.is_unique and set(o.observation_id)==set(obs.observation_id),"Current compiled observation/image coverage differs")
     for s in (ts, os):
-        require(s["observations"] == ref["counts"]["observations"] and s["images"] == ref["counts"]["images"],
-                "Enhancement population differs from approved reference")
+        require(s["observations"] == len(obs) and s["images"] == len(images),
+                "Enhancement population differs from current ETL")
         require(s["products"] == o.scene_id.nunique(), "Enhancement source product coverage differs")
     def completions(source):
         counts = ts[source]["completion_provenance_counts"]
@@ -236,13 +243,13 @@ def benchmark(root, plan):
     require(violations == 0, "Required leakage constraints violated")
     ids = set(split.loc[split.split.eq("test"), "observation_id"])
     require(ids == set(lock["test_observation_ids"]), "Published TEST IDs differ from checkpoint")
-    require(len(split) == 15697 and split.observation_id.nunique() == 15697 and
-            split.split.eq("train").sum() == 14485 and len(ids) == 1212, "Unexpected partition population")
+    observations=load_tables(cfg,7,["df_compiled"])["df_compiled"]
+    require(observations.observation_id.is_unique and split.observation_id.is_unique and set(split.observation_id)==set(observations.observation_id) and set(split.split)=={"train","test"} and len(ids)==lock["config"]["test_observations"],"Partition population differs from current ETL or frozen lock")
     exact = ready.loc[ready.check.eq("lock_exact_test_ids"), "observed"]
     require(len(exact) == 1 and int(exact.iloc[0]) == 0, "Exact membership readiness check failed")
     review = dict(zip(tables["df_phase10_review_metrics"].metric, tables["df_phase10_review_metrics"].value))
     row = feas.iloc[0]
-    metrics = {"observations": len(split), "train_observations": 14485, "test_observations": len(ids),
+    metrics = {"observations": len(split), "train_observations": int(split.split.eq("train").sum()), "test_observations": len(ids),
                "required_leakage_violations": violations, "readiness_passed": int(ready.flag_matches_target.sum()),
                "readiness_total": len(ready), "lock_exact_test_ids": int(exact.iloc[0]),
                "membership_preserved": old_digest is not None, "phase10_receipt_verified": True,
