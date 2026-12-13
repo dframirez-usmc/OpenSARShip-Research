@@ -50,6 +50,45 @@ def integrity(root):
                       "basis": "Exact source scan and scientific reference comparison passed."}}
 
 
+def verify_completion_accounting(taxonomy, reconstruction, ts, os):
+    """Check observed summary totals against manifest-verified records, not old counts."""
+    from collections import Counter
+    from opensarship.observation_reconstruction import STATIC_FIELDS, MINIMUM_INDEPENDENT_DONOR_TAKES
+    n=len(reconstruction)
+    require(len(taxonomy)==n and taxonomy.observation_id.is_unique and reconstruction.observation_id.is_unique,
+            "Enhancement observation accounting differs")
+    for source in ("ais","marinetraffic"):
+        expected=Counter(taxonomy[source+"_taxonomy_provenance"])
+        recorded=Counter(ts[source]["completion_provenance_counts"])
+        require(expected==recorded and sum(recorded.values())==n,"Taxonomy completion accounting differs: "+source)
+    disagreements=sum(bool(d["legacy_family_disagreement"]) for d in taxonomy.source_disagreement)
+    require(disagreements==ts["source_disagreements"],"Classification disagreement accounting differs")
+    actual={field:Counter() for field in STATIC_FIELDS}
+    support=Counter()
+    for record in reconstruction.to_dict('records'):
+        fields=record['static_attributes']
+        require(set(fields)==set(STATIC_FIELDS),"Static field coverage differs")
+        for field,entry in fields.items():
+            completed=entry["completed"];p=completed["provenance"]
+            actual[field][p]+=1
+            if p=="same_vessel_observed_donors":
+                donors=completed.get("donors",[])
+                takes={d["data_take_group_id"] for d in donors}
+                require(entry["original"] is None and completed["value"] is not None
+                        and None not in takes and len(takes)>=MINIMUM_INDEPENDENT_DONOR_TAKES
+                        and record.get('data_take_group_id') not in takes
+                        and len(takes)==completed["donor_data_take_count"],
+                        "Invalid static recovery evidence: "+field)
+                tier="single_independent_take" if len(takes)==1 else "multiple_independent_takes"
+                require(completed.get("donor_support")==tier,"Static donor support tier differs: "+field)
+                support[tier]+=1
+    require(support==Counter(os["static_recovery_support_counts"]),"Static donor support accounting differs")
+    require(set(os["static_attribute_provenance"])==set(actual),"Static summary field coverage differs")
+    for field,counts in actual.items():
+        require(counts==Counter(os["static_attribute_provenance"][field]) and sum(counts.values())==n,
+                "Static completion accounting differs: "+field)
+
+
 def enhancements(root):
     from opensarship import source_taxonomies as tax, observation_reconstruction as rec
     from opensarship.pipeline import sha256_file
@@ -66,7 +105,7 @@ def enhancements(root):
     for s in (ts, os):
         require(s["observations"] == ref["counts"]["observations"] and s["images"] == ref["counts"]["images"],
                 "Enhancement population differs from approved reference")
-        require(s["products"] == 87, "Unexpected source product count")
+        require(s["products"] == o.scene_id.nunique(), "Enhancement source product coverage differs")
     def completions(source):
         counts = ts[source]["completion_provenance_counts"]
         return sum(counts.get(k, 0) for k in ("same_vessel_observed_donors", "cross_standard_translation"))
@@ -78,9 +117,10 @@ def enhancements(root):
                "static_values_recovered": sum(v.get("same_vessel_observed_donors", 0) for v in counts.values()),
                "mt_width_recovered": counts["mt_width_extreme_m"].get("same_vessel_observed_donors", 0),
                "enhancement_manifests_verified": True}
-    expected = {"ais_completions": 1481, "mt_completions": 1060, "classification_disagreements": 175,
-                "static_values_recovered": 352, "mt_width_recovered": 61}
-    require(all(metrics[k] == v for k, v in expected.items()), "Enhancement completion counts differ from accepted v0.11.1 baseline: " + str(metrics))
+    # Developmental completion totals are measured outputs, not frozen source facts.
+    verify_completion_accounting(t, o, ts, os)
+    metrics["static_recoveries_single_take"]=os["static_recovery_support_counts"].get("single_independent_take",0)
+    metrics["static_recoveries_multiple_takes"]=os["static_recovery_support_counts"].get("multiple_independent_takes",0)
     require(os["split_assignments_changed"] is False, "Reconstruction reports changed split")
     from opensarship.orientation_enhancements import load_orientation, STATES, CROP_STATES
     from opensarship.preparation import latest_prepared
@@ -93,6 +133,7 @@ def enhancements(root):
     metrics.update({"orientation_candidates":orient["candidate_count"],"orientation_reversals":orient["reversal_count"],"orientation_approved":orient["approved_directional_labels"]})
     metrics.update({"orientation_status_"+k:orient["status_counts"].get(k,0) for k in STATES})
     metrics.update({"orientation_crop_"+k:orient["crop_status_counts"].get(k,0) for k in CROP_STATES})
+    metrics.update({"orientation_independent_"+k:v for k,v in orient.get("independent_eligibility_counts",{}).items()})
     metrics["orientation_reordered_bounds_candidates"]=orient["reordered_bounds_candidates"]
     metrics.update({"orientation_independent_"+k:v for k,v in orient["independent_flag_counts"].items()})
     from opensarship.omitted_observations import load_omissions, OBS_REASONS, IMAGE_REASONS
@@ -101,6 +142,11 @@ def enhancements(root):
     require(set(omission_obs.observation_id)==set(o.observation_id) and len(omission_images)==metrics["physical_images"],"Omission population differs")
     for k in ("omitted_observations","retained_observations","omitted_images","retained_images","singleton_rounds"): metrics[k]=om[k]
     metrics["identity_label_review_observations"]=om["identity_label_review_observations"]
+    require(om["omitted_observations"]==int(omission_obs.flag_observation_omitted.sum()) and om["retained_observations"]+om["omitted_observations"]==len(omission_obs),"Observation omission accounting differs")
+    require(om["omitted_images"]==int(omission_images.flag_image_omitted.sum()) and om["retained_images"]+om["omitted_images"]==len(omission_images),"Image omission accounting differs")
+    if "identity_history_status" in omission_obs:
+        metrics["identity_history_reinstated"]=int((omission_obs.identity_history_status.eq("plausible_registration_history")&~omission_obs.flag_observation_omitted).sum())
+        metrics["identity_history_unresolved"]=int(omission_obs.flag_effective_identity_conflict.sum())
     metrics.update({"omission_observation_"+k:om["observation_reason_counts"].get(k,0) for k in OBS_REASONS})
     metrics.update({"omission_image_"+k:om["image_reason_counts"].get(k,0) for k in IMAGE_REASONS})
     return {"metrics": metrics, "digests": {"omissions_manifest":sha256_file(omission_dir/"manifest.json"),"taxonomy_manifest": sha256_file(tp / "manifest.json"),

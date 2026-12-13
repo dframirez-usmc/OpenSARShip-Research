@@ -293,16 +293,18 @@ def test_singleton_gate_full_product(tmp_path):
 def test_provisional_direction_requires_adjudication_and_native_shape(tmp_path):
     row=make_observation(tmp_path,"a","test")
     row["orientation_record"]={"geometry_status":"candidate","flag_orientation_candidate":True,
-        "candidate_preferred_heading_deg":45.,"manual_proposed_deg":47.,"manual_reversal_proposed":True,
+        "flag_heading_eligible":True,"flag_manual_orientation_eligible":True,"flag_course_eligible":False,"course_omission_reason":"course_low_speed","manual_corrected_deg":47.,"candidate_preferred_heading_deg":45.,"manual_proposed_deg":47.,"manual_reversal_proposed":True,
         "candidate_ais_image_course_deg":110.,"ais_sar_time_offset_sec":20.,"speed_knots":0.1}
     assert vqa.target(row,"derived_ais_image_heading_deg",set())[1]=="45.0 degrees"
     assert vqa.target(row,"derived_sar_image_orientation_deg",set())[2]["provenance"]=="provisional_manual_reversed"
-    assert "low_speed_course_review" in vqa.target(row,"derived_ais_image_course_deg",set())[2]["review_flags"]
+    assert vqa.target(row,"derived_ais_image_course_deg",set())[-1]=="course_low_speed"
     image=row["image_records"][0]
     assert vqa.image_target_skip(vqa.REGISTRY["derived_ais_image_heading_deg"],image)=="orientation_frame_unverified"
     image["geometry"]={"flag_patch_shape_match":True,"xml_shape_status":"extent"}
     assert vqa.image_target_skip(vqa.REGISTRY["derived_ais_image_heading_deg"],image) is None
     row["orientation_record"]["flag_orientation_candidate"]=False
+    row["orientation_record"]["flag_heading_eligible"]=False
+    row["orientation_record"]["flag_course_eligible"]=True
     assert vqa.target(row,"derived_ais_image_heading_deg",set())[-1]=="directional_adjudication_pending"
     assert vqa.target(row,"derived_ais_image_course_deg",set())[1]=="110.0 degrees"
 
@@ -325,7 +327,7 @@ def test_tonnage_recovery_and_geometry_review(tmp_path):
     assert tonnage["observation_groups"][0]["mt_gross_tonnage_selected_image_answers"]==1
 
 
-def test_identity_label_omission_preserves_manual_length(tmp_path):
+def test_identity_label_omission_quarantines_manual_length(tmp_path):
     from opensarship.omitted_observations import identity_label_omissions
     row=make_observation(tmp_path,"a","train")
     row.update(sar_manual_length_m=100.,eligible_sar_manual_length=True)
@@ -333,7 +335,7 @@ def test_identity_label_omission_preserves_manual_length(tmp_path):
     assert vqa.target(row,"ais_taxonomy_type")[-1]=="identity_conflict_label_omission"
     assert vqa.completed_class(row,"ais_taxonomy_type")[0] is None
     assert vqa.static_answer(row,"ais_length_m")[0] is None
-    assert vqa.target(row,"sar_manual_length_m")[1]=="100.0 meters"
+    assert vqa.target(row,"sar_manual_length_m")[-1]=="identity_conflict_label_omission"
 
 
 def test_unsplit_vqa_has_no_train_test_membership(tmp_path):
@@ -355,3 +357,18 @@ def test_unsplit_vqa_has_no_train_test_membership(tmp_path):
     assert set(pq.read_table(output/"all.parquet")["split"].to_pylist())=={"all"}
     assert not (output/"test.parquet").exists()
     with pytest.raises(ValueError):vqa.create_vqa_samples(tmp_path,dest,splits=("all","train"))
+
+
+def test_uncorroborated_manual_native_only(tmp_path):
+    row=make_observation(tmp_path,"a","train")
+    row["orientation_record"]={"geometry_status":"slc_frame_unverified","orientation_status":"manual_uncorroborated",
+        "flag_manual_orientation_eligible":True,"manual_corrected_deg":270.}
+    value,answer,evidence,reason=vqa.target(row,"derived_sar_image_orientation_deg",{"a"})
+    assert reason is None and value==270.
+    assert evidence["provenance"]=="provisional_manual_uncorroborated"
+    assert "manual_direction_uncorroborated" in evidence["review_flags"]
+    for field in ("derived_ais_image_heading_deg","derived_ais_image_course_deg"):
+        assert vqa.target(row,field,{"a"})[-1]=="geographic_to_image_frame_unverified"
+    assert vqa.image_target_skip(vqa.REGISTRY["derived_sar_image_orientation_deg"],row["image_records"][0])=="orientation_frame_unverified"
+    row["orientation_record"]["orientation_status"]="geometry_unverified"
+    assert vqa.target(row,"derived_sar_image_orientation_deg",{"a"})[-1]=="geographic_to_image_frame_unverified"

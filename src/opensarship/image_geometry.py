@@ -217,26 +217,29 @@ def estimate(row,xy,latlon,neighbors,neighbor_xyz,model):
     result={"target_error_px":error,"median_loo_error_px":med,"p90_loo_error_px":p90,
             "neighbor_count":len(neighbors),"j_east_per_x":float(j[0,0]),"j_east_per_y":float(j[0,1]),
             "j_north_per_x":float(j[1,0]),"j_north_per_y":float(j[1,1])}
-    if error>POLICY["max_target_error_px"] or med>POLICY["max_median_loo_error_px"] or p90>POLICY["max_p90_loo_error_px"]:
-        return "control_residual",result
+    residual_failed=error>POLICY["max_target_error_px"] or med>POLICY["max_median_loo_error_px"] or p90>POLICY["max_p90_loo_error_px"]
+    def reject(reason):
+        return ("control_residual" if residual_failed else reason),result
     lengths=np.linalg.norm(j,axis=0)
     cosine=abs(float(np.dot(j[:,0],j[:,1])/np.prod(lengths)))
     if np.any(abs(lengths/scale-1)>POLICY["max_scale_relative_error"]) or cosine>POLICY["max_axis_cosine"]:
-        return "scale_or_axis_mismatch",result
+        return reject("scale_or_axis_mismatch")
     inner=fit_local(offset[:POLICY["inner_neighbors"]],en[:POLICY["inner_neighbors"]],scale)
-    if inner is None: return "unstable_jacobian",result
+    if inner is None: return reject("unstable_jacobian")
     def agreement(a,b):
         if np.sign(np.linalg.det(a))!=np.sign(np.linalg.det(b)): return 180.
         return max(circular_error(geographic_to_image(bearing,a),geographic_to_image(bearing,b)) for bearing in (0,90,180,270))
     stable=agreement(j,inner[0])
     result["inner_outer_direction_error_deg"]=stable
-    if stable>POLICY["max_inner_outer_direction_error_deg"]: return "unstable_jacobian",result
-    if model is None: return "corner_unverified",result
+    if stable>POLICY["max_inner_outer_direction_error_deg"]: return reject("unstable_jacobian")
+    if model is None: return reject("corner_unverified")
     cj=corner_jacobian(model,xy,basis)
-    if abs(np.linalg.det(cj))<1e-12: return "corner_unverified",result
+    if abs(np.linalg.det(cj))<1e-12: return reject("corner_unverified")
     mismatch=agreement(j,cj)
     result["corner_direction_error_deg"]=mismatch
-    if mismatch>POLICY["max_corner_direction_error_deg"]: return "corner_disagreement",result
+    if mismatch>POLICY["max_corner_direction_error_deg"]: return reject("corner_disagreement")
+    result["flag_angular_checks_passed"]=True
+    if residual_failed: return "control_residual",result
     # SLC swath/burst raster mapping is not established by an approximate
     # ground-projected affine model, even if local control points agree.
     if row.get("product_type")=="SLC": return "slc_frame_unverified",result

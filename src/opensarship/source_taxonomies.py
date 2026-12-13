@@ -20,7 +20,7 @@ from .runtime import progress
 
 POLICY_PATH='docs/taxonomy/source_taxonomies_v2.json'
 SCHEMA='opensarship-source-vessel-labels-v2'
-VERSION='0.2.2'
+VERSION='0.2.3'
 SOURCES=('ais','marinetraffic')
 FINGERPRINTS=('file_inventory','image_associations','observation_groups','research_eligibility')
 IDENTITY_COLUMNS=['observation_id','identity_mmsi','identity_imo','flag_has_identity_evidence','flag_identity_conflict','data_take_group_id','sar_datetime_utc']
@@ -110,6 +110,7 @@ def _identity_record(row):
 def _direct_identity(a,b):
     if not a['flag_has_identity_evidence'] or not b['flag_has_identity_evidence'] or a['flag_identity_conflict'] or b['flag_identity_conflict']: return False
     keys=('identity_mmsi','identity_imo')
+    if a['identity_imo'] is not None and a['identity_imo']==b['identity_imo']: return True
     if any(a[k] is not None and b[k] is not None and a[k]!=b[k] for k in keys):return False
     return any(a[k] is not None and a[k]==b[k] for k in keys)
 
@@ -341,11 +342,12 @@ def generate_vessel_taxonomy(root,*,assume_yes=False,offline=False,sevenzip=None
     root=Path(root).resolve();policy=load_source_taxonomy(root);old=legacy.load_taxonomy(root)
     cfg=require_finalized_dataset(root,assume_yes=assume_yes,offline=offline,sevenzip=sevenzip)
     tables=load_tables(cfg,7,['df_compiled','df_compiled_images']);ref=json.loads((root/REFERENCE).read_text(encoding='utf-8'))
-    records,diagnostics=build_source_records(policy,old,tables['df_compiled'],tables['df_compiled_images'])
+    from . import identity_history
+    records,diagnostics=build_source_records(policy,old,identity_history.effective_observations(tables['df_compiled']),tables['df_compiled_images'])
     if len(records)!=ref['counts']['observations'] or len(tables['df_compiled_images'])!=ref['counts']['images']:raise ValueError('Taxonomy source population differs from approved reference')
     provenance={'reference_sha256':legacy.json_digest(ref),'source_fingerprints':{k:ref[k]['sha256'] for k in FINGERPRINTS},
                 'taxonomy_policy_sha256':legacy.json_digest(policy),'legacy_evidence_policy_sha256':legacy.json_digest(old),
-                'generator_sha256':legacy.json_digest({p.name:hashlib.sha256(p.read_text(encoding='utf-8').encode('utf-8')).hexdigest() for p in (Path(__file__),Path(legacy.__file__))})}
+                'generator_sha256':legacy.json_digest({p.name:hashlib.sha256(p.read_text(encoding='utf-8').encode('utf-8')).hexdigest() for p in (Path(__file__),Path(legacy.__file__),Path(identity_history.__file__))})}
     return write_source_labels(root,records,policy,provenance,diagnostics)
 
 

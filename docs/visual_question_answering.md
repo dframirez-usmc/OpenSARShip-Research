@@ -105,3 +105,11 @@ Final products now live under `outputs/experimental_split/` and `outputs/vqa/`. 
 This reads current verified Phase 7–9 and enhancement products, uses the same physical image eligibility rules as experimental splitting, and writes an intermediate input in enhancements/vqa_inputs/v1/<identity>/all.parquet. It neither invokes Phase 10 nor assigns TRAIN/TEST membership. Final outputs/vqa/v0.6.0/<identity>/all.parquet contains the complete eligible VQA population; split is explicitly "all" (not train). The manifest records input mode and enhancement version; split lock and TEST membership hashes are null. Class rarity remains a VQA-level policy. No VQA artifact is golden by default.
 
     python tools/validate_release.py --profile vqa-unsplit --enhancement-version v1 --publish --yes
+
+## Current v0.16 policy
+
+See [directional curation and review](vqa_curation.md), which supersedes historical thresholds and identity omission descriptions above.
+
+## Current operating instructions
+
+See [current scientific policy](current_scientific_policy.md) for verified v0.16.4 v4/v6 and next v5/v7 commands, effective directional labels and one-take recovery. Historical commands and observed-only rules above describe earlier products. Single-take static answers remain inferred and flagged. No resampled SLC training product exists yet.

@@ -22,7 +22,8 @@ from . import source_taxonomies as tax
 from .pipeline import load_tables
 from .runtime import progress
 
-VERSION = '0.1.2'
+VERSION = '0.1.4'
+MINIMUM_INDEPENDENT_DONOR_TAKES = 1
 SCHEMA = 'opensarship-observation-reconstruction-v1'
 # (absolute tolerance, relative tolerance, unit). These are conservative
 # research screening thresholds, not calibrated measurement error models.
@@ -136,6 +137,8 @@ def direct_identity(a, b):
         return []
     if a['flag_identity_conflict'] or b['flag_identity_conflict']:
         return []
+    if a['identity_imo'] is not None and a['identity_imo']==b['identity_imo']:
+        return ['identity_imo']
     if any(a[k] is not None and b[k] is not None and a[k] != b[k] for k in keys):
         return []
     return [k for k in keys if a[k] is not None and a[k] == b[k]]
@@ -174,7 +177,8 @@ def tolerance(field, center):
 def static_candidate(recipient, group, field, objects):
     """Only original direct-identifier donors in independent data-takes.
 
-    Require >=2 distinct donor takes, excluding the recipient's entire take;
+    Require >=1 distinct donor take, excluding the recipient's entire take;
+    single-take support is explicitly marked and is not independent truth;
     compare all valid observations (not only take medians) before consensus.
     Never copy a voyage-specific value or infer through another inferred value.
     """
@@ -202,7 +206,7 @@ def static_candidate(recipient, group, field, objects):
                        'acquisition_time': r.get('sar_datetime_utc'), 'observed_value': value,
                        'identity_match_basis': basis})
         by_take[r['data_take_group_id']].append(value)
-    if len(by_take) < 2:
+    if len(by_take) < MINIMUM_INDEPENDENT_DONOR_TAKES:
         return None, 'insufficient_independent_donor_takes'
     values = [d['observed_value'] for d in donors]
     center = median([median(v) for v in by_take.values()])
@@ -211,7 +215,8 @@ def static_candidate(recipient, group, field, objects):
     if field == 'mt_year_built':
         center = int(center)
     return {'value': center, 'provenance': 'same_vessel_observed_donors',
-            'donor_data_take_count': len(by_take), 'donors': sorted(donors, key=lambda d: d['observation_id']),
+            'donor_data_take_count': len(by_take),
+            'donor_support': 'single_independent_take' if len(by_take)==1 else 'multiple_independent_takes', 'donors': sorted(donors, key=lambda d: d['observation_id']),
             'donor_min': min(values), 'donor_max': max(values),
             'consensus_tolerance': tolerance(field, center), 'ground_truth_verified': False}, 'filled'
 
@@ -408,6 +413,7 @@ def build_reconstruction(observations, images, characteristics, eligibility, tax
              'groups':{k:len(g) for k,g in groups.items()},'edges':{k:len(v) for k,v in evidence.items()},
              'cohorts':{k:len(v) for k,v in sorted(cohorts.items())},
              'static_attribute_provenance':{k:dict(v) for k,v in counts.items()},
+             'static_recovery_support_counts':dict(Counter(a['donor_support'] for a in audit)),
              'independent_data_take_holdout':{k:dict(v) for k,v in holdout.items()},
              'task_candidates':dict(Counter(k for r in records for k,v in r['task_candidates'].items() if v)),
              'classification_neither_original_field_availability':dict(Counter(k for r in records if r['classification_availability']=='neither' for k in STATIC_FIELDS if r['static_attributes'][k]['original'] is not None)),
@@ -461,7 +467,7 @@ def write_reconstruction(root, result, provenance):
         io._json(stage/'completion_audit.json',result['completion_audit'])
         io._json(stage/'cohorts.json',result['cohorts']);io._json(stage/'summary.json',result['summary'])
         io._json(stage/'rough_ais_review.json',[{'observation_id':r['observation_id'],**r['rough_ais_candidate']} for r in result['records'] if r['rough_ais_candidate']])
-        io._json(stage/'policy.json',{'static_fields':{k:{'absolute_tolerance':v[0],'relative_tolerance':v[1],'unit':v[2]} for k,v in STATIC_FIELDS.items()},'minimum_independent_donor_takes':2,'recipient_take_excluded':True,'rough_mt_review_only':ROUGH_MT,'candidate_flags_not_final_benchmark':True})
+        io._json(stage/'policy.json',{'static_fields':{k:{'absolute_tolerance':v[0],'relative_tolerance':v[1],'unit':v[2]} for k,v in STATIC_FIELDS.items()},'minimum_independent_donor_takes':MINIMUM_INDEPENDENT_DONOR_TAKES,'recipient_take_excluded':True,'rough_mt_review_only':ROUGH_MT,'candidate_flags_not_final_benchmark':True})
         io._json(stage/'manifest.json',{'schema':SCHEMA,'version':VERSION,'provenance':provenance,
                  'observations':result['summary']['observations'],'images':result['summary']['images'],'files':io._tree_hashes(stage)})
         if final.exists() or final.is_symlink():
@@ -493,7 +499,7 @@ def _read_taxonomy(root):
 
 
 def generate_observation_reconstruction(root,*,offline=False,assume_yes=False,sevenzip=None):
-    """Verify source dataset and reuse its scientific ETL; require taxonomy v0.2.2."""
+    """Verify source dataset and reuse its scientific ETL; require current taxonomy."""
     from .preparation import require_finalized_dataset,REFERENCE
     root=Path(root).resolve()
     taxonomy,policy,manifest=_read_taxonomy(root)
@@ -501,7 +507,8 @@ def generate_observation_reconstruction(root,*,offline=False,assume_yes=False,se
     t6=load_tables(cfg,6,['df_vessel_identity_edges','df_cross_product_candidates','df_split_constraint_edges'])
     t7=load_tables(cfg,7,['df_compiled','df_compiled_images'])
     t8=load_tables(cfg,8,['df_image_characteristics','df_image_research_eligibility'])
-    observations=t7['df_compiled']
+    from .identity_history import effective_observations
+    observations=effective_observations(t7['df_compiled'])
     raw=load_tables(cfg,4,['df_ship_raw'])['df_ship_raw']
     additional=[k for k in RAW_STATIC.values() if k not in observations.columns]
     if set(raw.xml_record_id)!=set(observations.xml_record_id) or raw.xml_record_id.duplicated().any():

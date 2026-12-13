@@ -1,3 +1,27 @@
+# v0.16.5 — Single independent donor recovery and geometry handoff
+
+- Accept one independent original donor data-take for static numeric recovery, excluding the recipient take and preserving all identity, object, validity and agreement checks. Record single/multiple support tiers and VQA flags; dynamically verify support accounting. Prior v0.16.4 audit predicts 515 additional retained missing-field recoveries, zero benefit from doubling tolerance under the prior policy. Rebuild enhancement v5 and split v7; preserve verified v4/v6. No direction/geometry changes. Consolidate current scientific policy, contributor documentation, and v0.17 starting prompt. Full-corpus validation pending.
+
+# v0.16.4 — Course/manual conflict and dynamic enhancement accounting
+
+- Remove historical completion-count lock; reconcile current manifest-verified record accounting. Keep source fingerprints and population checks. Apply speed-first C eligibility and a >45° C/manual veto without suppressing H; retain uncorroborated M when C is rejected and H absent. Preserve existing numeric recovery gates and add detailed donor sensitivity reports for review. No SLC resampling or geometric recovery.
+
+# v0.16.3 — Final review regression fixes
+
+- Restrict the manual-only geographic exception to explicitly eligible uncorroborated M. Correct the diagnostic fixture and manual reference assertion; test native M-only VQA behavior and chronology rendering. Synchronize the review notebook and guidance.
+
+# v0.16.2 — Final curation review patch
+
+- Keep valid H during severe H/C conflict, withhold C; allow native uncorroborated M when no usable physical reference is reported. Maintain 30° manual tolerance and 2.5 kt course minimum, 45° conflict threshold; threshold sensitivity is diagnostic. Restore plausible same-IMO registration histories with disjoint observed date ranges and consistent AIS length; unresolved groups remain quarantined. Enable static recovery using matching IMO and existing donor consensus. Four image panels per review page, clearer held vectors, compact reporting and identity chronology. Geographic recovery and resampled chip creation deferred.
+
+# v0.16.1 — Quarantine regression and diagnostic coverage
+
+- Correct legacy test expectation for quarantined manual length. Add synthetic report rendering test, source-heading missingness detail, C/M-without-H count and conditional geometry summary. New VQA product version v0.7.0 and registry v0.6.0.
+
+# v0.16.0 — VQA improvements
+
+- Independent provisional H/C/M curation; 30° manual tolerance, 2.5 knot course minimum, >45° moving H–C conflict, no temporal omission; C fallback for manual. Quarantine conflicting identity observations and images. New scientific baseline and split required.
+
 # v0.15.5 — Report CLI argument syntax fix
 
 - Fix report-option detection syntax identified by CI during v0.15.4 test collection. No scientific baseline changes.

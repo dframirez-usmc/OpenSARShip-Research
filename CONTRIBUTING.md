@@ -51,6 +51,8 @@ Keep dataset-specific repair in setup, observation/image linkage and effective-l
 
 ## 5. Scientific and software design invariants
 
+Read [current scientific policy](docs/current_scientific_policy.md) before changing labels, donor recovery, imagery or validation. Historical figures and completion counts are evidence, not automatic gates for an evolving Enhancement.
+
 - Preserve original source archives and traceable canonical repairs. Verify exact relative paths, file bytes, observation/image associations, metadata provenance, and transformation policy. Do not silently discard original source evidence.
 - Distinguish physical files, observations, unique/candidate vessel identities, eligible images, partition assignments, emitted samples, and independent ground truth. Document the population and denominator of each count.
 - Keep original labels, completed/recovered values, donor evidence, conflict flags and effective omissions distinct. Missing, conflicting or unsupported values are not guessed. Classification rarity is label-level suppression, not automatic observation exclusion. Do not turn an unverified candidate orientation or agreement between sources into verified ground truth.
@@ -92,3 +94,7 @@ Before requesting merge, confirm that the PR documents its intent and scientific
 Before tagging a major golden release, obtain explicit researcher approval of canonical data, split and task-specific datasets in scope, their scientific methodology, portable and physical fingerprints, reproducibility instructions, applicable source rights, and release metadata. See [dataset publication](docs/dataset_publication.md), [reference snapshot](docs/reference_snapshot.md), and [VQA](docs/visual_question_answering.md). Never infer golden acceptance from GitHub issue status, tests or counts alone.
 
 See [composable validation profiles](docs/development_strategy.md#composable-validation-profiles-v0154) for ordered workflows, mode-specific evidence and compact authorized publication output.
+
+## 8. Geometry and derived imagery development
+
+For the next feature, use [v0.17 handoff](docs/v017_geometry_handoff.md). Distinguish position, metric and directional suitability; never equate conditional agreement with independent calibration. Persist derived rasters and complete source-to-output transform/label lineage under enhancements; preserve native source pixels and enforce source/derived split grouping. Report native and derived cohorts separately. Review high-error visual cases before promotion. The active policy and last verified counts are maintained in [current scientific policy](docs/current_scientific_policy.md).

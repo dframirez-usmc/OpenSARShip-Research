@@ -73,3 +73,7 @@ For Kaggle, follow its [dataset documentation](https://www.kaggle.com/docs/datas
 10. [EU Directive 96/9/EC on database protection](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=celex%3A31996L0009) — database protection and extraction/reutilization framework.
 
 The publication decision remains pending actual source terms and permissions. Nothing in this plan establishes that existing source-derived artifacts are authorized for public release.
+
+## Scientific promotion status
+
+The v0.16 developmental products are locally verified but not approved golden release artifacts. See [CONTRIBUTING](../CONTRIBUTING.md) and [current scientific policy](current_scientific_policy.md). Derived SLC imagery, if later implemented, requires its own source-to-output lineage, scientific acceptance and rights review; resampling does not automatically clear source restrictions.

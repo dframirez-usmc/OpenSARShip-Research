@@ -32,3 +32,17 @@ python reports/generate_reports.py --diagnostic all --split-version v5 --include
 ```
 
 Enhancement mode builds/verifies only an intermediate unsplit input, not Phase 10, and uses the existing verified pre-split geometry fit. Population, eligibility, geometry, angular and visual reports refer to the unsplit population. No TRAIN/TEST assignment exists. The optional VQA report audits an existing matching product (all.parquet or train/test parquet) against its manifest and coverage. It does not create samples. If multiple matching VQA products exist, select the exact directory with --vqa-dir; if none exists, generate VQA separately first. A VQA-only report can also be run with --diagnostic vqa --vqa-dir PATH without resolving a current enhancement/split. --include-vqa is explicit so enhancement-only runs do not depend on VQA output. Reports are disposable local analytical products, including reports/vqa_review.
+
+## v0.16 scientific curation
+
+See [curation review](../docs/vqa_curation.md) and notebooks/Review_Curation.ipynb. Use `--diagnostic all --enhancement-version v2 --include-vqa` after the unsplit validation; use split v6 after independent splitting.
+
+Geometry review v0.4.0: `--per-page 2` (default, maximum) gives four image panels, two observations with original/overlay plus text. `slc_ground_preview_*.png` in the same report directory compare native and approximate ground aspect; `review_index.csv` identifies each preview page. They are not resampled training chips. Population review includes identity_chronology.csv/png and motion_threshold_sensitivity.csv/png.
+
+## v0.16.4 review
+
+Use enhancement v4. Review `course_manual_conflicts.csv/png`, `static_donor_summary.csv/png`, `static_donor_sensitivity.csv/png`, and the detailed `static_donor_review.csv` in the population review. The donor sensitivity alternatives are read-only and not active recovery policies.
+
+## v0.16.5
+
+Use enhancement v5 (and new split v7 after review). `static_donor_sensitivity.csv/png` now reports active one-take gains relative to the legacy two-take rule, plus hypothetical further gains from doubled tolerance; the latter is not applied. See [current scientific policy](../docs/current_scientific_policy.md).

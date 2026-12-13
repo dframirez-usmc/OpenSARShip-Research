@@ -13,9 +13,9 @@ from .runtime import progress
 from .split_exports import (SPLITS, SCHEMA as INPUT_SCHEMA, canonical, digest, plain,
                             read_partition, verify_manifest, require, write_json, read_json)
 
-VERSION = "0.6.0"
+VERSION = "0.8.2"
 SCHEMA = "opensarship-vqa-parquet-v3"
-REGISTRY_VERSION = "0.5.0"
+REGISTRY_VERSION = "0.7.0"
 CONTEXT_VERSION = "0.2.0"
 REPRESENTATIONS = ("Patch_Uint8", "Standalone_Uint8", "Patch", "Patch_Cal")
 DEFAULT_REPRESENTATIONS = ("Patch_Uint8",)
@@ -115,7 +115,7 @@ COMPLETED_PROVENANCE=("observed_source","same_vessel_observed_donors","cross_sta
 ANSWER_POLICY="completed_pre_split_v2"
 ANSWER_PROVENANCE=("observed_source","same_vessel_observed_donors","cross_standard_translation",
                    "derived_completed_aspect_ratio","provisional_geographic_heading","provisional_geographic_course",
-                   "provisional_manual_aligned","provisional_manual_reversed")
+                   "provisional_manual_aligned","provisional_manual_reversed","provisional_manual_uncorroborated")
 
 
 def label_omitted(row,field):
@@ -134,6 +134,7 @@ def static_answer(row,field):
     if value is not None and value>0 and provenance in ("observed_source","same_vessel_observed_donors"):
         if provenance=="same_vessel_observed_donors":
             require(bool(donors),"Recovered static measurement without original donors")
+            if completed.get("donor_data_take_count")==1: flags.append("single_independent_donor_take")
         if not row["reconstruction_record"]["task_candidates"].get(field+"_completed",True):
             flags.append("completed_geometry_review")
         return value,provenance,donors,flags
@@ -147,32 +148,28 @@ def static_answer(row,field):
 
 
 def direction_answer(row,kind):
-    """Use existing upstream candidate angles only; never relabel true bearings."""
+    """Independent provisional targets; preserve raw measurements for review."""
     orient=row.get("orientation_record") or {}
-    if orient.get("geometry_status")!="candidate":
+    native_manual_only=(kind=="manual" and orient.get("orientation_status")=="manual_uncorroborated" and orient.get("flag_manual_orientation_eligible") is True)
+    if orient.get("geometry_status")!="candidate" and not native_manual_only:
         return None,"unavailable",[],[],"geographic_to_image_frame_unverified"
     flags=["provisional_chip_axes_unverified"]
-    if kind in ("heading","manual"):
-        if orient.get("flag_provisional_heading_manual_eligible",orient.get("flag_orientation_candidate")) is not True:
-            return None,"unavailable",[],[],"directional_adjudication_pending"
-        field="candidate_preferred_heading_deg" if kind=="heading" else ("manual_corrected_deg" if "manual_corrected_deg" in orient else "manual_proposed_deg")
-        value=finite(orient.get(field))
-        provenance=("provisional_geographic_heading" if kind=="heading" else
-                    "provisional_manual_reversed" if orient.get("manual_reversal_proposed") else "provisional_manual_aligned")
-    else:
-        # Course is direction of motion, not bow. Require geometry and
-        # contemporaneous recorded AIS, but not manual-heading agreement.
-        value=finite(orient.get("candidate_ais_image_course_deg"))
-        provenance="provisional_geographic_course"
-        offset=finite(orient.get("ais_sar_time_offset_sec"))
-        if orient.get("flag_motion_disagreement") is True:
-            return None,"unavailable",[],[],"direction_motion_conflict"
-        if offset is None or abs(offset)>120:
-            return None,"unavailable",[],[],"direction_time_unverified"
-        if orient.get("flag_provisional_course_eligible") is False:
-            return None,"unavailable",[],[],"directional_adjudication_pending"
-        speed=finite(orient.get("speed_knots"))
-        if speed is None or speed<2: flags.append("low_speed_course_review")
+    key={"heading":"flag_heading_eligible","course":"flag_course_eligible","manual":"flag_manual_orientation_eligible"}[kind]
+    reason_key={"heading":"heading_omission_reason","course":"course_omission_reason","manual":"manual_omission_reason"}[kind]
+    if orient.get(key) is not True:
+        return None,"unavailable",[],[],orient.get(reason_key) or "directional_adjudication_pending"
+    field={"heading":"candidate_preferred_heading_deg","course":"candidate_ais_image_course_deg","manual":"manual_corrected_deg"}[kind]
+    value=finite(orient.get(field))
+    provenance=("provisional_geographic_heading" if kind=="heading" else
+                "provisional_geographic_course" if kind=="course" else
+                "provisional_manual_uncorroborated" if orient.get("orientation_status")=="manual_uncorroborated" else
+                "provisional_manual_reversed" if orient.get("manual_reversal_proposed") else "provisional_manual_aligned")
+    offset=finite(orient.get("ais_sar_time_offset_sec"))
+    if offset is None or abs(offset)>120: flags.append("direction_time_offset_review")
+    if kind=="manual" and orient.get("orientation_status")=="manual_uncorroborated": flags.append("manual_direction_uncorroborated")
+    if kind=="heading" and orient.get("flag_motion_disagreement"): flags.append("heading_course_disagreement_review")
+    if kind=="manual" and orient.get("manual_reference")=="course": flags.append("manual_course_reference")
+    if kind=="manual" and orient.get("flag_course_manual_disagreement"): flags.append("course_manual_disagreement_review")
     return value,provenance,[],flags,None if value is not None else "missing_value"
 
 

@@ -8,7 +8,7 @@ from . import acquisition as acq
 from .pipeline import load_tables, _verify_checkpoint, sha256_file
 from .split_exports import plain, digest, require, verify_manifest, write_json, read_json
 
-VERSION="0.4.0"
+VERSION="0.6.0"
 SCHEMA="opensarship-omissions-v4"
 SOURCES=("ais","marinetraffic")
 OBS_REASONS=("non_vessel_or_ambiguous","identity_conflict","canonical_component_conflict",
@@ -16,18 +16,18 @@ OBS_REASONS=("non_vessel_or_ambiguous","identity_conflict","canonical_component_
 IMAGE_REASONS=("omitted_observation","patch_rgb_mothballed","source_research_exclusion")
 POLICY={"classification_support":"deferred to VQA generation; never omit an observation for class rarity",
         "missing_type":"retain subject to quality gates",
-        "identity_conflict":"omit identity-dependent effective labels; retain image and original evidence; review required",
+        "identity_conflict":"quarantine unresolved identity conflicts; plausible same-IMO registration histories may be retained; preserve original evidence",
         "orientation_conflict":"directional labels only","mothballed_representations":["Patch_RGB"]}
 
 
-# Identity conflict implicates the AIS association and linked registry attributes.
-# Manual SAR length is independent; corrected manual heading uses AIS and is held.
+# Identity conflict quarantines all research images and labels, including manual length.
+# Original source records are retained for forensic review.
 IDENTITY_LABEL_FIELDS=("ais_taxonomy_category","ais_taxonomy_type","marinetraffic_taxonomy_category",
     "marinetraffic_taxonomy_type","ais_length_m","ais_width_m","mt_length_overall_m","mt_width_extreme_m",
     "mt_gross_tonnage","mt_deadweight_t","mt_year_built","ais_aspect_ratio","mt_aspect_ratio",
     "ais_true_heading_deg","ais_course_over_ground_deg","ais_speed_over_ground_knots","ais_rate_of_turn_raw",
     "ais_navigation_status_code","ais_draught_raw","derived_ais_image_heading_deg","derived_ais_image_course_deg",
-    "derived_sar_image_orientation_deg")
+    "derived_sar_image_orientation_deg","sar_manual_length_m")
 
 def identity_label_omissions(row):
     if row.get("flag_identity_conflict") is not True:return {}
@@ -51,6 +51,7 @@ def classify(observations,taxonomy,reconstruction,images,image_eligibility):
     types={k:{s:None if label_omissions[k] else completed_type(t[k],s) for s in SOURCES} for k in o}
     for k,row in o.items():
         x=rec[k]
+        if label_omissions[k]: reasons[k].append("identity_conflict")
         if x["object_status"]!="ship_candidate_not_independently_verified": reasons[k].append("non_vessel_or_ambiguous")
         if row.get("flag_canonical_component_conflict") is True: reasons[k].append("canonical_component_conflict")
         if x["native_patch_candidate"] is not True: reasons[k].append("native_patch_quality")
@@ -129,11 +130,13 @@ def build_omissions(root):
         load_omissions(root,cfg);return dest,read_json(dest/"summary.json")
     t=load_tables(cfg,7,["df_compiled","df_compiled_images"])
     q=load_tables(cfg,8,["df_image_research_eligibility"])["df_image_research_eligibility"]
-    rows,images,summary=classify(t["df_compiled"],load_vessel_taxonomy_labels(root),load_observation_reconstruction(root),t["df_compiled_images"],q)
+    from .identity_history import effective_observations, review_identity_history
+    history=review_identity_history(t["df_compiled"])
+    rows,images,summary=classify(effective_observations(t["df_compiled"]),load_vessel_taxonomy_labels(root),load_observation_reconstruction(root),t["df_compiled_images"],q)
     dest.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".stage-",dir=dest.parent) as tmp:
         stage=Path(tmp)/"product";stage.mkdir()
-        pd.DataFrame(rows).to_parquet(stage/"observation_eligibility.parquet",index=False)
+        pd.DataFrame(rows).merge(history,on="observation_id",validate="one_to_one").to_parquet(stage/"observation_eligibility.parquet",index=False)
         pd.DataFrame(images).to_parquet(stage/"image_eligibility.parquet",index=False)
         pd.DataFrame([r for r in rows if r["flag_observation_omitted"]],columns=list(rows[0])).to_csv(stage/"omitted_observations.csv",index=False)
         write_json(stage/"summary.json",summary);write_json(stage/"policy.json",POLICY)

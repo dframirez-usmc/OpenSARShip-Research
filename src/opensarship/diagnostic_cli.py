@@ -111,7 +111,7 @@ def run_diagnostic(root,args,parser):
     return create_review(root,inputs,geometry,split=split,
         seed=42 if args.seed is None else args.seed,
         per_stratum=1 if args.per_stratum is None else args.per_stratum,
-        per_page=3 if args.per_page is None else args.per_page,
+        per_page=2 if args.per_page is None else args.per_page,
         grid_m=100. if args.grid_m is None else args.grid_m,
         review_mode=args.review_mode or "all",candidates_only=args.candidates_only,
         slc_ground_preview=args.slc_ground_preview)
@@ -136,11 +136,11 @@ def run_all_diagnostics(root,args,parser):
         parser.error("All reports builds or verifies geometry from the selected split; omit --geometry-dir")
     # Reject invalid visual options before performing any report work.
     per_stratum=1 if args.per_stratum is None else args.per_stratum
-    per_page=3 if args.per_page is None else args.per_page
+    per_page=2 if args.per_page is None else args.per_page
     grid_m=100. if args.grid_m is None else args.grid_m
     seed=42 if args.seed is None else args.seed
-    if not 1<=per_stratum<=20 or not 1<=per_page<=6:
-        parser.error("--per-stratum must be 1–20 and --per-page must be 1–6")
+    if not 1<=per_stratum<=20 or not 1<=per_page<=2:
+        parser.error("--per-stratum must be 1–20 and --per-page must be 1–2")
     if not math.isfinite(grid_m) or grid_m<=0:
         parser.error("--grid-m must be finite and positive")
     if seed<0:
@@ -153,13 +153,13 @@ def run_all_diagnostics(root,args,parser):
         vqa_dir=resolve_vqa_product(root,inputs,getattr(args,"vqa_dir",None))
     total=3+2*len(parts)+(vqa_dir is not None)
     results={}
-    print(f"Generating {total} analytical reports from the current enhancements and selected split:\n\n{Path(inputs).resolve()}\n",flush=True)
+    print(f"Generating {total} analytical reports from the selected input:\n{Path(inputs).resolve()}\n",flush=True)
 
     def run(name,fn,*pos,**kw):
         print(f"[{len(results)+1}/{total}] {name}",flush=True)
         path=Path(fn(*pos,**kw)).resolve()
         results[name]=path
-        print(f"Report directory:\n\n{path}\n",flush=True)
+        print(f"Report directory: {path}\n",flush=True)
         return path
 
     run("population",build_population_review,root)

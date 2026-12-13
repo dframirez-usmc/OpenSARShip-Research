@@ -27,3 +27,7 @@ Before clearing work products preserve the split lock and exact memberships, tax
 See [development strategy](development_strategy.md) for full validation and [VQA](visual_question_answering.md) for unsplit versus partitioned VQA. Every validation profile includes software checks. A complete successful run is evidence for review, not automatic golden acceptance. Reference fixtures live under `tests/reference_snapshots/`.
 
 The local evidence contract is implemented by the Python validation and publication tools. See [CONTRIBUTING.md](../CONTRIBUTING.md) for the development and release acceptance protocol.
+
+## Current v0.16.5 acceptance
+
+The verified v0.16.4 unsplit v4 and split v6 reports are documented in [current scientific policy](current_scientific_policy.md). Earlier fixed counts above refer to canonical or full assigned source populations, not effective exported research subsets. Use current record accounting, manifest verification, recovery donor support, and required leakage checks; historical enhancement completion counts are comparison evidence only. The proposed one-take recovery changes reconstruction lineage and needs a new v5 enhancement and v7 split. Keep v6 intact. See the current guide for exact commands.

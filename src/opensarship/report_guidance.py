@@ -10,11 +10,11 @@ GUIDES={
 - **skip_reasons.csv**: use the generator accounting to identify missing labels, singleton suppression and direction eligibility limits.
 - **summary.json**: verified product identity, counts and input mode. No sample generation, policy change or split creation occurs.""",
 "population":"""Review the entire enhancement population, before any experimental split.
-- **ais_sar_time_offsets.png**: inspect concentration and long tails relative to the 120-second eligibility gate. Missing times and overflow counts are not silently included.
+- **ais_sar_time_offsets.png**: inspect concentration and long tails relative to the former 120-second and illustrative 600-second thresholds (neither excludes labels). Missing times and overflow counts are not silently included.
 - **temporal_window_sensitivity.png**: assess how the otherwise-qualified directional population changes as the timing threshold changes. More available labels do not prove greater correctness.
 - **heading_manual_disagreement.png**: inspect near-alignment and approximately 180-degree clusters. The latter may indicate reversed manual endpoints or a convention mismatch.
 - **heading_error_vs_time.png**: inspect whether disagreement increases with temporal offset; axial error removes bow/stern ambiguity. This is not a causal test.
-- **motion_disagreement.png**: inspect low-speed course instability and large heading/course differences; course is motion, not bow orientation.
+- **motion_disagreement.png**: inspect low-speed course instability (2.5 knots) and large heading/course differences; course is motion, not bow orientation.
 - **crop_registration.png** and **crop_registration_samples_*.png**: compare candidate sorted-bounds offsets and crop statuses. In sample figures compare the midpoint (+) with the projected XML center (x), vessel extent, and whether endpoints are inside the raster. A plausible overlay is not proven registration.
 - **dimension_quality_review.json** and CSVs: inspect extreme or disagreeing dimensions, classification disagreements, identity-dependent label omissions, and image failures. Do not treat review flags as automatic exclusions or independent truth.""",
 "review":"""Visual checks of candidate geographic-to-raster conventions. Open **review_index.csv** for the sample number, source, page, candidate geometry and crop status. **strata_coverage.csv** gives the population and sampled/rendered counts.
@@ -34,14 +34,14 @@ The angles are candidate transformations. Neither agreement nor a narrow distrib
 No independent ground-control calibration is claimed.""",
 "eligibility":"""Review the full source population versus retained partitions and VQA candidates.
 - **classification_populations.csv**, **classification_observations.csv**, **singleton_observations.csv**: compare full/retained/selected class support and identify singleton suppression.
-- **omitted_observations_detail.csv**, **identity_conflicts.csv**: inspect source annotation and observation/image exclusion reasons; identity-dependent label omissions need not exclude an image.
+- **omitted_observations_detail.csv**, **identity_conflicts.csv**: inspect source annotation and observation/image exclusion reasons; unresolved identity conflicts exclude the observation and its images; plausible historical registrations are retained provisionally.
 - **angular_availability_by_status.csv**, **angular_observations.csv**: examine missing and candidate directional labels.
 - **crop_coordinate_summary.csv**, **crop_coordinate_detail.csv**: inspect candidate translations, ordered bounds, and unresolved crop geometry.
 Counts refer to different populations; do not compare them as if all denominators were identical."""
 }
 
 def write_report_guide(stage,kind,identity):
-    text="# OpenSARShip analytical report — "+kind+"\n\n"+GUIDES[kind]
+    text="# OpenSARShip analytical report — "+kind+"\n\n"+GUIDES[kind]+("\n\n## v0.16 diagnostics\nInspect directional availability, heading source missingness and loss reasons, H–C versus H–M axial disagreement, identity group counts, dimensional agreement and conditional geometry residuals. CSVs retain exact counts and local observation evidence; plots may show top 30 groups. Time is diagnostic only. Quarantined imagery stays out of research outputs. Inspect identity_chronology.csv/png for observed MMSI dates and reasons; motion_threshold_sensitivity.csv/png compares 15/30/45-degree course thresholds. The geometry summary remains conditional. Review static_donor_summary.csv/png and static_donor_sensitivity.csv/png for current blockers and active single-take gains relative to the legacy two-take rule and hypothetical double-tolerance gains. static_donor_review.csv contains exact missing-field donor evidence; course_manual_conflicts.csv/png identifies the new C omission population." if kind=="population" else "\n\nEach CSV has a companion aggregate figure where applicable. Inspect exact CSV denominators; top-30 figures are not complete class inventories." if kind in ("eligibility","vqa") else "")
     text+="\n\n## Run identity and configuration\n\nThe following identity is recorded in manifest.json; hashes identify the exact input products and generation code.\n\n```json\n"+json.dumps(identity,indent=2,sort_keys=True)+"\n```\n\n"
     text+="## Files produced\n\n"+"\n".join("- "+p.name for p in sorted(Path(stage).iterdir()) if p.is_file())+"\n\nReview summary.json first. These local files can contain observation-level records and must not be posted to public issues.\n"
     (Path(stage)/"README.md").write_text(text,encoding="utf-8")

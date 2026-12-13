@@ -22,7 +22,7 @@ from .split_exports import (SCHEMA as INPUT_SCHEMA, digest, plain, read_partitio
                             verify_manifest, write_json, require)
 from .vqa import bow_orientation, resolve_image_path
 
-VERSION="0.3.0"
+VERSION="0.4.0"
 SCHEMA="opensarship-geometry-visual-review-v3"
 STRATUM_FIELDS=("product_code","polarization_code","polarization","representation",
                 "format","orbit_pass","source_dataset","geometry_tier")
@@ -219,7 +219,8 @@ def fmt(value,unit="°"):
 
 
 def render_page(items,path):
-    """Three-column original/overlay/diagnostics page. All labels are local."""
+    """Two vessel rows maximum: four image panels plus diagnostic text."""
+    require(1<=len(items)<=2,"Maximum four image panels per page")
     from matplotlib.figure import Figure
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib import patheffects
@@ -249,7 +250,9 @@ def render_page(items,path):
             if degree is None: continue
             dx,dy=direction_vector(degree,length*scale)
             end=(x+dx,y+dy)
-            style="-" if name=="up" or (registered and name!="manual") else "--"
+            eligible={"heading":meta.get("flag_heading_eligible"),"course":meta.get("flag_course_eligible"),"manual":meta.get("flag_manual_orientation_eligible")}.get(name)
+            style="--" if eligible is False else "-" if name=="up" or (registered and name!="manual") else "--"
+            if eligible is False: label+=" (held)"
             color=COLORS.get(name,"#fff36b")
             artist=overlay.annotate("",xy=end,xytext=(x,y),annotation_clip=False,
                 arrowprops={"arrowstyle":"-|>","color":color,"linewidth":1.9,
@@ -278,7 +281,7 @@ def render_page(items,path):
             bbox={"facecolor":"black","alpha":.75,"edgecolor":"none","pad":2})
         info.set_axis_off()
         ytext=.98
-        def line(text,color="#222222",size=9.3,step=.045):
+        def line(text,color="#222222",size=9.3,step=.039):
             nonlocal ytext
             info.text(0,ytext,text,transform=info.transAxes,va="top",fontsize=size,color=color)
             ytext-=step
@@ -292,6 +295,8 @@ def render_page(items,path):
         line(f"Course: {fmt(meta['course_true_deg'])} true → {fmt(meta['course_image_deg'])} image",color="#a45c00")
         line(f"Manual bow: {fmt(meta['manual_image_deg'])} image",color="#a31f86")
         line(f"Proposed M*: {fmt(meta.get('manual_proposed_deg'))} | {meta['orientation_status']}",color="#8c6900",size=8.5)
+        line(f"H/C/M eligible: {meta.get('flag_heading_eligible')}/{meta.get('flag_course_eligible')}/{meta.get('flag_manual_orientation_eligible')}",size=8)
+        line(f"Hypothetical M*: {fmt(meta.get('manual_hypothetical_deg'))} | AIS–SAR: {meta.get('ais_sar_time_offset_sec')} s",size=8)
         line(f"Crop registration: {meta['crop_status']}",size=8.0)
         line(f"Course − heading: {fmt(meta['course_minus_heading_true_deg'])} true / {fmt(meta['course_minus_heading_image_deg'])} image")
         line(f"H − M: {fmt(meta['heading_minus_manual_signed_deg'])} | axial error: {fmt(meta['heading_manual_axial_error_deg'])}")
@@ -329,14 +334,14 @@ def render_ground_preview(items,path):
 
 
 def create_review(root,input_dir,geometry_dir,*,split="train",seed=42,per_stratum=1,
-                  candidates_only=False,per_page=3,grid_m=100.,slc_ground_preview=False,review_mode="all"):
+                  candidates_only=False,per_page=2,grid_m=100.,slc_ground_preview=False,review_mode="all"):
     import matplotlib
     import pyarrow.parquet as pq
     from . import metric_grid, angular_analysis, orientation_enhancements as oe
     root=Path(root);input_dir=Path(input_dir);geometry_dir=Path(geometry_dir)
     require(split in ("train","test","both","all"),"Unknown review partition")
     require(review_mode in ("all","aligned","reversed","quarantine"),"Unknown review mode")
-    require(1<=per_page<=6 and 1<=per_stratum<=20,"Review size outside supported limits")
+    require(1<=per_page<=2 and 1<=per_stratum<=20,"Review size outside supported limits")
     require(math.isfinite(grid_m) and grid_m>0,"Grid spacing must be positive")
     inp=verify_manifest(input_dir,INPUT_SCHEMA)
     gm=verify_manifest(geometry_dir,geo.SCHEMA)
@@ -409,6 +414,7 @@ def create_review(root,input_dir,geometry_dir,*,split="train",seed=42,per_stratu
                     require(label[k]==row["orientation_record"][k],"Upstream orientation candidate differs from review")
             meta.update({"crop_status":crop,"orientation_status":label["orientation_status"],
                          "manual_proposed_deg":label["manual_proposed_deg"],
+                         **{k:label[k] for k in ("flag_heading_eligible","flag_course_eligible","flag_manual_orientation_eligible","manual_hypothetical_deg","manual_reference","heading_omission_reason","course_omission_reason","manual_omission_reason")},
                          "manual_reversal_proposed":label["manual_reversal_proposed"],
                          "heading_manual_proposed_error_deg":label["heading_manual_proposed_error_deg"],
                          "flag_directional_vqa_eligible":False,
@@ -424,6 +430,7 @@ def create_review(root,input_dir,geometry_dir,*,split="train",seed=42,per_stratu
             if slc_ground_preview and row.get("product_type")=="SLC" and (offset or nominal_supported):
                 spacing=geo.sampling(row)
                 if spacing is not None:
+                    meta["slc_ground_preview_page"]=f"slc_ground_preview_{preview_pages+1:03d}.png"
                     preview.append((display,meta,spacing,geo.number(row.get("range_pixel_spacing_m"))))
                     preview_count+=1
                     if len(preview)==per_page:

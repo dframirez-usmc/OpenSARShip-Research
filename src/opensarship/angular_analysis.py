@@ -11,7 +11,7 @@ from .pipeline import sha256_file
 from .split_exports import SCHEMA as INPUT_SCHEMA, digest, plain, read_partition, verify_manifest, require, write_json
 from .vqa import bow_orientation
 
-VERSION="0.1.0"
+VERSION="0.2.0"
 SCHEMA="opensarship-angular-analysis-v1"
 BINS=(0,15,45,75,105,135,165,180)
 BUCKETS=("aligned_0_15","offset_15_45","offset_45_75","perpendicular_75_105",
@@ -132,19 +132,20 @@ def allowed_metric_keys():
 def plot_reports(rows,summary,directory):
     from matplotlib.figure import Figure
     from matplotlib.backends.backend_agg import FigureCanvasAgg
-    labels=["0–15","15–45","45–75","75–105","105–135","135–165","165–180"]
+    edges=np.arange(0,181,10)
+    labels=[f"{x}–{x+10}" for x in edges[:-1]]
     pairs=[("true_course_heading","AIS Course − Heading (True)","all"),
            ("image_manual_heading","Manual − AIS Heading (Image)","GRD_candidate"),
            ("image_manual_course","Manual − AIS Course (Image)","GRD_candidate")]
     fig=Figure(figsize=(13,8),layout="constrained");FigureCanvasAgg(fig)
     axs=fig.subplots(2,2)
     for ax,(pair,title,cohort) in zip(axs.flat,pairs):
-        s=next(v for v in summary if v["cohort"]==cohort and v["pair"]==pair and v["group_dimension"]=="all")
-        vals=[100*s[k]/max(1,s["n"]) for k in BUCKETS]
-        bars=ax.bar(labels,vals,color=["#238b45","#a6dba0","#bdbdbd","#f6a94c","#bdbdbd","#c6dbef","#377eb8"])
-        ax.bar_label(bars,fmt="%.1f",fontsize=8);ax.set_ylim(0,max(vals+[1])*1.18)
-        ax.set_title(f"{title}\nN = {s['n']:,} observations")
-        ax.set_ylabel("Percentage of Valid Pairs");ax.set_xlabel("Absolute Circular Difference (degrees)")
+        valid=[abs(r[pair+"_delta_deg"]) for r in rows if (cohort=="all" or r["geometry_tier"]==cohort) and r[pair+"_delta_deg"] is not None]
+        counts=np.histogram(valid,bins=edges)[0]
+        vals=100*counts/max(1,len(valid))
+        ax.bar(edges[:-1],vals,width=10,align="edge",edgecolor="white")
+        ax.set(xlim=(0,180),xticks=np.arange(0,181,30),title=f"{title}\\nN = {len(valid):,} observations",
+               ylabel="Percentage per 10° bin",xlabel="Absolute circular difference (degrees)")
     ax=axs.flat[-1]
     grp=[r for r in rows if r["geometry_tier"]=="GRD_candidate"]
     for key,label in (("manual_relative_image_heading_180_deg","Manual"),("course_relative_image_heading_180_deg","Course")):
@@ -155,19 +156,23 @@ def plot_reports(rows,summary,directory):
     ax.legend(fontsize=8)
     fig.suptitle("OpenSARShip — Observation-Level Angular Agreement",fontsize=16)
     fig.savefig(directory/"angular_relationships.png",dpi=180,facecolor="white");fig.clear()
-    fig=Figure(figsize=(11,5),layout="constrained");FigureCanvasAgg(fig);ax=fig.subplots()
+    fig=Figure(figsize=(16,5),layout="constrained");FigureCanvasAgg(fig);ax=fig.subplots()
     values=[];ns=[]
-    for speed in SPEEDS:
-        r=next((v for v in summary if v["cohort"]=="all" and v["pair"]=="true_course_heading" and v["group_dimension"]=="speed_bin" and v["group"]==speed),None)
-        n=r["n"] if r else 0;ns.append(n)
-        values.append([100*r[k]/n if n else np.nan for k in BUCKETS])
+    plot_speeds=("missing","0–0.5","0.5–2","2–2.5","2.5–5","5–10","10+")
+    def plot_speed(r):
+        v=r.get("speed_knots")
+        return plot_speeds[0] if v is None else plot_speeds[1+int(np.searchsorted([.5,2,2.5,5,10],v,side="right"))]
+    for speed in plot_speeds:
+        valid=[abs(r["true_course_heading_delta_deg"]) for r in rows if plot_speed(r)==speed and r["true_course_heading_delta_deg"] is not None]
+        n=len(valid);ns.append(n)
+        values.append(100*np.histogram(valid,bins=edges)[0]/n if n else np.full(len(labels),np.nan))
     values=np.array(values);im=ax.imshow(values,aspect="auto",vmin=0,vmax=100,cmap="viridis")
-    ax.set(xticks=range(len(labels)),xticklabels=labels,yticks=range(len(SPEEDS)),
-           yticklabels=[f"{s.replace('_to_','–').replace('_plus','+')} (n={n:,})" for s,n in zip(SPEEDS,ns)],
+    ax.set(xticks=range(len(labels)),xticklabels=labels,yticks=range(len(plot_speeds)),
+           yticklabels=[f"{s.replace('_to_','–').replace('_plus','+')} (n={n:,})" for s,n in zip(plot_speeds,ns)],
            xlabel="Absolute True Course − Heading (degrees)",ylabel="Speed over Ground (knots)",title="Course–Heading Agreement by Speed")
-    for i in range(len(SPEEDS)):
+    for i in range(len(plot_speeds)):
         for j in range(len(labels)):
-            if np.isfinite(values[i,j]): ax.text(j,i,f"{values[i,j]:.1f}%",ha="center",va="center",fontsize=9,color="white" if values[i,j]<55 else "black")
+            if np.isfinite(values[i,j]): ax.text(j,i,f"{values[i,j]:.1f}%",ha="center",va="center",fontsize=6,color="white" if values[i,j]<55 else "black")
     fig.colorbar(im,ax=ax,label="Percentage within Speed Bin");fig.savefig(directory/"course_heading_by_speed.png",dpi=180,facecolor="white");fig.clear()
 
 
