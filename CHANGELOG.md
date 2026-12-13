@@ -1,3 +1,7 @@
+# v0.16.2 — Final curation review patch
+
+- Keep valid H during severe H/C conflict, withhold C; allow native uncorroborated M when no usable physical reference is reported. Maintain 30° manual tolerance and 2.5 kt course minimum, 45° conflict threshold; threshold sensitivity is diagnostic. Restore plausible same-IMO registration histories with disjoint observed date ranges and consistent AIS length; unresolved groups remain quarantined. Enable static recovery using matching IMO and existing donor consensus. Four image panels per review page, clearer held vectors, compact reporting and identity chronology. Geographic recovery and resampled chip creation deferred.
+
 # v0.16.1 — Quarantine regression and diagnostic coverage
 
 - Correct legacy test expectation for quarantined manual length. Add synthetic report rendering test, source-heading missingness detail, C/M-without-H count and conditional geometry summary. New VQA product version v0.7.0 and registry v0.6.0.

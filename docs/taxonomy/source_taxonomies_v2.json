@@ -33,59 +33,49 @@
       "status": "assigned",
       "type": "Science/research vessel"
     },
-    "10": {
-      "category": "Support vessel",
+    "2": {
+      "category": "Special-purpose ship",
+      "status": "assigned",
+      "type": "Training vessel"
+    },
+    "3": {
+      "category": "Special-purpose ship",
+      "status": "assigned",
+      "type": "Government ship"
+    },
+    "4": {
+      "category": "Special-purpose ship",
+      "status": "assigned",
+      "type": "Icebreaker"
+    },
+    "5": {
+      "category": "Special-purpose ship",
+      "status": "assigned",
+      "type": "Buoy tender"
+    },
+    "6": {
+      "category": "Special-purpose ship",
+      "status": "assigned",
+      "type": "Cable layer"
+    },
+    "7": {
+      "category": "Special-purpose ship",
+      "status": "assigned",
+      "type": "Pipe layer"
+    },
+    "8": {
+      "category": "Special-purpose ship",
       "status": "reserved",
       "type": null
     },
-    "100": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
+    "9": {
+      "category": "Special-purpose ship",
+      "status": "assigned",
+      "type": "Special-purpose ship"
     },
-    "101": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "102": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "103": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "104": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "105": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "106": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "107": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "108": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "109": {
-      "category": null,
-      "status": "regional_reserved",
+    "10": {
+      "category": "Support vessel",
+      "status": "reserved",
       "type": null
     },
     "11": {
@@ -93,274 +83,24 @@
       "status": "assigned",
       "type": "FPSO"
     },
-    "110": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "111": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "112": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "113": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "114": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "115": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "116": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "117": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "118": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "119": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
     "12": {
       "category": "Support vessel",
       "status": "assigned",
       "type": "Fish factory ship"
-    },
-    "120": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "121": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "122": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "123": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "124": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "125": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "126": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "127": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "128": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "129": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
     },
     "13": {
       "category": "Support vessel",
       "status": "assigned",
       "type": "Fish farm support"
     },
-    "130": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "131": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "132": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "133": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "134": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "135": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "136": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "137": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "138": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "139": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
     "14": {
       "category": "Support vessel",
       "status": "assigned",
       "type": "Offshore support vessel"
     },
-    "140": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "141": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "142": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "143": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "144": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "145": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "146": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "147": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "148": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "149": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
     "15": {
       "category": "Support vessel",
       "status": "reserved",
-      "type": null
-    },
-    "150": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "151": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "152": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "153": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "154": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "155": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "156": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "157": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "158": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "159": {
-      "category": null,
-      "status": "regional_reserved",
       "type": null
     },
     "16": {
@@ -368,225 +108,20 @@
       "status": "reserved",
       "type": null
     },
-    "160": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "161": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "162": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "163": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "164": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "165": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "166": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "167": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "168": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "169": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
     "17": {
       "category": "Support vessel",
       "status": "assigned",
       "type": "Construction vessel"
-    },
-    "170": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "171": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "172": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "173": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "174": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "175": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "176": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "177": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "178": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "179": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
     },
     "18": {
       "category": "Support vessel",
       "status": "assigned",
       "type": "Crew boat"
     },
-    "180": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "181": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "182": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "183": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "184": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "185": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "186": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "187": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "188": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "189": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
     "19": {
       "category": "Support vessel",
       "status": "assigned",
       "type": "Support vessel"
-    },
-    "190": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "191": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "192": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "193": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "194": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "195": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "196": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "197": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "198": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "199": {
-      "category": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "2": {
-      "category": "Special-purpose ship",
-      "status": "assigned",
-      "type": "Training vessel"
     },
     "20": {
       "category": "Wing-in-ground vessel",
@@ -594,111 +129,11 @@
       "status": "assigned",
       "type": "Wing-in-ground craft"
     },
-    "200": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "201": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "202": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "203": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "204": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "205": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "206": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "207": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "208": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "209": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
     "21": {
       "category": "Wing-in-ground vessel",
       "qualifier": "X",
       "status": "assigned",
       "type": "Wing-in-ground craft"
-    },
-    "210": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "211": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "212": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "213": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "214": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "215": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "216": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "217": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "218": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "219": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
     },
     "22": {
       "category": "Wing-in-ground vessel",
@@ -706,111 +141,11 @@
       "status": "assigned",
       "type": "Wing-in-ground craft"
     },
-    "220": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "221": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "222": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "223": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "224": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "225": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "226": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "227": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "228": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "229": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
     "23": {
       "category": "Wing-in-ground vessel",
       "qualifier": "Z",
       "status": "assigned",
       "type": "Wing-in-ground craft"
-    },
-    "230": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "231": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "232": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "233": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "234": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "235": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "236": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "237": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "238": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "239": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
     },
     "24": {
       "category": "Wing-in-ground vessel",
@@ -818,89 +153,9 @@
       "status": "assigned",
       "type": "Wing-in-ground craft"
     },
-    "240": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "241": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "242": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "243": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "244": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "245": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "246": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "247": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "248": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "249": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
     "25": {
       "category": "Wing-in-ground vessel",
       "status": "reserved",
-      "type": null
-    },
-    "250": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "251": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "252": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "253": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "254": {
-      "category": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "255": {
-      "category": null,
-      "status": "future_reserved",
       "type": null
     },
     "26": {
@@ -923,11 +178,6 @@
       "qualifier": null,
       "status": "assigned",
       "type": "Wing-in-ground craft"
-    },
-    "3": {
-      "category": "Special-purpose ship",
-      "status": "assigned",
-      "type": "Government ship"
     },
     "30": {
       "category": "Special craft",
@@ -978,11 +228,6 @@
       "category": "Special craft",
       "status": "assigned",
       "type": "Patrol vessel"
-    },
-    "4": {
-      "category": "Special-purpose ship",
-      "status": "assigned",
-      "type": "Icebreaker"
     },
     "40": {
       "category": "High-speed craft",
@@ -1040,11 +285,6 @@
       "status": "assigned",
       "type": "High-speed craft"
     },
-    "5": {
-      "category": "Special-purpose ship",
-      "status": "assigned",
-      "type": "Buoy tender"
-    },
     "50": {
       "category": "Special craft",
       "status": "assigned",
@@ -1094,11 +334,6 @@
       "category": "Special craft",
       "status": "assigned",
       "type": "Neutral-state ship"
-    },
-    "6": {
-      "category": "Special-purpose ship",
-      "status": "assigned",
-      "type": "Cable layer"
     },
     "60": {
       "category": "Passenger ships",
@@ -1156,11 +391,6 @@
       "status": "assigned",
       "type": "Passenger"
     },
-    "7": {
-      "category": "Special-purpose ship",
-      "status": "assigned",
-      "type": "Pipe layer"
-    },
     "70": {
       "category": "Cargo ships",
       "qualifier": null,
@@ -1216,11 +446,6 @@
       "qualifier": null,
       "status": "assigned",
       "type": "Cargo"
-    },
-    "8": {
-      "category": "Special-purpose ship",
-      "status": "reserved",
-      "type": null
     },
     "80": {
       "category": "Tankers",
@@ -1278,11 +503,6 @@
       "status": "assigned",
       "type": "Tanker"
     },
-    "9": {
-      "category": "Special-purpose ship",
-      "status": "assigned",
-      "type": "Special-purpose ship"
-    },
     "90": {
       "category": "Other types of ship",
       "qualifier": null,
@@ -1338,6 +558,786 @@
       "qualifier": null,
       "status": "assigned",
       "type": "Other Type"
+    },
+    "100": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "101": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "102": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "103": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "104": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "105": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "106": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "107": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "108": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "109": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "110": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "111": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "112": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "113": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "114": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "115": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "116": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "117": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "118": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "119": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "120": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "121": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "122": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "123": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "124": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "125": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "126": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "127": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "128": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "129": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "130": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "131": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "132": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "133": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "134": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "135": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "136": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "137": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "138": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "139": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "140": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "141": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "142": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "143": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "144": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "145": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "146": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "147": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "148": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "149": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "150": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "151": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "152": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "153": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "154": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "155": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "156": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "157": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "158": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "159": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "160": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "161": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "162": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "163": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "164": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "165": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "166": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "167": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "168": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "169": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "170": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "171": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "172": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "173": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "174": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "175": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "176": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "177": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "178": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "179": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "180": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "181": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "182": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "183": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "184": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "185": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "186": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "187": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "188": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "189": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "190": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "191": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "192": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "193": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "194": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "195": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "196": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "197": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "198": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "199": {
+      "category": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "200": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "201": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "202": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "203": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "204": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "205": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "206": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "207": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "208": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "209": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "210": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "211": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "212": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "213": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "214": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "215": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "216": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "217": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "218": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "219": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "220": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "221": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "222": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "223": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "224": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "225": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "226": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "227": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "228": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "229": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "230": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "231": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "232": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "233": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "234": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "235": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "236": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "237": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "238": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "239": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "240": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "241": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "242": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "243": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "244": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "245": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "246": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "247": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "248": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "249": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "250": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "251": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "252": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "253": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "254": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "255": {
+      "category": null,
+      "status": "future_reserved",
+      "type": null
     }
   },
   "historical_ais_codes": {
@@ -1355,81 +1355,67 @@
       "status": "unassigned_or_reserved",
       "type": null
     },
-    "10": {
+    "2": {
       "category": null,
       "modern_equivalent": null,
       "semantic_code": null,
       "status": "unassigned_or_reserved",
       "type": null
     },
-    "100": {
+    "3": {
       "category": null,
       "modern_equivalent": null,
       "semantic_code": null,
-      "status": "regional_reserved",
+      "status": "unassigned_or_reserved",
       "type": null
     },
-    "101": {
+    "4": {
       "category": null,
       "modern_equivalent": null,
       "semantic_code": null,
-      "status": "regional_reserved",
+      "status": "unassigned_or_reserved",
       "type": null
     },
-    "102": {
+    "5": {
       "category": null,
       "modern_equivalent": null,
       "semantic_code": null,
-      "status": "regional_reserved",
+      "status": "unassigned_or_reserved",
       "type": null
     },
-    "103": {
+    "6": {
       "category": null,
       "modern_equivalent": null,
       "semantic_code": null,
-      "status": "regional_reserved",
+      "status": "unassigned_or_reserved",
       "type": null
     },
-    "104": {
+    "7": {
       "category": null,
       "modern_equivalent": null,
       "semantic_code": null,
-      "status": "regional_reserved",
+      "status": "unassigned_or_reserved",
       "type": null
     },
-    "105": {
+    "8": {
       "category": null,
       "modern_equivalent": null,
       "semantic_code": null,
-      "status": "regional_reserved",
+      "status": "unassigned_or_reserved",
       "type": null
     },
-    "106": {
+    "9": {
       "category": null,
       "modern_equivalent": null,
       "semantic_code": null,
-      "status": "regional_reserved",
+      "status": "unassigned_or_reserved",
       "type": null
     },
-    "107": {
+    "10": {
       "category": null,
       "modern_equivalent": null,
       "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "108": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "109": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
+      "status": "unassigned_or_reserved",
       "type": null
     },
     "11": {
@@ -1439,151 +1425,11 @@
       "status": "unassigned_or_reserved",
       "type": null
     },
-    "110": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "111": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "112": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "113": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "114": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "115": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "116": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "117": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "118": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "119": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
     "12": {
       "category": null,
       "modern_equivalent": null,
       "semantic_code": null,
       "status": "unassigned_or_reserved",
-      "type": null
-    },
-    "120": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "121": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "122": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "123": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "124": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "125": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "126": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "127": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "128": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "129": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
       "type": null
     },
     "13": {
@@ -1593,151 +1439,11 @@
       "status": "unassigned_or_reserved",
       "type": null
     },
-    "130": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "131": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "132": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "133": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "134": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "135": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "136": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "137": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "138": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "139": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
     "14": {
       "category": null,
       "modern_equivalent": null,
       "semantic_code": null,
       "status": "unassigned_or_reserved",
-      "type": null
-    },
-    "140": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "141": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "142": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "143": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "144": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "145": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "146": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "147": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "148": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "149": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
       "type": null
     },
     "15": {
@@ -1747,151 +1453,11 @@
       "status": "unassigned_or_reserved",
       "type": null
     },
-    "150": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "151": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "152": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "153": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "154": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "155": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "156": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "157": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "158": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "159": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
     "16": {
       "category": null,
       "modern_equivalent": null,
       "semantic_code": null,
       "status": "unassigned_or_reserved",
-      "type": null
-    },
-    "160": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "161": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "162": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "163": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "164": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "165": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "166": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "167": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "168": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "169": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
       "type": null
     },
     "17": {
@@ -1901,76 +1467,6 @@
       "status": "unassigned_or_reserved",
       "type": null
     },
-    "170": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "171": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "172": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "173": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "174": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "175": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "176": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "177": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "178": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "179": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
     "18": {
       "category": null,
       "modern_equivalent": null,
@@ -1978,154 +1474,7 @@
       "status": "unassigned_or_reserved",
       "type": null
     },
-    "180": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "181": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "182": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "183": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "184": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "185": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "186": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "187": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "188": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "189": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
     "19": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "unassigned_or_reserved",
-      "type": null
-    },
-    "190": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "191": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "192": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "193": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "194": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "195": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "196": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "197": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "198": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "199": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "regional_reserved",
-      "type": null
-    },
-    "2": {
       "category": null,
       "modern_equivalent": null,
       "semantic_code": null,
@@ -2140,76 +1489,6 @@
       "status": "assigned",
       "type": "Wing-in-ground craft"
     },
-    "200": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "201": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "202": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "203": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "204": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "205": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "206": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "207": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "208": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "209": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
     "21": {
       "category": "Wing-in-ground vessel",
       "modern_equivalent": 20,
@@ -2217,76 +1496,6 @@
       "semantic_code": 20,
       "status": "assigned",
       "type": "Wing-in-ground craft"
-    },
-    "210": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "211": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "212": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "213": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "214": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "215": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "216": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "217": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "218": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "219": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
     },
     "22": {
       "category": "Wing-in-ground vessel",
@@ -2296,76 +1505,6 @@
       "status": "assigned",
       "type": "Wing-in-ground craft"
     },
-    "220": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "221": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "222": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "223": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "224": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "225": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "226": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "227": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "228": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "229": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
     "23": {
       "category": "Wing-in-ground vessel",
       "modern_equivalent": 20,
@@ -2373,76 +1512,6 @@
       "semantic_code": 20,
       "status": "assigned",
       "type": "Wing-in-ground craft"
-    },
-    "230": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "231": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "232": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "233": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "234": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "235": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "236": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "237": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "238": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "239": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
     },
     "24": {
       "category": "Wing-in-ground vessel",
@@ -2452,76 +1521,6 @@
       "status": "assigned",
       "type": "Wing-in-ground craft"
     },
-    "240": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "241": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "242": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "243": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "244": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "245": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "246": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "247": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "248": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "249": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
     "25": {
       "category": "Wing-in-ground vessel",
       "modern_equivalent": 20,
@@ -2529,48 +1528,6 @@
       "semantic_code": 20,
       "status": "reserved_detail",
       "type": "Wing-in-ground craft"
-    },
-    "250": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "251": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "252": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "253": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "254": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
-    },
-    "255": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "future_reserved",
-      "type": null
     },
     "26": {
       "category": "Wing-in-ground vessel",
@@ -2603,13 +1560,6 @@
       "semantic_code": 20,
       "status": "assigned",
       "type": "Wing-in-ground craft"
-    },
-    "3": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "unassigned_or_reserved",
-      "type": null
     },
     "30": {
       "category": "Special craft",
@@ -2689,13 +1639,6 @@
       "status": "unassigned_or_reserved",
       "type": null
     },
-    "4": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "unassigned_or_reserved",
-      "type": null
-    },
     "40": {
       "category": "High-speed craft",
       "modern_equivalent": 40,
@@ -2776,13 +1719,6 @@
       "status": "assigned",
       "type": "High-speed craft"
     },
-    "5": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "unassigned_or_reserved",
-      "type": null
-    },
     "50": {
       "category": "Special craft",
       "flag_large_tow": false,
@@ -2860,13 +1796,6 @@
       "semantic_code": 59,
       "status": "assigned",
       "type": "Neutral-state ships or aircraft"
-    },
-    "6": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "unassigned_or_reserved",
-      "type": null
     },
     "60": {
       "category": "Passenger ships",
@@ -2948,13 +1877,6 @@
       "status": "assigned",
       "type": "Passenger"
     },
-    "7": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "unassigned_or_reserved",
-      "type": null
-    },
     "70": {
       "category": "Cargo ships",
       "modern_equivalent": 70,
@@ -3034,13 +1956,6 @@
       "semantic_code": 70,
       "status": "assigned",
       "type": "Cargo"
-    },
-    "8": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "unassigned_or_reserved",
-      "type": null
     },
     "80": {
       "category": "Tankers",
@@ -3122,13 +2037,6 @@
       "status": "assigned",
       "type": "Tanker"
     },
-    "9": {
-      "category": null,
-      "modern_equivalent": null,
-      "semantic_code": null,
-      "status": "unassigned_or_reserved",
-      "type": null
-    },
     "90": {
       "category": "Other types of ship",
       "modern_equivalent": null,
@@ -3208,10 +2116,1110 @@
       "semantic_code": null,
       "status": "generic_insufficient",
       "type": "Other Type"
+    },
+    "100": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "101": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "102": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "103": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "104": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "105": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "106": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "107": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "108": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "109": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "110": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "111": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "112": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "113": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "114": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "115": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "116": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "117": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "118": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "119": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "120": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "121": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "122": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "123": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "124": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "125": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "126": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "127": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "128": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "129": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "130": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "131": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "132": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "133": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "134": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "135": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "136": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "137": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "138": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "139": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "140": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "141": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "142": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "143": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "144": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "145": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "146": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "147": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "148": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "149": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "150": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "151": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "152": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "153": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "154": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "155": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "156": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "157": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "158": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "159": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "160": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "161": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "162": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "163": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "164": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "165": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "166": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "167": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "168": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "169": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "170": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "171": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "172": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "173": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "174": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "175": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "176": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "177": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "178": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "179": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "180": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "181": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "182": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "183": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "184": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "185": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "186": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "187": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "188": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "189": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "190": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "191": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "192": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "193": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "194": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "195": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "196": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "197": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "198": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "199": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "regional_reserved",
+      "type": null
+    },
+    "200": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "201": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "202": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "203": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "204": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "205": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "206": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "207": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "208": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "209": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "210": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "211": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "212": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "213": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "214": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "215": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "216": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "217": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "218": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "219": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "220": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "221": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "222": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "223": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "224": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "225": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "226": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "227": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "228": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "229": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "230": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "231": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "232": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "233": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "234": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "235": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "236": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "237": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "238": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "239": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "240": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "241": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "242": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "243": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "244": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "245": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "246": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "247": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "248": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "249": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "250": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "251": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "252": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "253": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "254": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
+    },
+    "255": {
+      "category": null,
+      "modern_equivalent": null,
+      "semantic_code": null,
+      "status": "future_reserved",
+      "type": null
     }
   },
   "mt_grouped_dictionary": {
     "1": "Aggregates Carrier",
+    "2": "Anchor Handling Vessel",
+    "3": "Asphalt/Bitumen Tanker",
+    "4": "Bulk Carrier",
+    "5": "Bunkering Tanker",
+    "6": "Cable Layer",
+    "7": "Cargo",
+    "8": "Cement Carrier",
+    "9": "Chemical Tanker",
     "10": "Container Ship",
     "11": "Crew Boat",
     "12": "Crude Oil Tanker",
@@ -3222,7 +3230,6 @@
     "17": "Fishing",
     "18": "Fishing Vessel",
     "19": "Floating Crane",
-    "2": "Anchor Handling Vessel",
     "20": "Floating Storage/Production",
     "21": "General Cargo",
     "22": "Heavy Load Carrier",
@@ -3233,7 +3240,6 @@
     "27": "Livestock Carrier",
     "28": "LNG Tanker",
     "29": "LPG Tanker",
-    "3": "Asphalt/Bitumen Tanker",
     "30": "Military Ops",
     "31": "Navigation Aids",
     "32": "Obo Carrier",
@@ -3244,7 +3250,6 @@
     "37": "Ore Carrier",
     "38": "Special Craft",
     "39": "Special Cargo",
-    "4": "Bulk Carrier",
     "40": "Special Fishing Vessel",
     "41": "Special Passenger Vessel",
     "42": "Special Pleasure Craft",
@@ -3255,7 +3260,6 @@
     "47": "Patrol Vessel",
     "48": "Pilot Boat",
     "49": "Platform",
-    "5": "Bunkering Tanker",
     "50": "Pollution Control Vessel",
     "51": "Pusher Tug",
     "52": "Reefer",
@@ -3266,7 +3270,6 @@
     "57": "Search & Rescue",
     "58": "Service Vessel",
     "59": "Special Tug",
-    "6": "Cable Layer",
     "60": "Supply Vessel",
     "61": "Tanker",
     "62": "Training Ship",
@@ -3277,11 +3280,8 @@
     "67": "Yacht",
     "68": "Barge",
     "69": "Inland Tanker",
-    "7": "Cargo",
     "70": "Inland Cargo",
     "71": "Inland Tug",
-    "8": "Cement Carrier",
-    "9": "Chemical Tanker",
     "900": "Unspecified",
     "901": "Navigation Aids",
     "902": "Other Fishing",
@@ -4355,5 +4355,5 @@
       "url": "https://support.marinetraffic.com/en/articles/9552866-what-is-the-significance-of-the-ais-shiptype-or-vessel-type-number"
     }
   },
-  "taxonomy_version": "0.2.2"
+  "taxonomy_version": "0.2.3"
 }

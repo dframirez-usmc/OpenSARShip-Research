@@ -8,7 +8,7 @@ from . import acquisition as acq
 from .pipeline import load_tables, _verify_checkpoint, sha256_file
 from .split_exports import plain, digest, require, verify_manifest, write_json, read_json
 
-VERSION="0.5.0"
+VERSION="0.6.0"
 SCHEMA="opensarship-omissions-v4"
 SOURCES=("ais","marinetraffic")
 OBS_REASONS=("non_vessel_or_ambiguous","identity_conflict","canonical_component_conflict",
@@ -16,7 +16,7 @@ OBS_REASONS=("non_vessel_or_ambiguous","identity_conflict","canonical_component_
 IMAGE_REASONS=("omitted_observation","patch_rgb_mothballed","source_research_exclusion")
 POLICY={"classification_support":"deferred to VQA generation; never omit an observation for class rarity",
         "missing_type":"retain subject to quality gates",
-        "identity_conflict":"quarantine entire observation and all associated images from research outputs; preserve original evidence",
+        "identity_conflict":"quarantine unresolved identity conflicts; plausible same-IMO registration histories may be retained; preserve original evidence",
         "orientation_conflict":"directional labels only","mothballed_representations":["Patch_RGB"]}
 
 
@@ -130,11 +130,13 @@ def build_omissions(root):
         load_omissions(root,cfg);return dest,read_json(dest/"summary.json")
     t=load_tables(cfg,7,["df_compiled","df_compiled_images"])
     q=load_tables(cfg,8,["df_image_research_eligibility"])["df_image_research_eligibility"]
-    rows,images,summary=classify(t["df_compiled"],load_vessel_taxonomy_labels(root),load_observation_reconstruction(root),t["df_compiled_images"],q)
+    from .identity_history import effective_observations, review_identity_history
+    history=review_identity_history(t["df_compiled"])
+    rows,images,summary=classify(effective_observations(t["df_compiled"]),load_vessel_taxonomy_labels(root),load_observation_reconstruction(root),t["df_compiled_images"],q)
     dest.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".stage-",dir=dest.parent) as tmp:
         stage=Path(tmp)/"product";stage.mkdir()
-        pd.DataFrame(rows).to_parquet(stage/"observation_eligibility.parquet",index=False)
+        pd.DataFrame(rows).merge(history,on="observation_id",validate="one_to_one").to_parquet(stage/"observation_eligibility.parquet",index=False)
         pd.DataFrame(images).to_parquet(stage/"image_eligibility.parquet",index=False)
         pd.DataFrame([r for r in rows if r["flag_observation_omitted"]],columns=list(rows[0])).to_csv(stage/"omitted_observations.csv",index=False)
         write_json(stage/"summary.json",summary);write_json(stage/"policy.json",POLICY)

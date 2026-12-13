@@ -22,7 +22,7 @@ from .split_exports import (SCHEMA as INPUT_SCHEMA, digest, plain, read_partitio
                             verify_manifest, write_json, require)
 from .vqa import bow_orientation, resolve_image_path
 
-VERSION="0.3.0"
+VERSION="0.4.0"
 SCHEMA="opensarship-geometry-visual-review-v3"
 STRATUM_FIELDS=("product_code","polarization_code","polarization","representation",
                 "format","orbit_pass","source_dataset","geometry_tier")
@@ -219,7 +219,8 @@ def fmt(value,unit="°"):
 
 
 def render_page(items,path):
-    """Three-column original/overlay/diagnostics page. All labels are local."""
+    """Two vessel rows maximum: four image panels plus diagnostic text."""
+    require(1<=len(items)<=2,"Maximum four image panels per page")
     from matplotlib.figure import Figure
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib import patheffects
@@ -249,7 +250,9 @@ def render_page(items,path):
             if degree is None: continue
             dx,dy=direction_vector(degree,length*scale)
             end=(x+dx,y+dy)
-            style="-" if name=="up" or (registered and name!="manual") else "--"
+            eligible={"heading":meta.get("flag_heading_eligible"),"course":meta.get("flag_course_eligible"),"manual":meta.get("flag_manual_orientation_eligible")}.get(name)
+            style="--" if eligible is False else "-" if name=="up" or (registered and name!="manual") else "--"
+            if eligible is False: label+=" (held)"
             color=COLORS.get(name,"#fff36b")
             artist=overlay.annotate("",xy=end,xytext=(x,y),annotation_clip=False,
                 arrowprops={"arrowstyle":"-|>","color":color,"linewidth":1.9,
@@ -331,14 +334,14 @@ def render_ground_preview(items,path):
 
 
 def create_review(root,input_dir,geometry_dir,*,split="train",seed=42,per_stratum=1,
-                  candidates_only=False,per_page=3,grid_m=100.,slc_ground_preview=False,review_mode="all"):
+                  candidates_only=False,per_page=2,grid_m=100.,slc_ground_preview=False,review_mode="all"):
     import matplotlib
     import pyarrow.parquet as pq
     from . import metric_grid, angular_analysis, orientation_enhancements as oe
     root=Path(root);input_dir=Path(input_dir);geometry_dir=Path(geometry_dir)
     require(split in ("train","test","both","all"),"Unknown review partition")
     require(review_mode in ("all","aligned","reversed","quarantine"),"Unknown review mode")
-    require(1<=per_page<=6 and 1<=per_stratum<=20,"Review size outside supported limits")
+    require(1<=per_page<=2 and 1<=per_stratum<=20,"Review size outside supported limits")
     require(math.isfinite(grid_m) and grid_m>0,"Grid spacing must be positive")
     inp=verify_manifest(input_dir,INPUT_SCHEMA)
     gm=verify_manifest(geometry_dir,geo.SCHEMA)
@@ -427,6 +430,7 @@ def create_review(root,input_dir,geometry_dir,*,split="train",seed=42,per_stratu
             if slc_ground_preview and row.get("product_type")=="SLC" and (offset or nominal_supported):
                 spacing=geo.sampling(row)
                 if spacing is not None:
+                    meta["slc_ground_preview_page"]=f"slc_ground_preview_{preview_pages+1:03d}.png"
                     preview.append((display,meta,spacing,geo.number(row.get("range_pixel_spacing_m"))))
                     preview_count+=1
                     if len(preview)==per_page:

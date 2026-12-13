@@ -13,9 +13,9 @@ from .runtime import progress
 from .split_exports import (SPLITS, SCHEMA as INPUT_SCHEMA, canonical, digest, plain,
                             read_partition, verify_manifest, require, write_json, read_json)
 
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 SCHEMA = "opensarship-vqa-parquet-v3"
-REGISTRY_VERSION = "0.6.0"
+REGISTRY_VERSION = "0.7.0"
 CONTEXT_VERSION = "0.2.0"
 REPRESENTATIONS = ("Patch_Uint8", "Standalone_Uint8", "Patch", "Patch_Cal")
 DEFAULT_REPRESENTATIONS = ("Patch_Uint8",)
@@ -115,7 +115,7 @@ COMPLETED_PROVENANCE=("observed_source","same_vessel_observed_donors","cross_sta
 ANSWER_POLICY="completed_pre_split_v2"
 ANSWER_PROVENANCE=("observed_source","same_vessel_observed_donors","cross_standard_translation",
                    "derived_completed_aspect_ratio","provisional_geographic_heading","provisional_geographic_course",
-                   "provisional_manual_aligned","provisional_manual_reversed")
+                   "provisional_manual_aligned","provisional_manual_reversed","provisional_manual_uncorroborated")
 
 
 def label_omitted(row,field):
@@ -149,7 +149,7 @@ def static_answer(row,field):
 def direction_answer(row,kind):
     """Independent provisional targets; preserve raw measurements for review."""
     orient=row.get("orientation_record") or {}
-    if orient.get("geometry_status")!="candidate":
+    if kind!="manual" and orient.get("geometry_status")!="candidate":
         return None,"unavailable",[],[],"geographic_to_image_frame_unverified"
     flags=["provisional_chip_axes_unverified"]
     key={"heading":"flag_heading_eligible","course":"flag_course_eligible","manual":"flag_manual_orientation_eligible"}[kind]
@@ -160,9 +160,12 @@ def direction_answer(row,kind):
     value=finite(orient.get(field))
     provenance=("provisional_geographic_heading" if kind=="heading" else
                 "provisional_geographic_course" if kind=="course" else
+                "provisional_manual_uncorroborated" if orient.get("orientation_status")=="manual_uncorroborated" else
                 "provisional_manual_reversed" if orient.get("manual_reversal_proposed") else "provisional_manual_aligned")
     offset=finite(orient.get("ais_sar_time_offset_sec"))
     if offset is None or abs(offset)>120: flags.append("direction_time_offset_review")
+    if kind=="manual" and orient.get("orientation_status")=="manual_uncorroborated": flags.append("manual_direction_uncorroborated")
+    if kind=="heading" and orient.get("flag_motion_disagreement"): flags.append("heading_course_disagreement_review")
     if kind=="manual" and orient.get("manual_reference")=="course": flags.append("manual_course_reference")
     return value,provenance,[],flags,None if value is not None else "missing_value"
 

@@ -12,7 +12,7 @@ from . import acquisition as acq, image_geometry as geo
 from .pipeline import load_tables, _verify_checkpoint, sha256_file
 from .split_exports import digest, plain, require, verify_manifest, write_json, read_json
 
-VERSION="0.3.0"
+VERSION="0.4.0"
 SCHEMA="opensarship-orientation-enhancement-v1"
 POLICY={"manual_tolerance_deg":30.,"course_support_deg":15.,"course_conflict_deg":45.,
         "course_support_min_knots":2.5,"temporal_exclusion":False,"max_ais_sar_offset_sec":120.,
@@ -20,7 +20,7 @@ POLICY={"manual_tolerance_deg":30.,"course_support_deg":15.,"course_conflict_deg
 STATES=("non_vessel_or_ambiguous","geometry_unverified","heading_unavailable",
         "manual_unavailable","orientation_conflict","time_unverified","time_conflict",
         "motion_conflict","aligned_corroborated","reversed_corroborated",
-        "aligned_heading_manual","reversed_heading_manual","aligned_course_manual","reversed_course_manual","identity_conflict","reference_unavailable")
+        "aligned_heading_manual","reversed_heading_manual","aligned_course_manual","reversed_course_manual","identity_conflict","reference_unavailable","manual_uncorroborated")
 CROP_STATES=("standalone_unverified","shape_unverified","coordinates_missing",
              "corner_order_unverified","extent_mismatch","center_outside_crop","offset_candidate")
 CROP_FIELDS=("sar_upper_left_x","sar_upper_left_y","sar_lower_right_x","sar_lower_right_y","center_x","center_y")
@@ -77,16 +77,14 @@ def adjudicate(row,g):
     motion_assessable=moving and ce is not None
     time_conflict=abs(time)>POLICY["max_ais_sar_offset_sec"] if time is not None else None
     vessel_ok=row["reconstruction_record"]["object_status"]=="ship_candidate_not_independently_verified"
-    identity_conflict=row.get("flag_identity_conflict") is True
-    common=("identity_conflict" if identity_conflict else "non_vessel_or_ambiguous" if not vessel_ok else
-            "geometry_unverified" if g["status"]!="candidate" else None)
-    heading_reason=common or ("heading_unavailable" if ht is None or h is None else
-                             "direction_motion_conflict" if motion_conflict else None)
-    course_reason=common or ("course_unavailable" if ct is None or c is None else
+    identity_conflict=(row.get("reconstruction_record",{}).get("identity",{}).get("flag_identity_conflict",row.get("flag_identity_conflict")) is True)
+    common=("identity_conflict" if identity_conflict else "non_vessel_or_ambiguous" if not vessel_ok else None)
+    geographic_common=common or ("geometry_unverified" if g["status"]!="candidate" else None)
+    heading_reason=geographic_common or ("heading_unavailable" if ht is None or h is None else None)
+    course_reason=geographic_common or ("course_unavailable" if ct is None or c is None else
                             "course_speed_unavailable" if speed is None else "course_low_speed" if not moving else
                             "direction_motion_conflict" if motion_conflict else None)
-    # On severe H/C disagreement, raw H may support a hypothetical review
-    # correction, but neither instrument can authorize an emitted M.
+    # Preserve valid H during course disagreement; only C is withheld.
     reference=h if heading_reason is None else c if course_reason is None else None
     ref_kind="heading" if heading_reason is None else "course" if course_reason is None else None
     diagnostic_ref=reference if reference is not None else h
@@ -97,11 +95,13 @@ def adjudicate(row,g):
     orientation_conflict=(min(err,180-err)>POLICY["manual_tolerance_deg"]) if err is not None else None
     if common: state=common
     elif m is None: state="manual_unavailable"
-    elif motion_conflict: state="motion_conflict"
-    elif reference is None: state="heading_unavailable" if ht is None else "reference_unavailable"
+    elif reference is None and ht is None and (ct is None or not moving):
+        state="manual_uncorroborated";proposed=m;mode="uncorroborated"
+    elif geographic_common: state=geographic_common
+    elif reference is None: state="reference_unavailable"
     elif mode=="conflict": state="orientation_conflict"
     else: state=mode+("_course_manual" if ref_kind=="course" else "_corroborated" if supportive else "_heading_manual")
-    candidate=state.startswith(("aligned_","reversed_"))
+    candidate=state.startswith(("aligned_","reversed_")) or state=="manual_uncorroborated"
     manual_reason=None if candidate else state
     # Only accepted-by-heuristic candidates get a proposed enhanced label.
     # All remain candidate-only until chip axes and bow direction are reviewed.
@@ -112,7 +112,7 @@ def adjudicate(row,g):
             "manual_original_deg":m,"manual_proposed_deg":proposed if candidate else None,
             "manual_reversal_proposed":candidate and mode=="reversed",
             "manual_corrected_deg":proposed if candidate else None,
-            "manual_correction_provenance":("provisional_manual_reversed" if mode=="reversed" else "provisional_manual_aligned") if candidate else "omitted_directional_review",
+            "manual_correction_provenance":("provisional_manual_uncorroborated" if mode=="uncorroborated" else "provisional_manual_reversed" if mode=="reversed" else "provisional_manual_aligned") if candidate else "omitted_directional_review",
             "flag_heading_manual_disagreement":orientation_conflict,"flag_motion_disagreement":bool(motion_conflict) if motion_assessable else None,
             "flag_temporal_disagreement":time_conflict,"flag_geometry_unverified":g["status"]!="candidate",
             "flag_manual_unavailable":m is None,"flag_heading_unavailable":ht is None,"flag_vessel_ineligible":not vessel_ok,
@@ -124,7 +124,7 @@ def adjudicate(row,g):
             "manual_reference_error_deg":re,
             "candidate_axial_orientation_deg":proposed%180 if candidate else None,
             "heading_manual_error_deg":err,"heading_manual_axial_error_deg":min(err,180-err) if err is not None else None,
-            "heading_manual_proposed_error_deg":geo.circular_error(reference,proposed) if candidate else None,
+            "heading_manual_proposed_error_deg":geo.circular_error(reference,proposed) if candidate and reference is not None else None,
             "heading_course_true_error_deg":ce,"speed_knots":speed,"navigation_status_code":nav,
             "ais_sar_time_offset_sec":time,"ais_rate_of_turn_raw":plain(row.get("ais_rate_of_turn_raw")),
             "course_corroborates":bool(supportive),"angular_mode":mode,"orientation_status":state,
@@ -175,7 +175,8 @@ def build_orientation(root):
         return dest,read_json(dest/"summary.json")
     compiled=load_tables(cfg,7,["df_compiled","df_compiled_images"])
     char=load_tables(cfg,8,["df_image_characteristics","df_image_geometry","df_image_research_eligibility"])
-    obs=compiled["df_compiled"];images=compiled["df_compiled_images"]
+    from .identity_history import effective_observations
+    obs=effective_observations(compiled["df_compiled"]);images=compiled["df_compiled_images"]
     rec=load_observation_reconstruction(root)
     require(obs.observation_id.is_unique and set(obs.observation_id)==set(rec.observation_id),"Orientation observation linkage differs")
     lookup=rec.set_index("observation_id").object_status.to_dict()

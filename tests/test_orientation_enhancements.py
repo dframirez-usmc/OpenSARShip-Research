@@ -13,7 +13,7 @@ from test_image_geometry import synthetic_rows
     (270,8,90,20,"reversed_corroborated",True),
     (270,0,180,20,"reversed_heading_manual",True),
     (0,8,90,20,"orientation_conflict",False),
-    (270,8,180,20,"motion_conflict",False),
+    (270,8,180,20,"reversed_heading_manual",True),
     (270,8,90,121,"reversed_corroborated",True),
     (270,8,90,None,"reversed_corroborated",True),
 ])
@@ -91,7 +91,7 @@ def test_sorted_crop_bounds_and_independent_flags(tmp_path):
     assert crop["flag_crop_bounds_reordered"] and not crop["flag_crop_axes_verified"]
     assert (crop["crop_center_x_px"],crop["crop_center_y_px"])==(6,5)
     result=oe.adjudicate(row,g)
-    assert result["orientation_status"]=="motion_conflict"
+    assert result["orientation_status"]=="reversed_heading_manual"
     assert result["flag_motion_disagreement"] and result["flag_temporal_disagreement"]
     assert result["flag_heading_manual_disagreement"] is False
     row["ais_true_heading_deg"]=None
@@ -105,10 +105,10 @@ def test_sorted_crop_bounds_and_independent_flags(tmp_path):
     (90,90,2.5,65,(True,True,True)),
     (90,90,2.5,245,(True,True,True)),
     (90,135,2.5,90,(True,True,True)),
-    (90,136,2.5,90,(False,False,False)),
+    (90,136,2.5,90,(True,False,True)),
     (90,136,2.49,90,(True,False,True)),
     (None,90,2.5,270,(False,True,True)),
-    (None,90,2.49,270,(False,False,False)),
+    (None,90,2.49,270,(False,False,True)),
     (90,None,None,90,(True,False,True)),
 ])
 def test_independent_directional_policy(tmp_path,heading,course,speed,manual,expected):
@@ -122,3 +122,13 @@ def test_independent_directional_policy(tmp_path,heading,course,speed,manual,exp
     assert tuple(result[k] for k in ("flag_heading_eligible","flag_course_eligible","flag_manual_orientation_eligible"))==expected
     assert result["flag_temporal_disagreement"]
     if heading is None and expected[2]: assert result["manual_reference"]=="course"
+
+@pytest.mark.parametrize("status",["candidate","slc_frame_unverified","control_residual"])
+def test_manual_only_without_geographic_transform(tmp_path,status):
+    row,g=fixture_row(tmp_path,"m","train")
+    row.update(ais_true_heading_deg=None,ais_course_over_ground_deg=None)
+    g.update(status=status,candidate_ais_image_heading_deg=None,candidate_ais_image_course_deg=None)
+    result=oe.adjudicate(row,g)
+    assert result["orientation_status"]=="manual_uncorroborated"
+    assert result["flag_manual_orientation_eligible"] and result["manual_proposed_deg"]==270
+    assert not result["manual_reversal_proposed"]

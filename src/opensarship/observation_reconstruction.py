@@ -22,7 +22,7 @@ from . import source_taxonomies as tax
 from .pipeline import load_tables
 from .runtime import progress
 
-VERSION = '0.1.2'
+VERSION = '0.1.3'
 SCHEMA = 'opensarship-observation-reconstruction-v1'
 # (absolute tolerance, relative tolerance, unit). These are conservative
 # research screening thresholds, not calibrated measurement error models.
@@ -136,6 +136,8 @@ def direct_identity(a, b):
         return []
     if a['flag_identity_conflict'] or b['flag_identity_conflict']:
         return []
+    if a['identity_imo'] is not None and a['identity_imo']==b['identity_imo']:
+        return ['identity_imo']
     if any(a[k] is not None and b[k] is not None and a[k] != b[k] for k in keys):
         return []
     return [k for k in keys if a[k] is not None and a[k] == b[k]]
@@ -493,7 +495,7 @@ def _read_taxonomy(root):
 
 
 def generate_observation_reconstruction(root,*,offline=False,assume_yes=False,sevenzip=None):
-    """Verify source dataset and reuse its scientific ETL; require taxonomy v0.2.2."""
+    """Verify source dataset and reuse its scientific ETL; require current taxonomy."""
     from .preparation import require_finalized_dataset,REFERENCE
     root=Path(root).resolve()
     taxonomy,policy,manifest=_read_taxonomy(root)
@@ -501,7 +503,8 @@ def generate_observation_reconstruction(root,*,offline=False,assume_yes=False,se
     t6=load_tables(cfg,6,['df_vessel_identity_edges','df_cross_product_candidates','df_split_constraint_edges'])
     t7=load_tables(cfg,7,['df_compiled','df_compiled_images'])
     t8=load_tables(cfg,8,['df_image_characteristics','df_image_research_eligibility'])
-    observations=t7['df_compiled']
+    from .identity_history import effective_observations
+    observations=effective_observations(t7['df_compiled'])
     raw=load_tables(cfg,4,['df_ship_raw'])['df_ship_raw']
     additional=[k for k in RAW_STATIC.values() if k not in observations.columns]
     if set(raw.xml_record_id)!=set(observations.xml_record_id) or raw.xml_record_id.duplicated().any():

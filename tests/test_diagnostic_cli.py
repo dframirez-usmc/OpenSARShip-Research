@@ -33,7 +33,7 @@ def test_all_reports_share_one_input_and_geometry(tmp_path,monkeypatch,partition
     parser=argparse.ArgumentParser()
     parser.add_argument("--split-version",default="v1")
     diagnostic_cli.add_diagnostic_arguments(parser)
-    argv=["--diagnostic","all","--split-version","v5","--per-stratum","2","--per-page","4","--seed","43","--grid-m","50","--slc-ground-preview"]
+    argv=["--diagnostic","all","--split-version","v5","--per-stratum","2","--per-page","2","--seed","43","--grid-m","50","--slc-ground-preview"]
     if partition: argv+=["--split",partition]
     args=parser.parse_args(argv)
     seen=[]
@@ -47,7 +47,7 @@ def test_all_reports_share_one_input_and_geometry(tmp_path,monkeypatch,partition
         return root/("angular-"+kw["split"])
     def review(root,inputs,geometry,**kw):
         assert inputs==tmp_path/"inputs" and geometry==tmp_path/"geom"
-        assert kw["per_stratum"]==2 and kw["per_page"]==4 and kw["seed"]==43
+        assert kw["per_stratum"]==2 and kw["per_page"]==2 and kw["seed"]==43
         assert kw["grid_m"]==50 and kw["slc_ground_preview"]
         seen.append(("review",kw["split"]))
         return root/("review-"+kw["split"])

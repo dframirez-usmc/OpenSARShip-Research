@@ -9,7 +9,7 @@ from .split_exports import digest,plain,require,verify_manifest,write_json
 from .pipeline import load_tables,sha256_file
 from . import acquisition as acq
 
-VERSION="0.2.0"
+VERSION="0.3.0"
 SCHEMA="opensarship-population-review-v1"
 WINDOWS=(30,60,120,180,300,600,1200,1800,3600)
 FLAGS=("flag_heading_manual_disagreement","flag_motion_disagreement","flag_temporal_disagreement",
@@ -103,7 +103,7 @@ def render_crop_samples(crop,obs,ang,chars,catalog,data_root,stage):
     selection=selection.loc[selection.decode_status.eq("ok")]
     selection=selection.merge(catalog[["image_id","filepath","file_sha256","resolved_polarization"]],on="image_id",validate="one_to_one")
     selection=selection.merge(obs[["observation_id","sar_head_x","sar_head_y","sar_tail_x","sar_tail_y"]],on="observation_id",validate="many_to_one")
-    selection=selection.merge(ang[["observation_id","manual_original_deg","manual_corrected_deg","candidate_ais_image_heading_deg","candidate_ais_image_course_deg","candidate_north_image_deg"]],on="observation_id",validate="many_to_one")
+    selection=selection.merge(ang[["observation_id","manual_original_deg","manual_corrected_deg","candidate_ais_image_heading_deg","candidate_ais_image_course_deg","candidate_north_image_deg","flag_heading_eligible","flag_course_eligible","flag_manual_orientation_eligible"]],on="observation_id",validate="many_to_one")
     groups=["dataset","product_type","metadata_pass","representation","x_order","y_order"]
     selected=selection.sort_values("image_id").groupby(groups,dropna=False,sort=True).sample(n=1,random_state=42).sort_values(groups).head(48)
     index=[]
@@ -144,8 +144,10 @@ def render_crop_samples(crop,obs,ang,chars,catalog,data_root,stage):
                 if angle is None:continue
                 b=np.deg2rad(angle);length=min(w,h)*fraction
                 dx,dy=np.sin(b)*length,-np.cos(b)*length
-                ax.annotate("",xy=(x+dx,y+dy),xytext=(x,y),arrowprops={"arrowstyle":"->","color":color,"lw":1.5})
-                ax.text(x+dx,y+dy,label,color=color,fontsize=9)
+                flag={"H":"flag_heading_eligible","C":"flag_course_eligible","M":"flag_manual_orientation_eligible"}.get(label)
+                held=flag is not None and row.get(flag) is False
+                ax.annotate("",xy=(x+dx,y+dy),xytext=(x,y),arrowprops={"arrowstyle":"->","color":color,"lw":1.5,"linestyle":"--" if held else "-","alpha":.6 if held else 1.})
+                ax.text(x+dx,y+dy,label+(" (held)" if held else ""),color=color,fontsize=9)
             ax.set(xlim=(-.5,w-.5),ylim=(h-.5,-.5),title=f"{row['dataset']} | {row['product_type']} | {row['representation']}\n{row['x_order']}, {row['y_order']} | {w}×{h} | endpoints inside: {inside}")
             ax.set_xlabel(f"XML center=({x:g}, {y:g}); assumed native axes")
             index.append({k:row[k] for k in ("observation_id","image_id","dataset","product_type","representation","x_order","y_order","crop_center_x_px","crop_center_y_px","crop_origin_x_px","crop_origin_y_px")}|{"page":page,"manual_endpoints_inside":inside,"display_note":note})
@@ -179,7 +181,7 @@ def build_population_review(root):
     keys=[k for k in ("observation_id","dataset","product_type","metadata_pass","vessel_candidate_group_id","canonical_observation_id",
                       "identity_mmsi","identity_imo","flag_identity_conflict","ais_ship_type_group","mt_elaborated_type") if k in obs]
     ang=ang.merge(obs[keys],on="observation_id",validate="one_to_one").merge(
-        omissions[["observation_id","flag_observation_omitted","flag_identity_label_review"]],on="observation_id",validate="one_to_one")
+        omissions[["observation_id","flag_observation_omitted","flag_identity_label_review","flag_effective_identity_conflict","identity_history_status","identity_history_reason"]],on="observation_id",validate="one_to_one")
     crop=pd.read_parquet(op/"image_orientation_eligibility.parquet")
     require(len(crop)==len(image_omissions) and set(crop.image_id)==set(image_omissions.image_id),"Crop coverage differs")
     crop=crop.merge(image_omissions[["image_id","flag_image_omitted"]],on="image_id",validate="one_to_one")

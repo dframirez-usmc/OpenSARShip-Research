@@ -54,20 +54,44 @@ def build_diagnostics(stage,obs,ang,geometry,crop):
     m=d.loc[d.heading_course_true_error_deg.le(15)&d.heading_manual_axial_error_deg.gt(45)&~d.flag_observation_omitted].copy()
     m.to_csv(stage/"suspect_manual_axes.csv",index=False)
     figure(stage,"suspect_manual_axes.png","H–C corroborated manual-axis review by product",m.product_type.value_counts())
-    fig=Figure(figsize=(10,6),layout="constrained");FigureCanvasAgg(fig);ax=fig.subplots()
     pair=d.loc[~d.flag_observation_omitted].dropna(subset=["heading_manual_axial_error_deg","heading_course_true_error_deg"])
-    if len(pair):
-        h=ax.hexbin(pair.heading_manual_axial_error_deg,pair.heading_course_true_error_deg,gridsize=30,mincnt=1,bins="log",extent=(0,90,0,180))
-        fig.colorbar(h,ax=ax,label="Observations (log color)")
-    ax.axvline(45,color="red",ls="--");ax.axhline(15,color="orange",ls="--")
-    ax.set(xlim=(0,90),ylim=(0,180),xlabel="H–M axial disagreement (degrees)",ylabel="True H–C circular disagreement (degrees)",title=f"Manual-axis review: H–C ≤15°, H–M >45° (n={len(m)})")
+    speed=pd.to_numeric(pair.get("speed_knots",pd.Series(np.nan,index=pair.index)),errors="coerce")
+    fig=Figure(figsize=(17,5.5),layout="constrained");FigureCanvasAgg(fig)
+    for ax,(title,subset) in zip(fig.subplots(1,3),[("All",pair),("SOG <2.5 kt",pair.loc[speed.lt(2.5)]),("SOG ≥2.5 kt",pair.loc[speed.ge(2.5)])]):
+        if len(subset):
+            h=ax.hexbin(subset.heading_manual_axial_error_deg,subset.heading_course_true_error_deg,gridsize=30,mincnt=1,bins="log",extent=(0,90,0,180))
+            fig.colorbar(h,ax=ax,label="Observations (log color)")
+        for x in (30,45): ax.axvline(x,color="red",ls="--" if x==30 else ":")
+        for y in (15,30,45): ax.axhline(y,color="orange",ls="--" if y==45 else ":")
+        ax.set(xlim=(0,90),ylim=(0,180),xlabel="H–M axial disagreement (degrees)",ylabel="True H–C circular disagreement (degrees)",title=f"{title}: N={len(subset):,}")
     fig.savefig(stage/"heading_course_vs_manual.png",dpi=170);fig.clear()
+    motion=d.loc[~d.flag_observation_omitted].copy()
+    sog=pd.to_numeric(motion.get("speed_knots",pd.Series(np.nan,index=motion.index)),errors="coerce")
+    moving=motion.loc[sog.ge(2.5)&motion.heading_course_true_error_deg.notna()]
+    sweep=pd.DataFrame([{"threshold_deg":t,"moving_assessable":len(moving),"course_withheld":int(moving.heading_course_true_error_deg.gt(t).sum()),"geometry_candidate_course_withheld":int((moving.heading_course_true_error_deg.gt(t)&moving.geometry_status.eq("candidate")).sum())} for t in (15,30,45)])
+    sweep.to_csv(stage/"motion_threshold_sensitivity.csv",index=False)
+    figure(stage,"motion_threshold_sensitivity.png","Moving H/C pairs exceeding course threshold",sweep.set_index("threshold_deg").course_withheld)
     conflicts=d.loc[d.flag_identity_conflict.fillna(False)].copy()
     conflicts.to_csv(stage/"identity_conflict_details.csv",index=False)
     groups=conflicts.groupby("vessel_candidate_group_id").agg(observations=("observation_id","size"),mmsis=("identity_mmsi","nunique"),imos=("identity_imo","nunique"),scenes=("scene_id","nunique")).reset_index()
     groups.insert(0,"review_group",range(1,len(groups)+1))
+    if "identity_history_status" in conflicts:
+        groups=groups.merge(conflicts.groupby("vessel_candidate_group_id")[["identity_history_status","identity_history_reason"]].first().reset_index(),on="vessel_candidate_group_id")
+    if "sar_datetime_utc" in conflicts:
+        history=conflicts.merge(groups[["vessel_candidate_group_id","review_group"]],on="vessel_candidate_group_id",validate="many_to_one")
+        history.to_csv(stage/"identity_chronology.csv",index=False)
+        history["_date"]=pd.to_datetime(history.sar_datetime_utc,errors="coerce",utc=True)
+        fig=Figure(figsize=(15,max(5,.65*len(groups)+2)),layout="constrained");FigureCanvasAgg(fig);ax=fig.subplots()
+        for (group,mmsi),h in history.groupby(["review_group","identity_mmsi"]):
+            valid=h.dropna(subset=["_date"]).sort_values("_date")
+            if len(valid):
+                ax.scatter(valid._date,[group]*len(valid),s=24)
+                ax.plot(valid._date,[group]*len(valid),lw=1,alpha=.65)
+                ax.annotate(str(mmsi), (valid._date.iloc[0],group),xytext=(3,3),textcoords="offset points",fontsize=6)
+        ax.set(xlabel="Observed acquisition date (not continuous registration)",ylabel="Review group",title="Temporal vessel identity history",yticks=groups.review_group)
+        fig.autofmt_xdate();fig.savefig(stage/"identity_chronology.png",dpi=170);fig.clear()
     groups.to_csv(stage/"identity_conflict_groups.csv",index=False)
-    figure(stage,"identity_conflict_groups.png","Quarantined observations per identity group",groups.set_index("review_group").observations)
+    figure(stage,"identity_conflict_groups.png","Historically flagged observations per identity group",groups.set_index("review_group").observations)
     matrix(stage,"identity_identifier_conflicts.png","Conflicting identifier counts by review group",groups.set_index("review_group")[["mmsis","imos","scenes"]],"Distinct identifiers / scenes")
     dims=[k for k in ("ais_length_m","ais_width_m","mt_length_overall_m","mt_width_extreme_m","sar_manual_length_m") if k in d]
     dim=d[["observation_id","flag_observation_omitted","flag_identity_conflict","heading_manual_axial_error_deg",*dims]].copy()
@@ -99,7 +123,7 @@ def build_diagnostics(stage,obs,ang,geometry,crop):
     fig.savefig(stage/"geometry_position_vs_angle.png",dpi=170);fig.clear()
     # A companion summary for the full row ledger, distinct from raw/effective cross-tab.
     figure(stage,"directional_curation.png","Effective directional combinations (retained only)",d.loc[~d.flag_observation_omitted,"effective_HCM"].value_counts())
-    figure(stage,"identity_conflict_details.png","Quarantined observations by source product",conflicts.groupby(["dataset","product_type"]).size())
+    figure(stage,"identity_conflict_details.png","Historically flagged observations by source product",conflicts.groupby(["dataset","product_type"]).size())
 
 def csv_counts(stage,filename,columns,title,weight=None):
     data=pd.read_csv(stage/filename)
