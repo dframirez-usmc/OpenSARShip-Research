@@ -1,3 +1,11 @@
+# v0.17.1 — Canonical-only ETL recovery
+
+- Recover from a stale or missing finalized preparation checkpoint after cleanup using explicit canonical-only setup. Require exact current canonical source and the existing reference; skip archives, repair, XML migration and legacy relocation. Rebuild and verify Phase 2–9, then update the active preparation pointer. Keep integrity read-only and preserve failed-run evidence. No scientific label or raster algorithm changes.
+
+# v0.17.0 — Geometry Improvements (initial candidate)
+
+- Add named split/unsplit extracts and conditional SLC ground-plane raster generation, affine annotations, masks and synthetic tests. Full-corpus review pending.
+
 # v0.16.5 — Single independent donor recovery and geometry handoff
 
 - Accept one independent original donor data-take for static numeric recovery, excluding the recipient take and preserving all identity, object, validity and agreement checks. Record single/multiple support tiers and VQA flags; dynamically verify support accounting. Prior v0.16.4 audit predicts 515 additional retained missing-field recoveries, zero benefit from doubling tolerance under the prior policy. Rebuild enhancement v5 and split v7; preserve verified v4/v6. No direction/geometry changes. Consolidate current scientific policy, contributor documentation, and v0.17 starting prompt. Full-corpus validation pending.

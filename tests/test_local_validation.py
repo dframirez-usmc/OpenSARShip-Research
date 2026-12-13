@@ -312,3 +312,14 @@ def test_composite_publication_quiet_but_payload_complete(tmp_path,monkeypatch,c
     assert calls[-1][1]["context"]=="local/opensarship/enhancements-vqa-split-vqa/v5/enh-v2"
     assert not pv.publish(path,dry_run=True)
     assert "all_vqa_samples" in capsys.readouterr().out and len(calls)==4
+
+
+
+def test_canonical_only_setup_plan(tmp_path):
+    plan=vr.make_plan("setup",tmp_path,canonical_only=True)
+    setup=next(s for s in plan if s["name"]=="setup")
+    assert setup["argv"][-3:]==["scripts/setup_dataset.py","--offline","--canonical-only"]
+    assert plan[-1]["name"]=="setup-evidence"
+    assert "--canonical-only" not in next(s for s in vr.make_plan("setup",tmp_path) if s["name"]=="setup")["argv"]
+    with pytest.raises(ValueError,match="requires a setup operation"):
+        vr.make_plan("integrity",tmp_path,canonical_only=True)
