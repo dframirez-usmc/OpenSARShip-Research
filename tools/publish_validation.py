@@ -73,12 +73,12 @@ def public_markdown(report):
         series(report["software_version"])
         lines[4:4] = [f"Software: `{report['software_version']}`"]
         split = report.get("split_version", "v1")
-        if not re.fullmatch(r"v[1-9][0-9]*", split):
+        if not re.fullmatch(r"(?:split_)?v[1-9][0-9]*", split):
             raise ValueError("Invalid split version")
         lines[5:5] = [f"Experimental split: `{split}`"]
         if "enhancement_version" in report:
             enh=report["enhancement_version"]
-            if not isinstance(enh,str) or not re.fullmatch(r"v[1-9][0-9]*",enh): raise ValueError("Invalid enhancement version")
+            if not isinstance(enh,str) or not re.fullmatch(r"(?:unsplit_)?v[1-9][0-9]*",enh): raise ValueError("Invalid enhancement version")
             lines[6:6]=[f"Enhancement input: `{enh}`"]
     for step in report.get("steps", []):
         name, status = step["name"], step["state"]

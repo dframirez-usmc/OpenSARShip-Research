@@ -239,11 +239,11 @@ def main():
                    help="Color harness status labels (default: auto; honors NO_COLOR)")
     a = p.parse_args()
     ops = operations(a.profile)
-    if not re.fullmatch(r"v[1-9][0-9]*", a.enhancement_version):
+    if not re.fullmatch(r"(?:unsplit_)?v[1-9][0-9]*", a.enhancement_version):
         p.error("Invalid enhancement version")
     if a.enhancement_version!="v1" and "vqa-unsplit" not in ops:
         p.error("Enhancement version requires an unsplit VQA operation")
-    if not re.fullmatch(r"v[1-9][0-9]*", a.split_version):
+    if not re.fullmatch(r"(?:split_)?v[1-9][0-9]*", a.split_version):
         p.error("Invalid split version")
     if a.split_version != "v1" and not set(ops).intersection({"split-data","geometry","angular","vqa"}):
         p.error("Split version requires a split-dependent operation")

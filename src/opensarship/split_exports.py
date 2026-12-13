@@ -311,7 +311,7 @@ def export_partitions(root,cfg,tables):
 
 def latest_partition(root,split_version="v1"):
     """Resolve an unambiguous version; never silently select a different source fingerprint."""
-    require(re.fullmatch(r"v[1-9][0-9]*",split_version) is not None,"Invalid split version")
+    require(re.fullmatch(r"(?:split_)?v[1-9][0-9]*",split_version) is not None,"Invalid split version")
     parent=Path(root)/"outputs/experimental_split"/("v"+VERSION)/split_version
     import pyarrow
     candidates=[]
