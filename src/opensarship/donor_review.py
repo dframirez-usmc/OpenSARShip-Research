@@ -9,8 +9,8 @@ from .split_exports import plain,require
 def audit_donors(reconstruction, omissions):
     """Reproduce the current recovery gate for each missing original numeric field.
 
-    Candidate alternatives are diagnostics only: one independent take or twice
-    the existing tolerance. Neither changes identity, object, or validity gates.
+    Compare active one-take policy to legacy two-take support and a
+    hypothetical double tolerance. Neither changes identity, object, or validity gates.
     """
     groups=defaultdict(list); originals={}; objects={}
     for raw in reconstruction.to_dict("records"):
@@ -56,7 +56,8 @@ def audit_donors(reconstruction, omissions):
                 "median_of_take_medians":center,"donor_spread":spread,"current_tolerance":tolerance,
                 "current_recovery":candidate is not None,
                 "one_take_counterfactual":bool(len(by_take)>=1 and within),
-                "double_tolerance_counterfactual":bool(len(by_take)>=2 and twice),
+                "legacy_two_take_recovery":bool(len(by_take)>=2 and within),
+                "double_tolerance_counterfactual":bool(len(by_take)>=rec.MINIMUM_INDEPENDENT_DONOR_TAKES and twice),
                 "donors_json":json.dumps(donors,sort_keys=True)})
     return pd.DataFrame(records)
 
@@ -67,7 +68,7 @@ def write_donor_review(stage,reconstruction,omissions):
     retained=detail.loc[~detail.flag_observation_omitted].copy()
     counts=detail.groupby(["identity_history_status","flag_observation_omitted","field","recovery_status"],dropna=False).size().rename("missing_fields").reset_index()
     counts.to_csv(stage/"static_donor_summary.csv",index=False)
-    retained["one_take_additional"]=retained.one_take_counterfactual&~retained.current_recovery
+    retained["one_take_additional"]=retained.current_recovery&~retained.legacy_two_take_recovery
     retained["double_tolerance_additional"]=retained.double_tolerance_counterfactual&~retained.current_recovery
     sweep=retained.groupby(["identity_history_status","field"]).agg(missing_fields=("field","size"),
         current_recovered=("current_recovery","sum"),one_take_additional=("one_take_additional","sum"),
@@ -75,8 +76,8 @@ def write_donor_review(stage,reconstruction,omissions):
     sweep.to_csv(stage/"static_donor_sensitivity.csv",index=False)
     matrix(stage,"static_donor_summary.png","Retained observations: missing numeric fields by recovery status",
            pd.crosstab(retained.field,retained.recovery_status),"Current recovery status")
-    matrix(stage,"static_donor_sensitivity.png","Additional numeric recoveries under separate counterfactual policies",
-           sweep.groupby("field")[["one_take_additional","double_tolerance_additional"]].sum(),"Counterfactual policy")
+    matrix(stage,"static_donor_sensitivity.png","Active single-take recoveries versus hypothetical wider tolerance",
+           sweep.groupby("field")[["one_take_additional","double_tolerance_additional"]].sum(),"Single-take gain / hypothetical extra gain")
     # Classification is categorical and governed separately from numerical consensus.
     cat=[]
     for row in reconstruction.to_dict("records"):

@@ -1,4 +1,4 @@
-# Human-directed development strategy — v0.12.1
+# Human-directed development strategy
 
 ChatGPT Web is the design and GitHub implementation partner. GitHub is the authoritative code and aggregate evidence channel. The researcher's workstation runs ordinary reviewed Python commands in the native terminal; Codex is optional for investigation, not a required execution agent.
 
@@ -21,9 +21,9 @@ Run one command from an activated OpenSARShip terminal or choose Tasks: Run Task
 | unit-tests | pip check, pytest with JUnit XML, compileall |
 | integrity | Read-only exact golden source and scientific ETL verification |
 | setup | Existing offline setup script, then independent integrity evidence; setup may perform verified staged recovery |
-| enhancements | Offline enhancement script, then verified manifests and baseline count comparison |
+| enhancements | Offline enhancement script, then verified manifests and current record/count reconciliation |
 | split-data | Frozen-lock preflight, existing split script, then checkpoint/readiness/leakage evidence |
-| full | Unit tests, offline setup and integrity, enhancements, split-data, VQA |
+| full | Unit tests, offline setup and integrity, enhancements, unsplit VQA, split-data, split VQA |
 
 Example:
 
@@ -120,3 +120,7 @@ python tools/validate_release.py --profile experimental-split --split-version v5
 ```
 
 Use --dry-run to inspect the exact planned commands. With --publish --yes the terminal prints the destination, concise confirmation and comment URLs, not the full publication tables. The complete sanitized comments are still posted and local reports retained. --show-public-payload restores the tables; interactive approval and standalone publisher --dry-run retain exact payload preview. Composites containing both VQA modes publish separate evidence comments tied to the same run ID. No arbitrary shell execution.
+
+## Current operating policy
+
+See [CONTRIBUTING](../CONTRIBUTING.md) and [current scientific policy](current_scientific_policy.md) for active version/branch, verified baseline, and commands. Historical examples above do not select the current input. Never freeze developmental recovery counts in validation. Source fingerprints and exact membership checks remain strict. Acknowledge new issue results before development.

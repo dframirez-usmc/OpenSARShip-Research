@@ -53,7 +53,7 @@ def integrity(root):
 def verify_completion_accounting(taxonomy, reconstruction, ts, os):
     """Check observed summary totals against manifest-verified records, not old counts."""
     from collections import Counter
-    from opensarship.observation_reconstruction import STATIC_FIELDS
+    from opensarship.observation_reconstruction import STATIC_FIELDS, MINIMUM_INDEPENDENT_DONOR_TAKES
     n=len(reconstruction)
     require(len(taxonomy)==n and taxonomy.observation_id.is_unique and reconstruction.observation_id.is_unique,
             "Enhancement observation accounting differs")
@@ -64,7 +64,9 @@ def verify_completion_accounting(taxonomy, reconstruction, ts, os):
     disagreements=sum(bool(d["legacy_family_disagreement"]) for d in taxonomy.source_disagreement)
     require(disagreements==ts["source_disagreements"],"Classification disagreement accounting differs")
     actual={field:Counter() for field in STATIC_FIELDS}
-    for fields in reconstruction.static_attributes:
+    support=Counter()
+    for record in reconstruction.to_dict('records'):
+        fields=record['static_attributes']
         require(set(fields)==set(STATIC_FIELDS),"Static field coverage differs")
         for field,entry in fields.items():
             completed=entry["completed"];p=completed["provenance"]
@@ -73,9 +75,14 @@ def verify_completion_accounting(taxonomy, reconstruction, ts, os):
                 donors=completed.get("donors",[])
                 takes={d["data_take_group_id"] for d in donors}
                 require(entry["original"] is None and completed["value"] is not None
-                        and None not in takes and len(takes)>=2
+                        and None not in takes and len(takes)>=MINIMUM_INDEPENDENT_DONOR_TAKES
+                        and record.get('data_take_group_id') not in takes
                         and len(takes)==completed["donor_data_take_count"],
                         "Invalid static recovery evidence: "+field)
+                tier="single_independent_take" if len(takes)==1 else "multiple_independent_takes"
+                require(completed.get("donor_support")==tier,"Static donor support tier differs: "+field)
+                support[tier]+=1
+    require(support==Counter(os["static_recovery_support_counts"]),"Static donor support accounting differs")
     require(set(os["static_attribute_provenance"])==set(actual),"Static summary field coverage differs")
     for field,counts in actual.items():
         require(counts==Counter(os["static_attribute_provenance"][field]) and sum(counts.values())==n,
@@ -112,6 +119,8 @@ def enhancements(root):
                "enhancement_manifests_verified": True}
     # Developmental completion totals are measured outputs, not frozen source facts.
     verify_completion_accounting(t, o, ts, os)
+    metrics["static_recoveries_single_take"]=os["static_recovery_support_counts"].get("single_independent_take",0)
+    metrics["static_recoveries_multiple_takes"]=os["static_recovery_support_counts"].get("multiple_independent_takes",0)
     require(os["split_assignments_changed"] is False, "Reconstruction reports changed split")
     from opensarship.orientation_enhancements import load_orientation, STATES, CROP_STATES
     from opensarship.preparation import latest_prepared

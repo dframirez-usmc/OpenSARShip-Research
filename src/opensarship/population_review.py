@@ -9,7 +9,7 @@ from .split_exports import digest,plain,require,verify_manifest,write_json
 from .pipeline import load_tables,sha256_file
 from . import acquisition as acq
 
-VERSION="0.3.1"
+VERSION="0.3.2"
 SCHEMA="opensarship-population-review-v1"
 WINDOWS=(30,60,120,180,300,600,1200,1800,3600)
 FLAGS=("flag_heading_manual_disagreement","flag_motion_disagreement","flag_course_manual_disagreement","flag_temporal_disagreement",

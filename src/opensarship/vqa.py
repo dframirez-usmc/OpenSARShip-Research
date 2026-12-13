@@ -13,7 +13,7 @@ from .runtime import progress
 from .split_exports import (SPLITS, SCHEMA as INPUT_SCHEMA, canonical, digest, plain,
                             read_partition, verify_manifest, require, write_json, read_json)
 
-VERSION = "0.8.1"
+VERSION = "0.8.2"
 SCHEMA = "opensarship-vqa-parquet-v3"
 REGISTRY_VERSION = "0.7.0"
 CONTEXT_VERSION = "0.2.0"
@@ -134,6 +134,7 @@ def static_answer(row,field):
     if value is not None and value>0 and provenance in ("observed_source","same_vessel_observed_donors"):
         if provenance=="same_vessel_observed_donors":
             require(bool(donors),"Recovered static measurement without original donors")
+            if completed.get("donor_data_take_count")==1: flags.append("single_independent_donor_take")
         if not row["reconstruction_record"]["task_candidates"].get(field+"_completed",True):
             flags.append("completed_geometry_review")
         return value,provenance,donors,flags

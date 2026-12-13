@@ -176,3 +176,7 @@ All profiles now run unit checks. Full validates the canonical source via setup,
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the repository's human-directed development, scientific design, validation evidence, branching and release acceptance protocol. See [Development strategy](docs/development_strategy.md) for operational details.
 
 For partial pipelines, use ordered validation profiles such as `enhancements-VQA` or `enhancements-VQA-split-VQA`; see [development strategy](docs/development_strategy.md) for input selection and publication options.
+
+## Current development state
+
+See [current scientific policy](docs/current_scientific_policy.md) for the verified v0.16.4 baseline and v0.16.5 validation commands. [CONTRIBUTING](CONTRIBUTING.md) governs human-directed development. The next feature is [v0.17 Geometry Improvements](docs/v017_geometry_handoff.md), including actual ground-plane SLC resampling and consistent vector transforms. No approved golden release or resampled SLC raster product yet.

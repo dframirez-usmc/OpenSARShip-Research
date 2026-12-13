@@ -109,3 +109,7 @@ This reads current verified Phase 7–9 and enhancement products, uses the same 
 ## Current v0.16 policy
 
 See [directional curation and review](vqa_curation.md), which supersedes historical thresholds and identity omission descriptions above.
+
+## Current operating instructions
+
+See [current scientific policy](current_scientific_policy.md) for verified v0.16.4 v4/v6 and next v5/v7 commands, effective directional labels and one-take recovery. Historical commands and observed-only rules above describe earlier products. Single-take static answers remain inferred and flagged. No resampled SLC training product exists yet.

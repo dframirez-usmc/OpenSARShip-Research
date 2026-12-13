@@ -20,7 +20,7 @@ STEP_NAMES = {"pip-check", "pytest", "compile", "setup", "setup-evidence", "inte
               "benchmark-evidence", "benchmark-repeat", "benchmark-repeat-evidence", "geometry-evidence", "angular-evidence", "vqa", "vqa-evidence", "vqa-unsplit", "vqa-unsplit-evidence"}
 METRIC_KEYS = {"canonical_files_verified", "physical_images", "observations", "xml_files",
                "scientific_reference_verified", "products", "ais_completions", "mt_completions",
-               "classification_disagreements", "static_values_recovered", "mt_width_recovered",
+               "classification_disagreements", "static_values_recovered", "mt_width_recovered", "static_recoveries_single_take", "static_recoveries_multiple_takes",
                "enhancement_manifests_verified", "train_observations", "test_observations",
                "required_leakage_violations", "readiness_passed", "readiness_total",
                "lock_exact_test_ids", "membership_preserved", "phase10_receipt_verified",

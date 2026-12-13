@@ -24,14 +24,20 @@ def test_static_independent_take_consensus_and_provenance():
     target=sample('a','t0',None);b=sample('b','t1',100);c=sample('c','t2',101);d=sample('d','t1',100)
     rs=[target,b,c,d];v,status=r.static_candidate(target,rs,'ais_length_m',objects(rs))
     assert status=='filled' and v['value']==100.5 and v['donor_data_take_count']==2
+    assert v['donor_support']=='multiple_independent_takes'
     assert [x['observation_id'] for x in v['donors']]==['b','c','d']
     assert v['donor_min']==100 and v['donor_max']==101 and not v['ground_truth_verified']
     assert target['ais_length_m'] is None
 
 
-def test_repeated_product_or_one_donor_take_not_enough():
+def test_single_other_take_accepted_but_recipient_take_excluded():
     a=sample('a','t0',None);b=sample('b','t0',100);c=sample('c','t1',100);d=sample('d','t1',100)
-    rs=[a,b,c,d];assert r.static_candidate(a,rs,'ais_length_m',objects(rs))==(None,'insufficient_independent_donor_takes')
+    rs=[a,b,c,d];v,status=r.static_candidate(a,rs,'ais_length_m',objects(rs))
+    assert status=='filled' and v['donor_support']=='single_independent_take' and v['donor_data_take_count']==1
+    assert {x['observation_id'] for x in v['donors']}=={'c','d'}
+    assert r.static_candidate(a,[a,b],'ais_length_m',objects([a,b]))==(None,'insufficient_independent_donor_takes')
+    d['ais_length_m']=130
+    assert r.static_candidate(a,rs,'ais_length_m',objects(rs))==(None,'donor_value_conflict')
 
 
 def test_conflicting_measurements_abstain():

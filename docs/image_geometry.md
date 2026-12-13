@@ -149,3 +149,7 @@ See [report commands](../reports/README.md). Use `python reports/generate_report
 ## Current v0.16 policy
 
 See [directional curation and review](vqa_curation.md), which supersedes historical thresholds and identity omission descriptions above.
+
+## Next geometry feature
+
+See [v0.17 geometry handoff](v017_geometry_handoff.md) for the approved development goals. v0.16.4 previews change display aspect only; no rectified training files exist. The full-corpus conditional angular-pass residual population is 2,875 (140 GRD / 2,735 SLC), plus 305 SLC frame-unverified. This is not verified ground truth. Preserve current geometry gates in v0.16. Review separate position/direction/metric suitability, actual bulk SLC resampling to approximately matched GRD pixel spacing and transformed vectors/points, square centered crops, and source-to-derived hashes in v0.17.

@@ -42,3 +42,7 @@ Geometry review v0.4.0: `--per-page 2` (default, maximum) gives four image panel
 ## v0.16.4 review
 
 Use enhancement v4. Review `course_manual_conflicts.csv/png`, `static_donor_summary.csv/png`, `static_donor_sensitivity.csv/png`, and the detailed `static_donor_review.csv` in the population review. The donor sensitivity alternatives are read-only and not active recovery policies.
+
+## v0.16.5
+
+Use enhancement v5 (and new split v7 after review). `static_donor_sensitivity.csv/png` now reports active one-take gains relative to the legacy two-take rule, plus hypothetical further gains from doubled tolerance; the latter is not applied. See [current scientific policy](../docs/current_scientific_policy.md).

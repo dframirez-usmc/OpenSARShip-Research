@@ -19,3 +19,7 @@ H is retained during high-speed H/C disagreement; C is omitted beyond 45°. A si
 ## v0.16.4 — Course/manual conflict and dynamic validation
 
 C must pass speed (>=2.5 kt), H/C (<=45°), and C/M (<=45°) checks. H-aligned M* takes precedence when available; otherwise compare C against the nearer original manual axis. A C rejected by this test does not reverse the native M when H is unavailable. The 30° M alignment gate remains unchanged, including for C-only references; no timestamp gate. H is never suppressed solely by C disagreement. Numeric donor rules remain unchanged while static_donor_review.csv, static_donor_summary.csv/png, and static_donor_sensitivity.csv/png quantify exact missing-field blockers and hypothetical one-take or double-tolerance recovery (not applied). Validation compares completion totals against verified current records, not historical enhancement counts. Rebuild using unsplit enhancement v4, then split v6 after review.
+
+## v0.16.5 — Final donor review
+
+See [current scientific policy](current_scientific_policy.md). One independent original donor take is now sufficient, preserving all identity, object, validity and numerical agreement rules. Single-take support is explicit in reconstruction and VQA review flags. Prior v0.16.4 data predict 515 additional numeric field recoveries, not 515 guaranteed VQA samples. Wider tolerances are not adopted. All directional and identity policies remain unchanged. Use v5 enhancement and new v7 split; v4/v6 remain verified history.
