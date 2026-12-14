@@ -79,51 +79,53 @@ def build(root, inputs):
         records=[]; counts=Counter()
         slc=[row for row in rows if row.get('product_type')=='SLC']
         print('SLC source observations:',len(slc),'images:',sum(len(row['image_records']) for row in slc),flush=True)
-        for row in progress(slc,desc='SLC ground-plane observations'):
+        jobs=[(row,im) for row in slc for im in row['image_records']]
+        bar=progress(jobs,desc='SLC ground-plane images')
+        for row,im in bar:
             mode=parse_sentinel1_product(row["scene_id"]).get("acquisition_mode")
             g=gs[row["observation_id"]]
-            for im in row["image_records"]:
-                b=im["benchmark"]; c=im["characterization"]; reg=im.get("crop_registration") or {}
-                record={"observation_id":row["observation_id"],"image_id":im["image_id"],"scene_id":row["scene_id"],"source_path":im["path"],"source_sha256":b["file_sha256"],"representation":b["image_representation"],"geometry_status":g["status"],"target_error_px":g.get("target_error_px"),**eligibility(g)}
-                records.append(record)
-                path=resolve_image_path(im["path"],root/"dataset")
-                require(sha256_file(path)==b["file_sha256"],"Source fingerprint mismatch")
-                try:
-                    if b["image_representation"] not in ("Patch","Patch_Cal","Patch_Uint8"): raise ValueError("Unsupported representation")
-                    if not (im.get("geometry") or {}).get("flag_patch_shape_match"): raise ValueError("Source shape unverified")
-                    if mode not in refs: raise ValueError("Comparable GRDH spacing unavailable")
-                    spacing=ground_spacing(row.get("range_pixel_spacing_m"),row.get("azimuth_pixel_spacing_m"),row.get("sar_incidence_angle_deg"))
-                    a=decode(path.read_bytes(),b["image_representation"])
-                    h,w=a.shape[:2]
-                    if (w,h)!=(c["image_width_px"],c["image_height_px"]): raise ValueError("Decoded dimensions differ")
-                    center=None
-                    if reg.get("crop_status")=="offset_candidate": center=[reg["crop_center_x_px"],reg["crop_center_y_px"]]
-                    gsd=refs[mode]["gsd"]
-                    t,side=square_transform((h,w),spacing,gsd,center)
-                    out,mask=resample(a,t,side)
-                except (ValueError,TypeError,OSError,RuntimeError,NotImplementedError) as exc:
-                    record.update(status="withheld",reason=str(exc)); counts["withheld"]+=1; continue
-                name=digest({"image_id":im["image_id"]})
-                raster="rasters/"+name+".tif"; mask_path="rasters/"+name+"_mask.tif"
-                tifffile.imwrite(stage/raster,out,metadata={"axes":"YX" if out.ndim==2 else "YXS"},photometric="minisblack" if out.ndim==2 else None)
-                tifffile.imwrite(stage/mask_path,mask.astype(np.uint8),photometric="minisblack")
-                require(np.array_equal(tifffile.imread(stage/raster),out),"Raster readback mismatch")
-                require(np.array_equal(tifffile.imread(stage/mask_path),mask.astype(np.uint8)),"Mask readback mismatch")
-                angles={"M":bow_orientation(row),"M_star":(row.get("orientation_record") or {}).get("manual_proposed_deg")}
-                if record["direction"]=="conditional_pass":
-                    j=np.array([[g["j_east_per_x"],g["j_east_per_y"]],[g["j_north_per_x"],g["j_north_per_y"]]])
-                    for k,v in [("H",row.get("ais_true_heading_deg")),("C",row.get("ais_course_over_ground_deg")),("north",0)]:
-                        v=geo.valid_angle(v)
-                        if v is not None: angles[k]=geo.geographic_to_image(v,j)
-                points={}
-                if center is not None:
-                    points["center"]=transform_points(t,center).tolist()
-                    origin=np.array([reg["crop_origin_x_px"],reg["crop_origin_y_px"]])
-                    for k in ("head","tail"):
-                        xy=[geo.number(row.get("sar_"+k+"_x")),geo.number(row.get("sar_"+k+"_y"))]
-                        if all(v is not None for v in xy): points[k]=transform_points(t,np.array(xy)-origin).tolist()
-                record.update(status="candidate",raster=raster,mask=mask_path,derived_sha256=sha256_file(stage/raster),mask_sha256=sha256_file(stage/mask_path),native_shape=list(a.shape),output_shape=list(out.shape),native_dtype=str(a.dtype),spacing_m=spacing.tolist(),gsd_m=gsd,incidence_deg=row["sar_incidence_angle_deg"],transform=t.tolist(),inverse=np.linalg.inv(t).tolist(),center_basis="XML conditional" if center is not None else "midpoint fallback",points=points,native_angles=angles,derived_angles={k:transform_angle(t,v) for k,v in angles.items() if v is not None},padding_fraction=float(1-mask.mean()),radiometry="complex magnitude" if np.iscomplexobj(a) else "stored scalar",interpolation="Gaussian prefilter; bilinear; nearest boundary; explicit mask",axis_basis="conditional x-range y-azimuth")
-                counts["candidate"]+=1
+            b=im["benchmark"]; c=im["characterization"]; reg=im.get("crop_registration") or {}
+            record={"observation_id":row["observation_id"],"image_id":im["image_id"],"scene_id":row["scene_id"],"source_path":im["path"],"source_sha256":b["file_sha256"],"representation":b["image_representation"],"geometry_status":g["status"],"target_error_px":g.get("target_error_px"),**eligibility(g)}
+            records.append(record)
+            path=resolve_image_path(im["path"],root/"dataset")
+            require(sha256_file(path)==b["file_sha256"],"Source fingerprint mismatch")
+            try:
+                if b["image_representation"] not in ("Patch","Patch_Cal","Patch_Uint8"): raise ValueError("Unsupported representation")
+                if not (im.get("geometry") or {}).get("flag_patch_shape_match"): raise ValueError("Source shape unverified")
+                if mode not in refs: raise ValueError("Comparable GRDH spacing unavailable")
+                spacing=ground_spacing(row.get("range_pixel_spacing_m"),row.get("azimuth_pixel_spacing_m"),row.get("sar_incidence_angle_deg"))
+                a=decode(path.read_bytes(),b["image_representation"])
+                h,w=a.shape[:2]
+                if (w,h)!=(c["image_width_px"],c["image_height_px"]): raise ValueError("Decoded dimensions differ")
+                center=None
+                if reg.get("crop_status")=="offset_candidate": center=[reg["crop_center_x_px"],reg["crop_center_y_px"]]
+                gsd=refs[mode]["gsd"]
+                t,side=square_transform((h,w),spacing,gsd,center)
+                out,mask=resample(a,t,side)
+            except (ValueError,TypeError,OSError,RuntimeError,NotImplementedError) as exc:
+                record.update(status="withheld",reason=str(exc)); counts["withheld"]+=1; bar.set_postfix(candidate=counts["candidate"],withheld=counts["withheld"],refresh=False); continue
+            name=digest({"image_id":im["image_id"]})
+            raster="rasters/"+name+".tif"; mask_path="rasters/"+name+"_mask.tif"
+            tifffile.imwrite(stage/raster,out,metadata={"axes":"YX" if out.ndim==2 else "YXS"},photometric="minisblack" if out.ndim==2 else None)
+            tifffile.imwrite(stage/mask_path,mask.astype(np.uint8),photometric="minisblack")
+            require(np.array_equal(tifffile.imread(stage/raster),out),"Raster readback mismatch")
+            require(np.array_equal(tifffile.imread(stage/mask_path),mask.astype(np.uint8)),"Mask readback mismatch")
+            angles={"M":bow_orientation(row),"M_star":(row.get("orientation_record") or {}).get("manual_proposed_deg")}
+            if record["direction"]=="conditional_pass":
+                j=np.array([[g["j_east_per_x"],g["j_east_per_y"]],[g["j_north_per_x"],g["j_north_per_y"]]])
+                for k,v in [("H",row.get("ais_true_heading_deg")),("C",row.get("ais_course_over_ground_deg")),("north",0)]:
+                    v=geo.valid_angle(v)
+                    if v is not None: angles[k]=geo.geographic_to_image(v,j)
+            points={}
+            if center is not None:
+                points["center"]=transform_points(t,center).tolist()
+                origin=np.array([reg["crop_origin_x_px"],reg["crop_origin_y_px"]])
+                for k in ("head","tail"):
+                    xy=[geo.number(row.get("sar_"+k+"_x")),geo.number(row.get("sar_"+k+"_y"))]
+                    if all(v is not None for v in xy): points[k]=transform_points(t,np.array(xy)-origin).tolist()
+            record.update(status="candidate",raster=raster,mask=mask_path,derived_sha256=sha256_file(stage/raster),mask_sha256=sha256_file(stage/mask_path),native_shape=list(a.shape),output_shape=list(out.shape),native_dtype=str(a.dtype),spacing_m=spacing.tolist(),gsd_m=gsd,incidence_deg=row["sar_incidence_angle_deg"],transform=t.tolist(),inverse=np.linalg.inv(t).tolist(),center_basis="XML conditional" if center is not None else "midpoint fallback",points=points,native_angles=angles,derived_angles={k:transform_angle(t,v) for k,v in angles.items() if v is not None},padding_fraction=float(1-mask.mean()),radiometry="complex magnitude" if np.iscomplexobj(a) else "stored scalar",interpolation="Gaussian prefilter; bilinear; nearest boundary; explicit mask",axis_basis="conditional x-range y-azimuth")
+            counts["candidate"]+=1
+            bar.set_postfix(candidate=counts["candidate"],withheld=counts["withheld"],refresh=False)
         write_json(stage/"records.json",records)
         pd.DataFrame([{k:v for k,v in r.items() if not isinstance(v,(dict,list))} for r in records]).to_csv(stage/"review_index.csv",index=False)
         write_json(stage/"summary.json",{"counts":dict(counts),"grd_reference":refs,"reasons":dict(Counter(r.get("reason","candidate") for r in records))})

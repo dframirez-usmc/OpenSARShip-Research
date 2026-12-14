@@ -12,7 +12,7 @@ from . import acquisition as acq, image_geometry as geo
 from .ground_plane_chips import chip_plan,crop_array,angular_distance,axial_distance
 from .ground_plane_product import decode,PRODUCT_SCHEMA
 from .ground_plane_manifest import verify_ground_manifest
-from .ground_plane import transform_points
+from .ground_plane import transform_points,transform_angle
 from .pipeline import sha256_file
 from .products import parse_sentinel1_product
 from .runtime import progress
@@ -93,7 +93,7 @@ def pairing(rows):
 def native_stats(row,im):
     c=im["characterization"];h,w=c["image_height_px"],c["image_width_px"]
     if not all(geo.number(row.get(k)) is not None for k in ("sar_head_x","sar_head_y","sar_tail_x","sar_tail_y")): return None
-    d=np.array([row["sar_head_x"]-row["sar_tail_x"],row["sar_head_y"]-row["sar_tail_y"]],float)
+    d=np.array([float(row["sar_head_x"])-float(row["sar_tail_x"]),float(row["sar_head_y"])-float(row["sar_tail_y"])],float)
     n=float(np.linalg.norm(d))
     if n<=0:return None
     s=geo.sampling(row)
@@ -106,7 +106,7 @@ def native_stats(row,im):
         "dataset":row.get("dataset"),"native_width":w,"native_height":h,"target_length_native_px":n,
         "target_dominant_native_px":float(np.max(np.abs(d))),"inferred_native_side":expected,
         "exact_native_rule":bool(w==h and abs(w-expected)<1e-6),"endpoint_ground_length_m":length,
-        "manual_length_m":geo.number(row.get("sar_manual_length_m")),"ais_length_m":geo.number(row.get("ais_length_m")),
+        "manual_length_m":geo.number(row.get("sar_manual_length_m")),"manual_apparent_m_per_native_px":geo.number(row.get("sar_manual_length_m"))/n if geo.number(row.get("sar_manual_length_m")) is not None else None,"ais_length_m":geo.number(row.get("ais_length_m")),
         "mt_length_m":geo.number(row.get("mt_length_overall_m")),"native_ground_range_m":float(s[0]),"native_azimuth_m":float(s[1]),
         "range_context_ratio":w*float(s[0])/length,"azimuth_context_ratio":h*float(s[1])/length}
 
@@ -209,7 +209,9 @@ def display(ax,a,title,spacing,points=None,angles=None,mask=None,overlays=False)
         if angle is None:continue
         b=math.radians(angle);length=f*min(w,h);dx,dy=length*math.sin(b),-length*math.cos(b)
         ax.annotate("",xy=(x+dx,y+dy),xytext=(x,y),arrowprops={"arrowstyle":"->","color":color,"lw":1.5,"linestyle":"--"})
-        ax.text(x+dx,y+dy,("M* (candidate)" if k=="M_star" else ("N" if k=="north" else k)+" (candidate)"),color=color,fontsize=7)
+        replaced=k=="M" and (angles or {}).get("M_star") is not None and angular_distance(angle,angles["M_star"])>90
+        label="M (held)" if replaced else "M* (candidate)" if k=="M_star" else ("N" if k=="north" else k)+" (candidate)"
+        ax.text(x+dx,y+dy,label,color=color,fontsize=7)
 
 def population_figures(stage,native,df):
     fig,axes=figure(stage,(2,2),(13,9))
@@ -288,7 +290,31 @@ def build(root,inputs,source,*,factor=4.,basis="dominant",samples=20,build_chips
                             sweep.append({"product_type":typ,"position_px":pos,"local_deg":local,"corner_deg":corner,"observations":len(sub),
                                           "assessable_all_three":int(ok.sum()),"angular_pass_measured":int(angular.sum()),
                                           "position_and_angular_pass_measured":int((angular&sub.target_error_px.le(pos)).sum())})
-            pd.DataFrame(sweep).to_csv(stage/"threshold_sensitivity.csv",index=False)
+            sw=pd.DataFrame(sweep);sw.to_csv(stage/"threshold_sensitivity.csv",index=False)
+            f,axs=figure(stage,(1,2),(13,5))
+            for ax,(typ,sub) in zip(axs.flat,sw.groupby("product_type")):
+                for (loc,cor),z in sub.groupby(["local_deg","corner_deg"]):
+                    if (loc,cor) in ((5,15),(2,6),(1,6),(2,2)):ax.plot(z.position_px,z.position_and_angular_pass_measured,marker="o",label=f"local {loc}°, corner {cor}°")
+                ax.set(title=typ,xlabel="Position residual threshold (native px)",ylabel="Measured cases passing all three");ax.legend()
+            finish(f,stage/"threshold_sensitivity.png")
+            f,axs=figure(stage,(1,2),(13,5))
+            for ax,field in zip(axs.flat,("inner_outer_direction_error_deg","corner_direction_error_deg")):
+                for typ,sub in g.groupby("product_type"):
+                    vals=np.sort(pd.to_numeric(sub[field],errors="coerce").dropna().to_numpy())
+                    if len(vals):ax.step(vals,np.arange(1,len(vals)+1)/len(vals)*100,label=f"{typ}: n={len(vals)}")
+                ax.set(xlabel=field+" (degrees)",ylabel="Cumulative measured %");ax.legend()
+            finish(f,stage/"angular_gate_cdf.png")
+            f,axs=figure(stage,(1,2),(13,5))
+            for ax,field in zip(axs.flat,("H_M_axial_deg","C_M_axial_deg")):
+                v=adf.dropna(subset=[field,"true_H_C_deg"]);v=v.loc[v.speed_knots.ge(2.5)]
+                if len(v):ax.hexbin(v[field],v.true_H_C_deg,gridsize=30,mincnt=1,bins="log",extent=(0,90,0,180))
+                ax.set(xlim=(0,90),ylim=(0,180),xlabel=field,ylabel="True H-C (degrees)",title=f"SLC moving candidates n={len(v)}")
+            finish(f,stage/"conditional_angle_relationships.png")
+            f,axs=figure(stage,(1,2),(13,5))
+            count=pd.DataFrame(records).groupby(["representation","status"]).size().unstack(fill_value=0)
+            count.plot.bar(ax=axs[0,0],stacked=True,rot=20);axs[0,0].set(ylabel="Images",title="Full-footprint processing coverage")
+            axs[0,1].hist(df.gsd_m,bins=10);axs[0,1].set(xlabel="Target GSD (m)",ylabel="Observations",title="GRD-derived sampling")
+            finish(f,stage/"transformation_coverage_and_gsd.png")
             # One uint8 representation per observation; deterministic extremes and seeded random.
             pool=defaultdict(list)
             for rec in records:
@@ -298,7 +324,7 @@ def build(root,inputs,source,*,factor=4.,basis="dominant",samples=20,build_chips
             def add(z,reason):
                 if z["observation_id"] not in selected and len(selected)<samples:selected[z["observation_id"]]=(z,reason)
             special="S1A_IW_SLC__1SDH_20141102T174053_20141102T174113_003106_003902_C1A4_x46746_y3641"
-            if special in reps:add(reps[special],"historical sample 0153")
+            if special in reps:add(next((z for z in pool[special] if z["image_id"]=="image|cb97fd5f03027995250c9474a294b733045060a2e01c01768f8ee86f6da4e664"),reps[special]),"historical sample 0153")
             for name,ascending in (("full_padding",False),("compact_padding",False),("target_length_m",True),("target_length_m",False),("target_error_px",False)):
                 for oid in df.sort_values(name,ascending=ascending).observation_id.head(3):
                     if oid in reps:add(reps[oid],name+(" minimum" if ascending else " maximum"))
@@ -315,6 +341,7 @@ def build(root,inputs,source,*,factor=4.,basis="dominant",samples=20,build_chips
                     a=decode(path.read_bytes(),rec["representation"]);c,m=actual_crop(source,rec,plan)
                     full_points=rec["points"];inv=np.array(rec["inverse"]);native_points={k:transform_points(inv,p).tolist() for k,p in full_points.items()}
                     angles=dict(rec["native_angles"]);dangles=dict(rec["derived_angles"]);ca=conditional_angles(rec,row);dangles["M_star"]=ca["M_star_conditional"] if ca["M_star_conditional"] is not None else dangles.get("M_star")
+                    if dangles.get("M_star") is not None:angles["M_star"]=transform_angle(inv,dangles["M_star"])
                     fig,axes=figure(stage,(2,2),(12,11))
                     display(axes[0,0],a,"(a) Native SLC",rec["spacing_m"])
                     display(axes[0,1],a,"(b) Native annotations (conditional)",rec["spacing_m"],native_points,angles,overlays=True)
@@ -322,6 +349,13 @@ def build(root,inputs,source,*,factor=4.,basis="dominant",samples=20,build_chips
                     display(axes[1,1],c,"(d) Transformed annotations (conditional)",[rec["gsd_m"]]*2,plan["points"],dangles,m,True)
                     fig.suptitle(f"{reason} | target {plan['target_length_m']:.1f} m | padding {100*(1-m.mean()):.1f}% | {rec['geometry_status']}\n{rec['observation_id']}",fontsize=10)
                     name=f"comparison_{i:03d}";finish(fig,stage/(name+".png"))
+                    full,fmask=read_full(source,rec)
+                    f2,axs=figure(stage,(1,3),(15,6))
+                    display(axs[0,0],a,"Native SLC",rec["spacing_m"])
+                    display(axs[0,1],full,"Actual full-footprint square",[rec["gsd_m"]]*2,mask=fmask)
+                    display(axs[0,2],c,"Actual proportional square",[rec["gsd_m"]]*2,mask=m)
+                    f2.suptitle("Full versus compact actual raster; no contrast renormalization")
+                    finish(f2,stage/(name+"_footprint.png"))
                     tifffile.imwrite(stage/(name+"_compact.tif"),c,photometric="minisblack");tifffile.imwrite(stage/(name+"_mask.tif"),m.astype(np.uint8),photometric="minisblack")
                     index.append({"page":name+".png","compact_tiff":name+"_compact.tif","compact_mask":name+"_mask.tif","selection":reason,"observation_id":rec["observation_id"],"image_id":rec["image_id"],"native_path":"dataset/"+rec["source_path"],"full_raster_path":str((source/rec["raster"]).relative_to(root)),"full_mask_path":str((source/rec["mask"]).relative_to(root)),"actual_compact_padding":float(1-m.mean())})
                 except (ValueError,OSError,TypeError,RuntimeError) as exc:fail.append({"image_id":rec["image_id"],"reason":str(exc)})
@@ -351,7 +385,12 @@ def build(root,inputs,source,*,factor=4.,basis="dominant",samples=20,build_chips
                     display(axes[0,0],sa,"Native SLC",rec["spacing_m"])
                     display(axes[0,1],ca,"Compact SLC (10 m nominal)",[rec["gsd_m"]]*2,mask=cm)
                     display(axes[0,2],ga,"Native GRD",gs)
-                    for ax,spac in zip(axes[0,1:],[ [rec["gsd_m"]]*2,gs]):ax.set_aspect(spac[1]/spac[0])
+                    # Same centered metric display extent for both ground-sampled rasters; axes not geographically registered.
+                    span=max(ca.shape[1]*rec["gsd_m"],ca.shape[0]*rec["gsd_m"],ga.shape[1]*gs[0],ga.shape[0]*gs[1])/2
+                    for ax,img,spacing,valid in ((axes[0,1],ca,[rec["gsd_m"]]*2,cm),(axes[0,2],ga,gs,None)):
+                        hh,ww=img.shape;ex=ww*spacing[0]/2;ey=hh*spacing[1]/2
+                        ax.clear();ax.imshow(np.ma.masked_where(valid==0,img) if valid is not None else img,cmap="gray",vmin=0,vmax=255,extent=(-ex,ex,-ey,ey),origin="upper",interpolation="nearest")
+                        ax.set(xlim=(-span,span),ylim=(-span,span),aspect="equal",xlabel="Centered range (m)",ylabel="Centered azimuth (m)",title="Compact SLC" if valid is not None else "Native GRD")
                     fig.suptitle(f"Same data-take candidate | {pol} | center distance {pair['center_chord_distance_m']:.1f} m | native axes not co-registered")
                     name=f"matched_pair_{len(paired)+1:03d}.png";finish(fig,stage/name)
                     paired.append({**pair,"page":name,"polarization":pol,"slc_path":"dataset/"+rec["source_path"],"grd_path":"dataset/"+im["path"],"slc_full_raster":str((source/rec["raster"]).relative_to(root))})
@@ -372,3 +411,9 @@ def build(root,inputs,source,*,factor=4.,basis="dominant",samples=20,build_chips
     verify_manifest(dest,SCHEMA);print("Ground-plane scientific review:",dest,flush=True);print(read_json(dest/"summary.json"),flush=True)
     if build_chips:print("Compact candidate enhancement:",publish_chips(root,source,records,plans,factor,basis),flush=True)
     return dest
+
+def resolve_source(root,inputs):
+    h=sha256_file(Path(inputs)/"manifest.json")
+    matches=[f.parent for f in (Path(root)/"enhancements/imagery/slc_ground_plane/v0.1.1").glob("*/manifest.json") if read_json(f)["identity"].get("input_manifest")==h]
+    require(len(matches)==1,"Specify a unique existing ground-plane product; expected exactly one matching full-footprint manifest")
+    return matches[0]

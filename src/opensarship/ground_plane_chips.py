@@ -32,7 +32,6 @@ def chip_plan(record,factor=4.0,basis="dominant",guard_px=1.0,max_side=4096):
     # Estimate discrete mask coverage from the diagonal affine footprint.
     inv=np.linalg.inv(t); native_h,native_w=record["native_shape"][:2]
     xs=np.arange(side)*inv[0,0]+inv[0,2];ys=np.arange(side)*inv[1,1]+inv[1,2]
-    valid=int(((xs>=-.5)&(xs<native_w-.5)).sum()*((ys>=-.5)&(ys<native_h-.5)).sum())
     # The previous canvas bounds must also be respected (normally contains full footprint).
     grid=np.arange(side)+start
     valid=int((((xs>=-.5)&(xs<native_w-.5))&(grid>=0)&(grid<w)).sum()*(((ys>=-.5)&(ys<native_h-.5))&(grid>=0)&(grid<h)).sum())

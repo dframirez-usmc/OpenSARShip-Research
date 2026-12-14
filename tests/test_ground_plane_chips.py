@@ -41,3 +41,12 @@ def test_pairing_overlap_and_identity():
     p=pairing([s,g]);assert len(p)==1 and p[0]["near_simultaneous_candidate"] and p[0]["scene_overlap_seconds"]==20
     assert p[0]["donor_status"]=="review_only_no_copy"
     assert pairing([s,{**g,"identity_mmsi":987654321}])==[]
+
+
+def test_registered_native_sizing_rule():
+    from opensarship.ground_plane_review import native_stats
+    row={"observation_id":"s","scene_id":"scene","product_type":"SLC","sar_head_x":10,"sar_head_y":2,"sar_tail_x":0,"sar_tail_y":0,"range_pixel_spacing_m":2.,"azimuth_pixel_spacing_m":14.,"sar_incidence_angle_deg":30.,"sar_manual_length_m":50.}
+    im={"characterization":{"image_width_px":41,"image_height_px":41}}
+    result=native_stats(row,im)
+    assert result["exact_native_rule"] and result["inferred_native_side"]==41
+    assert result["endpoint_ground_length_m"]==pytest.approx(np.hypot(40,28))

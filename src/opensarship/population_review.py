@@ -103,7 +103,7 @@ def render_crop_samples(crop,obs,ang,chars,catalog,data_root,stage):
     selection=selection.loc[selection.decode_status.eq("ok")]
     selection=selection.merge(catalog[["image_id","filepath","file_sha256","resolved_polarization"]],on="image_id",validate="one_to_one")
     selection=selection.merge(obs[["observation_id","sar_head_x","sar_head_y","sar_tail_x","sar_tail_y"]],on="observation_id",validate="many_to_one")
-    selection=selection.merge(ang[["observation_id","manual_original_deg","manual_corrected_deg","candidate_ais_image_heading_deg","candidate_ais_image_course_deg","candidate_north_image_deg","flag_heading_eligible","flag_course_eligible","flag_manual_orientation_eligible"]],on="observation_id",validate="many_to_one")
+    selection=selection.merge(ang[["observation_id","manual_original_deg","manual_corrected_deg","manual_reversal_proposed","candidate_ais_image_heading_deg","candidate_ais_image_course_deg","candidate_north_image_deg","flag_heading_eligible","flag_course_eligible","flag_manual_orientation_eligible"]],on="observation_id",validate="many_to_one")
     groups=["dataset","product_type","metadata_pass","representation","x_order","y_order"]
     selected=selection.sort_values("image_id").groupby(groups,dropna=False,sort=True).sample(n=1,random_state=42).sort_values(groups).head(48)
     index=[]

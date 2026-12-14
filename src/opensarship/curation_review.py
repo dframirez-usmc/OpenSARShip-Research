@@ -79,7 +79,8 @@ def build_diagnostics(stage,obs,ang,geometry,crop):
     motion=d.loc[~d.flag_observation_omitted].copy()
     sog=pd.to_numeric(motion.get("speed_knots",pd.Series(np.nan,index=motion.index)),errors="coerce")
     moving=motion.loc[sog.ge(2.5)&motion.heading_course_true_error_deg.notna()]
-    suspect=moving.loc[moving.heading_course_true_error_deg.gt(45)&moving.course_manual_axial_error_deg.le(15)].copy()
+    cm_axial=pd.to_numeric(moving.get('course_manual_axial_error_deg',pd.Series(np.nan,index=moving.index)),errors='coerce')
+    suspect=moving.loc[moving.heading_course_true_error_deg.gt(45)&cm_axial.le(15)].copy()
     suspect.to_csv(stage/"conditional_heading_conflicts.csv",index=False)
     figure(stage,"conditional_heading_conflicts.png","Moving H-C conflict >45°; C-M axial ≤15° (review only)",suspect.product_type.value_counts())
     sweep=pd.DataFrame([{"threshold_deg":t,"moving_assessable":len(moving),"course_withheld":int(moving.heading_course_true_error_deg.gt(t).sum()),"geometry_candidate_course_withheld":int((moving.heading_course_true_error_deg.gt(t)&moving.geometry_status.eq("candidate")).sum())} for t in (15,30,45)])
