@@ -51,18 +51,22 @@ def test_location_only_not_donor_approval():
     assert q["identity_conflict"] and not q["location_review_candidate"]
 
 
-def test_quality_product_actual_tiff_and_reuse(tmp_path,monkeypatch):
+@pytest.mark.parametrize("deep_root", [False, True], ids=["normal", "long"])
+def test_quality_product_actual_tiff_and_reuse(tmp_path,monkeypatch,deep_root):
     import pandas as pd
     import tifffile
-    from opensarship import ground_plane_quality as q
+    from opensarship import ground_plane_quality as q, acquisition as acq
+    # Simulate deeply nested Windows workspaces without changing the test runner or OS policy.
+    root=tmp_path/("workspace-"+("x"*100)) if deep_root else tmp_path
+    fsroot=acq.filesystem_path(root);fsroot.mkdir(parents=True,exist_ok=True)
     from opensarship.split_exports import digest,write_json,read_json,SCHEMA
     from opensarship.pipeline import sha256_file
     from opensarship.ground_plane_manifest import SCHEMA as GS,verify_ground_manifest
-    identity={"fixture":"input"};inputs=tmp_path/digest(identity);inputs.mkdir()
+    identity={"fixture":"input"};inputs=fsroot/digest(identity);inputs.mkdir()
     (inputs/"all.parquet").write_bytes(b"synthetic")
     write_json(inputs/"manifest.json",{"schema":SCHEMA,"identity":identity,"identity_sha256":inputs.name,
                "files":{"all.parquet":sha256_file(inputs/"all.parquet")}})
-    si={"input_manifest":sha256_file(inputs/"manifest.json")};source=tmp_path/digest(si);source.mkdir();(source/"rasters").mkdir()
+    si={"input_manifest":sha256_file(inputs/"manifest.json")};source=fsroot/digest(si);source.mkdir();(source/"rasters").mkdir()
     records=[];rows=[]
     for iid,ends in (("good",((30,20),(30,40))),("small",((30,0),(30,60)))):
         r,a,m=fixture(ends=ends);name=digest({"image_id":iid})
@@ -77,7 +81,7 @@ def test_quality_product_actual_tiff_and_reuse(tmp_path,monkeypatch):
                "files":{p.relative_to(source).as_posix():sha256_file(p) for p in source.rglob("*") if p.is_file()}})
     before=sha256_file(source/"manifest.json")
     monkeypatch.setattr(q,"read_partition",lambda *a:(pd.DataFrame(rows),None))
-    dest,s=q.build_quality(tmp_path,inputs,source)
+    dest,s=q.build_quality(root,inputs,source)
     assert s["counts"]=={"candidate":1,"withheld":1} and s["crop_kinds"]=={"rectangle":1}
     verify_ground_manifest(dest)
     z,small=read_json(dest/"records.json")
@@ -87,7 +91,13 @@ def test_quality_product_actual_tiff_and_reuse(tmp_path,monkeypatch):
     assert small["reason"]=="target_guard_outside_valid_mask" and "raster" not in small and small["native_fallback_retained"]
     assert not small["flag_compact_vqa_geometry_eligible"] and small["debug_raster"] and tifffile.imread(dest/small["debug_mask"]).all()
     assert s["debug_saved_images"]==1 and s["vqa_geometry_eligible_images"]==1
-    assert q.build_quality(tmp_path,inputs,source)==(dest,s)
+    assert q.build_quality(root,inputs,source)==(dest,s)
+    if deep_root:
+        assert acq.path_units(dest/small["debug_raster"])>260
+    # Ordinary paths supplied by external callers must also verify correctly.
+    from pathlib import Path
+    assert q.verify_quality_pixels(Path(acq.ordinary_path(dest)))==1
+    assert not list(dest.parent.glob(".stage-*"))
     assert sha256_file(source/"manifest.json")==before
 
 

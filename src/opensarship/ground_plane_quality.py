@@ -129,7 +129,7 @@ def angle_frames(rec,row):
 
 def verify_quality_pixels(directory):
     """Verify accepted pixels, endpoint margins, full width and debug isolation."""
-    directory=Path(directory);manifest=verify_ground_manifest(directory)
+    directory=acq.filesystem_path(directory);manifest=verify_ground_manifest(directory)
     require(manifest["identity"]["policy"]==POLICY,"Unexpected strict crop policy")
     count=debug=0
     for z in progress(read_json(directory/"records.json"),desc="Verify full-width valid-pixel crops"):
@@ -169,7 +169,7 @@ def resolve_or_build_full(root,inputs):
     return matches[0] if matches else build_full(root,inputs)
 
 def build_quality(root,inputs,source):
-    root,inputs,source=map(Path,(root,inputs,source))
+    root=acq.filesystem_root(Path(root));inputs=Path(inputs);source=acq.filesystem_path(source)
     verify_manifest(inputs,INPUT_SCHEMA)
     manifest=verify_ground_manifest(source)
     require(manifest["identity"]["input_manifest"]==sha256_file(inputs/"manifest.json"),"Full footprint lineage differs")
@@ -280,7 +280,8 @@ def geo_candidates(rows):
     return result
 
 def build_review(root,inputs,source,quality,samples=20):
-    root,inputs,source,quality=map(Path,(root,inputs,source,quality))
+    root=acq.filesystem_root(Path(root));inputs=Path(inputs)
+    source,quality=map(acq.filesystem_path,(source,quality))
     qm=verify_ground_manifest(quality)
     require(qm["identity"]["source_manifest_sha256"]==sha256_file(source/"manifest.json") and qm["identity"]["input_manifest_sha256"]==sha256_file(inputs/"manifest.json"),"Quality lineage differs")
     identity={"schema":REPORT_SCHEMA,"quality_manifest":sha256_file(quality/"manifest.json"),"samples":samples,"generator":sha256_file(Path(__file__))}
@@ -439,6 +440,6 @@ def run(root,enhancement_version="unsplit_v1"):
     source=resolve_or_build_full(root,inputs)
     quality,summary=build_quality(root,inputs,source)
     review,rs=build_review(root,inputs,source,quality)
-    print("Quality SLC candidates:",quality,summary,flush=True)
-    print("Quality scientific review:",review,rs,flush=True)
+    print("Quality SLC candidates:",acq.ordinary_path(quality),summary,flush=True)
+    print("Quality scientific review:",acq.ordinary_path(review),rs,flush=True)
     return {"ground_plane_quality":(quality,summary),"ground_plane_quality_review":(review,rs)}

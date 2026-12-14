@@ -12,7 +12,7 @@ RASTER=re.compile(r"rasters/[0-9a-f]{64}(?:_mask)?\.tif")
 DEBUG_RASTER=re.compile(r"rasters/[0-9a-f]{64}_debug(?:_mask)?\.tif")
 
 def verify_ground_manifest(directory):
-    directory=Path(directory)
+    directory=acq.filesystem_path(directory)
     acq.check_plain(directory)
     acq.check_plain(directory/"manifest.json")
     m=read_json(directory/"manifest.json")

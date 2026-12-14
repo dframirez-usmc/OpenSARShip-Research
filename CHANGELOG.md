@@ -1,3 +1,7 @@
+# v0.17.9 — Windows long-path raster integration fix
+
+- Use extended-length filesystem paths for ground-plane imagery staging, verification and publication, retaining complete content fingerprints and relative catalog paths. Exercise real TIFF and debug artifact creation and reuse in deliberately long workspaces. No changes to geometry, angular math or eligibility thresholds.
+
 # v0.17.8 — Full-width adaptive SLC chipping
 
 - Preserve all valid horizontal pixels; adapt height from 2:1 for small widths to square for large widths, expand to retain the two-pixel real endpoint border. Remove independent three-pixel length gate. Save failed real-pixel debug crops separately; flag geometry eligibility for VQA without modifying existing VQA generation. Preserve both native slant-image and ground-plane angular evidence, including inverse-transformed conditional M*.

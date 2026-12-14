@@ -9,3 +9,7 @@ Additional review outputs: pair_geometry.csv and paired_geometry.png compare pro
 Strict validation reads every candidate mask and checks 100% valid support, height/width <=2, two-pixel endpoint border, endpoint-derived length, and finite values. Public evidence reports quality_zero_padding_verified_images, which must equal quality_candidate_images. Existing v0.2.0 outputs are not promoted or overwritten.
 
 Native slant-image H/C/N are conditional geographic-to-native Jacobian projections; M comes directly from native endpoints; prior M* is a native adjudication. Ground-plane image angles are affine transforms of those vectors. Conditional new ground-plane M* is inverse-transformed to native slant-image bearing and stored separately. No angle is promoted merely by crop success.
+
+## v0.17.9 — Windows filesystem compatibility
+
+The imagery builders and recursive raster manifest verifier use the Windows extended-length path namespace for filesystem operations, including staging, TIFF and debug-mask IO, hashing, and atomic directory publication. Relative catalog paths and complete SHA-256 identities remain unchanged. Existing source products are reusable; no registry setting, shorter checkout location, or cleanup is required. A long-workspace integration regression exercises actual TIFF creation, publication, verification, debug files, and reuse beyond the legacy 260-character path limit.

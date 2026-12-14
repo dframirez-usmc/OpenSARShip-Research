@@ -69,7 +69,7 @@ def build(root, inputs):
     refs=grd_reference(rows)
     import scipy
     identity={"schema":PRODUCT_SCHEMA,"input_manifest":sha256_file(inputs/"manifest.json"),"geometry_manifest":sha256_file(geometry/"manifest.json"),"code":sha256_file(Path(__file__)),"math":sha256_file(Path(__file__).with_name("ground_plane.py")),"manifest_verifier":sha256_file(Path(__file__).with_name("ground_plane_manifest.py")),"numpy":np.__version__,"scipy":scipy.__version__,"tifffile":tifffile.__version__,"reference":refs}
-    parent=root/"enhancements/imagery/slc_ground_plane/v0.1.1"
+    parent=acq.filesystem_path(root/"enhancements/imagery/slc_ground_plane/v0.1.1")
     parent.mkdir(parents=True,exist_ok=True); dest=parent/digest(identity)
     if dest.exists():
         print('Verifying existing full-footprint ground-plane product:',dest,flush=True)
