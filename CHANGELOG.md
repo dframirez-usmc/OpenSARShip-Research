@@ -1,3 +1,7 @@
+# v0.17.11 — Directional recovery report publication fix
+
+- Use a fingerprint-named staging directory with Windows extended-length paths, verify its manifest before atomic publication, and verify the published report again. Regression tests exercise real manifest validation, publication, and rejection of tampered artifacts. No changes to imagery, scientific policies, VQA, or split membership.
+
 # v0.17.10 — Directional recovery and measurement review
 
 - Freeze the provisionally accepted compact raster policy. Add split-independent directional recovery candidates, independent position/direction gates, 2°/6° sensitivity policy, same-take missing-only geographic donors, M-axis-first adjudication, matched frame/length diagnostics, and review figures for unconfirmed location associations. Withhold three reviewed manual SAR length measurements and severe measurement discrepancies from VQA without excluding observations. No automatic directional VQA promotion or multichannel radiometry.

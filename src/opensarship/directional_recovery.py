@@ -5,6 +5,7 @@ selection until scientific review. All dynamic donor values are observed, not
 recursively imputed; no geographic-only identity promotion.
 """
 from collections import Counter, defaultdict
+from contextlib import contextmanager
 from pathlib import Path
 import math
 import tempfile
@@ -186,6 +187,20 @@ def frame_comparison(s,g,sj,gj):
     return {"ground_frame_max_error_deg":max(errs),"ground_frame_agrees":max(errs)<=POLICY["pair_frame_deg"],
             "ground_manual_axial_error_deg":axial(transform_angle(st,sm) if sm is not None else None,transform_angle(gt,gm) if gm is not None else None)}
 
+@contextmanager
+def report_stage(dest):
+    """Verify the fingerprinted staging directory before an atomic publication."""
+    dest=acq.filesystem_path(dest)
+    with tempfile.TemporaryDirectory(prefix=".stage-",dir=dest.parent) as tmp:
+        # verify_manifest checks the directory basename as well as its contents.
+        stage=Path(tmp)/dest.name
+        stage.mkdir()
+        yield stage
+        verify_manifest(stage,SCHEMA)
+        acq.publish_directory(stage,dest)
+    verify_manifest(dest,SCHEMA)
+
+
 def build(root,inputs,source,quality):
     root=acq.filesystem_root(Path(root));inputs=Path(inputs);source,quality=map(acq.filesystem_path,(source,quality))
     gm=verify_ground_manifest(quality)
@@ -240,8 +255,7 @@ def build(root,inputs,source,quality):
             "slc_ais_length_m":s.get("ais_length_m"),"grd_ais_length_m":g.get("ais_length_m"),
             "slc_mt_length_m":s.get("mt_length_overall_m"),"grd_mt_length_m":g.get("mt_length_overall_m"),
             "slc_length_flagged":a["flag_manual_length_inconsistent"],"grd_length_flagged":b["flag_manual_length_inconsistent"]})
-    with tempfile.TemporaryDirectory(prefix=".stage-",dir=parent) as tmp:
-        stage=Path(tmp)/"product";stage.mkdir()
+    with report_stage(dest) as stage:
         df=pd.DataFrame(labels);md=pd.DataFrame(measure);pg=pd.DataFrame(pair_rows)
         df.to_csv(stage/"directional_observations.csv",index=False)
         df.to_parquet(stage/"directional_observations.parquet",index=False)
@@ -352,8 +366,7 @@ def build(root,inputs,source,quality):
         require(len(index)==len(unknown),"Missing unconfirmed donor index records")
         write_json(stage/"summary.json",summary)
         write_json(stage/"manifest.json",{"schema":SCHEMA,"identity":identity,"identity_sha256":dest.name,"files":{p.name:sha256_file(p) for p in stage.iterdir()}})
-        verify_manifest(stage,SCHEMA);acq.publish_directory(stage,dest)
-    verify_manifest(dest,SCHEMA)
+    print("Verified directional recovery report:",acq.ordinary_path(dest),flush=True)
     return dest,summary
 
 def run(root,enhancement_version="unsplit_v1"):

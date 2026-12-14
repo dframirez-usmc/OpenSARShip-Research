@@ -64,3 +64,37 @@ def test_threshold_sensitivity_and_reflection():
     assert d.jacobian(a,g,5.,15.) is not None
     j=d.jacobian(a,geom())
     assert not d.frame_comparison(a,a,j,np.diag([-10.,-10.]))["ground_frame_agrees"]
+
+
+
+def test_report_stage_verifies_and_publishes_fingerprinted_directory(tmp_path):
+    """Regression for v0.17.10: the literal 'product' stage fails verification."""
+    parent=d.acq.filesystem_path(tmp_path)/"reports"/"directional_recovery"/d.VERSION
+    parent.mkdir(parents=True)
+    identity={"fixture":"publication"}
+    dest=parent/d.digest(identity)
+    with d.report_stage(dest) as stage:
+        assert stage.name==dest.name
+        assert not dest.exists()
+        d.write_json(stage/"summary.json",{"observations":1})
+        d.write_json(stage/"manifest.json",{"schema":d.SCHEMA,"identity":identity,
+            "identity_sha256":dest.name,"files":{"summary.json":d.sha256_file(stage/"summary.json")}})
+        d.verify_manifest(stage,d.SCHEMA)
+    assert d.verify_manifest(dest,d.SCHEMA)["identity"]==identity
+    assert d.read_json(dest/"summary.json")=={"observations":1}
+    assert list(parent.iterdir())==[dest]
+
+
+def test_report_stage_rejects_corrupt_artifact_before_publication(tmp_path):
+    parent=d.acq.filesystem_path(tmp_path)/"reports"/"directional_recovery"/d.VERSION
+    parent.mkdir(parents=True)
+    identity={"fixture":"invalid"}
+    dest=parent/d.digest(identity)
+    with pytest.raises(ValueError,match="Artifact hash mismatch"):
+        with d.report_stage(dest) as stage:
+            d.write_json(stage/"summary.json",{"observations":1})
+            d.write_json(stage/"manifest.json",{"schema":d.SCHEMA,"identity":identity,
+                "identity_sha256":dest.name,"files":{"summary.json":d.sha256_file(stage/"summary.json")}})
+            d.write_json(stage/"summary.json",{"observations":2})
+    assert not dest.exists()
+    assert not list(parent.iterdir())

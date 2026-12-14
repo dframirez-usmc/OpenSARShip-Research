@@ -11,3 +11,7 @@ Measurement quality omits only the manual SAR length VQA answer for the three ex
 No empirical scale correction, no new split or imagery modification. Cross-product angular and length comparisons are corroboration diagnostics, not independent ground truth.
 
 Additional outputs: directional_image_candidates.parquet stores image-level, frame-specific candidate values; direction_threshold_sensitivity.csv compares 1°/6°, 2°/2°, 2°/6°, and 5°/15° gates with and without position acceptance. diagnostic_sample_paths.csv indexes the manual-length discrepancy and heading-conflict overlay figures. Geographic donor figures fall back to differing polarization only if necessary and explicitly mark it. The direct CLI also supports --directional-recovery.
+
+## v0.17.11 publication fix
+
+The temporary report directory must have the same SHA-256 identity basename as the final directory; the v0.17.10 literal `product` stage failed final manifest verification after all analysis and rendering completed. The corrected transaction verifies the fingerprinted stage before renaming it and verifies the published directory again. Failed stages are cleaned up without publishing partial output. No cleanup or imagery rebuild is required; rerun the same validation command.
