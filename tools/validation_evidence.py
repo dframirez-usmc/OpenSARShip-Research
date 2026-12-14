@@ -430,6 +430,7 @@ def angular_evidence(root,split_version):
 
 
 def ground_plane_evidence(root,enhancement_version):
+    from opensarship.pipeline import sha256_file
     from opensarship.ground_plane_review import build,resolve_source,SCHEMA
     from opensarship.unsplit_inputs import build_unsplit_inputs
     from opensarship.split_exports import verify_manifest

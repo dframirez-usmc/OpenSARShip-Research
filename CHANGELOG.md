@@ -1,3 +1,7 @@
+# v0.17.5 — Ground-plane validation evidence import fix
+
+- Import the file fingerprint helper in the ground-plane evidence collector. Add synthetic regression coverage for successful evidence collection, JSON round-trip, sanitized publication, rendering failure and population mismatch. No changes to ground-plane geometry, report generator, data-product schema or scientific acceptance policy; reuse existing verified artifacts.
+
 # v0.17.4 — Target-proportional SLC candidate chipping and scientific review
 
 - Add actual native/derived/cropped raster reports and a separate optional compact enhancement, empirical native sizing analysis, same-data-take identity/geospatial pairing, conditional orientation diagnostics and threshold sweeps. Improve population plots, held manual overlays and progress logging. No changes to existing acceptance gates or VQA label selection.

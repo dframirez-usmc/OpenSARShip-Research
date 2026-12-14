@@ -340,3 +340,55 @@ def test_ground_plane_profile_no_split(tmp_path):
     plan=vr.make_plan("ground-plane",tmp_path,enhancement_version="unsplit_v1")
     assert [s["name"] for s in plan]==["pip-check","pytest","compile","ground-plane-evidence"]
     assert plan[-1]["argv"][-2:]==["--enhancement-version","unsplit_v1"]
+
+
+@pytest.mark.parametrize("failure", [None, "render", "population"])
+def test_ground_plane_evidence_and_publication(tmp_path, monkeypatch, failure):
+    """Exercise the actual evidence collector through JSON and public payload."""
+    from opensarship import ground_plane_review as gp, unsplit_inputs as ui
+    from opensarship.split_exports import digest
+    inputs=tmp_path/"inputs";inputs.mkdir()
+    source=tmp_path/"source";source.mkdir()
+    ve.write_json(source/"summary.json",{"counts":{"candidate":3,"withheld":1}})
+    ve.write_json(source/"manifest.json",{"synthetic_source":True})
+    identity={"fixture":"ground_plane_review"}
+    review=tmp_path/digest(identity);review.mkdir()
+    summary={"candidate_only":True,"source_images":5 if failure=="population" else 4,
+             "crop_plans":2,"crop_plan_failures":1,"same_take_identity_pairs":2,
+             "near_simultaneous_pairs":1,"conditional_heading_conflicts":1,"conditional_M_star":2,
+             "rendered_comparisons":2,"rendered_pairs":1,"render_failures":1 if failure=="render" else 0,
+             "median_full_padding":0.75,"median_compact_padding_predicted":0.1}
+    ve.write_json(review/"summary.json",summary)
+    ve.write_json(review/"manifest.json",{"schema":gp.SCHEMA,"identity":identity,
+                  "identity_sha256":review.name,"files":{"summary.json":hashlib.sha256((review/"summary.json").read_bytes()).hexdigest()}})
+    def inputs_for(root,version):
+        assert root==tmp_path and version=="unsplit_v1"
+        return inputs
+    def source_for(root,actual_inputs):
+        assert root==tmp_path and actual_inputs==inputs
+        return source
+    def review_for(root,actual_inputs,actual_source):
+        assert (root,actual_inputs,actual_source)==(tmp_path,inputs,source)
+        return review
+    monkeypatch.setattr(ui,"build_unsplit_inputs",inputs_for)
+    monkeypatch.setattr(gp,"resolve_source",source_for)
+    monkeypatch.setattr(gp,"build",review_for)
+    if failure:
+        with pytest.raises(ValueError,match="rendering incomplete" if failure=="render" else "population mismatch"):
+            ve.ground_plane_evidence(tmp_path,"unsplit_v1")
+        return
+    evidence=ve.ground_plane_evidence(tmp_path,"unsplit_v1")
+    assert evidence["metrics"]["ground_plane_candidate_images"]==3
+    assert evidence["metrics"]["ground_plane_median_compact_padding_predicted"]==0.1
+    assert evidence["digests"]=={
+        "ground_plane_manifest":hashlib.sha256((source/"manifest.json").read_bytes()).hexdigest(),
+        "ground_plane_review_manifest":hashlib.sha256((review/"manifest.json").read_bytes()).hexdigest()}
+    dest=tmp_path/"evidence.json";ve.write_json(dest,evidence)
+    assert ve.read_json(dest)==evidence
+    report=sample_report()
+    report.update(profile="ground-plane",software_version="0.17.5",enhancement_version="unsplit_v1",
+                  steps=[{"name":"ground-plane-evidence","state":"PASSED","seconds":1,"exit_code":0,**evidence}])
+    body=pv.public_markdown(report)
+    assert "ground_plane_median_compact_padding_predicted" in body
+    assert all(value in body for value in evidence["digests"].values())
+    assert str(review) not in body
