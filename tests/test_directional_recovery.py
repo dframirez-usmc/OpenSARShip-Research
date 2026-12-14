@@ -27,9 +27,10 @@ def test_manual_survives_unverified_frame():
     assert a["native_M"]==90 and a["native_M_star"]==90 and not a["M_star_corroborated"]
     assert a["native_H"] is None and not a["frame_verified"]
 
-def test_moving_course_supports_manual_when_heading_conflicts():
+def test_heading_conflict_is_review_only_and_zero_is_not_a_sentinel():
     a=d.adjudicate(row(),geom(),{"H":{"value":0.},"C":{"value":90.}},True)
-    assert a["heading_conflict"] and a["native_H"] is None and a["native_C"]==90 and a["M_star_basis"]=="course_manual"
+    assert a["heading_conflict"] and a["H_zero_conflict"] and a["native_H"]==0 and a["native_C"] is None
+    assert a["native_M"]==90 and a["M_star_basis"]=="manual_conflict"
 
 def test_donor_missing_only_and_no_ambiguous_links():
     a=row(ais_true_heading_deg=None,ais_datetime_utc="2016-01-01T00:00:00Z",sar_datetime_utc="2016-01-01T00:00:00Z")
@@ -98,3 +99,13 @@ def test_report_stage_rejects_corrupt_artifact_before_publication(tmp_path):
             d.write_json(stage/"summary.json",{"observations":2})
     assert not dest.exists()
     assert not list(parent.iterdir())
+
+def test_folded_axis_and_zero_diagnostics():
+    from opensarship.recovery_diagnostics import fold_axis
+    assert np.allclose(fold_axis(np.array([0,45,90,135,180,225,270,315,360])),[0,45,90,45,0,45,90,45,0])
+    a=d.adjudicate(row(),geom(),{"H":{"value":0.},"C":{"value":0.}},True)
+    assert a["H_exact_zero"] and a["C_exact_zero"] and not a["H_zero_conflict"] and a["native_H"]==0
+
+def test_reviewed_multitarget_chip_omission_policy():
+    from opensarship.omitted_observations import REVIEWED_BAD_CHIPS,POLICY
+    assert len(REVIEWED_BAD_CHIPS)==1 and POLICY["reviewed_bad_chips"]==sorted(REVIEWED_BAD_CHIPS)

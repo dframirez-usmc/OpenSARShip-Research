@@ -8,16 +8,18 @@ from . import acquisition as acq
 from .pipeline import load_tables, _verify_checkpoint, sha256_file
 from .split_exports import plain, digest, require, verify_manifest, write_json, read_json
 
-VERSION="0.6.0"
+VERSION="0.6.1"
 SCHEMA="opensarship-omissions-v4"
 SOURCES=("ais","marinetraffic")
+# Researcher-reviewed multi-target chip, not an alteration of the Golden source.
+REVIEWED_BAD_CHIPS=frozenset(("S1A_IW_GRDH_1SDV_20160608T095427_20160608T095452_011618_011C31_1A44_x11999_y13978",))
 OBS_REASONS=("non_vessel_or_ambiguous","identity_conflict","canonical_component_conflict",
              "native_patch_quality")
 IMAGE_REASONS=("omitted_observation","patch_rgb_mothballed","source_research_exclusion")
 POLICY={"classification_support":"deferred to VQA generation; never omit an observation for class rarity",
         "missing_type":"retain subject to quality gates",
         "identity_conflict":"quarantine unresolved identity conflicts; plausible same-IMO registration histories may be retained; preserve original evidence",
-        "orientation_conflict":"directional labels only","mothballed_representations":["Patch_RGB"]}
+        "reviewed_bad_chips":sorted(REVIEWED_BAD_CHIPS),"orientation_conflict":"directional labels only","mothballed_representations":["Patch_RGB"]}
 
 
 # Identity conflict quarantines all research images and labels, including manual length.
@@ -54,7 +56,7 @@ def classify(observations,taxonomy,reconstruction,images,image_eligibility):
         if label_omissions[k]: reasons[k].append("identity_conflict")
         if x["object_status"]!="ship_candidate_not_independently_verified": reasons[k].append("non_vessel_or_ambiguous")
         if row.get("flag_canonical_component_conflict") is True: reasons[k].append("canonical_component_conflict")
-        if x["native_patch_candidate"] is not True: reasons[k].append("native_patch_quality")
+        if x["native_patch_candidate"] is not True or k in REVIEWED_BAD_CHIPS: reasons[k].append("native_patch_quality")
     eligible={k for k in o if not reasons[k]}
     before={s:Counter(types[k][s] for k in eligible if types[k][s] is not None) for s in SOURCES}
     # Keep class support for audit; no singleton-driven deletion of observations.
