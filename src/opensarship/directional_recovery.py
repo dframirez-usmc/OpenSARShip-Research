@@ -38,11 +38,13 @@ def axial(a,b):
     e=circ(a,b)
     return min(e,180-e) if e is not None else None
 
-def jacobian(row,g):
+def jacobian(row,g,local_limit=None,corner_limit=None):
     """Direction-only gate; absolute center residual is deliberately not a gate."""
     local=geo.number(g.get("inner_outer_direction_error_deg"))
     corner=geo.number(g.get("corner_direction_error_deg"))
-    if local is None or corner is None or local>POLICY["local_deg"] or corner>POLICY["corner_deg"]:
+    local_limit=POLICY["local_deg"] if local_limit is None else local_limit
+    corner_limit=POLICY["corner_deg"] if corner_limit is None else corner_limit
+    if local is None or corner is None or local>local_limit or corner>corner_limit:
         return None
     # A failed scale/shear check can be masked by the legacy control_residual status.
     vals=[geo.number(g.get(k)) for k in ("j_east_per_x","j_east_per_y","j_north_per_x","j_north_per_y")]
@@ -179,7 +181,8 @@ def frame_comparison(s,g,sj,gj):
     ss,gs=geo.sampling(s),geo.sampling(g)
     st,gt=np.diag([*ss,1.]),np.diag([*gs,1.])
     errs=[circ(transform_angle(st,geo.geographic_to_image(a,sj)),transform_angle(gt,geo.geographic_to_image(a,gj))) for a in (0,90,180,270)]
-    sm,gm=bow_orientation(s),bow_orientation(g)
+    sm=bow_orientation(s) if eligible_images(s) else None
+    gm=bow_orientation(g) if eligible_images(g) else None
     return {"ground_frame_max_error_deg":max(errs),"ground_frame_agrees":max(errs)<=POLICY["pair_frame_deg"],
             "ground_manual_axial_error_deg":axial(transform_angle(st,sm) if sm is not None else None,transform_angle(gt,gm) if gm is not None else None)}
 
@@ -204,12 +207,28 @@ def build(root,inputs,source,quality):
     by_oid=defaultdict(list)
     for z in qrecords:
         if z["representation"]=="Patch_Uint8" and z["flag_compact_vqa_geometry_eligible"]:by_oid[z["observation_id"]].append(z)
-    labels=[];measure=[]
+    labels=[];measure=[];image_labels=[]
     for oid,row in progress(rows.items(),desc="Independent directional and measurement recovery"):
-        p=adjudicate(row,gs[oid],donor[oid],bool(eligible_images(row)))
+        registered=eligible_images(row)
+        p=adjudicate(row,gs[oid],donor[oid],bool(registered))
+        for im in registered:
+            image_labels.append({"observation_id":oid,"source_image_id":im["image_id"],"representation":"native_"+row["product_type"],
+                                 "candidate_only":True,"H":p["native_H"],"C":p["native_C"],"M":p["native_M"],"M_star":p["native_M_star"],
+                                 "M_star_basis":p["M_star_basis"],"H_donor":p["H_donor"],"C_donor":p["C_donor"]})
         labels.append({"observation_id":oid,"scene_id":row["scene_id"],"product_type":row["product_type"],"compact_geometry_eligible":oid in compact,**p})
         measure.append({"observation_id":oid,"product_type":row["product_type"],"scene_id":row["scene_id"],**assess_manual_length(row)})
     lookup={z["observation_id"]:z for z in labels};ml={z["observation_id"]:z for z in measure}
+    for z in qrecords:
+        if not z["flag_compact_vqa_geometry_eligible"]:continue
+        p=lookup[z["observation_id"]]
+        # Apply the actual stored native-to-compact affine to each image's
+        # bearings, rather than copying a numeric angle from another frame.
+        t=np.asarray(z["transform"],float)
+        vals={k:transform_angle(t,p["native_"+k]) if p["native_"+k] is not None else None for k in ("H","C","M","M_star")}
+        image_labels.append({"observation_id":z["observation_id"],"source_image_id":z["image_id"],
+            "representation":"compact_SLC","candidate_only":True,**vals,
+            "M_star_basis":p["M_star_basis"],"H_donor":p["H_donor"],"C_donor":p["C_donor"]})
+    require(len({(z["source_image_id"],z["representation"]) for z in image_labels})==len(image_labels),"Duplicate recovery image/frame record")
     pair_rows=[]
     for p in pairs:
         s,g=rows[p["slc_observation_id"]],rows[p["grd_observation_id"]];a,b=ml[s["observation_id"]],ml[g["observation_id"]]
@@ -226,6 +245,7 @@ def build(root,inputs,source,quality):
         df=pd.DataFrame(labels);md=pd.DataFrame(measure);pg=pd.DataFrame(pair_rows)
         df.to_csv(stage/"directional_observations.csv",index=False)
         df.to_parquet(stage/"directional_observations.parquet",index=False)
+        pd.DataFrame(image_labels).to_parquet(stage/"directional_image_candidates.parquet",index=False)
         df.loc[df.heading_conflict].to_csv(stage/"heading_conflicts.csv",index=False)
         md.to_csv(stage/"measurement_quality.csv",index=False)
         md.loc[md.flag_manual_length_inconsistent].to_csv(stage/"manual_length_withheld.csv",index=False)
@@ -238,6 +258,14 @@ def build(root,inputs,source,quality):
                 coverage.append({"representation":name,"annotation":k,"observations":len(group),
                     "prior":int(group["prior_"+("M" if k=="M_star" else k)+"_eligible"].sum()),"proposed":int(group[("ground_" if name=="compact SLC" else "native_")+k].notna().sum())})
         cov=pd.DataFrame(coverage);cov.to_csv(stage/"directional_availability.csv",index=False)
+        sensitivity=[]
+        for typ in ("GRD","SLC"):
+            group=[(oid,row) for oid,row in rows.items() if row["product_type"]==typ]
+            for local,corner in ((1.,6.),(2.,2.),(2.,6.),(5.,15.)):
+                passed=[oid for oid,row in group if jacobian(row,gs[oid],local,corner) is not None]
+                sensitivity.append({"product_type":typ,"local_limit_deg":local,"corner_limit_deg":corner,
+                    "observations":len(group),"direction_pass":len(passed),"direction_and_position_pass":sum(position_pass(gs[oid]) for oid in passed)})
+        pd.DataFrame(sensitivity).to_csv(stage/"direction_threshold_sensitivity.csv",index=False)
         f,ax=figure(stage,(1,3),(13,4))
         for a,(name,g) in zip(ax.flat,cov.groupby("representation",sort=False)):
             x=np.arange(len(g));a.bar(x-.18,g.prior,.36,label="Prior eligible");a.bar(x+.18,g.proposed,.36,label="Proposed")
@@ -257,6 +285,32 @@ def build(root,inputs,source,quality):
         for a,k,name in zip(ax.flat,("slc_incidence_deg","slc_ground_axis_deg","grd_length_m"),("Incidence angle (deg)","SLC ground manual bearing (deg)","GRD length (m)")):
             a.scatter(pg[k],pg.length_delta_m,s=5,alpha=.25);a.axhline(0,ls=":");a.set(xlabel=name,ylabel="SLC minus GRD endpoint length (m)")
         finish(f,stage/"matched_length_diagnostics.png")
+        # Inspect all reported manual-length discrepancies >10 m, including the
+        # accepted 11.7 m case, and the proposed heading-conflict population.
+        review_cases=[(z["observation_id"],"length") for z in measure if z["absolute_error_m"] is not None and z["absolute_error_m"]>10]
+        review_cases += [(z["observation_id"],"heading") for z in labels if z["heading_conflict"]]
+        sample_index=[]
+        for i,(oid,kind) in enumerate(progress(review_cases,desc="Render measurement and heading diagnostics"),1):
+            row=rows[oid];p=lookup[oid];m=ml[oid]
+            im=next((im for im in eligible_images(row) if im["benchmark"]["image_representation"]=="Patch_Uint8"),None)
+            entry={"observation_id":oid,"kind":kind,"native_path":None,"page":None,"status":"registered_uint8_unavailable"}
+            if im is not None:
+                path=resolve_image_path(im["path"],root/"dataset")
+                require(sha256_file(path)==im["benchmark"]["file_sha256"],"Review source hash mismatch")
+                a=decode(path.read_bytes(),"Patch_Uint8");spacing=geo.sampling(row)
+                if spacing is not None:
+                    f,ax=figure(stage,(1,2),(10,5))
+                    display(ax[0,0],a,"Native raster",spacing)
+                    angles={k:p["native_"+k] for k in ("H","C","M","M_star")}
+                    angles["north"]=p["native_north"]
+                    display(ax[0,1],a,"Proposed angles and endpoints",spacing,native_points(row,im),angles,overlays=True)
+                    title=(f"Manual length {m['manual_length_m']:.1f} m; projected {m['endpoint_ground_length_m']:.1f} m | {m['measurement_status']}" if kind=="length" else
+                           f"Heading conflict: true H–C {p['H_C_true_deg']:.1f}° | {p['M_star_basis']}")
+                    f.suptitle(title+"\\n"+oid,fontsize=9)
+                    page=f"review_{kind}_{i:03d}.png";finish(f,stage/page)
+                    entry.update(native_path="dataset/"+im["path"],page=page,status="rendered")
+            sample_index.append(entry)
+        pd.DataFrame(sample_index,columns=["observation_id","kind","native_path","page","status"]).to_csv(stage/"diagnostic_sample_paths.csv",index=False)
         # Render EVERY unconfirmed location candidate, not only closest matches.
         index=[]
         unknown=[p for p in locations if p["location_review_candidate"] and not p["identity_agreement"]]
@@ -265,7 +319,9 @@ def build(root,inputs,source,quality):
             si=[im for im in s["image_records"] if im["benchmark"]["image_representation"]=="Patch_Uint8"]
             gi=[im for im in g["image_records"] if im["benchmark"]["image_representation"]=="Patch_Uint8"]
             match=next(((a,b) for a in si for b in gi if a["benchmark"].get("resolved_polarization") is not None and a["benchmark"].get("resolved_polarization")==b["benchmark"].get("resolved_polarization")),None)
-            entry={**p,"page":None,"slc_native_path":None,"grd_native_path":None,"slc_compact_path":None,"render_status":"no_common_uint8_polarization"}
+            common=match is not None
+            if match is None and si and gi:match=(si[0],gi[0])
+            entry={**p,"page":None,"slc_native_path":"dataset/"+si[0]["path"] if si else None,"grd_native_path":"dataset/"+gi[0]["path"] if gi else None,"slc_compact_path":None,"render_status":"uint8_unavailable","same_polarization":common}
             if match is not None:
                 a,b=match;sp,gp=[resolve_image_path(im["path"],root/"dataset") for im in (a,b)]
                 for path,im in ((sp,a),(gp,b)):require(sha256_file(path)==im["benchmark"]["file_sha256"],"Donor source hash mismatch")
@@ -281,7 +337,7 @@ def build(root,inputs,source,quality):
                         display(ax[0,1],ca,"Compact SLC",[z["gsd_m"]]*2,z["points"],mask=mask,overlays=True)
                         entry["slc_compact_path"]=(quality/z["raster"]).relative_to(root).as_posix()
                     else:ax[0,1].axis("off");ax[0,1].text(.5,.5,"Compact unavailable",ha="center")
-                    f.suptitle(f"Unconfirmed location donor {i:03d} | {p['distance_m']:.1f} m | review only")
+                    f.suptitle(f"Unconfirmed location donor {i:03d} | {p['distance_m']:.1f} m | {'same polarization' if common else 'polarization differs or unknown'} | review only")
                     page=f"location_donor_{i:03d}.png";finish(f,stage/page)
                     entry.update(page=page,slc_native_path="dataset/"+a["path"],grd_native_path="dataset/"+b["path"],render_status="rendered")
             index.append(entry)
@@ -293,6 +349,7 @@ def build(root,inputs,source,quality):
                  "H_donor_recovered":int(df.H_donor.notna().sum()),"C_donor_recovered":int(df.C_donor.notna().sum()),
                  "matched_frames_agree":int(pg.get("ground_frame_agrees",pd.Series(dtype=bool)).eq(True).sum()),
                  "manual_star_corroborated":int(df.M_star_corroborated.sum()),"manual_star_flipped":int(df.M_star_flipped.sum())}
+        require(len(index)==len(unknown),"Missing unconfirmed donor index records")
         write_json(stage/"summary.json",summary)
         write_json(stage/"manifest.json",{"schema":SCHEMA,"identity":identity,"identity_sha256":dest.name,"files":{p.name:sha256_file(p) for p in stage.iterdir()}})
         verify_manifest(stage,SCHEMA);acq.publish_directory(stage,dest)

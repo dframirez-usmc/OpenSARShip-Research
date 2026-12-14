@@ -9,3 +9,5 @@ Manual endpoints independently establish a native pixel axis where registered an
 Measurement quality omits only the manual SAR length VQA answer for the three explicitly reviewed records or a registered endpoint discrepancy >30 m AND >25% of manual length. The 11.71 m reviewed discrepancy is retained. Other fields, observations and canonical source remain unchanged. Unassessable discrepancies are not silently treated as errors. VQA output version 0.8.3 fingerprints this policy.
 
 No empirical scale correction, no new split or imagery modification. Cross-product angular and length comparisons are corroboration diagnostics, not independent ground truth.
+
+Additional outputs: directional_image_candidates.parquet stores image-level, frame-specific candidate values; direction_threshold_sensitivity.csv compares 1°/6°, 2°/2°, 2°/6°, and 5°/15° gates with and without position acceptance. diagnostic_sample_paths.csv indexes the manual-length discrepancy and heading-conflict overlay figures. Geographic donor figures fall back to differing polarization only if necessary and explicitly mark it. The direct CLI also supports --directional-recovery.

@@ -55,3 +55,12 @@ def test_matched_frames():
     j=d.jacobian(a,geom())
     assert d.frame_comparison(a,a,j,j)["ground_frame_agrees"]
     assert not d.frame_comparison(a,a,j,-j)["ground_frame_agrees"]
+
+
+def test_threshold_sensitivity_and_reflection():
+    a=row()
+    g=geom(inner_outer_direction_error_deg=3.,corner_direction_error_deg=7.)
+    assert d.jacobian(a,g) is None
+    assert d.jacobian(a,g,5.,15.) is not None
+    j=d.jacobian(a,geom())
+    assert not d.frame_comparison(a,a,j,np.diag([-10.,-10.]))["ground_frame_agrees"]

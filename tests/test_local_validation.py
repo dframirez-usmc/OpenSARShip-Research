@@ -423,3 +423,20 @@ def test_quality_evidence_collection_and_publication(tmp_path,monkeypatch):
     assert "quality_candidate_images" in body and result["digests"]["quality_manifest"] in body and str(quality) not in body
     s["source_images"]=4
     with pytest.raises(ValueError,match="Quality population mismatch"):ve.ground_plane_quality_evidence(tmp_path,"unsplit_v1")
+
+
+def test_directional_recovery_evidence_plan_and_publication(tmp_path,monkeypatch):
+    from opensarship import enhancements as en, split_exports as se
+    plan=vr.make_plan("directional-recovery",tmp_path,enhancement_version="unsplit_v1")
+    assert [s["name"] for s in plan]==["pip-check","pytest","compile","directional-recovery-evidence"]
+    d=tmp_path/"recovery";d.mkdir()
+    ve.write_json(d/"manifest.json",{"fixture":True})
+    s={"candidate_only":True,"observations":10,"location_rendered":1,"location_unconfirmed":2,"manual_length_withheld":3}
+    monkeypatch.setattr(en,"build_enhancements",lambda root,**kw:{"directional_recovery":(d,s)})
+    monkeypatch.setattr(se,"verify_manifest",lambda *args:None)
+    result=ve.directional_recovery_evidence(tmp_path,"unsplit_v1")
+    assert result["metrics"]["recovery_manual_length_withheld"]==3
+    report=sample_report();report.update(profile="directional-recovery",software_version="0.17.10",enhancement_version="unsplit_v1",
+        steps=[{"name":"directional-recovery-evidence","state":"PASSED","seconds":1,"exit_code":0,**result}])
+    body=pv.public_markdown(report)
+    assert "recovery_manual_length_withheld" in body and str(d) not in body
