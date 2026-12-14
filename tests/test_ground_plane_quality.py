@@ -18,14 +18,16 @@ def test_square_or_rectangle_preserves_transform():
     assert np.allclose(np.asarray(p["transform"])[:2,:2],np.asarray(r["transform"])[:2,:2])
     assert np.allclose(transform_points(np.asarray(p["inverse"]),p["points"]["head"]),[30,20])
 
-def test_small_target_withheld():
+def test_small_target_accepted_if_border_valid():
     r,a,m=fixture(ends=((29,30),(31,30)))
-    with pytest.raises(CropWithheld,match="target_undersampled"):quality_plan(r,m)
+    p=quality_plan(r,m)
+    assert p["target_length_px"]<3 and min(p["context_margins_px"].values())>=2
 
 def test_square_retained():
     r,a,m=fixture(ends=((25,30),(35,30)))
     p=quality_plan(r,m)
-    assert p["kind"]=="square" and p["padding_fraction"]==0
+    assert p["shape"][1]==np.count_nonzero(m.any(axis=0)) and p["padding_fraction"]==0
+    assert p["shape"][1]<=p["shape"][0]<=2*p["shape"][1]
 
 def test_no_valid_guard():
     r,a,m=fixture(ends=((25,30),(35,30)))
@@ -62,7 +64,7 @@ def test_quality_product_actual_tiff_and_reuse(tmp_path,monkeypatch):
                "files":{"all.parquet":sha256_file(inputs/"all.parquet")}})
     si={"input_manifest":sha256_file(inputs/"manifest.json")};source=tmp_path/digest(si);source.mkdir();(source/"rasters").mkdir()
     records=[];rows=[]
-    for iid,ends in (("good",((30,20),(30,40))),("small",((29,30),(31,30)))):
+    for iid,ends in (("good",((30,20),(30,40))),("small",((30,0),(30,60)))):
         r,a,m=fixture(ends=ends);name=digest({"image_id":iid})
         raster="rasters/"+name+".tif";mask="rasters/"+name+"_mask.tif"
         tifffile.imwrite(source/raster,a);tifffile.imwrite(source/mask,m.astype(np.uint8))
@@ -82,7 +84,9 @@ def test_quality_product_actual_tiff_and_reuse(tmp_path,monkeypatch):
     assert z["output_shape"]==list(tifffile.imread(dest/z["raster"]).shape)
     assert tifffile.imread(dest/z["mask"]).all() and z["padding_fraction"]==0.0
     assert q.verify_quality_pixels(dest)==1
-    assert small["reason"]=="target_undersampled" and "raster" not in small and small["native_fallback_retained"]
+    assert small["reason"]=="target_guard_outside_valid_mask" and "raster" not in small and small["native_fallback_retained"]
+    assert not small["flag_compact_vqa_geometry_eligible"] and small["debug_raster"] and tifffile.imread(dest/small["debug_mask"]).all()
+    assert s["debug_saved_images"]==1 and s["vqa_geometry_eligible_images"]==1
     assert q.build_quality(tmp_path,inputs,source)==(dest,s)
     assert sha256_file(source/"manifest.json")==before
 
@@ -117,15 +121,16 @@ def test_exact_minimum_border_not_arbitrary_six_pixels():
     mask=np.zeros((21,21),bool);mask[8:13,5:16]=True
     r={"points":{"head":[8.,10.],"tail":[12.,10.],"center":[10.,10.]},"output_shape":[21,21],
        "native_shape":[21,21],"transform":np.eye(3).tolist(),"gsd_m":10}
-    p=quality_plan(r,mask)
-    assert p["shape"]==[5,11] and crop_rectangle(mask,p).all()
+    with pytest.raises(CropWithheld,match="aspect") as exc:quality_plan(r,mask)
+    assert exc.value.plan["shape"]==[5,11] and crop_rectangle(mask,exc.value.plan).all()
 
 def test_shift_to_avoid_mask_hole():
-    mask=np.zeros((41,41),bool);mask[5:36,7:32]=True;mask[5:17,7]=False
+    mask=np.zeros((41,41),bool);mask[2:40,7:32]=True;mask[2:12,7]=False
     r={"points":{"head":[19.2,17.3],"tail":[20.8,23.7],"center":[20.,20.]},"output_shape":[41,41],
        "native_shape":[41,41],"transform":np.eye(3).tolist(),"gsd_m":10}
     p=quality_plan(r,mask)
     assert p["padding_fraction"]==0 and crop_rectangle(mask,p).all()
+    assert p["shape"][1]==25 and p["start_xy"][1]>=12
     assert np.allclose(transform_points(np.asarray(p["inverse"]),p["points"]["head"]),r["points"]["head"])
 
 def test_reject_even_if_one_pixel_border_available():
@@ -139,3 +144,29 @@ def test_no_rectangle_when_height_cap_cuts_target_border():
     r={"points":{"head":[20.,13.],"tail":[20.,27.],"center":[20.,20.]},"output_shape":[41,41],
        "native_shape":[41,41],"transform":np.eye(3).tolist(),"gsd_m":10}
     with pytest.raises(CropWithheld,match="aspect"):quality_plan(r,mask)
+
+
+def test_adaptive_full_width_large_square_and_small_rectangle():
+    from opensarship.ground_plane_quality import desired_height
+    for width,height in ((10,20),(64,64),(40,60)):
+        n=160;mask=np.zeros((n,n),bool);x=(n-width)//2;mask[5:155,x:x+width]=True
+        r={"points":{"head":[79.,77.],"tail":[81.,83.],"center":[80.,80.]},"output_shape":[n,n],"native_shape":[n,n],"transform":np.eye(3).tolist(),"gsd_m":10}
+        p=quality_plan(r,mask)
+        assert p["shape"]==[height,width] and p["shape"][0]==desired_height(width)
+        assert min(p["context_margins_px"].values())>=2
+
+def test_expand_square_to_preserve_target_border():
+    n=160;mask=np.zeros((n,n),bool);mask[:,40:120]=True
+    r={"points":{"head":[79.,30.],"tail":[81.,130.]},"output_shape":[n,n],"native_shape":[n,n],"transform":np.eye(3).tolist(),"gsd_m":10}
+    p=quality_plan(r,mask)
+    assert p["shape"]==[105,80] and min(p["context_margins_px"].values())>=2
+
+def test_native_ground_angle_roundtrip():
+    from opensarship.ground_plane_quality import angle_frames
+    from opensarship.ground_plane import transform_angle
+    t=np.diag([.4,1.4,1.]);native={"H":45.,"M":225.}
+    rec={"transform":t.tolist(),"native_angles":native,"derived_angles":{k:transform_angle(t,v) for k,v in native.items()}}
+    ca,na,ga=angle_frames(rec,{})
+    assert na["M_star_conditional"]==pytest.approx(45.)
+    assert ga["M_star_conditional"]==pytest.approx(ga["H"])
+    assert ga["H"]!=na["H"]

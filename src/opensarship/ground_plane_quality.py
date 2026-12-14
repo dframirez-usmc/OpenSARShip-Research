@@ -20,134 +20,137 @@ from .runtime import progress
 from .split_exports import digest, read_json, write_json, verify_manifest, read_partition, plain, require, SCHEMA as INPUT_SCHEMA
 from .vqa import resolve_image_path
 
-POLICY={"factor":4.0,"basis":"dominant","max_padding_fraction":0.0,"max_height_width_ratio":2.0,
-        "min_target_length_px":3.0,"guard_px":2}
-VERSION="v0.3.0"
+POLICY={"width_policy":"entire_valid_width","max_padding_fraction":0.0,"min_height_width_ratio":1.0,
+        "max_height_width_ratio":2.0,"small_width_px":16,"large_width_px":64,"guard_px":2}
+VERSION="v0.4.0"
 REPORT_SCHEMA="opensarship-ground-plane-quality-review-v1"
 
 class CropWithheld(ValueError):
-    """Expected scientific exclusion; IO and integrity exceptions must propagate."""
+    """Scientific exclusion, optionally retaining a real-pixel debug crop."""
+    def __init__(self,reason,plan=None):
+        super().__init__(reason);self.plan=plan
 
 def endpoint_bounds(points,guard):
-    """Inclusive integer sample bounds enclosing both fractional endpoints plus real context."""
+    """Inclusive integer bounds enclosing fractional endpoints and real context."""
+    if not all(k in points for k in ("head","tail")):raise CropWithheld("registered_endpoints_unavailable")
     ends=np.asarray([points["head"],points["tail"]],float)
     if ends.shape!=(2,2) or not np.isfinite(ends).all():raise CropWithheld("registered_endpoints_unavailable")
-    # Snap roundoff only, not real fractional coordinates.
     ends=np.where(np.abs(ends-np.rint(ends))<1e-9,np.rint(ends),ends)
     return np.floor(ends.min(axis=0)).astype(int)-guard,np.ceil(ends.max(axis=0)).astype(int)+guard
 
-def _rect_plan(record, shape, start, mask, original, policy, kind):
-    h,w=map(int,shape);x,y=map(int,start);H,W=mask.shape
-    if min(h,w)<=0 or h/w>policy["max_height_width_ratio"]:
-        raise CropWithheld("insufficient_context_or_aspect")
-    if x<0 or y<0 or x+w>W or y+h>H or not mask[y:y+h,x:x+w].all():
-        raise CropWithheld("invalid_source_coverage")
-    p={k:(np.asarray(v,float)-[x,y]).tolist() for k,v in record["points"].items()}
-    lo,hi=endpoint_bounds(p,policy["guard_px"])
-    if np.any(lo<0) or np.any(hi>=[w,h]):
-        raise CropWithheld("target_guard_outside_valid_mask")
+def desired_height(width,policy=POLICY):
+    """Small widths prefer 2W; large widths W; interpolate ratio between."""
+    f=np.clip((width-policy["small_width_px"])/(policy["large_width_px"]-policy["small_width_px"]),0,1)
+    return int(math.ceil(width*(2-f)))
+
+def _plan(record,shape,start,source_width,policy):
+    h,w=map(int,shape);x,y=map(int,start)
     shift=np.eye(3);shift[:2,2]=[-x,-y]
     t=shift@np.asarray(record["transform"],float)
-    length=float(np.linalg.norm(np.asarray(p["head"])-p["tail"]))
-    require(math.isclose(length,original["target_length_px"],rel_tol=1e-12,abs_tol=1e-9),"Crop changed endpoint length")
-    return {"kind":kind,"shape":[h,w],"start_xy":[x,y],"transform":t.tolist(),
-            "inverse":np.linalg.inv(t).tolist(),"points":p,"padding_fraction":0.0,
-            "target_length_px":length,"target_length_m":length*float(record["gsd_m"]),
-            "requested_square_side":original["side"],"aspect_ratio":max(h,w)/min(h,w),
-            "height_width_ratio":h/w,"guard_px":policy["guard_px"],
-            "minimum_context_box_xy":[lo.tolist(),hi.tolist()],"policy":dict(policy)}
-
-def _best_valid_rectangle(mask,lo,hi,side,center,max_ratio):
-    """Maximize real context within requested side lengths, with square and centering tie-breaks.
-
-    The full-footprint affine mask is normally one rectangle. For masks with holes,
-    intersect contiguous valid row spans containing the entire required target box.
-    No rotation, padding, interpolation or artificial pixel synthesis is performed.
-    """
-    H,W=mask.shape;lx,ly=map(int,lo);hx,hy=map(int,hi)
-    minw,minh=hx-lx+1,hy-ly+1
-    cx,cy=map(float,center)
-    best=None;score=None
-    def consider(left,right,top,bottom):
-        nonlocal best,score
-        w=min(side,right-left+1);h=min(side,bottom-top+1,int(math.floor(max_ratio*w)))
-        if w<minw or h<minh:return
-        # A crop can shift away from original center to retain all real pixels and endpoints.
-        xmin=max(left,hx-w+1);xmax=min(lx,right-w+1)
-        ymin=max(top,hy-h+1);ymax=min(ly,bottom-h+1)
-        if xmin>xmax or ymin>ymax:return
-        x=min(xmax,max(xmin,int(round(cx-(w-1)/2))))
-        y=min(ymax,max(ymin,int(round(cy-(h-1)/2))))
-        rank=(w*h,-abs(w-h),-((x+(w-1)/2-cx)**2+(y+(h-1)/2-cy)**2),-y,-x)
-        if score is None or rank>score:score=rank;best=([h,w],[x,y])
-    ys,xs=np.where(mask)
-    left,right,top,bottom=int(xs.min()),int(xs.max()),int(ys.min()),int(ys.max())
-    if mask[top:bottom+1,left:right+1].all():
-        consider(left,right,top,bottom)
-        return best
-    # Only rows with a contiguous valid span containing the required x interval can participate.
-    spans={}
-    for y in range(max(top,hy-side+1),min(bottom,ly+side-1)+1):
-        row=mask[y]
-        if not row[lx:hx+1].all():continue
-        invalid_left=np.flatnonzero(~row[:lx]);invalid_right=np.flatnonzero(~row[hx+1:])
-        spans[y]=(int(invalid_left[-1])+1 if len(invalid_left) else 0,
-                  hx+int(invalid_right[0]) if len(invalid_right) else W-1)
-    left=max(spans[y][0] for y in range(ly,hy+1));right=min(spans[y][1] for y in range(ly,hy+1))
-    for top in range(ly,max(-1,hy-side),-1):
-        if top not in spans:break
-        left=max(left,spans[top][0]);right=min(right,spans[top][1])
-        l,r=left,right
-        for bottom in range(hy,min(H,top+side)):
-            if bottom not in spans:break
-            l=max(l,spans[bottom][0]);r=min(r,spans[bottom][1])
-            consider(l,r,top,bottom)
-    return best
+    points={k:(np.asarray(v,float)-[x,y]).tolist() for k,v in record.get("points",{}).items()}
+    length=None;box=None;margins=None
+    try:
+        lo,hi=endpoint_bounds(points,0)
+        length=float(np.linalg.norm(np.asarray(points["head"])-points["tail"]))
+        margins={"left":int(lo[0]),"right":int(w-1-hi[0]),"top":int(lo[1]),"bottom":int(h-1-hi[1])}
+        g=policy["guard_px"];box=[(lo-g).tolist(),(hi+g).tolist()]
+    except CropWithheld:pass
+    return {"kind":"square" if h==w else "rectangle","shape":[h,w],"start_xy":[x,y],
+            "transform":t.tolist(),"inverse":np.linalg.inv(t).tolist(),"points":points,"padding_fraction":0.0,
+            "target_length_px":length,"target_length_m":None if length is None else length*float(record["gsd_m"]),
+            "source_valid_width_px":source_width,"preferred_height_px":desired_height(source_width,policy),
+            "aspect_ratio":max(h,w)/min(h,w),"height_width_ratio":h/w,"guard_px":policy["guard_px"],
+            "minimum_context_box_xy":box,"context_margins_px":margins,"policy":dict(policy)}
 
 def quality_plan(record,mask,policy=POLICY):
-    """Prefer requested square; otherwise maximize valid rectangular context, or withhold."""
+    """Keep every valid source column; choose height and shift for the endpoint guard."""
     mask=np.asarray(mask)
     require(mask.ndim==2 and list(mask.shape)==record["output_shape"][:2] and np.isin(mask,[0,1]).all(),"Invalid source mask")
-    mask=mask.astype(bool)
-    try:orig=chip_plan(record,policy["factor"],policy["basis"],policy["guard_px"])
-    except ValueError as exc:raise CropWithheld("registered_endpoints_unavailable") from exc
-    if orig["target_length_px"]<policy["min_target_length_px"]:raise CropWithheld("target_undersampled")
-    lo,hi=endpoint_bounds(record["points"],policy["guard_px"]);H,W=mask.shape
-    if np.any(lo<0) or np.any(hi>=[W,H]) or not mask[lo[1]:hi[1]+1,lo[0]:hi[0]+1].all():
-        raise CropWithheld("target_guard_outside_valid_mask")
-    try:return _rect_plan(record,[orig["side"]]*2,[orig["start"]]*2,mask,orig,policy,"square")
-    except CropWithheld as exc:square_reason=str(exc)
-    result=_best_valid_rectangle(mask,lo,hi,orig["side"],record["points"]["center"],policy["max_height_width_ratio"])
-    if result is None:raise CropWithheld("insufficient_context_or_aspect")
-    shape,start=result
-    plan=_rect_plan(record,shape,start,mask,orig,policy,"rectangle" if shape[0]!=shape[1] else "reduced_square")
-    plan["original_square_rejection"]=square_reason
-    return plan
+    mask=mask.astype(bool);H,W=mask.shape
+    cols=np.flatnonzero(mask.any(axis=0))
+    if not len(cols):raise CropWithheld("no_valid_source_pixels")
+    x0,x1=int(cols[0]),int(cols[-1]);w=x1-x0+1
+    fullrows=mask[:,x0:x1+1].all(axis=1)
+    changes=np.flatnonzero(np.diff(np.r_[False,fullrows,False].astype(np.int8)))
+    runs=[(int(a),int(b)) for a,b in zip(changes[::2],changes[1::2])]
+    if not runs:raise CropWithheld("no_full_width_valid_rows")
+    points=record.get("points",{})
+    try:
+        lo,hi=endpoint_bounds(points,policy["guard_px"])
+        end=np.asarray([points["head"],points["tail"]],float)
+        center=float(end[:,1].mean())
+        nondegenerate=bool(np.linalg.norm(end[0]-end[1])>0)
+    except CropWithheld:
+        lo=hi=None;center=(H-1)/2;nondegenerate=False
+    preferred=desired_height(w,policy);maxh=int(math.floor(policy["max_height_width_ratio"]*w))
+    minh=int(math.ceil(policy["min_height_width_ratio"]*w))
+    good=[];debug=[]
+    for top,bottom in runs:
+        avail=bottom-top
+        dh=min(preferred,maxh,avail)
+        dy=min(bottom-dh,max(top,int(round(center-(dh-1)/2))))
+        dp=_plan(record,[dh,w],[x0,dy],w,policy)
+        margins=dp["context_margins_px"]
+        margin=min(margins.values()) if margins is not None else -H-W
+        debug.append(((margin,dh,-abs(dy+(dh-1)/2-center),-dy),dp))
+        if lo is None or not nondegenerate or lo[0]<x0 or hi[0]>x1 or lo[1]<top or hi[1]>=bottom:continue
+        h=min(avail,maxh,max(preferred,minh,int(hi[1]-lo[1]+1)))
+        if h<minh or h<hi[1]-lo[1]+1:continue
+        ymin=max(top,int(hi[1])-h+1);ymax=min(int(lo[1]),bottom-h)
+        if ymin>ymax:continue
+        y=min(ymax,max(ymin,int(round(center-(h-1)/2))))
+        p=_plan(record,[h,w],[x0,y],w,policy)
+        require(min(p["context_margins_px"].values())>=policy["guard_px"],"Internal crop border failure")
+        good.append(((abs(h-preferred),-h,abs(y+(h-1)/2-center),y),p))
+    if good:return min(good,key=lambda q:q[0])[1]
+    dp=max(debug,key=lambda q:q[0])[1]
+    if lo is None or not nondegenerate:reason="registered_endpoints_unavailable"
+    elif lo[0]<x0 or hi[0]>x1 or not any(lo[1]>=a and hi[1]<b for a,b in runs):reason="target_guard_outside_valid_mask"
+    else:reason="insufficient_context_or_aspect"
+    raise CropWithheld(reason,dp)
 
 def crop_rectangle(array,plan):
-    """Strict in-bounds array slice. Never allocate or synthesize padding."""
+    """Strict in-bounds array slice. Never synthesize padding."""
     a=np.asarray(array);h,w=plan["shape"];x,y=plan["start_xy"]
     require(a.ndim in (2,3) and min(h,w)>0 and x>=0 and y>=0 and x+w<=a.shape[1] and y+h<=a.shape[0],"Crop outside source raster")
     return a[y:y+h,x:x+w].copy()
 
+def angle_frames(rec,row):
+    """Preserve native pixel bearings and ground-plane bearings separately."""
+    ca=conditional_angles(rec,row);native=dict(rec.get("native_angles") or {});ground=dict(rec.get("derived_angles") or {})
+    t=np.asarray(rec["transform"]);inv=np.linalg.inv(t)
+    for k,v in native.items():
+        if v is not None and k in ground:
+            require(abs((transform_angle(t,v)-ground[k]+180)%360-180)<1e-7,"Native/ground angular transform mismatch")
+    if ca["M_star_conditional"] is not None:
+        ground["M_star_conditional"]=ca["M_star_conditional"]
+        native["M_star_conditional"]=transform_angle(inv,ca["M_star_conditional"])
+    return ca,native,ground
+
 def verify_quality_pixels(directory):
-    """Independent semantic check of all published raster/mask pairs, including on reuse."""
-    directory=Path(directory)
-    manifest=verify_ground_manifest(directory)
+    """Verify accepted pixels, endpoint margins, full width and debug isolation."""
+    directory=Path(directory);manifest=verify_ground_manifest(directory)
     require(manifest["identity"]["policy"]==POLICY,"Unexpected strict crop policy")
-    count=0
-    for z in progress(read_json(directory/"records.json"),desc="Verify strict valid-pixel crops"):
-        if z["status"]!="candidate":continue
+    count=debug=0
+    for z in progress(read_json(directory/"records.json"),desc="Verify full-width valid-pixel crops"):
+        if z["status"]!="candidate":
+            require(z["flag_compact_vqa_geometry_eligible"] is False,"Withheld crop marked eligible")
+            if z.get("debug_raster"):
+                a=tifffile.imread(directory/z["debug_raster"]);m=tifffile.imread(directory/z["debug_mask"])
+                require(list(a.shape)==z["debug_output_shape"] and m.shape==a.shape[:2] and np.all(m==1) and np.isfinite(a).all(),"Invalid debug crop")
+                debug+=1
+            continue
         a,m=read_full(directory,z);h,w=m.shape
-        require(m.all() and z["padding_fraction"]==0.0 and z["crop_plan"]["padding_fraction"]==0.0,"Invalid/artificial pixel in compact chip")
-        require(h/w<=POLICY["max_height_width_ratio"],"Compact height/width ratio exceeded")
+        require(z["flag_compact_vqa_geometry_eligible"] is True and np.all(m==1) and z["padding_fraction"]==0.0,"Invalid/artificial pixel in compact chip")
+        require(w==z["crop_plan"]["source_valid_width_px"] and w<=h<=2*w,"Compact full-width/height ratio violated")
         lo,hi=endpoint_bounds(z["points"],POLICY["guard_px"])
         require(np.all(lo>=0) and np.all(hi<[w,h]),"Compact endpoint border violated")
         length=float(np.linalg.norm(np.asarray(z["points"]["head"])-z["points"]["tail"]))
-        require(length>=POLICY["min_target_length_px"] and math.isclose(length,z["target_length_px"],rel_tol=1e-12,abs_tol=1e-9) and math.isclose(length*z["gsd_m"],z["target_length_m"],rel_tol=1e-12,abs_tol=1e-9),"Compact target measurement mismatch")
+        require(length>0 and math.isclose(length,z["target_length_px"],rel_tol=1e-12,abs_tol=1e-9) and math.isclose(length*z["gsd_m"],z["target_length_m"],rel_tol=1e-12,abs_tol=1e-9),"Compact target measurement mismatch")
         require(np.isfinite(a).all(),"Nonfinite compact raster")
         count+=1
-    require(count==read_json(directory/"summary.json")["counts"].get("candidate",0),"Strict crop verification population mismatch")
+    s=read_json(directory/"summary.json")
+    require(count==s["counts"].get("candidate",0) and debug==s["debug_saved_images"],"Strict crop verification population mismatch")
     return count
 
 def quality_identity(source,inputs):
@@ -183,32 +186,44 @@ def build_quality(root,inputs,source):
     require({z["image_id"]:z["observation_id"] for z in records}==expected,"Full footprint source population differs from current SLC catalog")
     with tempfile.TemporaryDirectory(dir=parent,prefix=".stage-") as tmp:
         stage=Path(tmp)/dest.name;stage.mkdir();(stage/"rasters").mkdir()
-        out=[];counts=Counter();reasons=Counter();shapes=Counter();obs=set();visual_obs=set()
+        out=[];counts=Counter();reasons=Counter();shapes=Counter();obs=set();visual_obs=set();debug_count=0
         bar=progress(records,desc="Mask-aware SLC chip candidates")
         for rec in bar:
             z=dict(rec);z["quality_candidate_only"]=True
             z["native_fallback_retained"]=True
+            z["flag_compact_vqa_geometry_eligible"]=False
             z["full_footprint_padding_fraction"]=rec.get("padding_fraction")
             if rec["status"]=="candidate":
                 a,m=read_full(source,rec)
+                angles,native_angles,ground_angles=angle_frames(rec,rows[rec["observation_id"]])
+                z.update(conditional_orientation=angles,native_slant_image_angles=native_angles,ground_plane_image_angles=ground_angles)
                 try:plan=quality_plan(rec,m)
                 except CropWithheld as exc:
                     z.update(status="withheld",reason=str(exc))
                     for k in ("raster","mask","derived_sha256","mask_sha256"):z.pop(k,None)
+                    z["debug_source_full_raster"]=str((source/rec["raster"]).relative_to(root))
+                    if exc.plan is not None:
+                        dp=exc.plan;d,dm=crop_rectangle(a,dp),crop_rectangle(m,dp)
+                        require(np.all(dm==1),"Debug crop contains invalid pixels")
+                        name=digest({"image_id":rec["image_id"]});dr="rasters/"+name+"_debug.tif";mp="rasters/"+name+"_debug_mask.tif"
+                        tifffile.imwrite(stage/dr,d,metadata={"axes":"YX" if d.ndim==2 else "YXS"},photometric="minisblack" if d.ndim==2 else None)
+                        tifffile.imwrite(stage/mp,dm.astype(np.uint8),photometric="minisblack")
+                        z.update(debug_raster=dr,debug_mask=mp,debug_sha256=sha256_file(stage/dr),debug_mask_sha256=sha256_file(stage/mp),debug_output_shape=list(d.shape),debug_crop_plan=dp)
+                        debug_count+=1
                 else:
                     c,mask=crop_rectangle(a,plan),crop_rectangle(m,plan)
                     require(mask.all() and plan["padding_fraction"]==0.0,"Invalid/artificial pixel in compact chip")
                     tifffile.imwrite(stage/z["raster"],c,metadata={"axes":"YX" if c.ndim==2 else "YXS"},photometric="minisblack" if c.ndim==2 else None)
                     tifffile.imwrite(stage/z["mask"],mask.astype(np.uint8),photometric="minisblack")
                     require(np.array_equal(tifffile.imread(stage/z["raster"]),c) and np.array_equal(tifffile.imread(stage/z["mask"]),mask),"Compact readback mismatch")
-                    angles=conditional_angles(rec,rows[rec["observation_id"]])
+                    require(plan["shape"][1]==int(np.flatnonzero(m.any(axis=0))[-1]-np.flatnonzero(m.any(axis=0))[0]+1),"Full source width was not preserved")
                     # Prior M* preserved separately; no automatic new orientation eligibility.
                     z.update(full_footprint_sha256=rec["derived_sha256"],full_footprint_mask_sha256=rec["mask_sha256"],
                              crop_plan=plan,output_shape=list(c.shape),transform=plan["transform"],inverse=plan["inverse"],
                              points=plan["points"],padding_fraction=plan["padding_fraction"],crop_kind=plan["kind"],
                              quality_width_px=plan["shape"][1],quality_height_px=plan["shape"][0],quality_aspect_ratio=plan["aspect_ratio"],quality_height_width_ratio=plan["height_width_ratio"],
                              target_length_px=plan["target_length_px"],target_length_m=plan["target_length_m"],
-                             conditional_orientation=angles,derived_sha256=sha256_file(stage/z["raster"]),mask_sha256=sha256_file(stage/z["mask"]))
+                             flag_compact_vqa_geometry_eligible=True,conditional_orientation=angles,derived_sha256=sha256_file(stage/z["raster"]),mask_sha256=sha256_file(stage/z["mask"]))
                     shapes[plan["kind"]]+=1;obs.add(z["observation_id"])
                     if z["representation"]=="Patch_Uint8":visual_obs.add(z["observation_id"])
             else:z["reason"]="source_withheld: "+str(rec.get("reason","unknown"))
@@ -220,7 +235,7 @@ def build_quality(root,inputs,source):
         summary={"counts":dict(counts),"reasons":dict(reasons),"crop_kinds":dict(shapes),"policy":POLICY,
                  "observations_with_candidate":len(obs),"observations_with_uint8_candidate":len(visual_obs),
                  "source_images":len(records),"source_candidate_images":sum(z["status"]=="candidate" for z in records),
-                 "native_fallback_retained":True,"candidate_only":True}
+                 "native_fallback_retained":True,"candidate_only":True,"debug_saved_images":debug_count,"vqa_geometry_eligible_images":counts["candidate"]}
         write_json(stage/"summary.json",summary)
         write_json(stage/"manifest.json",{"schema":RASTER_SCHEMA,"identity":identity,"identity_sha256":dest.name,
             "files":{p.relative_to(stage).as_posix():sha256_file(p) for p in progress(sorted(p for p in stage.rglob("*") if p.is_file()),desc="Fingerprint quality chips")}})
@@ -290,6 +305,9 @@ def build_review(root,inputs,source,quality,samples=20):
             data.append({"observation_id":oid,"image_id":z["image_id"],"status":z["status"],"reason":z.get("reason","candidate"),
                 "crop_kind":z.get("crop_kind"),"target_length_px":p.get("target_length_px"),"target_length_m":p.get("target_length_m"),
                 "old_padding":p.get("padding_fraction"),"padding":z["padding_fraction"] if z["status"]=="candidate" else None,
+                "vqa_geometry_eligible":z["flag_compact_vqa_geometry_eligible"],"debug_saved":bool(z.get("debug_raster")),
+                "source_valid_width_px":(z.get("crop_plan") or z.get("debug_crop_plan") or {}).get("source_valid_width_px"),
+                "context_margins_px":str((z.get("crop_plan") or z.get("debug_crop_plan") or {}).get("context_margins_px")),
                 "width_px":z.get("quality_width_px"),"height_px":z.get("quality_height_px"),"aspect_ratio":z.get("quality_aspect_ratio"),"height_width_ratio":z.get("quality_height_width_ratio")})
         df=pd.DataFrame(data);df.to_csv(stage/"quality_observations.csv",index=False)
         accepted=df.loc[df.status.eq("candidate")]
@@ -333,8 +351,8 @@ def build_review(root,inputs,source,quality,samples=20):
         finish(f,stage/"paired_geometry.png")
         directions=[]
         for oid,z in reps.items():
-            d=conditional_angles(full[z["image_id"]],lookup[oid])
-            directions.append({"observation_id":oid,"quality_status":z["status"],**d})
+            d,native_angles,ground_angles=angle_frames(full[z["image_id"]],lookup[oid])
+            directions.append({"observation_id":oid,"quality_status":z["status"],**d,**{"native_slant_"+k:v for k,v in native_angles.items()},**{"ground_plane_"+k:v for k,v in ground_angles.items()}})
         dd=pd.DataFrame(directions);dd.to_csv(stage/"conditional_orientation_observations.csv",index=False)
         dd.loc[dd.conditional_heading_conflict].to_csv(stage/"conditional_heading_conflicts.csv",index=False)
         selected={}
@@ -357,7 +375,9 @@ def build_review(root,inputs,source,quality,samples=20):
             native=decode(p.read_bytes(),"Patch_Uint8");a,m=read_full(source,rec)
             fig,axs=figure(stage,(2,2),(12,11))
             inv=np.asarray(rec["inverse"]);pts={k:transform_points(inv,v).tolist() for k,v in rec["points"].items()}
-            display(axs[0,0],native,"(a) Native SLC (retained)",rec["spacing_m"],pts,rec["native_angles"],overlays=True)
+            na=dict(z.get("native_slant_image_angles",rec["native_angles"]))
+            if na.get("M_star_conditional") is not None:na["M_star"]=na["M_star_conditional"]
+            display(axs[0,0],native,"(a) Native SLC pixel bearings (conditional)",rec["spacing_m"],pts,na,overlays=True)
             display(axs[0,1],a,"(b) Full footprint (10 m)",[rec["gsd_m"]]*2,mask=m)
             if z["status"]=="candidate":
                 c,cm=read_full(quality,z);angles=dict(z["derived_angles"])
@@ -366,12 +386,18 @@ def build_review(root,inputs,source,quality,samples=20):
                 display(axs[1,0],c,"(c) "+z["crop_kind"]+" candidate",[rec["gsd_m"]]*2,mask=cm)
                 display(axs[1,1],c,"(d) Transformed annotations",[rec["gsd_m"]]*2,z["points"],angles,cm,True)
             else:
-                axs[1,0].axis("off");axs[1,0].text(.5,.5,"Derived chip withheld\n"+z["reason"],ha="center",va="center",transform=axs[1,0].transAxes)
-                display(axs[1,1],a,"(d) Full footprint annotations (review only)",[rec["gsd_m"]]*2,rec["points"],rec["derived_angles"],m,True)
+                if z.get("debug_raster"):
+                    d=tifffile.imread(quality/z["debug_raster"]);dm=tifffile.imread(quality/z["debug_mask"])
+                    display(axs[1,0],d,"(c) Debug crop — VQA excluded",[rec["gsd_m"]]*2,mask=dm)
+                    display(axs[1,1],d,"(d) Debug annotations — "+z["reason"],[rec["gsd_m"]]*2,z["debug_crop_plan"]["points"],rec["derived_angles"],dm,True)
+                else:
+                    axs[1,0].axis("off");axs[1,0].text(.5,.5,"Derived chip withheld\n"+z["reason"],ha="center",va="center",transform=axs[1,0].transAxes)
+                    display(axs[1,1],a,"(d) Full footprint annotations (review only)",[rec["gsd_m"]]*2,rec["points"],rec["derived_angles"],m,True)
             fig.suptitle(oid+"\n"+z["status"]+" | "+str(z.get("crop_kind",z.get("reason"))),fontsize=10)
             page=f"quality_comparison_{i:03d}.png";finish(fig,stage/page)
             index.append({"page":page,"observation_id":oid,"image_id":z["image_id"],"status":z["status"],"native_path":"dataset/"+z["source_path"],
-                          "quality_raster":str((quality/z["raster"]).relative_to(root)) if z["status"]=="candidate" else None})
+                          "quality_raster":str((quality/z["raster"]).relative_to(root)) if z["status"]=="candidate" else None,
+                          "debug_raster":str((quality/z["debug_raster"]).relative_to(root)) if z.get("debug_raster") else None})
         pd.DataFrame(index).to_csv(stage/"sample_paths.csv",index=False)
         # Cross-product physical endpoint comparison, using the actual matched source coordinates and same polarization.
         paired=[];used=set()

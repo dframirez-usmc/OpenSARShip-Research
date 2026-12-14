@@ -377,7 +377,7 @@ def build(root,inputs,source,*,factor=4.,basis="dominant",samples=20,build_chips
     verify_manifest(dest,SCHEMA);print("Ground-plane scientific review:",dest,flush=True);print(read_json(dest/"summary.json"),flush=True)
     if build_chips:
         from .ground_plane_quality import build_quality,POLICY
-        require(factor==POLICY["factor"] and basis==POLICY["basis"],"Strict compact export uses the fixed quality policy")
+        # factor/basis control the legacy diagnostic figures only, not full-width export.
         print("Strict compact candidate enhancement:",build_quality(root,inputs,source)[0],flush=True)
     return dest
 

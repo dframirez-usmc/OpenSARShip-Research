@@ -12,11 +12,10 @@ if __name__=="__main__":
     p.add_argument("--samples",type=int,default=20)
     p.add_argument("--factor",type=float,default=4.0)
     p.add_argument("--basis",choices=("dominant","euclidean"),default="dominant")
-    p.add_argument("--build-chips",action="store_true",help="Export strict v0.3.0 quality imagery (fixed factor/basis); legacy review is diagnostic only")
+    p.add_argument("--build-chips",action="store_true",help="Export strict v0.4.0 quality imagery; legacy review is diagnostic only")
     a=p.parse_args()
     if not 1<=a.samples<=100:p.error("--samples must be in 1..100")
     if not 2<=a.factor<=8:p.error("--factor must be in 2..8")
-    if a.build_chips and (a.factor!=4 or a.basis!="dominant"):p.error("Strict compact export requires factor 4 and dominant basis")
     root=Path(__file__).resolve().parents[1]
     inputs=a.input_dir or build_unsplit_inputs(root,a.enhancement_version)
     ground=a.ground_dir

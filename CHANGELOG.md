@@ -1,3 +1,7 @@
+# v0.17.8 — Full-width adaptive SLC chipping
+
+- Preserve all valid horizontal pixels; adapt height from 2:1 for small widths to square for large widths, expand to retain the two-pixel real endpoint border. Remove independent three-pixel length gate. Save failed real-pixel debug crops separately; flag geometry eligibility for VQA without modifying existing VQA generation. Preserve both native slant-image and ground-plane angular evidence, including inverse-transformed conditional M*.
+
 # v0.17.7 — Strict valid-pixel SLC chips
 
 - Prohibit all artificial padding in compact enhancement rasters; require two real pixels around the transformed endpoint bounding box, retain target sampling gate, and allow shifted rectangular crops with height <=2x width. Remove arbitrary minimum dimension. Maximize valid context within proportional requested size, verify every output mask and endpoint measurement, and redirect legacy bulk export to strict policy. New content-addressed v0.3.0 product; prior products unchanged.

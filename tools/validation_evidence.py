@@ -461,9 +461,9 @@ def ground_plane_quality_evidence(root,enhancement_version):
     require(s["candidate_only"] and rs["candidate_only"] and s["native_fallback_retained"],"Unexpected candidate policy")
     n=s["counts"].get("candidate",0);w=s["counts"].get("withheld",0)
     require(n+w==s["source_images"] and sum(s["crop_kinds"].values())==n,"Quality population mismatch")
-    require(valid_count==n,"Strict valid-pixel count mismatch")
+    require(valid_count==n==s["vqa_geometry_eligible_images"],"Strict valid-pixel count mismatch")
     require(rs["rendered_comparisons"]>0,"No quality review figures")
-    metrics={"quality_zero_padding_verified_images":valid_count,"quality_candidate_images":n,"quality_withheld_images":w,"quality_source_images":s["source_images"],
+    metrics={"quality_debug_saved_images":s["debug_saved_images"],"quality_vqa_geometry_eligible_images":s["vqa_geometry_eligible_images"],"quality_zero_padding_verified_images":valid_count,"quality_candidate_images":n,"quality_withheld_images":w,"quality_source_images":s["source_images"],
              "quality_square_images":s["crop_kinds"].get("square",0)+s["crop_kinds"].get("reduced_square",0),
              "quality_rectangle_images":s["crop_kinds"].get("rectangle",0),
              "quality_observations_with_candidate":s["observations_with_candidate"],
