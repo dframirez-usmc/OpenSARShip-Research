@@ -115,6 +115,8 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
             # Verify completed receipt reuse against the same frozen membership.
             plan += [step("benchmark-repeat", ["scripts/experimental_split.py", *args]),
                      collect("benchmark-repeat-evidence", "benchmark", ["--plan", str(run / "benchmark-plan.json")])]
+    if "ground-plane-quality" in ops:
+        plan += [collect("ground-plane-quality-evidence","ground-plane-quality",["--enhancement-version",enhancement_version])]
     if "ground-plane" in ops:
         plan += [collect("ground-plane-evidence","ground-plane",["--enhancement-version",enhancement_version])]
     if "geometry" in ops:
@@ -248,7 +250,7 @@ def main():
         p.error("--canonical-only requires a setup operation")
     if not re.fullmatch(r"(?:unsplit_)?v[1-9][0-9]*", a.enhancement_version):
         p.error("Invalid enhancement version")
-    if a.enhancement_version!="v1" and not set(ops).intersection({"vqa-unsplit","ground-plane"}):
+    if a.enhancement_version!="v1" and not set(ops).intersection({"vqa-unsplit","ground-plane","ground-plane-quality"}):
         p.error("Enhancement version requires an unsplit VQA operation")
     if not re.fullmatch(r"(?:split_)?v[1-9][0-9]*", a.split_version):
         p.error("Invalid split version")

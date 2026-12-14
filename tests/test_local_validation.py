@@ -392,3 +392,9 @@ def test_ground_plane_evidence_and_publication(tmp_path, monkeypatch, failure):
     assert "ground_plane_median_compact_padding_predicted" in body
     assert all(value in body for value in evidence["digests"].values())
     assert str(review) not in body
+
+
+def test_quality_profile_opt_in(tmp_path):
+    plan=vr.make_plan("ground-plane-quality",tmp_path,enhancement_version="unsplit_v1")
+    assert [s["name"] for s in plan]==["pip-check","pytest","compile","ground-plane-quality-evidence"]
+    assert plan[-1]["argv"][-2:]==["--enhancement-version","unsplit_v1"]

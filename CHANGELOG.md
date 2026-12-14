@@ -1,3 +1,7 @@
+# v0.17.6 — Mask-aware ground-plane quality candidates
+
+- Prefer target-proportional squares with at most 10% actual mask padding; fall back to centered rectangles no greater than 2:1, with minimum target length 3 pixels, minimum dimension 6 pixels and a one-pixel valid endpoint/center guard. Preserve native imagery and candidate-only orientation. Add actual quality review, location-only donor diagnostics and opt-in Enhancements integration/validation. No changes to VQA, source data or existing angular gates.
+
 # v0.17.5 — Ground-plane validation evidence import fix
 
 - Import the file fingerprint helper in the ground-plane evidence collector. Add synthetic regression coverage for successful evidence collection, JSON round-trip, sanitized publication, rendering failure and population mismatch. No changes to ground-plane geometry, report generator, data-product schema or scientific acceptance policy; reuse existing verified artifacts.

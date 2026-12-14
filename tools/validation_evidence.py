@@ -449,9 +449,34 @@ def ground_plane_evidence(root,enhancement_version):
     return {"metrics":metrics,"digests":{"ground_plane_manifest":sha256_file(source/"manifest.json"),"ground_plane_review_manifest":sha256_file(directory/"manifest.json")},"local":{"directory":str(directory),"summary":summary}}
 
 
+def ground_plane_quality_evidence(root,enhancement_version):
+    from opensarship.enhancements import build_enhancements
+    from opensarship.ground_plane_manifest import verify_ground_manifest
+    from opensarship.ground_plane_quality import REPORT_SCHEMA
+    from opensarship.split_exports import verify_manifest
+    from opensarship.pipeline import sha256_file
+    products=build_enhancements(root,offline=True,ground_plane=True,enhancement_version=enhancement_version or "unsplit_v1")
+    path,s=products["ground_plane_quality"];review,rs=products["ground_plane_quality_review"]
+    verify_ground_manifest(path);verify_manifest(review,REPORT_SCHEMA)
+    require(s["candidate_only"] and rs["candidate_only"] and s["native_fallback_retained"],"Unexpected candidate policy")
+    n=s["counts"].get("candidate",0);w=s["counts"].get("withheld",0)
+    require(n+w==s["source_images"] and sum(s["crop_kinds"].values())==n,"Quality population mismatch")
+    require(rs["rendered_comparisons"]>0,"No quality review figures")
+    metrics={"quality_candidate_images":n,"quality_withheld_images":w,"quality_source_images":s["source_images"],
+             "quality_square_images":s["crop_kinds"].get("square",0)+s["crop_kinds"].get("reduced_square",0),
+             "quality_rectangle_images":s["crop_kinds"].get("rectangle",0),
+             "quality_observations_with_candidate":s["observations_with_candidate"],
+             "quality_observations_with_uint8_candidate":s["observations_with_uint8_candidate"],
+             "quality_location_review_candidates":rs["location_review_candidates"],
+             "quality_location_review_without_identity_agreement":rs["location_review_without_identity_agreement"],
+             "quality_rendered_comparisons":rs["rendered_comparisons"],"quality_rendered_pairs":rs["rendered_pairs"]}
+    return {"metrics":metrics,"digests":{"quality_manifest":sha256_file(path/"manifest.json"),"quality_review_manifest":sha256_file(review/"manifest.json")},
+            "local":{"quality":str(path),"review":str(review),"summary":s,"review_summary":rs}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa", "ground-plane"])
+    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa", "ground-plane", "ground-plane-quality"])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--import-lock", type=Path)
@@ -471,6 +496,8 @@ def main():
         result=geometry_evidence(ROOT,args.split_version)
     elif args.kind=="angular":
         result=angular_evidence(ROOT,args.split_version)
+    elif args.kind=="ground-plane-quality":
+        result=ground_plane_quality_evidence(ROOT,args.enhancement_version)
     elif args.kind=="ground-plane":
         result=ground_plane_evidence(ROOT,args.enhancement_version)
     elif args.kind=="vqa":
