@@ -17,7 +17,7 @@ PROFILES = set(FIXED_PROFILES) | {"unit","benchmark"}  # historical fixed profil
 STATES = {"PASSED", "FAILED", "BLOCKED", "CANCELLED"}
 STEP_NAMES = {"pip-check", "pytest", "compile", "setup", "setup-evidence", "integrity-evidence",
               "enhancements", "enhancements-evidence", "benchmark-plan", "benchmark",
-              "benchmark-evidence", "benchmark-repeat", "benchmark-repeat-evidence", "geometry-evidence", "angular-evidence", "vqa", "vqa-evidence", "vqa-unsplit", "vqa-unsplit-evidence"}
+              "benchmark-evidence", "benchmark-repeat", "benchmark-repeat-evidence", "geometry-evidence", "angular-evidence", "vqa", "vqa-evidence", "vqa-unsplit", "vqa-unsplit-evidence", "ground-plane-evidence"}
 METRIC_KEYS = {"canonical_files_verified", "physical_images", "observations", "xml_files",
                "scientific_reference_verified", "canonical_source_verified", "developmental_accounting_verified", "products", "ais_completions", "mt_completions",
                "classification_disagreements", "static_values_recovered", "mt_width_recovered", "static_recoveries_single_take", "static_recoveries_multiple_takes",
@@ -26,6 +26,7 @@ METRIC_KEYS = {"canonical_files_verified", "physical_images", "observations", "x
                "lock_exact_test_ids", "membership_preserved", "phase10_receipt_verified",
                "usable_images", "solver_status", "solver_gap", "tests", "passed", "failed",
                "errors", "skipped", "vqa_readback_verified", "vqa_field_count"}
+METRIC_KEYS |= {"ground_plane_"+k for k in ("source_images","crop_plans","crop_plan_failures","same_take_identity_pairs","near_simultaneous_pairs","conditional_heading_conflicts","conditional_M_star","rendered_comparisons","rendered_pairs","render_failures","median_full_padding","median_compact_padding_predicted","candidate_images","withheld_images")}
 METRIC_KEYS |= {f"{s}_vqa_{k}" for s in ("train","test","all") for k in ("samples","possible_samples","skipped_samples","selected_images","observations_with_samples")}
 from opensarship.vqa import REGISTRY, _schema, ANSWER_PROVENANCE
 METRIC_KEYS |= {f"{s}_vqa_field_{field}_{k}" for s in ("train","test","all") for field in REGISTRY for k in ("possible","created","skipped","observations")}
@@ -54,7 +55,7 @@ from opensarship.omitted_observations import OBS_REASONS, IMAGE_REASONS
 METRIC_KEYS |= {"omitted_observations","retained_observations","omitted_images","retained_images","singleton_rounds","exported_train_observations","exported_test_observations","exported_train_images","exported_test_images"} | {"omission_observation_"+k for k in OBS_REASONS} | {"omission_image_"+k for k in IMAGE_REASONS}
 DIGEST_KEYS = {"enhancement_input_manifest","unsplit_membership","omissions_manifest","orientation_manifest","file_inventory", "image_associations", "observation_groups", "research_eligibility",
                "taxonomy_manifest", "reconstruction_manifest", "test_membership", "split_lock",
-               "phase10_checkpoint", "vqa_manifest", "split_input_manifest", "geometry_manifest", "angular_manifest"}
+               "phase10_checkpoint", "vqa_manifest", "split_input_manifest", "geometry_manifest", "angular_manifest","ground_plane_manifest","ground_plane_review_manifest"}
 
 
 def public_markdown(report):

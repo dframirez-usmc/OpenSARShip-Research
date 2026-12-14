@@ -334,3 +334,9 @@ def test_integrity_reports_current_counts_not_old_reference(tmp_path,monkeypatch
     assert e["metrics"]["observations"]==1 and e["metrics"]["canonical_source_verified"]
     assert e["metrics"]["scientific_reference_verified"] is False
     assert e["local"]["reference_differences"]==["counts"]
+
+
+def test_ground_plane_profile_no_split(tmp_path):
+    plan=vr.make_plan("ground-plane",tmp_path,enhancement_version="unsplit_v1")
+    assert [s["name"] for s in plan]==["pip-check","pytest","compile","ground-plane-evidence"]
+    assert plan[-1]["argv"][-2:]==["--enhancement-version","unsplit_v1"]

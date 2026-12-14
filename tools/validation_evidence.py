@@ -429,9 +429,28 @@ def angular_evidence(root,split_version):
             "local":{"angular_directory":str(directory),"summary":summary}}
 
 
+def ground_plane_evidence(root,enhancement_version):
+    from opensarship.ground_plane_review import build,resolve_source,SCHEMA
+    from opensarship.unsplit_inputs import build_unsplit_inputs
+    from opensarship.split_exports import verify_manifest
+    inputs=build_unsplit_inputs(root,enhancement_version or "unsplit_v1")
+    source=resolve_source(root,inputs)
+    directory=build(root,inputs,source)
+    verify_manifest(directory,SCHEMA)
+    summary=read_json(directory/"summary.json")
+    require(summary["candidate_only"] is True,"Unexpected ground-plane approval status")
+    require(summary["rendered_comparisons"]>0 and summary["render_failures"]==0,"Ground-plane review rendering incomplete; see local render_failures.json")
+    counts=read_json(source/"summary.json")["counts"]
+    keys=("source_images","crop_plans","crop_plan_failures","same_take_identity_pairs","near_simultaneous_pairs","conditional_heading_conflicts","conditional_M_star","rendered_comparisons","rendered_pairs","render_failures","median_full_padding","median_compact_padding_predicted")
+    metrics={"ground_plane_"+k:summary[k] for k in keys}
+    metrics.update(ground_plane_candidate_images=counts.get("candidate",0),ground_plane_withheld_images=counts.get("withheld",0))
+    require(metrics["ground_plane_candidate_images"]+metrics["ground_plane_withheld_images"]==summary["source_images"],"Ground-plane population mismatch")
+    return {"metrics":metrics,"digests":{"ground_plane_manifest":sha256_file(source/"manifest.json"),"ground_plane_review_manifest":sha256_file(directory/"manifest.json")},"local":{"directory":str(directory),"summary":summary}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa"])
+    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa", "ground-plane"])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--import-lock", type=Path)
@@ -451,6 +470,8 @@ def main():
         result=geometry_evidence(ROOT,args.split_version)
     elif args.kind=="angular":
         result=angular_evidence(ROOT,args.split_version)
+    elif args.kind=="ground-plane":
+        result=ground_plane_evidence(ROOT,args.enhancement_version)
     elif args.kind=="vqa":
         result=vqa_evidence(ROOT,args.split_version,args.enhancement_version)
     else:
