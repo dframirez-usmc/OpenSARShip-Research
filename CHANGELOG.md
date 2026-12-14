@@ -1,3 +1,7 @@
+# v0.17.10 — Directional recovery and measurement review
+
+- Freeze the provisionally accepted compact raster policy. Add split-independent directional recovery candidates, independent position/direction gates, 2°/6° sensitivity policy, same-take missing-only geographic donors, M-axis-first adjudication, matched frame/length diagnostics, and review figures for unconfirmed location associations. Withhold three reviewed manual SAR length measurements and severe measurement discrepancies from VQA without excluding observations. No automatic directional VQA promotion or multichannel radiometry.
+
 # v0.17.9 — Windows long-path raster integration fix
 
 - Use extended-length filesystem paths for ground-plane imagery staging, verification and publication, retaining complete content fingerprints and relative catalog paths. Exercise real TIFF and debug artifact creation and reuse in deliberately long workspaces. No changes to geometry, angular math or eligibility thresholds.

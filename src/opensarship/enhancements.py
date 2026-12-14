@@ -6,7 +6,7 @@ from .orientation_enhancements import build_orientation
 from .omitted_observations import build_omissions
 
 
-def build_enhancements(root, *, offline=True, ground_plane=False, enhancement_version='unsplit_v1'):
+def build_enhancements(root, *, offline=True, ground_plane=False, directional_recovery=False, enhancement_version='unsplit_v1'):
     """Generate independent classifications, then observation reconstruction.
 
     Each public generator checks the finalized source and verified ETL. Future
@@ -26,4 +26,8 @@ def build_enhancements(root, *, offline=True, ground_plane=False, enhancement_ve
         from .ground_plane_quality import run
         print('Optional imagery enhancement: verified ground-plane and mask-aware candidate chips',flush=True)
         result.update(run(root,enhancement_version))
+    if directional_recovery:
+        from .directional_recovery import run as recover
+        print('Optional directional recovery and matched-product validation',flush=True)
+        result['directional_recovery']=recover(root,enhancement_version)
     return result

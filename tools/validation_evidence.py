@@ -475,9 +475,20 @@ def ground_plane_quality_evidence(root,enhancement_version):
             "local":{"quality":str(path),"review":str(review),"summary":s,"review_summary":rs}}
 
 
+def directional_recovery_evidence(root,enhancement_version):
+    from opensarship.enhancements import build_enhancements
+    from opensarship.directional_recovery import SCHEMA
+    from opensarship.split_exports import verify_manifest
+    from opensarship.pipeline import sha256_file
+    path,s=build_enhancements(root,offline=True,directional_recovery=True,enhancement_version=enhancement_version or "unsplit_v1")["directional_recovery"]
+    verify_manifest(path,SCHEMA)
+    require(s["candidate_only"] and s["observations"]>0,"Recovery evidence incomplete")
+    require(s["location_rendered"]<=s["location_unconfirmed"],"Donor figure accounting mismatch")
+    return {"metrics":{"recovery_"+k:v for k,v in s.items() if k!="candidate_only"},"digests":{"directional_recovery_manifest":sha256_file(path/"manifest.json")},"local":{"directory":str(path),"summary":s}}
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa", "ground-plane", "ground-plane-quality"])
+    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa", "ground-plane", "ground-plane-quality", "directional-recovery"])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--import-lock", type=Path)
@@ -497,6 +508,8 @@ def main():
         result=geometry_evidence(ROOT,args.split_version)
     elif args.kind=="angular":
         result=angular_evidence(ROOT,args.split_version)
+    elif args.kind=="directional-recovery":
+        result=directional_recovery_evidence(ROOT,args.enhancement_version)
     elif args.kind=="ground-plane-quality":
         result=ground_plane_quality_evidence(ROOT,args.enhancement_version)
     elif args.kind=="ground-plane":

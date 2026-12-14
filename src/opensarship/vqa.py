@@ -13,7 +13,7 @@ from .runtime import progress
 from .split_exports import (SPLITS, SCHEMA as INPUT_SCHEMA, canonical, digest, plain,
                             read_partition, verify_manifest, require, write_json, read_json)
 
-VERSION = "0.8.2"
+VERSION = "0.8.3"
 SCHEMA = "opensarship-vqa-parquet-v3"
 REGISTRY_VERSION = "0.7.0"
 CONTEXT_VERSION = "0.2.0"
@@ -180,6 +180,10 @@ def target(row, field, member_ids=None):
         return None,None,None,"identity_conflict_label_omission"
     if record["object_status"]!="ship_candidate_not_independently_verified":
         return None,None,None,"non_vessel_or_ambiguous_object"
+    if field=="sar_manual_length_m":
+        from .measurement_quality import assess_manual_length
+        if assess_manual_length(row)["flag_manual_length_inconsistent"]:
+            return None,None,None,"manual_length_inconsistent"
     provenance="observed_source";donors=[];flags=[]
     if task.get("direction"):
         value,provenance,donors,flags,reason=direction_answer(row,task["direction"])
@@ -514,7 +518,7 @@ def create_vqa_samples(root, input_dir, *, splits=SPLITS, representations=DEFAUL
               "splits":list(splits),"representations":list(representations),"polarizations":list(polarizations),
               "include_recovered_train":False,"answer_policy":ANSWER_POLICY,"registry_sha256":digest(REGISTRY),
               "classification_support_policy":CLASSIFICATION_SUPPORT_POLICY,
-              "generator_sha256":sha256_file(Path(__file__)),"quality_generator_sha256":sha256_file(Path(__file__).with_name("vqa_quality.py")),"angle_helper_sha256":sha256_file(Path(__file__).with_name("angle_math.py")),"pyarrow_version":pyarrow.__version__}
+              "generator_sha256":sha256_file(Path(__file__)),"measurement_quality_sha256":sha256_file(Path(__file__).with_name("measurement_quality.py")),"quality_generator_sha256":sha256_file(Path(__file__).with_name("vqa_quality.py")),"angle_helper_sha256":sha256_file(Path(__file__).with_name("angle_math.py")),"pyarrow_version":pyarrow.__version__}
     key=digest(identity)
     parent=root/"outputs/vqa"/("v"+VERSION)
     parent.mkdir(parents=True,exist_ok=True)

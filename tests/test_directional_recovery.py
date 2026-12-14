@@ -1,0 +1,57 @@
+import numpy as np
+import pytest
+from opensarship import directional_recovery as d
+from opensarship.measurement_quality import assess_manual_length,REVIEWED_WITHHOLD
+from opensarship.vqa import target
+
+def row(**kw):
+    return dict(observation_id="a",product_type="GRD",range_pixel_spacing_m=10.,azimuth_pixel_spacing_m=10.,
+        sar_head_x=10.,sar_head_y=0.,sar_tail_x=0.,sar_tail_y=0.,sar_manual_length_m=100.,
+        ais_speed_over_ground_knots=8.,reconstruction_record={"object_status":"ship_candidate_not_independently_verified"},
+        image_records=[{"crop_registration":{"crop_status":"offset_candidate"}}],**kw)
+
+def geom(**kw):
+    g=dict(j_east_per_x=10.,j_east_per_y=0.,j_north_per_x=0.,j_north_per_y=-10.,
+           inner_outer_direction_error_deg=1.,corner_direction_error_deg=4.,target_error_px=8.,median_loo_error_px=1.,p90_loo_error_px=2.)
+    return dict(g,**kw)
+
+def test_independent_direction_and_position():
+    a=d.adjudicate(row(),geom(),{"H":{"value":270.}},True)
+    assert a["direction_frame_candidate"] and not a["position_pass"]
+    assert a["native_M"]==90 and a["native_M_star"]==270 and a["M_star_flipped"]
+    assert d.jacobian(row(),geom(corner_direction_error_deg=6.1)) is None
+    assert d.jacobian(row(),geom(j_east_per_x=20.)) is None
+
+def test_manual_survives_unverified_frame():
+    a=d.adjudicate(row(),{},{"H":{"value":270.}},True)
+    assert a["native_M"]==90 and a["native_M_star"]==90 and not a["M_star_corroborated"]
+    assert a["native_H"] is None and not a["frame_verified"]
+
+def test_moving_course_supports_manual_when_heading_conflicts():
+    a=d.adjudicate(row(),geom(),{"H":{"value":0.},"C":{"value":90.}},True)
+    assert a["heading_conflict"] and a["native_H"] is None and a["native_C"]==90 and a["M_star_basis"]=="course_manual"
+
+def test_donor_missing_only_and_no_ambiguous_links():
+    a=row(ais_true_heading_deg=None,ais_datetime_utc="2016-01-01T00:00:00Z",sar_datetime_utc="2016-01-01T00:00:00Z")
+    b=dict(a,observation_id="b",ais_true_heading_deg=45.)
+    p=dict(slc_observation_id="a",grd_observation_id="b",identity_conflict=False,identity_evidence="identity_mmsi",scene_overlap_seconds=10.,center_chord_distance_m=10.,sar_time_difference_sec=0.)
+    assert d.donor_values({"a":a,"b":b},[p])["a"]["H"]=={"value":45.,"source":"same_take_observed_donor","donor":"b"}
+    assert "H" not in d.donor_values({"a":a,"b":b},[dict(p,identity_conflict=True)])["a"]
+    assert d.donor_values({"a":dict(a,ais_true_heading_deg=90.),"b":b},[p])["a"]["H"]["value"]==90
+    assert "H" not in d.donor_values({"a":a,"b":b,"c":dict(b,observation_id="c")},[p,dict(p,grd_observation_id="c")])["a"]
+
+def test_measurement_only_vqa_omission():
+    a=dict(row(),sar_manual_length_m=112.,eligible_sar_manual_length=True)
+    assert not assess_manual_length(a)["flag_manual_length_inconsistent"]
+    assert target(a,"sar_manual_length_m")[3] is None
+    a["sar_manual_length_m"]=200.
+    assert assess_manual_length(a)["flag_manual_length_inconsistent"]
+    assert target(a,"sar_manual_length_m")[3]=="manual_length_inconsistent"
+    for oid in REVIEWED_WITHHOLD:
+        assert target(dict(a,observation_id=oid),"sar_manual_length_m")[3]=="manual_length_inconsistent"
+
+def test_matched_frames():
+    a=row()
+    j=d.jacobian(a,geom())
+    assert d.frame_comparison(a,a,j,j)["ground_frame_agrees"]
+    assert not d.frame_comparison(a,a,j,-j)["ground_frame_agrees"]

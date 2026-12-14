@@ -1,0 +1,307 @@
+"""Split-independent directional recovery evidence; never overwrite native or compact rasters.
+
+Candidate effective annotations are intentionally separate from production VQA
+selection until scientific review. All dynamic donor values are observed, not
+recursively imputed; no geographic-only identity promotion.
+"""
+from collections import Counter, defaultdict
+from pathlib import Path
+import math
+import tempfile
+import numpy as np
+import pandas as pd
+from . import acquisition as acq, image_geometry as geo
+from .angle_math import bow_orientation
+from .ground_plane import transform_angle, transform_points
+from .ground_plane_review import pairing, figure, finish, display, read_full, decode, time_delta
+from .ground_plane_quality import geo_candidates, resolve_or_build_full, build_quality
+from .ground_plane_manifest import verify_ground_manifest
+from .orientation_enhancements import POLICY as OLD
+from .measurement_quality import assess_manual_length, POLICY as LENGTH_POLICY
+from .pipeline import sha256_file
+from .runtime import progress
+from .split_exports import digest, plain, require, verify_manifest, read_partition, read_json, write_json
+from .unsplit_geometry_report import build_unsplit_geometry
+from .vqa import resolve_image_path
+
+SCHEMA="opensarship-directional-recovery-v1"
+VERSION="v0.1.0"
+POLICY={"local_deg":2.0,"corner_deg":6.0,"pair_frame_deg":6.0,"donor_distance_m":100.0,
+        "donor_sar_seconds":30.0,"donor_ais_seconds":120.0,"manual_tolerance_deg":OLD["manual_tolerance_deg"],
+        "course_min_knots":OLD["course_support_min_knots"],"course_support_deg":OLD["course_support_deg"],
+        "course_conflict_deg":OLD["course_conflict_deg"],"course_manual_conflict_deg":OLD["course_manual_conflict_deg"]}
+
+def circ(a,b):
+    return geo.circular_error(a,b) if a is not None and b is not None else None
+
+def axial(a,b):
+    e=circ(a,b)
+    return min(e,180-e) if e is not None else None
+
+def jacobian(row,g):
+    """Direction-only gate; absolute center residual is deliberately not a gate."""
+    local=geo.number(g.get("inner_outer_direction_error_deg"))
+    corner=geo.number(g.get("corner_direction_error_deg"))
+    if local is None or corner is None or local>POLICY["local_deg"] or corner>POLICY["corner_deg"]:
+        return None
+    # A failed scale/shear check can be masked by the legacy control_residual status.
+    vals=[geo.number(g.get(k)) for k in ("j_east_per_x","j_east_per_y","j_north_per_x","j_north_per_y")]
+    scale=geo.sampling(row)
+    if scale is None or any(v is None for v in vals):return None
+    j=np.array(vals).reshape(2,2);lengths=np.linalg.norm(j,axis=0)
+    if min(lengths)<=0 or abs(np.linalg.det(j))<1e-12:return None
+    if np.any(np.abs(lengths/scale-1)>geo.POLICY["max_scale_relative_error"]):return None
+    if abs(float(j[:,0]@j[:,1]/np.prod(lengths)))>geo.POLICY["max_axis_cosine"]:return None
+    return j
+
+def position_pass(g):
+    vals=[geo.number(g.get(k)) for k in ("target_error_px","median_loo_error_px","p90_loo_error_px")]
+    return all(v is not None and v<=geo.POLICY[k] for v,k in zip(vals,("max_target_error_px","max_median_loo_error_px","max_p90_loo_error_px")))
+
+def vessel_ok(row):
+    rec=row.get("reconstruction_record") or {}
+    return rec.get("object_status")=="ship_candidate_not_independently_verified" and not (rec.get("identity") or {}).get("flag_identity_conflict") and not row.get("flag_identity_conflict")
+
+def native_points(row,im):
+    reg=im.get("crop_registration") or {};c=im.get("characterization") or {}
+    if reg.get("crop_status")!="offset_candidate":return {}
+    vals=[geo.number(reg.get(k)) for k in ("crop_origin_x_px","crop_origin_y_px","crop_center_x_px","crop_center_y_px")]
+    w,h=geo.number(c.get("image_width_px")),geo.number(c.get("image_height_px"))
+    if any(v is None for v in vals) or w is None or h is None:return {}
+    ox,oy,cx,cy=vals;points={"center":[cx,cy]}
+    for k in ("head","tail"):
+        x,y=[geo.number(row.get("sar_"+k+"_"+axis)) for axis in ("x","y")]
+        if x is None or y is None:return {}
+        x-=ox;y-=oy
+        if not (0<=x<w and 0<=y<h):return {}
+        points[k]=[x,y]
+    return points if points["head"]!=points["tail"] else {}
+
+def eligible_images(row):
+    return [im for im in row.get("image_records",[]) if native_points(row,im)]
+
+def pair_gate(p):
+    return (not p["identity_conflict"] and bool(p["identity_evidence"]) and p["scene_overlap_seconds"]>0
+            and p["center_chord_distance_m"] is not None and p["center_chord_distance_m"]<=POLICY["donor_distance_m"]
+            and p["sar_time_difference_sec"] is not None and p["sar_time_difference_sec"]<=POLICY["donor_sar_seconds"])
+
+def donor_values(rows,pairs):
+    """Conservative missing-only observed geographic H/C recovery before adjudication."""
+    links=defaultdict(set)
+    for p in pairs:
+        if pair_gate(p):
+            a,b=p["slc_observation_id"],p["grd_observation_id"]
+            links[a].add(b);links[b].add(a)
+    result={}
+    for oid,row in rows.items():
+        donors=sorted(links[oid]);values={}
+        if not vessel_ok(row):result[oid]=values;continue
+        for key,field in (("H","ais_true_heading_deg"),("C","ais_course_over_ground_deg")):
+            value=geo.valid_angle(row.get(field))
+            if value is not None:
+                values[key]={"value":value,"source":"observed","donor":None};continue
+            # No ambiguous one-to-many matching or chain propagation.
+            if len(donors)!=1 or len(links[donors[0]])!=1:continue
+            d=rows[donors[0]]
+            if not vessel_ok(d):continue
+            dt=time_delta(d.get("ais_datetime_utc"),row.get("sar_datetime_utc"))
+            v=geo.valid_angle(d.get(field));o=d.get("orientation_record") or {}
+            if dt is None or dt>POLICY["donor_ais_seconds"] or v is None:continue
+            if key=="C":
+                speed=geo.number(d.get("ais_speed_over_ground_knots"))
+                if speed is None or speed<POLICY["course_min_knots"]:continue
+            # Raw donor validity is separate from image frame. Conflicting donor
+            # motion may support review, not automatic copying of C.
+            dh=geo.valid_angle(d.get("ais_true_heading_deg"));dc=geo.valid_angle(d.get("ais_course_over_ground_deg"))
+            if key=="C" and dh is not None and dc is not None and circ(dh,dc)>POLICY["course_conflict_deg"]:continue
+            values[key]={"value":v,"source":"same_take_observed_donor","donor":d["observation_id"]}
+        result[oid]=values
+    return result
+
+def adjudicate(row,g,values,registered):
+    """M anchors the axis; H first and C second resolve its polarity when supported."""
+    j=jacobian(row,g);ok=vessel_ok(row)
+    m=bow_orientation(row) if registered and ok else None
+    ht=values.get("H",{}).get("value");ct=values.get("C",{}).get("value")
+    h=geo.geographic_to_image(ht,j) if j is not None and ht is not None and ok else None
+    c=geo.geographic_to_image(ct,j) if j is not None and ct is not None and ok else None
+    n=geo.geographic_to_image(0,j) if j is not None and ok else None
+    speed=geo.number(row.get("ais_speed_over_ground_knots"))
+    moving=speed is not None and speed>=POLICY["course_min_knots"]
+    hc=circ(ht,ct);hm=axial(h,m);cm=axial(c,m)
+    # Compare physical ground-plane directions, not anisotropic native pixel angles.
+    spacing=geo.sampling(row)
+    t=np.diag([*spacing,1.]) if spacing is not None else np.eye(3)
+    ground=lambda a:transform_angle(t,a) if a is not None else None
+    hm=axial(ground(h),ground(m));cm=axial(ground(c),ground(m))
+    suspect=bool(moving and hc is not None and hc>POLICY["course_conflict_deg"] and hm is not None and hm>POLICY["manual_tolerance_deg"] and cm is not None and cm<=POLICY["course_support_deg"])
+    # Do not overwrite observed H. Withhold its image-direction proposal only
+    # when the manual axis and moving course jointly contradict it.
+    he=h if not suspect else None
+    ce=c if moving else None
+    if ce is not None and not suspect and hc is not None and hc>POLICY["course_conflict_deg"]:ce=None
+    star=None;basis="manual_unavailable" if m is None else "manual_uncorroborated"
+    prior=(row.get("orientation_record") or {}).get("manual_corrected_deg")
+    if m is not None:
+        if he is not None and hm<=POLICY["manual_tolerance_deg"]:
+            star=m if circ(ground(he),ground(m))<=90 else (m+180)%360;basis="heading_manual"
+        elif ce is not None and cm<=POLICY["manual_tolerance_deg"]:
+            star=m if circ(ground(ce),ground(m))<=90 else (m+180)%360;basis="course_manual"
+        elif he is not None or ce is not None:
+            basis="manual_conflict"
+        elif prior is not None and geo.valid_angle(prior) is not None and axial(prior,m)<1e-6:
+            star=prior;basis="prior_manual"
+        else:
+            # Preserve uncorroborated native manual axis, not a newly verified bow.
+            star=m;basis="manual_uncorroborated"
+    if ce is not None and m is not None:
+        e=circ(ground(ce),ground(star)) if star is not None and basis!="manual_uncorroborated" else cm
+        if e is not None and e>POLICY["course_manual_conflict_deg"]:ce=None
+    return {"position_pass":position_pass(g),"direction_frame_candidate":j is not None and ok,
+            "frame_verified":False,"manual_registered":registered,"geographic_H":ht,"geographic_C":ct,
+            "H_source":values.get("H",{}).get("source"),"C_source":values.get("C",{}).get("source"),
+            "H_donor":values.get("H",{}).get("donor"),"C_donor":values.get("C",{}).get("donor"),
+            "native_H_raw_candidate":h,"native_C_raw_candidate":c,"native_north":n,
+            "native_H":he,"native_C":ce,"native_M":m,"native_M_star":star,
+            "ground_H":ground(he),"ground_C":ground(ce),"ground_M":ground(m),"ground_M_star":ground(star),"ground_north":ground(n),
+            "M_star_basis":basis,"M_star_flipped":star is not None and circ(star,m)>90,
+            "M_star_corroborated":star is not None and basis in ("heading_manual","course_manual"),
+            "heading_conflict":suspect,"H_C_true_deg":hc,"H_M_ground_axial_deg":hm,"C_M_ground_axial_deg":cm,
+            "speed_knots":speed,"local_error_deg":geo.number(g.get("inner_outer_direction_error_deg")),
+            "corner_error_deg":geo.number(g.get("corner_direction_error_deg")),"target_error_px":geo.number(g.get("target_error_px")),
+            "prior_H_eligible":bool((row.get("orientation_record") or {}).get("flag_heading_eligible")),
+            "prior_C_eligible":bool((row.get("orientation_record") or {}).get("flag_course_eligible")),
+            "prior_M_eligible":bool((row.get("orientation_record") or {}).get("flag_manual_orientation_eligible")),
+            "candidate_only":True}
+
+def frame_comparison(s,g,sj,gj):
+    if sj is None or gj is None:return {}
+    ss,gs=geo.sampling(s),geo.sampling(g)
+    st,gt=np.diag([*ss,1.]),np.diag([*gs,1.])
+    errs=[circ(transform_angle(st,geo.geographic_to_image(a,sj)),transform_angle(gt,geo.geographic_to_image(a,gj))) for a in (0,90,180,270)]
+    sm,gm=bow_orientation(s),bow_orientation(g)
+    return {"ground_frame_max_error_deg":max(errs),"ground_frame_agrees":max(errs)<=POLICY["pair_frame_deg"],
+            "ground_manual_axial_error_deg":axial(transform_angle(st,sm) if sm is not None else None,transform_angle(gt,gm) if gm is not None else None)}
+
+def build(root,inputs,source,quality):
+    root=acq.filesystem_root(Path(root));inputs=Path(inputs);source,quality=map(acq.filesystem_path,(source,quality))
+    gm=verify_ground_manifest(quality)
+    require(gm["identity"]["source_manifest_sha256"]==sha256_file(source/"manifest.json") and gm["identity"]["input_manifest_sha256"]==sha256_file(inputs/"manifest.json"),"Recovery imagery lineage mismatch")
+    geometry=build_unsplit_geometry(root,inputs)
+    frame,_=read_partition(inputs,"all")
+    rows={r["observation_id"]:plain(r) for r in frame.to_dict("records")}
+    gs={r["observation_id"]:plain(r) for r in pd.read_parquet(geometry/"geometry_candidates.parquet").to_dict("records")}
+    require(set(rows)==set(gs),"Recovery geometry population mismatch")
+    identity={"schema":SCHEMA,"policy":POLICY,"length_policy":LENGTH_POLICY,"input_manifest":sha256_file(inputs/"manifest.json"),
+              "geometry_manifest":sha256_file(geometry/"manifest.json"),"quality_manifest":sha256_file(quality/"manifest.json"),
+              "generator":sha256_file(Path(__file__)),"measurement_helper":sha256_file(Path(__file__).with_name("measurement_quality.py"))}
+    parent=root/"reports/directional_recovery"/VERSION;parent.mkdir(parents=True,exist_ok=True);dest=parent/digest(identity)
+    if dest.exists():verify_manifest(dest,SCHEMA);return dest,read_json(dest/"summary.json")
+    pairs=pairing(list(rows.values()));locations=geo_candidates(list(rows.values()))
+    donor=donor_values(rows,pairs)
+    qrecords=read_json(quality/"records.json")
+    compact={z["observation_id"] for z in qrecords if z["flag_compact_vqa_geometry_eligible"]}
+    by_oid=defaultdict(list)
+    for z in qrecords:
+        if z["representation"]=="Patch_Uint8" and z["flag_compact_vqa_geometry_eligible"]:by_oid[z["observation_id"]].append(z)
+    labels=[];measure=[]
+    for oid,row in progress(rows.items(),desc="Independent directional and measurement recovery"):
+        p=adjudicate(row,gs[oid],donor[oid],bool(eligible_images(row)))
+        labels.append({"observation_id":oid,"scene_id":row["scene_id"],"product_type":row["product_type"],"compact_geometry_eligible":oid in compact,**p})
+        measure.append({"observation_id":oid,"product_type":row["product_type"],"scene_id":row["scene_id"],**assess_manual_length(row)})
+    lookup={z["observation_id"]:z for z in labels};ml={z["observation_id"]:z for z in measure}
+    pair_rows=[]
+    for p in pairs:
+        s,g=rows[p["slc_observation_id"]],rows[p["grd_observation_id"]];a,b=ml[s["observation_id"]],ml[g["observation_id"]]
+        sl,gl=a["endpoint_ground_length_m"],b["endpoint_ground_length_m"]
+        pair_rows.append({**p,**frame_comparison(s,g,jacobian(s,gs[s["observation_id"]]),jacobian(g,gs[g["observation_id"]])),
+            "strict_donor_candidate":pair_gate(p),"slc_length_m":sl,"grd_length_m":gl,
+            "length_delta_m":sl-gl if sl is not None and gl is not None else None,
+            "slc_incidence_deg":s.get("sar_incidence_angle_deg"),"slc_ground_axis_deg":lookup[s["observation_id"]]["ground_M"],
+            "slc_ais_length_m":s.get("ais_length_m"),"grd_ais_length_m":g.get("ais_length_m"),
+            "slc_mt_length_m":s.get("mt_length_overall_m"),"grd_mt_length_m":g.get("mt_length_overall_m"),
+            "slc_length_flagged":a["flag_manual_length_inconsistent"],"grd_length_flagged":b["flag_manual_length_inconsistent"]})
+    with tempfile.TemporaryDirectory(prefix=".stage-",dir=parent) as tmp:
+        stage=Path(tmp)/"product";stage.mkdir()
+        df=pd.DataFrame(labels);md=pd.DataFrame(measure);pg=pd.DataFrame(pair_rows)
+        df.to_csv(stage/"directional_observations.csv",index=False)
+        df.to_parquet(stage/"directional_observations.parquet",index=False)
+        df.loc[df.heading_conflict].to_csv(stage/"heading_conflicts.csv",index=False)
+        md.to_csv(stage/"measurement_quality.csv",index=False)
+        md.loc[md.flag_manual_length_inconsistent].to_csv(stage/"manual_length_withheld.csv",index=False)
+        pg.to_csv(stage/"matched_frame_validation.csv",index=False)
+        pg.loc[pg.same_ais_message_id.eq(True) & ((pg.ais_time_difference_sec.fillna(0)>0)|(pg.heading_difference_deg.fillna(0)>0)|(pg.course_difference_deg.fillna(0)>0))].to_csv(stage/"ais_message_disagreements.csv",index=False)
+        pd.DataFrame(locations).to_csv(stage/"location_donor_candidates.csv",index=False)
+        coverage=[]
+        for name,group in (("GRD",df[df.product_type.eq("GRD")]),("native SLC",df[df.product_type.eq("SLC")]),("compact SLC",df[df.compact_geometry_eligible])):
+            for k in ("H","C","M","M_star"):
+                coverage.append({"representation":name,"annotation":k,"observations":len(group),
+                    "prior":int(group["prior_"+("M" if k=="M_star" else k)+"_eligible"].sum()),"proposed":int(group[("ground_" if name=="compact SLC" else "native_")+k].notna().sum())})
+        cov=pd.DataFrame(coverage);cov.to_csv(stage/"directional_availability.csv",index=False)
+        f,ax=figure(stage,(1,3),(13,4))
+        for a,(name,g) in zip(ax.flat,cov.groupby("representation",sort=False)):
+            x=np.arange(len(g));a.bar(x-.18,g.prior,.36,label="Prior eligible");a.bar(x+.18,g.proposed,.36,label="Proposed")
+            a.set(xticks=x,xticklabels=g.annotation,title=name,ylabel="Observations");a.legend()
+        finish(f,stage/"directional_availability.png")
+        f,ax=figure(stage,(1,2),(12,5))
+        ax[0,0].scatter(df.target_error_px,df.local_error_deg,s=4,alpha=.25);ax[0,0].axhline(2,ls="--");ax[0,0].axvline(3,ls=":");ax[0,0].set(xlabel="Position residual (native px)",ylabel="Local angular disagreement (deg)")
+        ax[0,1].scatter(df.target_error_px,df.corner_error_deg,s=4,alpha=.25);ax[0,1].axhline(6,ls="--");ax[0,1].axvline(3,ls=":");ax[0,1].set(xlabel="Position residual (native px)",ylabel="Corner angular disagreement (deg)")
+        finish(f,stage/"independent_geometry_gates.png")
+        f,ax=figure(stage,(1,2),(12,5))
+        if "ground_frame_max_error_deg" in pg:
+            ax[0,0].hist(pg.ground_frame_max_error_deg.dropna(),bins=np.arange(0,185,5));ax[0,0].axvline(6,ls="--")
+            ax[0,1].scatter(pg.ground_frame_max_error_deg,pg.ground_manual_axial_error_deg,s=5,alpha=.3)
+        ax[0,0].set(xlabel="Cross-product ground-frame max error (deg)",ylabel="Pairs");ax[0,1].set(xlabel="Frame error (deg)",ylabel="Manual axial disagreement (deg)")
+        finish(f,stage/"matched_frame_validation.png")
+        f,ax=figure(stage,(1,3),(15,5))
+        for a,k,name in zip(ax.flat,("slc_incidence_deg","slc_ground_axis_deg","grd_length_m"),("Incidence angle (deg)","SLC ground manual bearing (deg)","GRD length (m)")):
+            a.scatter(pg[k],pg.length_delta_m,s=5,alpha=.25);a.axhline(0,ls=":");a.set(xlabel=name,ylabel="SLC minus GRD endpoint length (m)")
+        finish(f,stage/"matched_length_diagnostics.png")
+        # Render EVERY unconfirmed location candidate, not only closest matches.
+        index=[]
+        unknown=[p for p in locations if p["location_review_candidate"] and not p["identity_agreement"]]
+        for i,p in enumerate(progress(unknown,desc="Render unconfirmed geographic donors"),1):
+            sid,gid=p["slc_observation_id"],p["grd_observation_id"];s,g=rows[sid],rows[gid]
+            si=[im for im in s["image_records"] if im["benchmark"]["image_representation"]=="Patch_Uint8"]
+            gi=[im for im in g["image_records"] if im["benchmark"]["image_representation"]=="Patch_Uint8"]
+            match=next(((a,b) for a in si for b in gi if a["benchmark"].get("resolved_polarization") is not None and a["benchmark"].get("resolved_polarization")==b["benchmark"].get("resolved_polarization")),None)
+            entry={**p,"page":None,"slc_native_path":None,"grd_native_path":None,"slc_compact_path":None,"render_status":"no_common_uint8_polarization"}
+            if match is not None:
+                a,b=match;sp,gp=[resolve_image_path(im["path"],root/"dataset") for im in (a,b)]
+                for path,im in ((sp,a),(gp,b)):require(sha256_file(path)==im["benchmark"]["file_sha256"],"Donor source hash mismatch")
+                sa,ga=[decode(path.read_bytes(),"Patch_Uint8") for path in (sp,gp)]
+                ss,gg=geo.sampling(s),geo.sampling(g)
+                if ss is not None and gg is not None:
+                    f,ax=figure(stage,(1,3),(13,5))
+                    display(ax[0,0],sa,"Native SLC",ss,native_points(s,a),overlays=True)
+                    display(ax[0,2],ga,"Native GRD",gg,native_points(g,b),overlays=True)
+                    z=next((z for z in by_oid[sid] if z["image_id"]==a["image_id"]),None)
+                    if z:
+                        ca,mask=read_full(quality,z)
+                        display(ax[0,1],ca,"Compact SLC",[z["gsd_m"]]*2,z["points"],mask=mask,overlays=True)
+                        entry["slc_compact_path"]=(quality/z["raster"]).relative_to(root).as_posix()
+                    else:ax[0,1].axis("off");ax[0,1].text(.5,.5,"Compact unavailable",ha="center")
+                    f.suptitle(f"Unconfirmed location donor {i:03d} | {p['distance_m']:.1f} m | review only")
+                    page=f"location_donor_{i:03d}.png";finish(f,stage/page)
+                    entry.update(page=page,slc_native_path="dataset/"+a["path"],grd_native_path="dataset/"+b["path"],render_status="rendered")
+            index.append(entry)
+        pd.DataFrame(index,columns=list(index[0]) if index else ["slc_observation_id","grd_observation_id","page","render_status"]).to_csv(stage/"location_donor_sample_paths.csv",index=False)
+        summary={"candidate_only":True,"observations":len(df),"matched_pairs":len(pg),"strict_donor_pairs":int(pg.strict_donor_candidate.sum()),
+                 "location_unconfirmed":len(unknown),"location_rendered":sum(z["render_status"]=="rendered" for z in index),
+                 "direction_frame_candidates":int(df.direction_frame_candidate.sum()),"direction_without_position":int((df.direction_frame_candidate&~df.position_pass).sum()),
+                 "manual_length_withheld":int(md.flag_manual_length_inconsistent.sum()),"heading_conflicts":int(df.heading_conflict.sum()),
+                 "H_donor_recovered":int(df.H_donor.notna().sum()),"C_donor_recovered":int(df.C_donor.notna().sum()),
+                 "matched_frames_agree":int(pg.get("ground_frame_agrees",pd.Series(dtype=bool)).eq(True).sum()),
+                 "manual_star_corroborated":int(df.M_star_corroborated.sum()),"manual_star_flipped":int(df.M_star_flipped.sum())}
+        write_json(stage/"summary.json",summary)
+        write_json(stage/"manifest.json",{"schema":SCHEMA,"identity":identity,"identity_sha256":dest.name,"files":{p.name:sha256_file(p) for p in stage.iterdir()}})
+        verify_manifest(stage,SCHEMA);acq.publish_directory(stage,dest)
+    verify_manifest(dest,SCHEMA)
+    return dest,summary
+
+def run(root,enhancement_version="unsplit_v1"):
+    from .unsplit_inputs import build_unsplit_inputs
+    inputs=build_unsplit_inputs(root,enhancement_version)
+    source=resolve_or_build_full(root,inputs)
+    quality,_=build_quality(root,inputs,source)
+    return build(root,inputs,source,quality)
