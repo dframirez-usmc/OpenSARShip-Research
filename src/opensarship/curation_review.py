@@ -13,7 +13,7 @@ def figure(stage,name,title,series,xlabel="Observations"):
     else: ax.text(.5,.5,"No records in this population",ha="center",transform=ax.transAxes)
     ax.set(title=title,xlabel=xlabel);fig.savefig(stage/name,dpi=170);fig.clear()
 
-def matrix(stage,name,title,table,xlabel):
+def matrix(stage,name,title,table,xlabel,ylabel=None):
     fig=Figure(figsize=(max(9,.65*len(table.columns)+4),max(4,.45*len(table)+2)),layout="constrained");FigureCanvasAgg(fig)
     ax=fig.subplots()
     if not table.empty:
@@ -24,7 +24,7 @@ def matrix(stage,name,title,table,xlabel):
             for j in range(len(table.columns)): ax.text(j,i,f"{table.iloc[i,j]:g}",ha="center",va="center",fontsize=8)
         fig.colorbar(im,ax=ax)
     else: ax.text(.5,.5,"No records",ha="center",transform=ax.transAxes)
-    ax.set(title=title,xlabel=xlabel);fig.savefig(stage/name,dpi=170);fig.clear()
+    ax.set(title=title,xlabel=xlabel,ylabel=ylabel or "");fig.savefig(stage/name,dpi=170);fig.clear()
 
 def build_diagnostics(stage,obs,ang,geometry,crop):
     keys=["observation_id","ais_true_heading_raw","status_ais_true_heading_raw","ais_message_id","status_ais_message_id","ais_length_m","ais_width_m","mt_length_overall_m","mt_width_extreme_m","sar_manual_length_m","match_length_error_m","match_length_error_rate","ais_vessel_name","ais_mmsi","ais_imo","sar_datetime_utc","ais_datetime_utc","vessel_group_accepted_mmsi_count","vessel_group_accepted_imo_count"]
@@ -40,7 +40,15 @@ def build_diagnostics(stage,obs,ang,geometry,crop):
     d.to_csv(stage/"directional_curation.csv",index=False)
     availability=d.groupby(["flag_observation_omitted","raw_HCM","effective_HCM"]).size().rename("observations").reset_index()
     availability.to_csv(stage/"directional_availability.csv",index=False)
-    matrix(stage,"directional_availability.png","Retained observations: raw versus effective H/C/M",pd.crosstab(d.loc[~d.flag_observation_omitted,"raw_HCM"],d.loc[~d.flag_observation_omitted,"effective_HCM"]),"Effective availability")
+    retained=d.loc[~d.flag_observation_omitted]
+    for product,subset in [("all",retained),*retained.groupby("product_type")]:
+        suffix="" if product=="all" else "_"+str(product)
+        tab=pd.crosstab(subset.raw_HCM,subset.effective_HCM)
+        matrix(stage,"directional_availability"+suffix+".png","Directional availability before and after curation: "+str(product),tab,"Provisionally eligible H/C/M (M includes M*)","Raw source H/C/M")
+        pct=tab.div(tab.sum(axis=1),axis=0).mul(100).round(1)
+        matrix(stage,"directional_availability_percent"+suffix+".png","Percentage within raw combination: "+str(product),pct,"Provisionally eligible H/C/M (M includes M*)","Raw source H/C/M")
+        totals=tab.copy();totals["Total"]=totals.sum(axis=1);totals.loc["Total"]=totals.sum(axis=0)
+        totals.to_csv(stage/("directional_availability_totals"+suffix+".csv"))
     heading=d.groupby(["product_type","heading_source_state","heading_final_reason"]).size().rename("observations").reset_index()
     heading.to_csv(stage/"heading_loss_breakdown.csv",index=False)
     source_groups=["product_type","heading_source_state"]+(["ais_message_id"] if "ais_message_id" in d else [])
@@ -61,6 +69,9 @@ def build_diagnostics(stage,obs,ang,geometry,crop):
         if len(subset):
             h=ax.hexbin(subset.heading_manual_axial_error_deg,subset.heading_course_true_error_deg,gridsize=30,mincnt=1,bins="log",extent=(0,90,0,180))
             fig.colorbar(h,ax=ax,label="Observations (log color)")
+        ax.plot([0,90],[0,90],color="cyan",ls="--",lw=1.2,label="C and M axial agreement (approx.)")
+        ax.plot([0,90],[180,90],color="cyan",ls="--",lw=1.2)
+        ax.legend(fontsize=7,loc="upper right")
         for x in (30,45): ax.axvline(x,color="red",ls="--" if x==30 else ":")
         for y in (15,30,45): ax.axhline(y,color="orange",ls="--" if y==45 else ":")
         ax.set(xlim=(0,90),ylim=(0,180),xlabel="H–M axial disagreement (degrees)",ylabel="True H–C circular disagreement (degrees)",title=f"{title}: N={len(subset):,}")
@@ -68,6 +79,9 @@ def build_diagnostics(stage,obs,ang,geometry,crop):
     motion=d.loc[~d.flag_observation_omitted].copy()
     sog=pd.to_numeric(motion.get("speed_knots",pd.Series(np.nan,index=motion.index)),errors="coerce")
     moving=motion.loc[sog.ge(2.5)&motion.heading_course_true_error_deg.notna()]
+    suspect=moving.loc[moving.heading_course_true_error_deg.gt(45)&moving.course_manual_axial_error_deg.le(15)].copy()
+    suspect.to_csv(stage/"conditional_heading_conflicts.csv",index=False)
+    figure(stage,"conditional_heading_conflicts.png","Moving H-C conflict >45°; C-M axial ≤15° (review only)",suspect.product_type.value_counts())
     sweep=pd.DataFrame([{"threshold_deg":t,"moving_assessable":len(moving),"course_withheld":int(moving.heading_course_true_error_deg.gt(t).sum()),"geometry_candidate_course_withheld":int((moving.heading_course_true_error_deg.gt(t)&moving.geometry_status.eq("candidate")).sum())} for t in (15,30,45)])
     sweep.to_csv(stage/"motion_threshold_sensitivity.csv",index=False)
     figure(stage,"motion_threshold_sensitivity.png","Moving H/C pairs exceeding course threshold",sweep.set_index("threshold_deg").course_withheld)
@@ -113,14 +127,32 @@ def build_diagnostics(stage,obs,ang,geometry,crop):
     sensitivity.to_csv(stage/"geometry_sensitivity_summary.csv",index=False)
     matrix(stage,"geometry_sensitivity_summary.png","Position rejection versus passed angular checks (conditional)",pd.crosstab(g.status,angular),"Angular checks passed")
     figure(stage,"geometry_rejection_reasons.png","Geographic transform status",g.status.value_counts())
-    fig=Figure(figsize=(12,5),layout="constrained");FigureCanvasAgg(fig)
-    for ax,y in zip(fig.subplots(1,2),("inner_outer_direction_error_deg","corner_direction_error_deg")):
-        if y in g and "target_error_px" in g:
-            for k,s in g.groupby("product_type"):
-                ax.scatter(s.target_error_px,s[y],s=5,alpha=.2,label=k)
-            ax.set_xscale("symlog",linthresh=1);ax.axvline(3,color="red",ls="--");ax.axhline(5 if y.startswith("inner") else 15,color="orange",ls="--");ax.legend()
-        ax.set(xlabel="Held-out position residual (pixels)",ylabel=y+" (degrees)",title="Conditional fit diagnostics")
+    # Separate native position and angular diagnostics; do not infer a missing metric.
+    cols=("inner_outer_direction_error_deg","corner_direction_error_deg")
+    fig=Figure(figsize=(13,9),layout="constrained");FigureCanvasAgg(fig)
+    for i,product in enumerate(("GRD","SLC")):
+        s=g.loc[g.product_type.eq(product)]
+        if i==0: axes=fig.subplots(2,2)
+        for j,y in enumerate(cols):
+            ax=axes[i,j]
+            if y in s and "target_error_px" in s:
+                ax.scatter(s.target_error_px,s[y],s=5,alpha=.22)
+                ax.axvline(3,color="red",ls="--",label="Current position gate 3 px")
+                ax.axhline(5 if j==0 else 15,color="orange",ls="--",label="Current angular gate")
+                ax.axhline(2 if j==0 else 6,color="green",ls=":",label="Proposed angular gate")
+                ax.legend(fontsize=7)
+            ax.set(xlabel="Held-out position residual (native px, linear)",ylabel=y+" (degrees)",title=product+" | conditional diagnostic")
     fig.savefig(stage/"geometry_position_vs_angle.png",dpi=170);fig.clear()
+    fig=Figure(figsize=(12,5),layout="constrained");FigureCanvasAgg(fig)
+    for ax,y in zip(fig.subplots(1,2),cols):
+        for product,s in g.groupby("product_type"):
+            if y in s:
+                v=np.sort(pd.to_numeric(s[y],errors="coerce").dropna().to_numpy())
+                if len(v): ax.step(v,np.arange(1,len(v)+1)/len(v)*100,label=f"{product} N={len(v)}")
+        for t in ((1,2,5) if y==cols[0] else (2,6,15)): ax.axvline(t,ls=":" if t in (1,2,6) else "--",color="gray")
+        ax.set(xlabel=y+" (degrees)",ylabel="Cumulative % of measured cases",title="Measured metrics only; missing excluded")
+        ax.legend()
+    fig.savefig(stage/"geometry_angular_thresholds.png",dpi=170);fig.clear()
     # A companion summary for the full row ledger, distinct from raw/effective cross-tab.
     figure(stage,"directional_curation.png","Effective directional combinations (retained only)",d.loc[~d.flag_observation_omitted,"effective_HCM"].value_counts())
     figure(stage,"identity_conflict_details.png","Historically flagged observations by source product",conflicts.groupby(["dataset","product_type"]).size())

@@ -1,3 +1,7 @@
+# v0.17.4 — Target-proportional SLC candidate chipping and scientific review
+
+- Add actual native/derived/cropped raster reports and a separate optional compact enhancement, empirical native sizing analysis, same-data-take identity/geospatial pairing, conditional orientation diagnostics and threshold sweeps. Improve population plots, held manual overlays and progress logging. No changes to existing acceptance gates or VQA label selection.
+
 # v0.17.3 — Developmental reference regression correction
 
 - Replace the obsolete historical-equivalence test with explicit synthetic checks for matching and divergent scientific interpretations, missing committed references, strict canonical inventory/width-migration fingerprints and reference immutability. No changes to preparation runtime policy, geometry algorithms or data-product versions.

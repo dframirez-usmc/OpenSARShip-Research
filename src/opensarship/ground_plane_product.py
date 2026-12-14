@@ -18,6 +18,7 @@ from . import image_geometry as geo
 from .unsplit_geometry_report import build_unsplit_geometry
 from .angle_math import bow_orientation
 from .ground_plane_manifest import verify_ground_manifest
+from .runtime import progress
 
 PRODUCT_SCHEMA="opensarship-ground-plane-candidate-v1"
 
@@ -71,12 +72,14 @@ def build(root, inputs):
     parent=root/"enhancements/imagery/slc_ground_plane/v0.1.1"
     parent.mkdir(parents=True,exist_ok=True); dest=parent/digest(identity)
     if dest.exists():
+        print('Verifying existing full-footprint ground-plane product:',dest,flush=True)
         verify_ground_manifest(dest); return dest
     with tempfile.TemporaryDirectory(dir=parent,prefix=".stage-") as tmp:
         stage=Path(tmp)/dest.name; stage.mkdir(); (stage/"rasters").mkdir()
         records=[]; counts=Counter()
-        for row in rows:
-            if row.get("product_type")!="SLC": continue
+        slc=[row for row in rows if row.get('product_type')=='SLC']
+        print('SLC source observations:',len(slc),'images:',sum(len(row['image_records']) for row in slc),flush=True)
+        for row in progress(slc,desc='SLC ground-plane observations'):
             mode=parse_sentinel1_product(row["scene_id"]).get("acquisition_mode")
             g=gs[row["observation_id"]]
             for im in row["image_records"]:
@@ -124,7 +127,7 @@ def build(root, inputs):
         write_json(stage/"records.json",records)
         pd.DataFrame([{k:v for k,v in r.items() if not isinstance(v,(dict,list))} for r in records]).to_csv(stage/"review_index.csv",index=False)
         write_json(stage/"summary.json",{"counts":dict(counts),"grd_reference":refs,"reasons":dict(Counter(r.get("reason","candidate") for r in records))})
-        write_json(stage/"manifest.json",{"schema":PRODUCT_SCHEMA,"identity":identity,"identity_sha256":dest.name,"files":{p.relative_to(stage).as_posix():sha256_file(p) for p in stage.rglob("*") if p.is_file()}})
+        write_json(stage/"manifest.json",{"schema":PRODUCT_SCHEMA,"identity":identity,"identity_sha256":dest.name,"files":{p.relative_to(stage).as_posix():sha256_file(p) for p in progress(sorted(p for p in stage.rglob("*") if p.is_file()),desc="Fingerprint ground-plane files")}})
         verify_ground_manifest(stage)
         acq.publish_directory(stage,dest)
     verify_ground_manifest(dest)

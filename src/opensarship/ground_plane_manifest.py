@@ -4,6 +4,7 @@ from pathlib import Path
 from . import acquisition as acq
 from .pipeline import sha256_file
 from .split_exports import digest, read_json, require
+from .runtime import progress
 
 SCHEMA="opensarship-ground-plane-candidate-v1"
 ROOT_FILES={"records.json","summary.json","review_index.csv"}
@@ -31,7 +32,7 @@ def verify_ground_manifest(directory):
         require(p.is_file(),"Unexpected raster directory or special entry")
         actual.add("rasters/"+p.name)
     require(actual==set(files)-ROOT_FILES,"Unexpected/missing raster files")
-    for name,expected in files.items():
+    for name,expected in progress(files.items(),total=len(files),desc='Verify ground-plane file hashes'):
         p=directory/name
         acq.check_plain(p)
         require(p.is_file() and sha256_file(p)==expected,f"Artifact hash mismatch: {name}")
