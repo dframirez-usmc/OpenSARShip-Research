@@ -26,7 +26,7 @@ METRIC_KEYS = {"canonical_files_verified", "physical_images", "observations", "x
                "lock_exact_test_ids", "membership_preserved", "phase10_receipt_verified",
                "usable_images", "solver_status", "solver_gap", "tests", "passed", "failed",
                "errors", "skipped", "vqa_readback_verified", "vqa_field_count"}
-METRIC_KEYS |= {"quality_"+k for k in ("candidate_images","withheld_images","source_images","square_images","rectangle_images","observations_with_candidate","observations_with_uint8_candidate","location_review_candidates","location_review_without_identity_agreement","rendered_comparisons","rendered_pairs")}
+METRIC_KEYS |= {"quality_"+k for k in ("zero_padding_verified_images","candidate_images","withheld_images","source_images","square_images","rectangle_images","observations_with_candidate","observations_with_uint8_candidate","location_review_candidates","location_review_without_identity_agreement","rendered_comparisons","rendered_pairs")}
 METRIC_KEYS |= {"ground_plane_"+k for k in ("source_images","crop_plans","crop_plan_failures","same_take_identity_pairs","near_simultaneous_pairs","conditional_heading_conflicts","conditional_M_star","rendered_comparisons","rendered_pairs","render_failures","median_full_padding","median_compact_padding_predicted","candidate_images","withheld_images")}
 METRIC_KEYS |= {f"{s}_vqa_{k}" for s in ("train","test","all") for k in ("samples","possible_samples","skipped_samples","selected_images","observations_with_samples")}
 from opensarship.vqa import REGISTRY, _schema, ANSWER_PROVENANCE

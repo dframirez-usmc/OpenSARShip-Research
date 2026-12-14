@@ -147,40 +147,6 @@ def actual_crop(directory,rec,plan):
         require(np.all(p>=0) and np.all(p<plan["side"]) and bool(mask[p[1],p[0]]),"Registered endpoint outside actual valid mask")
     return c,mask
 
-def publish_chips(root,source,records,plans,factor,basis):
-    identity={"schema":PRODUCT_SCHEMA,"source_manifest_sha256":sha256_file(source/"manifest.json"),
-              "generator_sha256":sha256_file(Path(__file__)),"crop_math_sha256":sha256_file(Path(__file__).with_name("ground_plane_chips.py")),
-              "factor":factor,"basis":basis,"tifffile":tifffile.__version__}
-    parent=root/"enhancements/imagery/slc_ground_plane_chipped/v0.1.0";parent.mkdir(parents=True,exist_ok=True)
-    dest=parent/digest(identity)
-    if dest.exists():verify_ground_manifest(dest);return dest
-    with tempfile.TemporaryDirectory(dir=parent,prefix=".stage-") as tmp:
-        stage=Path(tmp)/dest.name;stage.mkdir();(stage/"rasters").mkdir()
-        out=[];counts=Counter()
-        for rec in progress(records,desc="Compact SLC image crops"):
-            z=dict(rec);plan=plans.get(rec["image_id"])
-            if rec["status"]=="candidate":
-                try:
-                    if plan is None:raise ValueError("Registered compact crop unavailable")
-                    a,m=actual_crop(source,rec,plan)
-                except ValueError as exc:
-                    for k in ("raster","mask","derived_sha256","mask_sha256"):z.pop(k,None)
-                    z.update(status="withheld",reason=str(exc))
-                else:
-                    tifffile.imwrite(stage/z["raster"],a,metadata={"axes":"YX" if a.ndim==2 else "YXS"},photometric="minisblack")
-                    tifffile.imwrite(stage/z["mask"],m.astype(np.uint8),photometric="minisblack")
-                    require(np.array_equal(tifffile.imread(stage/z["raster"]),a) and np.array_equal(tifffile.imread(stage/z["mask"]),m),"Compact raster readback mismatch")
-                    z.update(full_footprint_sha256=rec["derived_sha256"],full_footprint_mask_sha256=rec["mask_sha256"],
-                             crop_plan=plan,output_shape=list(a.shape),transform=plan["transform"],inverse=plan["inverse"],points=plan["points"],
-                             padding_fraction=float(1-m.mean()),derived_sha256=sha256_file(stage/z["raster"]),mask_sha256=sha256_file(stage/z["mask"]))
-            out.append(z);counts[z["status"]]+=1
-        write_json(stage/"records.json",out)
-        pd.DataFrame([{k:v for k,v in z.items() if not isinstance(v,(dict,list))} for z in out]).to_csv(stage/"review_index.csv",index=False)
-        write_json(stage/"summary.json",{"counts":dict(counts),"reasons":dict(Counter(z.get("reason","candidate") for z in out)),"factor":factor,"basis":basis})
-        write_json(stage/"manifest.json",{"schema":PRODUCT_SCHEMA,"identity":identity,"identity_sha256":dest.name,"files":{p.relative_to(stage).as_posix():sha256_file(p) for p in progress(sorted(p for p in stage.rglob("*") if p.is_file()),desc="Fingerprint compact chips")}})
-        verify_ground_manifest(stage);acq.publish_directory(stage,dest)
-    verify_ground_manifest(dest);return dest
-
 def figure(path,axes=(1,1),size=(10,6)):
     fig=Figure(figsize=size,layout="constrained");FigureCanvasAgg(fig)
     return fig,fig.subplots(*axes,squeeze=False)
@@ -409,7 +375,10 @@ def build(root,inputs,source,*,factor=4.,basis="dominant",samples=20,build_chips
             write_json(stage/"manifest.json",{"schema":SCHEMA,"identity":identity,"identity_sha256":dest.name,"files":{p.name:sha256_file(p) for p in stage.iterdir()}})
             acq.publish_directory(stage,dest)
     verify_manifest(dest,SCHEMA);print("Ground-plane scientific review:",dest,flush=True);print(read_json(dest/"summary.json"),flush=True)
-    if build_chips:print("Compact candidate enhancement:",publish_chips(root,source,records,plans,factor,basis),flush=True)
+    if build_chips:
+        from .ground_plane_quality import build_quality,POLICY
+        require(factor==POLICY["factor"] and basis==POLICY["basis"],"Strict compact export uses the fixed quality policy")
+        print("Strict compact candidate enhancement:",build_quality(root,inputs,source)[0],flush=True)
     return dest
 
 def resolve_source(root,inputs):

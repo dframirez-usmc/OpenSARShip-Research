@@ -13,7 +13,7 @@ def fixture(shape=(61,61),spacing=(4,14),ends=((20,30),(40,30))):
 def test_square_or_rectangle_preserves_transform():
     r,a,m=fixture(ends=((30,20),(30,40)))
     p=quality_plan(r,m);c=crop_rectangle(a,p);mask=crop_rectangle(m,p)
-    assert p["kind"]=="rectangle" and p["aspect_ratio"]<=2 and mask.mean()>=.9
+    assert p["kind"]=="rectangle" and p["aspect_ratio"]<=2 and mask.all()
     assert c.shape==tuple(p["shape"])
     assert np.allclose(np.asarray(p["transform"])[:2,:2],np.asarray(r["transform"])[:2,:2])
     assert np.allclose(transform_points(np.asarray(p["inverse"]),p["points"]["head"]),[30,20])
@@ -25,7 +25,7 @@ def test_small_target_withheld():
 def test_square_retained():
     r,a,m=fixture(ends=((25,30),(35,30)))
     p=quality_plan(r,m)
-    assert p["kind"]=="square" and p["padding_fraction"]<=.1
+    assert p["kind"]=="square" and p["padding_fraction"]==0
 
 def test_no_valid_guard():
     r,a,m=fixture(ends=((25,30),(35,30)))
@@ -96,3 +96,44 @@ def test_enhancements_opt_in_order(tmp_path,monkeypatch):
     calls.clear()
     assert "ground_plane_quality" in en.build_enhancements(tmp_path,ground_plane=True,enhancement_version="unsplit_v1")
     assert calls==["generate_vessel_taxonomy","generate_observation_reconstruction","build_orientation","build_omissions","unsplit_v1"]
+
+
+def test_strict_fractional_endpoint_border_and_no_padding():
+    r,a,m=fixture(ends=((30,20),(30,40)))
+    p=quality_plan(r,m);h,w=p["shape"]
+    from opensarship.ground_plane_quality import endpoint_bounds
+    lo,hi=endpoint_bounds(p["points"],2)
+    assert np.all(lo>=0) and np.all(hi<[w,h])
+    assert crop_rectangle(m,p).all() and p["padding_fraction"]==0
+    assert h<=2*w
+    # Legitimate zero-valued samples are allowed.
+    assert not crop_rectangle(np.zeros_like(a),p).any()
+    with pytest.raises(ValueError,match="outside source"):crop_rectangle(a,{"shape":[5,5],"start_xy":[-1,0]})
+
+def test_exact_minimum_border_not_arbitrary_six_pixels():
+    # Horizontal segment with integer y; a five-pixel height supplies exactly two real rows above and below.
+    mask=np.zeros((21,21),bool);mask[8:13,5:16]=True
+    r={"points":{"head":[8.,10.],"tail":[12.,10.],"center":[10.,10.]},"output_shape":[21,21],
+       "native_shape":[21,21],"transform":np.eye(3).tolist(),"gsd_m":10}
+    p=quality_plan(r,mask)
+    assert p["shape"]==[5,11] and crop_rectangle(mask,p).all()
+
+def test_shift_to_avoid_mask_hole():
+    mask=np.zeros((41,41),bool);mask[5:36,7:32]=True;mask[5:17,7]=False
+    r={"points":{"head":[19.2,17.3],"tail":[20.8,23.7],"center":[20.,20.]},"output_shape":[41,41],
+       "native_shape":[41,41],"transform":np.eye(3).tolist(),"gsd_m":10}
+    p=quality_plan(r,mask)
+    assert p["padding_fraction"]==0 and crop_rectangle(mask,p).all()
+    assert np.allclose(transform_points(np.asarray(p["inverse"]),p["points"]["head"]),r["points"]["head"])
+
+def test_reject_even_if_one_pixel_border_available():
+    mask=np.zeros((21,21),bool);mask[9:12,5:16]=True
+    r={"points":{"head":[8.,10.],"tail":[12.,10.],"center":[10.,10.]},"output_shape":[21,21],
+       "native_shape":[21,21],"transform":np.eye(3).tolist(),"gsd_m":10}
+    with pytest.raises(CropWithheld,match="target_guard"):quality_plan(r,mask)
+
+def test_no_rectangle_when_height_cap_cuts_target_border():
+    mask=np.zeros((41,41),bool);mask[:,17:24]=True
+    r={"points":{"head":[20.,13.],"tail":[20.,27.],"center":[20.,20.]},"output_shape":[41,41],
+       "native_shape":[41,41],"transform":np.eye(3).tolist(),"gsd_m":10}
+    with pytest.raises(CropWithheld,match="aspect"):quality_plan(r,mask)

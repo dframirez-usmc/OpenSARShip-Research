@@ -452,17 +452,18 @@ def ground_plane_evidence(root,enhancement_version):
 def ground_plane_quality_evidence(root,enhancement_version):
     from opensarship.enhancements import build_enhancements
     from opensarship.ground_plane_manifest import verify_ground_manifest
-    from opensarship.ground_plane_quality import REPORT_SCHEMA
+    from opensarship.ground_plane_quality import REPORT_SCHEMA,verify_quality_pixels
     from opensarship.split_exports import verify_manifest
     from opensarship.pipeline import sha256_file
     products=build_enhancements(root,offline=True,ground_plane=True,enhancement_version=enhancement_version or "unsplit_v1")
     path,s=products["ground_plane_quality"];review,rs=products["ground_plane_quality_review"]
-    verify_ground_manifest(path);verify_manifest(review,REPORT_SCHEMA)
+    valid_count=verify_quality_pixels(path);verify_manifest(review,REPORT_SCHEMA)
     require(s["candidate_only"] and rs["candidate_only"] and s["native_fallback_retained"],"Unexpected candidate policy")
     n=s["counts"].get("candidate",0);w=s["counts"].get("withheld",0)
     require(n+w==s["source_images"] and sum(s["crop_kinds"].values())==n,"Quality population mismatch")
+    require(valid_count==n,"Strict valid-pixel count mismatch")
     require(rs["rendered_comparisons"]>0,"No quality review figures")
-    metrics={"quality_candidate_images":n,"quality_withheld_images":w,"quality_source_images":s["source_images"],
+    metrics={"quality_zero_padding_verified_images":valid_count,"quality_candidate_images":n,"quality_withheld_images":w,"quality_source_images":s["source_images"],
              "quality_square_images":s["crop_kinds"].get("square",0)+s["crop_kinds"].get("reduced_square",0),
              "quality_rectangle_images":s["crop_kinds"].get("rectangle",0),
              "quality_observations_with_candidate":s["observations_with_candidate"],

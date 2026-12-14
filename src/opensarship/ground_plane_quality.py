@@ -20,76 +20,135 @@ from .runtime import progress
 from .split_exports import digest, read_json, write_json, verify_manifest, read_partition, plain, require, SCHEMA as INPUT_SCHEMA
 from .vqa import resolve_image_path
 
-POLICY={"factor":4.0,"basis":"dominant","max_padding_fraction":0.10,"max_aspect_ratio":2.0,
-        "min_target_length_px":3.0,"min_chip_dimension_px":6,"guard_px":1}
-VERSION="v0.2.0"
+POLICY={"factor":4.0,"basis":"dominant","max_padding_fraction":0.0,"max_height_width_ratio":2.0,
+        "min_target_length_px":3.0,"guard_px":2}
+VERSION="v0.3.0"
 REPORT_SCHEMA="opensarship-ground-plane-quality-review-v1"
 
 class CropWithheld(ValueError):
     """Expected scientific exclusion; IO and integrity exceptions must propagate."""
 
+def endpoint_bounds(points,guard):
+    """Inclusive integer sample bounds enclosing both fractional endpoints plus real context."""
+    ends=np.asarray([points["head"],points["tail"]],float)
+    if ends.shape!=(2,2) or not np.isfinite(ends).all():raise CropWithheld("registered_endpoints_unavailable")
+    # Snap roundoff only, not real fractional coordinates.
+    ends=np.where(np.abs(ends-np.rint(ends))<1e-9,np.rint(ends),ends)
+    return np.floor(ends.min(axis=0)).astype(int)-guard,np.ceil(ends.max(axis=0)).astype(int)+guard
+
 def _rect_plan(record, shape, start, mask, original, policy, kind):
-    h,w=map(int,shape); x,y=map(int,start)
-    H,W=mask.shape
-    if min(h,w)<policy["min_chip_dimension_px"] or max(h,w)/min(h,w)>policy["max_aspect_ratio"]:
+    h,w=map(int,shape);x,y=map(int,start);H,W=mask.shape
+    if min(h,w)<=0 or h/w>policy["max_height_width_ratio"]:
         raise CropWithheld("insufficient_context_or_aspect")
-    # Candidate can extend beyond the original raster, but only within the permitted mask loss.
-    dst=np.zeros((h,w),dtype=bool)
-    x0,x1=max(0,x),min(W,x+w);y0,y1=max(0,y),min(H,y+h)
-    if x1>x0 and y1>y0:dst[y0-y:y1-y,x0-x:x1-x]=mask[y0:y1,x0:x1]
-    padding=float(1-dst.mean())
-    if padding>policy["max_padding_fraction"]+1e-12:raise CropWithheld("excess_padding")
+    if x<0 or y<0 or x+w>W or y+h>H or not mask[y:y+h,x:x+w].all():
+        raise CropWithheld("invalid_source_coverage")
     p={k:(np.asarray(v,float)-[x,y]).tolist() for k,v in record["points"].items()}
-    endpoints=np.asarray([p["head"],p["tail"],p["center"]],float)
-    # Conservative rectangular guard around both endpoints and annotated center.
-    g=policy["guard_px"]
-    lo=np.floor(endpoints.min(axis=0)).astype(int)-g
-    hi=np.ceil(endpoints.max(axis=0)).astype(int)+g
-    if np.any(lo<0) or np.any(hi>=[w,h]) or not dst[lo[1]:hi[1]+1,lo[0]:hi[0]+1].all():
+    lo,hi=endpoint_bounds(p,policy["guard_px"])
+    if np.any(lo<0) or np.any(hi>=[w,h]):
         raise CropWithheld("target_guard_outside_valid_mask")
     shift=np.eye(3);shift[:2,2]=[-x,-y]
     t=shift@np.asarray(record["transform"],float)
+    length=float(np.linalg.norm(np.asarray(p["head"])-p["tail"]))
+    require(math.isclose(length,original["target_length_px"],rel_tol=1e-12,abs_tol=1e-9),"Crop changed endpoint length")
     return {"kind":kind,"shape":[h,w],"start_xy":[x,y],"transform":t.tolist(),
-            "inverse":np.linalg.inv(t).tolist(),"points":p,"padding_fraction":padding,
-            "target_length_px":original["target_length_px"],"target_length_m":original["target_length_m"],
+            "inverse":np.linalg.inv(t).tolist(),"points":p,"padding_fraction":0.0,
+            "target_length_px":length,"target_length_m":length*float(record["gsd_m"]),
             "requested_square_side":original["side"],"aspect_ratio":max(h,w)/min(h,w),
-            "guard_px":g,"policy":dict(policy)}
+            "height_width_ratio":h/w,"guard_px":policy["guard_px"],
+            "minimum_context_box_xy":[lo.tolist(),hi.tolist()],"policy":dict(policy)}
+
+def _best_valid_rectangle(mask,lo,hi,side,center,max_ratio):
+    """Maximize real context within requested side lengths, with square and centering tie-breaks.
+
+    The full-footprint affine mask is normally one rectangle. For masks with holes,
+    intersect contiguous valid row spans containing the entire required target box.
+    No rotation, padding, interpolation or artificial pixel synthesis is performed.
+    """
+    H,W=mask.shape;lx,ly=map(int,lo);hx,hy=map(int,hi)
+    minw,minh=hx-lx+1,hy-ly+1
+    cx,cy=map(float,center)
+    best=None;score=None
+    def consider(left,right,top,bottom):
+        nonlocal best,score
+        w=min(side,right-left+1);h=min(side,bottom-top+1,int(math.floor(max_ratio*w)))
+        if w<minw or h<minh:return
+        # A crop can shift away from original center to retain all real pixels and endpoints.
+        xmin=max(left,hx-w+1);xmax=min(lx,right-w+1)
+        ymin=max(top,hy-h+1);ymax=min(ly,bottom-h+1)
+        if xmin>xmax or ymin>ymax:return
+        x=min(xmax,max(xmin,int(round(cx-(w-1)/2))))
+        y=min(ymax,max(ymin,int(round(cy-(h-1)/2))))
+        rank=(w*h,-abs(w-h),-((x+(w-1)/2-cx)**2+(y+(h-1)/2-cy)**2),-y,-x)
+        if score is None or rank>score:score=rank;best=([h,w],[x,y])
+    ys,xs=np.where(mask)
+    left,right,top,bottom=int(xs.min()),int(xs.max()),int(ys.min()),int(ys.max())
+    if mask[top:bottom+1,left:right+1].all():
+        consider(left,right,top,bottom)
+        return best
+    # Only rows with a contiguous valid span containing the required x interval can participate.
+    spans={}
+    for y in range(max(top,hy-side+1),min(bottom,ly+side-1)+1):
+        row=mask[y]
+        if not row[lx:hx+1].all():continue
+        invalid_left=np.flatnonzero(~row[:lx]);invalid_right=np.flatnonzero(~row[hx+1:])
+        spans[y]=(int(invalid_left[-1])+1 if len(invalid_left) else 0,
+                  hx+int(invalid_right[0]) if len(invalid_right) else W-1)
+    left=max(spans[y][0] for y in range(ly,hy+1));right=min(spans[y][1] for y in range(ly,hy+1))
+    for top in range(ly,max(-1,hy-side,-1),-1):
+        if top not in spans:break
+        left=max(left,spans[top][0]);right=min(right,spans[top][1])
+        l,r=left,right
+        for bottom in range(hy,min(H,top+side)):
+            if bottom not in spans:break
+            l=max(l,spans[bottom][0]);r=min(r,spans[bottom][1])
+            consider(l,r,top,bottom)
+    return best
 
 def quality_plan(record,mask,policy=POLICY):
-    """Try original square, then centered valid rectangle, with no further interpolation."""
+    """Prefer requested square; otherwise maximize valid rectangular context, or withhold."""
     mask=np.asarray(mask)
     require(mask.ndim==2 and list(mask.shape)==record["output_shape"][:2] and np.isin(mask,[0,1]).all(),"Invalid source mask")
     mask=mask.astype(bool)
     try:orig=chip_plan(record,policy["factor"],policy["basis"],policy["guard_px"])
     except ValueError as exc:raise CropWithheld("registered_endpoints_unavailable") from exc
     if orig["target_length_px"]<policy["min_target_length_px"]:raise CropWithheld("target_undersampled")
+    lo,hi=endpoint_bounds(record["points"],policy["guard_px"]);H,W=mask.shape
+    if np.any(lo<0) or np.any(hi>=[W,H]) or not mask[lo[1]:hi[1]+1,lo[0]:hi[0]+1].all():
+        raise CropWithheld("target_guard_outside_valid_mask")
     try:return _rect_plan(record,[orig["side"]]*2,[orig["start"]]*2,mask,orig,policy,"square")
     except CropWithheld as exc:square_reason=str(exc)
-    if not mask.any():raise CropWithheld("no_valid_source_pixels")
-    ys,xs=np.where(mask);H,W=mask.shape
-    cx,cy=map(float,record["points"]["center"])
-    # Largest centered footprint bounded by available source and requested context.
-    def centered_size(c,lo,hi,total):
-        n=min(orig["side"],math.floor(2*min(c-lo,hi-c)+1+1e-9))
-        if n%2!=total%2:n-=1
-        return n
-    w=centered_size(cx,int(xs.min()),int(xs.max()),W)
-    h=centered_size(cy,int(ys.min()),int(ys.max()),H)
-    if min(w,h)<policy["min_chip_dimension_px"]:raise CropWithheld("insufficient_context_or_aspect")
-    if h>policy["max_aspect_ratio"]*w:
-        h=int(policy["max_aspect_ratio"]*w);h-=int(h%2!=H%2)
-    if w>policy["max_aspect_ratio"]*h:
-        w=int(policy["max_aspect_ratio"]*h);w-=int(w%2!=W%2)
-    plan=_rect_plan(record,[h,w],[(W-w)//2,(H-h)//2],mask,orig,policy,"rectangle" if h!=w else "reduced_square")
+    result=_best_valid_rectangle(mask,lo,hi,orig["side"],record["points"]["center"],policy["max_height_width_ratio"])
+    if result is None:raise CropWithheld("insufficient_context_or_aspect")
+    shape,start=result
+    plan=_rect_plan(record,shape,start,mask,orig,policy,"rectangle" if shape[0]!=shape[1] else "reduced_square")
     plan["original_square_rejection"]=square_reason
     return plan
 
 def crop_rectangle(array,plan):
+    """Strict in-bounds array slice. Never allocate or synthesize padding."""
     a=np.asarray(array);h,w=plan["shape"];x,y=plan["start_xy"]
-    out=np.zeros((h,w)+a.shape[2:],dtype=a.dtype)
-    x0,x1=max(0,x),min(a.shape[1],x+w);y0,y1=max(0,y),min(a.shape[0],y+h)
-    if x1>x0 and y1>y0:out[y0-y:y1-y,x0-x:x1-x]=a[y0:y1,x0:x1]
-    return out
+    require(a.ndim in (2,3) and min(h,w)>0 and x>=0 and y>=0 and x+w<=a.shape[1] and y+h<=a.shape[0],"Crop outside source raster")
+    return a[y:y+h,x:x+w].copy()
+
+def verify_quality_pixels(directory):
+    """Independent semantic check of all published raster/mask pairs, including on reuse."""
+    directory=Path(directory)
+    manifest=verify_ground_manifest(directory)
+    require(manifest["identity"]["policy"]==POLICY,"Unexpected strict crop policy")
+    count=0
+    for z in progress(read_json(directory/"records.json"),desc="Verify strict valid-pixel crops"):
+        if z["status"]!="candidate":continue
+        a,m=read_full(directory,z);h,w=m.shape
+        require(m.all() and z["padding_fraction"]==0.0 and z["crop_plan"]["padding_fraction"]==0.0,"Invalid/artificial pixel in compact chip")
+        require(h/w<=POLICY["max_height_width_ratio"],"Compact height/width ratio exceeded")
+        lo,hi=endpoint_bounds(z["points"],POLICY["guard_px"])
+        require(np.all(lo>=0) and np.all(hi<[w,h]),"Compact endpoint border violated")
+        length=float(np.linalg.norm(np.asarray(z["points"]["head"])-z["points"]["tail"]))
+        require(length>=POLICY["min_target_length_px"] and math.isclose(length,z["target_length_px"],rel_tol=1e-12,abs_tol=1e-9) and math.isclose(length*z["gsd_m"],z["target_length_m"],rel_tol=1e-12,abs_tol=1e-9),"Compact target measurement mismatch")
+        require(np.isfinite(a).all(),"Nonfinite compact raster")
+        count+=1
+    require(count==read_json(directory/"summary.json")["counts"].get("candidate",0),"Strict crop verification population mismatch")
+    return count
 
 def quality_identity(source,inputs):
     return {"schema":RASTER_SCHEMA,"source_manifest_sha256":sha256_file(source/"manifest.json"),
@@ -115,7 +174,7 @@ def build_quality(root,inputs,source):
     parent=root/"enhancements/imagery/slc_ground_plane_chipped"/VERSION
     parent.mkdir(parents=True,exist_ok=True);dest=parent/digest(identity)
     if dest.exists():
-        verify_ground_manifest(dest);return dest,read_json(dest/"summary.json")
+        verify_quality_pixels(dest);return dest,read_json(dest/"summary.json")
     records=read_json(source/"records.json")
     frame,_=read_partition(inputs,"all")
     rows={r["observation_id"]:plain(r) for r in frame.to_dict("records")}
@@ -137,7 +196,7 @@ def build_quality(root,inputs,source):
                     for k in ("raster","mask","derived_sha256","mask_sha256"):z.pop(k,None)
                 else:
                     c,mask=crop_rectangle(a,plan),crop_rectangle(m,plan)
-                    require(abs((1-float(mask.mean()))-plan["padding_fraction"])<1e-12,"Actual mask differs from plan")
+                    require(mask.all() and plan["padding_fraction"]==0.0,"Invalid/artificial pixel in compact chip")
                     tifffile.imwrite(stage/z["raster"],c,metadata={"axes":"YX" if c.ndim==2 else "YXS"},photometric="minisblack" if c.ndim==2 else None)
                     tifffile.imwrite(stage/z["mask"],mask.astype(np.uint8),photometric="minisblack")
                     require(np.array_equal(tifffile.imread(stage/z["raster"]),c) and np.array_equal(tifffile.imread(stage/z["mask"]),mask),"Compact readback mismatch")
@@ -146,7 +205,7 @@ def build_quality(root,inputs,source):
                     z.update(full_footprint_sha256=rec["derived_sha256"],full_footprint_mask_sha256=rec["mask_sha256"],
                              crop_plan=plan,output_shape=list(c.shape),transform=plan["transform"],inverse=plan["inverse"],
                              points=plan["points"],padding_fraction=plan["padding_fraction"],crop_kind=plan["kind"],
-                             quality_width_px=plan["shape"][1],quality_height_px=plan["shape"][0],quality_aspect_ratio=plan["aspect_ratio"],
+                             quality_width_px=plan["shape"][1],quality_height_px=plan["shape"][0],quality_aspect_ratio=plan["aspect_ratio"],quality_height_width_ratio=plan["height_width_ratio"],
                              target_length_px=plan["target_length_px"],target_length_m=plan["target_length_m"],
                              conditional_orientation=angles,derived_sha256=sha256_file(stage/z["raster"]),mask_sha256=sha256_file(stage/z["mask"]))
                     shapes[plan["kind"]]+=1;obs.add(z["observation_id"])
@@ -164,7 +223,7 @@ def build_quality(root,inputs,source):
         write_json(stage/"summary.json",summary)
         write_json(stage/"manifest.json",{"schema":RASTER_SCHEMA,"identity":identity,"identity_sha256":dest.name,
             "files":{p.relative_to(stage).as_posix():sha256_file(p) for p in progress(sorted(p for p in stage.rglob("*") if p.is_file()),desc="Fingerprint quality chips")}})
-        verify_ground_manifest(stage);acq.publish_directory(stage,dest)
+        verify_quality_pixels(stage);acq.publish_directory(stage,dest)
     verify_ground_manifest(dest);return dest,summary
 
 def geo_candidates(rows):
@@ -230,15 +289,17 @@ def build_review(root,inputs,source,quality,samples=20):
             data.append({"observation_id":oid,"image_id":z["image_id"],"status":z["status"],"reason":z.get("reason","candidate"),
                 "crop_kind":z.get("crop_kind"),"target_length_px":p.get("target_length_px"),"target_length_m":p.get("target_length_m"),
                 "old_padding":p.get("padding_fraction"),"padding":z["padding_fraction"] if z["status"]=="candidate" else None,
-                "width_px":z.get("quality_width_px"),"height_px":z.get("quality_height_px"),"aspect_ratio":z.get("quality_aspect_ratio")})
+                "width_px":z.get("quality_width_px"),"height_px":z.get("quality_height_px"),"aspect_ratio":z.get("quality_aspect_ratio"),"height_width_ratio":z.get("quality_height_width_ratio")})
         df=pd.DataFrame(data);df.to_csv(stage/"quality_observations.csv",index=False)
         accepted=df.loc[df.status.eq("candidate")]
         f,ax=figure(stage,(2,2),(13,9))
         df.reason.value_counts().plot.barh(ax=ax[0,0]);ax[0,0].set(title="One native uint8 per observation",xlabel="Observations")
-        ax[0,1].hist([df.old_padding.dropna()*100,accepted.padding.dropna()*100],bins=np.linspace(0,100,21),label=["Old squares (all)","New candidates"]);ax[0,1].legend();ax[0,1].set(xlabel="Padding (%)",ylabel="Observations")
+        ax[0,1].hist([df.old_padding.dropna()*100,accepted.padding.dropna()*100],bins=np.linspace(0,100,21),label=["Old squares (all)","New 100% valid candidates"]);ax[0,1].legend();ax[0,1].set(xlabel="Artificial / invalid padding (%)",ylabel="Observations")
         for status,g in df.groupby("status"):ax[1,0].hist(g.target_length_px.dropna(),bins=np.arange(0,55,2),alpha=.6,label=status)
         ax[1,0].legend();ax[1,0].set(xlabel="Target endpoint length (10 m pixels)",ylabel="Observations")
-        ax[1,1].scatter(accepted.width_px,accepted.height_px,s=5,alpha=.3);ax[1,1].set(xlabel="Width (px)",ylabel="Height (px)",title="Candidate dimensions")
+        ax[1,1].scatter(accepted.width_px,accepted.height_px,s=5,alpha=.3);ax[1,1].set(xlabel="Width (px)",ylabel="Height (px)",title="Candidate dimensions (no artificial padding)")
+        if len(accepted):
+            lim=max(accepted.width_px.max(),accepted.height_px.max());ax[1,1].plot([0,lim],[0,lim],ls=":",color="gray",label="Square");ax[1,1].plot([0,lim/2],[0,lim],ls="--",color="gray",label="Maximum height = 2 × width");ax[1,1].legend()
         finish(f,stage/"quality_population.png")
         pairs=pairing(rows);loc=geo_candidates(rows)
         pd.DataFrame(pairs).to_csv(stage/"same_take_pairs.csv",index=False)

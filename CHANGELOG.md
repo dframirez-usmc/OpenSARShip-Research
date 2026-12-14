@@ -1,3 +1,7 @@
+# v0.17.7 — Strict valid-pixel SLC chips
+
+- Prohibit all artificial padding in compact enhancement rasters; require two real pixels around the transformed endpoint bounding box, retain target sampling gate, and allow shifted rectangular crops with height <=2x width. Remove arbitrary minimum dimension. Maximize valid context within proportional requested size, verify every output mask and endpoint measurement, and redirect legacy bulk export to strict policy. New content-addressed v0.3.0 product; prior products unchanged.
+
 # v0.17.6 — Mask-aware ground-plane quality candidates
 
 - Prefer target-proportional squares with at most 10% actual mask padding; fall back to centered rectangles no greater than 2:1, with minimum target length 3 pixels, minimum dimension 6 pixels and a one-pixel valid endpoint/center guard. Preserve native imagery and candidate-only orientation. Add actual quality review, location-only donor diagnostics and opt-in Enhancements integration/validation. No changes to VQA, source data or existing angular gates.
