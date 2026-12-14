@@ -200,3 +200,26 @@ def render_locations(stage,unknown,rows,root,quality,qrecords,native_points,reso
         index.append(entry)
     pd.DataFrame(index,columns=list(dict.fromkeys(k for r in index for k in r)) if index else ["slc_observation_id","grd_observation_id","page","render_status"]).to_csv(stage/"location_donor_sample_paths.csv",index=False)
     return index
+
+def paired_provenance(stage,pg,df):
+    """Compare provenance on the same paired sample and account for donor opportunities."""
+    cols=["observation_id","M_star_basis","M_star_flipped","direction_frame_candidate","geographic_H","geographic_C"]
+    z=pg.copy()
+    for typ in ("slc","grd"):
+        z=z.merge(df[cols].rename(columns={k:f"{typ}_{k}" for k in cols}),on=f"{typ}_observation_id",how="left",validate="many_to_one")
+    records=[]
+    for name,g in [("all_identity_pairs",z),("strict_donor_pairs",z[z.strict_donor_candidate]),
+                   ("measurable_frame_pairs",z[z.get("ground_frame_agrees",pd.Series(False,index=z.index)).eq(True)])]:
+        for typ in ("slc","grd"):
+            for basis,b in g.groupby(f"{typ}_M_star_basis",dropna=False):
+                records.append(dict(population=name,product=typ,basis=basis,pairs=len(b),denominator=len(g),fraction=len(b)/len(g),
+                                    flipped=int(b[f"{typ}_M_star_flipped"].eq(True).sum())))
+    pd.DataFrame(records).to_csv(stage/"matched_manual_star_proportions.csv",index=False)
+    rows=[]
+    for name,g in [("all_identity_pairs",z),("strict_donor_pairs",z[z.strict_donor_candidate])]:
+        for k in ("H","C"):
+            s,g0=g[f"slc_geographic_{k}"],g[f"grd_geographic_{k}"]
+            rows.append(dict(population=name,annotation=k,pairs=len(g),
+                both_available=int((s.notna()&g0.notna()).sum()),both_missing=int((s.isna()&g0.isna()).sum()),
+                slc_missing_grd_available=int((s.isna()&g0.notna()).sum()),grd_missing_slc_available=int((g0.isna()&s.notna()).sum())))
+    pd.DataFrame(rows).to_csv(stage/"directional_donor_opportunities.csv",index=False)

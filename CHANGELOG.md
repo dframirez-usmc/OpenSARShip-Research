@@ -1,3 +1,7 @@
+# v0.17.12 — Directional conflict and scientific diagnostics refinement
+
+- Retain frame-qualified H during conflict review; withhold conflicting C, report exact-zero concentration without treating north as missing. Add independent diagnostic numbering, raw H/C overlays, explicit render failures and fallback images. Suppress the reviewed multi-target GRD chip in upstream omissions (canonical files unchanged). Expand matched-frame, manual-axis, relative-length, AIS conflict, paired M* provenance, donor-opportunity and common-metric image diagnostics; keep raster transform and adaptive chipping unchanged. Candidate labels are not production VQA labels.
+
 # v0.17.11 — Directional recovery report publication fix
 
 - Use a fingerprint-named staging directory with Windows extended-length paths, verify its manifest before atomic publication, and verify the published report again. Regression tests exercise real manifest validation, publication, and rejection of tampered artifacts. No changes to imagery, scientific policies, VQA, or split membership.

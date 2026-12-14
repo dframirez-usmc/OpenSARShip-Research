@@ -15,3 +15,7 @@ Additional outputs: directional_image_candidates.parquet stores image-level, fra
 ## v0.17.11 publication fix
 
 The temporary report directory must have the same SHA-256 identity basename as the final directory; the v0.17.10 literal `product` stage failed final manifest verification after all analysis and rendering completed. The corrected transaction verifies the fingerprinted stage before renaming it and verifies the published directory again. Failed stages are cleaned up without publishing partial output. No cleanup or imagery rebuild is required; rerun the same validation command.
+
+## v0.17.12 superseding policy
+
+See [v0.17.12 scientific review](v0.17.12_scientific_review.md). Directional conflicts no longer automatically withhold valid frame-qualified H; conflicting C is held, with all raw values available for review. The reviewed multi-target observation is suppressed upstream (omissions v0.6.1). Reports are now under `reports/directional_recovery/v0.2.0/<fingerprint>/`. The unsplit lineage changes and imagery may rebuild; do not delete canonical data or create a new experimental split.

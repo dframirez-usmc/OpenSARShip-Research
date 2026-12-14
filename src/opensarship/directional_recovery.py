@@ -302,6 +302,7 @@ def build(root,inputs,source,quality):
         ax[0,1].set_title("(b) Corner direction consistency")
         finish(f,stage/"independent_geometry_gates.png")
         diag.matched_population(stage,pg)
+        diag.paired_provenance(stage,pg,df)
         # Inspect all reported manual-length discrepancies >10 m, including the
         # accepted 11.7 m case, and the proposed heading-conflict population.
         review_cases=[(z["observation_id"],"length") for z in measure if z["absolute_error_m"] is not None and z["absolute_error_m"]>10]
@@ -333,6 +334,10 @@ def build(root,inputs,source,quality):
                     angles={k:p["native_"+k] for k in ("H","C","M","M_star")}
                     angles.update(north=p["native_north"],H=p["native_H_raw_candidate"],C=p["native_C_raw_candidate"])
                     display(ax[0,1],a,"(b) Raw H/C and proposed M/M*",spacing,pts,angles,overlays=bool(pts))
+                    for label in ax[0,1].texts:
+                        if label.get_text()=="C (candidate)" and p["native_C"] is None:label.set_text("C (held)")
+                        if label.get_text()=="H (candidate)" and p["H_zero_conflict"]:label.set_text("H (zero; review)")
+                        elif label.get_text()=="H (candidate)" and p["heading_conflict"]:label.set_text("H (conflict; review)")
                     if not pts:ax[0,1].set_title("(b) Registration unavailable — no overlay")
                     title=(f"Manual length {m['manual_length_m']:.1f} m; projected {m['endpoint_ground_length_m']:.1f} m | {m['measurement_status']}" if kind=="length" else
                            f"H–C {p['H_C_true_deg']:.1f}° | H={p['geographic_H']}° C={p['geographic_C']}° | SOG={p['speed_knots']} kt | {p['M_star_basis']}")
@@ -359,7 +364,14 @@ def build(root,inputs,source,quality):
                  "manual_length_withheld":int(md.flag_manual_length_inconsistent.sum()),"heading_conflicts":int(df.heading_conflict.sum()),
                  "H_donor_recovered":int(df.H_donor.notna().sum()),"C_donor_recovered":int(df.C_donor.notna().sum()),
                  "matched_frames_agree":int(pg.get("ground_frame_agrees",pd.Series(dtype=bool)).eq(True).sum()),
-                 "manual_star_corroborated":int(df.M_star_corroborated.sum()),"manual_star_flipped":int(df.M_star_flipped.sum())}
+                 "manual_star_corroborated":int(df.M_star_corroborated.sum()),"manual_star_flipped":int(df.M_star_flipped.sum()),
+                 "H_exact_zero":int(df.H_exact_zero.sum()),"C_exact_zero":int(df.C_exact_zero.sum()),
+                 "H_zero_conflicts":int(df.H_zero_conflict.sum()),
+                 "heading_conflict_H_retained":int(df.loc[df.heading_conflict,"native_H"].notna().sum()),
+                 "manual_axis_outliers_gt30":int(pg.get("ground_manual_axial_error_deg",pd.Series(dtype=float)).gt(30).sum()),
+                 "diagnostic_render_errors":sum(z["status"]=="render_error" for z in sample_index),
+                 "diagnostic_unavailable":sum(z["status"]=="registered_uint8_unavailable" for z in sample_index),
+                 "diagnostic_unregistered_fallback":sum(z["status"]=="rendered_unregistered_fallback" for z in sample_index)}
         require(len(index)==len(unknown),"Missing unconfirmed donor index records")
         write_json(stage/"summary.json",summary)
         write_json(stage/"manifest.json",{"schema":SCHEMA,"identity":identity,"identity_sha256":dest.name,"files":{p.name:sha256_file(p) for p in stage.iterdir()}})

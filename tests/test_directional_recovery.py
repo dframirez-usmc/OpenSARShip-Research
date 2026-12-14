@@ -109,3 +109,15 @@ def test_folded_axis_and_zero_diagnostics():
 def test_reviewed_multitarget_chip_omission_policy():
     from opensarship.omitted_observations import REVIEWED_BAD_CHIPS,POLICY
     assert len(REVIEWED_BAD_CHIPS)==1 and POLICY["reviewed_bad_chips"]==sorted(REVIEWED_BAD_CHIPS)
+
+def test_metric_panel_uses_physical_extent_and_native_direction():
+    from opensarship.recovery_diagnostics import metric_panel
+    from opensarship.ground_plane_review import figure
+    fig,axes=figure(None)
+    ax=axes[0,0]
+    extent=metric_panel(ax,np.zeros((20,10),dtype=np.uint8),[3.5,14.],"Native SLC",
+        {"center":[4.5,9.5],"head":[2.,3.],"tail":[7.,16.]},{"H":0.})
+    assert extent==(-17.5,17.5,-140.,140.)
+    assert "Endpoint length" in ax.get_title()
+    assert ax.get_aspect()==1.0
+    fig.clear()
