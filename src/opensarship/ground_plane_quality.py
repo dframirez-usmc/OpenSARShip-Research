@@ -11,13 +11,13 @@ from . import acquisition as acq, image_geometry as geo
 from .ground_plane_chips import chip_plan
 from .ground_plane_manifest import verify_ground_manifest, SCHEMA as RASTER_SCHEMA
 from .ground_plane_review import (read_full, display, figure, finish, conditional_angles,
-    pairing, take_key, valid_identity, time_delta)
+    pairing, take_key, valid_identity, time_delta, native_stats)
 from .ground_plane_product import build as build_full, decode
 from .ground_plane import transform_points, transform_angle
 from .pipeline import sha256_file
 from .products import parse_sentinel1_product
 from .runtime import progress
-from .split_exports import digest, read_json, write_json, verify_manifest, read_partition, plain, require
+from .split_exports import digest, read_json, write_json, verify_manifest, read_partition, plain, require, SCHEMA as INPUT_SCHEMA
 from .vqa import resolve_image_path
 
 POLICY={"factor":4.0,"basis":"dominant","max_padding_fraction":0.10,"max_aspect_ratio":2.0,
@@ -96,6 +96,7 @@ def quality_identity(source,inputs):
             "input_manifest_sha256":sha256_file(inputs/"manifest.json"),"policy":POLICY,
             "generator_sha256":sha256_file(Path(__file__)),
             "crop_math_sha256":sha256_file(Path(__file__).with_name("ground_plane_chips.py")),
+            "review_math_sha256":sha256_file(Path(__file__).with_name("ground_plane_review.py")),
             "tifffile":tifffile.__version__,"numpy":np.__version__}
 
 def resolve_or_build_full(root,inputs):
@@ -107,6 +108,7 @@ def resolve_or_build_full(root,inputs):
 
 def build_quality(root,inputs,source):
     root,inputs,source=map(Path,(root,inputs,source))
+    verify_manifest(inputs,INPUT_SCHEMA)
     manifest=verify_ground_manifest(source)
     require(manifest["identity"]["input_manifest"]==sha256_file(inputs/"manifest.json"),"Full footprint lineage differs")
     identity=quality_identity(source,inputs)
@@ -117,6 +119,8 @@ def build_quality(root,inputs,source):
     records=read_json(source/"records.json")
     frame,_=read_partition(inputs,"all")
     rows={r["observation_id"]:plain(r) for r in frame.to_dict("records")}
+    expected={im["image_id"]:row["observation_id"] for row in rows.values() if row["product_type"]=="SLC" for im in row["image_records"]}
+    require({z["image_id"]:z["observation_id"] for z in records}==expected,"Full footprint source population differs from current SLC catalog")
     with tempfile.TemporaryDirectory(dir=parent,prefix=".stage-") as tmp:
         stage=Path(tmp)/dest.name;stage.mkdir();(stage/"rasters").mkdir()
         out=[];counts=Counter();reasons=Counter();shapes=Counter();obs=set();visual_obs=set()
@@ -124,6 +128,7 @@ def build_quality(root,inputs,source):
         for rec in bar:
             z=dict(rec);z["quality_candidate_only"]=True
             z["native_fallback_retained"]=True
+            z["full_footprint_padding_fraction"]=rec.get("padding_fraction")
             if rec["status"]=="candidate":
                 a,m=read_full(source,rec)
                 try:plan=quality_plan(rec,m)
@@ -202,7 +207,7 @@ def geo_candidates(rows):
 def build_review(root,inputs,source,quality,samples=20):
     root,inputs,source,quality=map(Path,(root,inputs,source,quality))
     qm=verify_ground_manifest(quality)
-    require(qm["identity"]["source_manifest_sha256"]==sha256_file(source/"manifest.json"),"Quality lineage differs")
+    require(qm["identity"]["source_manifest_sha256"]==sha256_file(source/"manifest.json") and qm["identity"]["input_manifest_sha256"]==sha256_file(inputs/"manifest.json"),"Quality lineage differs")
     identity={"schema":REPORT_SCHEMA,"quality_manifest":sha256_file(quality/"manifest.json"),"samples":samples,"generator":sha256_file(Path(__file__))}
     parent=root/"reports/ground_plane_quality"/VERSION;parent.mkdir(parents=True,exist_ok=True);dest=parent/digest(identity)
     if dest.exists():verify_manifest(dest,REPORT_SCHEMA);return dest,read_json(dest/"summary.json")
@@ -212,7 +217,9 @@ def build_review(root,inputs,source,quality,samples=20):
     lookup={r["observation_id"]:r for r in rows}
     reps={}
     for z in sorted(records,key=lambda z:z["image_id"]):
-        if z["representation"]=="Patch_Uint8" and full[z["image_id"]]["status"]=="candidate":reps.setdefault(z["observation_id"],z)
+        if z["representation"]=="Patch_Uint8" and full[z["image_id"]]["status"]=="candidate":
+            prior=reps.get(z["observation_id"])
+            if prior is None or (prior["status"]!="candidate" and z["status"]=="candidate"):reps[z["observation_id"]]=z
     with tempfile.TemporaryDirectory(dir=parent,prefix=".stage-") as tmp:
         stage=Path(tmp)/dest.name;stage.mkdir()
         data=[]
@@ -236,11 +243,45 @@ def build_review(root,inputs,source,quality,samples=20):
         pairs=pairing(rows);loc=geo_candidates(rows)
         pd.DataFrame(pairs).to_csv(stage/"same_take_pairs.csv",index=False)
         pd.DataFrame(loc).to_csv(stage/"location_donor_candidates.csv",index=False)
+        lengths={}
+        for row in rows:
+            ims=[im for im in row["image_records"] if im["benchmark"]["image_representation"]=="Patch" and (im.get("crop_registration") or {}).get("crop_status")=="offset_candidate"]
+            if ims:
+                st=native_stats(row,ims[0])
+                if st is not None:lengths[row["observation_id"]]=st
+        native=pd.DataFrame(lengths.values())
+        if len(native):
+            native["absolute_manual_error_m"]=(native.endpoint_ground_length_m-native.manual_length_m).abs()
+            native.loc[native.absolute_manual_error_m.gt(10)].to_csv(stage/"manual_length_outliers.csv",index=False)
+        geom=[]
+        for p in pairs:
+            a,b=lengths.get(p["slc_observation_id"]),lengths.get(p["grd_observation_id"])
+            if a and b:
+                delta=a["endpoint_ground_length_m"]-b["endpoint_ground_length_m"]
+                geom.append({**p,"slc_length_m":a["endpoint_ground_length_m"],"grd_length_m":b["endpoint_ground_length_m"],
+                             "length_delta_m":delta,"absolute_relative_length_delta":abs(delta)/b["endpoint_ground_length_m"]})
+        pg=pd.DataFrame(geom);pg.to_csv(stage/"pair_geometry.csv",index=False)
+        f,ax=figure(stage,(1,2),(12,5))
+        if len(pg):
+            ax[0,0].scatter(pg.grd_length_m,pg.slc_length_m,s=5,alpha=.3)
+            lim=max(pg.grd_length_m.max(),pg.slc_length_m.max());ax[0,0].plot([0,lim],[0,lim],ls="--",color="gray")
+            ax[0,1].scatter(pg.center_chord_distance_m,pg.length_delta_m,s=5,alpha=.3)
+        ax[0,0].set(xlabel="GRD endpoint length (m)",ylabel="Projected SLC endpoint length (m)")
+        ax[0,1].set(xlabel="Center separation (m)",ylabel="SLC minus GRD length (m)")
+        finish(f,stage/"paired_geometry.png")
+        directions=[]
+        for oid,z in reps.items():
+            d=conditional_angles(full[z["image_id"]],lookup[oid])
+            directions.append({"observation_id":oid,"quality_status":z["status"],**d})
+        dd=pd.DataFrame(directions);dd.to_csv(stage/"conditional_orientation_observations.csv",index=False)
+        dd.loc[dd.conditional_heading_conflict].to_csv(stage/"conditional_heading_conflicts.csv",index=False)
         selected={}
         for oid in ("S1A_IW_SLC__1SDH_20141102T174053_20141102T174113_003106_003902_C1A4_x46746_y3641",
                     "S1A_IW_SLC__1SDV_20151129T095422_20151129T095449_008818_00C950_A7B3_x58755_y5523",
                     "S1A_IW_SLC__1SDV_20151129T095422_20151129T095449_008818_00C950_A7B3_x64392_y2626"):
             if oid in reps:selected[oid]=reps[oid]
+        for oid in dd.loc[dd.conditional_heading_conflict,"observation_id"].head(3):
+            if len(selected)<samples:selected[oid]=reps[oid]
         for _,g in df.groupby(["status","reason","crop_kind"],dropna=False):
             for oid in sorted(g.observation_id,key=lambda x:digest({"seed":17,"id":x}))[:3]:
                 if len(selected)<samples:selected[oid]=reps[oid]

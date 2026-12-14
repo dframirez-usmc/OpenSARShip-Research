@@ -398,3 +398,27 @@ def test_quality_profile_opt_in(tmp_path):
     plan=vr.make_plan("ground-plane-quality",tmp_path,enhancement_version="unsplit_v1")
     assert [s["name"] for s in plan]==["pip-check","pytest","compile","ground-plane-quality-evidence"]
     assert plan[-1]["argv"][-2:]==["--enhancement-version","unsplit_v1"]
+
+
+def test_quality_evidence_collection_and_publication(tmp_path,monkeypatch):
+    from opensarship import enhancements as en, ground_plane_manifest as gm, split_exports as se
+    quality=tmp_path/"quality";review=tmp_path/"review";quality.mkdir();review.mkdir()
+    for d in (quality,review):ve.write_json(d/"manifest.json",{"fixture":d.name})
+    s={"candidate_only":True,"native_fallback_retained":True,"counts":{"candidate":2,"withheld":1},"crop_kinds":{"square":1,"rectangle":1},"source_images":3,"observations_with_candidate":2,"observations_with_uint8_candidate":2}
+    rs={"candidate_only":True,"rendered_comparisons":2,"rendered_pairs":1,"location_review_candidates":1,"location_review_without_identity_agreement":1}
+    def run(root,**kw):
+        assert root==tmp_path and kw=={"offline":True,"ground_plane":True,"enhancement_version":"unsplit_v1"}
+        return {"ground_plane_quality":(quality,s),"ground_plane_quality_review":(review,rs)}
+    monkeypatch.setattr(en,"build_enhancements",run)
+    monkeypatch.setattr(gm,"verify_ground_manifest",lambda path:None)
+    monkeypatch.setattr(se,"verify_manifest",lambda *args:None)
+    result=ve.ground_plane_quality_evidence(tmp_path,"unsplit_v1")
+    assert result["metrics"]["quality_candidate_images"]==2
+    assert result["digests"]["quality_manifest"]==hashlib.sha256((quality/"manifest.json").read_bytes()).hexdigest()
+    dest=tmp_path/"evidence.json";ve.write_json(dest,result);assert ve.read_json(dest)==result
+    report=sample_report();report.update(profile="ground-plane-quality",software_version="0.17.6",enhancement_version="unsplit_v1",
+        steps=[{"name":"ground-plane-quality-evidence","state":"PASSED","seconds":1,"exit_code":0,**result}])
+    body=pv.public_markdown(report)
+    assert "quality_candidate_images" in body and result["digests"]["quality_manifest"] in body and str(quality) not in body
+    s["source_images"]=4
+    with pytest.raises(ValueError,match="Quality population mismatch"):ve.ground_plane_quality_evidence(tmp_path,"unsplit_v1")

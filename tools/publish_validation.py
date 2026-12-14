@@ -232,7 +232,7 @@ def publish(report_path, *, yes=False, dry_run=False, show_payload=False):
     state = {"PASSED": "success", "FAILED": "failure", "BLOCKED": "error", "CANCELLED": "error"}[report["state"]]
     ops=set(operations(report["profile"]))
     gh_post(f"repos/{REPOSITORY}/statuses/{report['commit']}",
-            {"state": state, "context": "local/opensarship/" + report["profile"] + ("/" + report["split_version"] if report.get("split_version", "v1") != "v1" and ops.intersection({"split-data","geometry","angular","vqa"}) else "") + ("/enh-" + report["enhancement_version"] if "vqa-unsplit" in ops and "enhancement_version" in report else ""),
+            {"state": state, "context": "local/opensarship/" + report["profile"] + ("/" + report["split_version"] if report.get("split_version", "v1") != "v1" and ops.intersection({"split-data","geometry","angular","vqa"}) else "") + ("/enh-" + report["enhancement_version"] if ops.intersection({"vqa-unsplit","ground-plane","ground-plane-quality"}) and "enhancement_version" in report else ""),
              "description": "Local validation " + report["state"].lower(),
              "target_url": receipt["comment_url"]})
     receipt["complete"] = True
