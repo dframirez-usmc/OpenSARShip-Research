@@ -311,7 +311,7 @@ def build(root,inputs,source,*,factor=4.,basis="dominant",samples=20,build_chips
                     fig,axes=figure(stage,(2,2),(12,11))
                     display(axes[0,0],a,"(a) Native SLC",rec["spacing_m"])
                     display(axes[0,1],a,"(b) Native annotations (conditional)",rec["spacing_m"],native_points,angles,overlays=True)
-                    display(axes[1,0],c,"(c) Actual compact TIFF",[rec["gsd_m"]]*2,mask=m)
+                    display(axes[1,0],c,"(c) Legacy proportional square (diagnostic)",[rec["gsd_m"]]*2,mask=m)
                     display(axes[1,1],c,"(d) Transformed annotations (conditional)",[rec["gsd_m"]]*2,plan["points"],dangles,m,True)
                     fig.suptitle(f"{reason} | target {plan['target_length_m']:.1f} m | padding {100*(1-m.mean()):.1f}% | {rec['geometry_status']}\n{rec['observation_id']}",fontsize=10)
                     name=f"comparison_{i:03d}";finish(fig,stage/(name+".png"))
@@ -319,11 +319,11 @@ def build(root,inputs,source,*,factor=4.,basis="dominant",samples=20,build_chips
                     f2,axs=figure(stage,(1,3),(15,6))
                     display(axs[0,0],a,"Native SLC",rec["spacing_m"])
                     display(axs[0,1],full,"Actual full-footprint square",[rec["gsd_m"]]*2,mask=fmask)
-                    display(axs[0,2],c,"Actual proportional square",[rec["gsd_m"]]*2,mask=m)
+                    display(axs[0,2],c,"Legacy proportional square (diagnostic)",[rec["gsd_m"]]*2,mask=m)
                     f2.suptitle("Full versus compact actual raster; no contrast renormalization")
                     finish(f2,stage/(name+"_footprint.png"))
-                    tifffile.imwrite(stage/(name+"_compact.tif"),c,photometric="minisblack");tifffile.imwrite(stage/(name+"_mask.tif"),m.astype(np.uint8),photometric="minisblack")
-                    index.append({"page":name+".png","compact_tiff":name+"_compact.tif","compact_mask":name+"_mask.tif","selection":reason,"observation_id":rec["observation_id"],"image_id":rec["image_id"],"native_path":"dataset/"+rec["source_path"],"full_raster_path":str((source/rec["raster"]).relative_to(root)),"full_mask_path":str((source/rec["mask"]).relative_to(root)),"actual_compact_padding":float(1-m.mean())})
+                    # Legacy proportional squares are visual diagnostics only; do not export TIFFs under the strict policy.
+                    index.append({"page":name+".png","compact_tiff":None,"compact_mask":None,"selection":reason,"observation_id":rec["observation_id"],"image_id":rec["image_id"],"native_path":"dataset/"+rec["source_path"],"full_raster_path":str((source/rec["raster"]).relative_to(root)),"full_mask_path":str((source/rec["mask"]).relative_to(root)),"actual_compact_padding":float(1-m.mean())})
                 except (ValueError,OSError,TypeError,RuntimeError) as exc:fail.append({"image_id":rec["image_id"],"reason":str(exc)})
             pd.DataFrame(index).to_csv(stage/"sample_paths.csv",index=False)
             # Same-polarization native GRD vs actual native and compact SLC.
@@ -349,14 +349,14 @@ def build(root,inputs,source,*,factor=4.,basis="dominant",samples=20,build_chips
                     if gs is None:raise ValueError("GRD sampling unavailable")
                     fig,axes=figure(stage,(1,3),(15,6))
                     display(axes[0,0],sa,"Native SLC",rec["spacing_m"])
-                    display(axes[0,1],ca,"Compact SLC (10 m nominal)",[rec["gsd_m"]]*2,mask=cm)
+                    display(axes[0,1],ca,"Legacy SLC square (10 m nominal)",[rec["gsd_m"]]*2,mask=cm)
                     display(axes[0,2],ga,"Native GRD",gs)
                     # Same centered metric display extent for both ground-sampled rasters; axes not geographically registered.
                     span=max(ca.shape[1]*rec["gsd_m"],ca.shape[0]*rec["gsd_m"],ga.shape[1]*gs[0],ga.shape[0]*gs[1])/2
                     for ax,img,spacing,valid in ((axes[0,1],ca,[rec["gsd_m"]]*2,cm),(axes[0,2],ga,gs,None)):
                         hh,ww=img.shape;ex=ww*spacing[0]/2;ey=hh*spacing[1]/2
                         ax.clear();ax.imshow(np.ma.masked_where(valid==0,img) if valid is not None else img,cmap="gray",vmin=0,vmax=255,extent=(-ex,ex,-ey,ey),origin="upper",interpolation="nearest")
-                        ax.set(xlim=(-span,span),ylim=(-span,span),aspect="equal",xlabel="Centered range (m)",ylabel="Centered azimuth (m)",title="Compact SLC" if valid is not None else "Native GRD")
+                        ax.set(xlim=(-span,span),ylim=(-span,span),aspect="equal",xlabel="Centered range (m)",ylabel="Centered azimuth (m)",title="Legacy SLC square" if valid is not None else "Native GRD")
                     fig.suptitle(f"Same data-take candidate | {pol} | center distance {pair['center_chord_distance_m']:.1f} m | native axes not co-registered")
                     name=f"matched_pair_{len(paired)+1:03d}.png";finish(fig,stage/name)
                     paired.append({**pair,"page":name,"polarization":pol,"slc_path":"dataset/"+rec["source_path"],"grd_path":"dataset/"+im["path"],"slc_full_raster":str((source/rec["raster"]).relative_to(root))})

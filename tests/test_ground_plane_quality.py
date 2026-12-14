@@ -80,6 +80,8 @@ def test_quality_product_actual_tiff_and_reuse(tmp_path,monkeypatch):
     verify_ground_manifest(dest)
     z,small=read_json(dest/"records.json")
     assert z["output_shape"]==list(tifffile.imread(dest/z["raster"]).shape)
+    assert tifffile.imread(dest/z["mask"]).all() and z["padding_fraction"]==0.0
+    assert q.verify_quality_pixels(dest)==1
     assert small["reason"]=="target_undersampled" and "raster" not in small and small["native_fallback_retained"]
     assert q.build_quality(tmp_path,inputs,source)==(dest,s)
     assert sha256_file(source/"manifest.json")==before

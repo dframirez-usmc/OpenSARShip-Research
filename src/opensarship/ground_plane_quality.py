@@ -94,7 +94,7 @@ def _best_valid_rectangle(mask,lo,hi,side,center,max_ratio):
         spans[y]=(int(invalid_left[-1])+1 if len(invalid_left) else 0,
                   hx+int(invalid_right[0]) if len(invalid_right) else W-1)
     left=max(spans[y][0] for y in range(ly,hy+1));right=min(spans[y][1] for y in range(ly,hy+1))
-    for top in range(ly,max(-1,hy-side,-1),-1):
+    for top in range(ly,max(-1,hy-side),-1):
         if top not in spans:break
         left=max(left,spans[top][0]);right=min(right,spans[top][1])
         l,r=left,right
@@ -174,6 +174,7 @@ def build_quality(root,inputs,source):
     parent=root/"enhancements/imagery/slc_ground_plane_chipped"/VERSION
     parent.mkdir(parents=True,exist_ok=True);dest=parent/digest(identity)
     if dest.exists():
+        print("Reusing strict compact imagery:",dest,flush=True)
         verify_quality_pixels(dest);return dest,read_json(dest/"summary.json")
     records=read_json(source/"records.json")
     frame,_=read_partition(inputs,"all")
