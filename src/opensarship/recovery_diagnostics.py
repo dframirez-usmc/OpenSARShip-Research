@@ -291,7 +291,33 @@ def final_quality_reports(stage,root,inputs,rows,df,md,pg,qrecords,native_points
             if spacing is not None:
                 rec.update(endpoint_transfer(p,z["points"],z["transform"],spacing,float(z["gsd_m"])),status="compared")
         transfers.append(rec)
-    pd.DataFrame(transfers).to_csv(stage/"native_ground_plane_endpoint_transfer.csv",index=False)
+    transfer=pd.DataFrame(transfers,columns=["observation_id","image_id","status","head_residual_m","tail_residual_m",
+        "native_ground_length_m","ground_plane_length_m","length_delta_m","directed_angle_error_deg","axial_angle_error_deg"])
+    transfer.to_csv(stage/"native_ground_plane_endpoint_transfer.csv",index=False)
+    # Separate numerical agreement from cross-product annotation disagreement.
+    f,ax=figure(stage,(1,3),(14,4))
+    for a,k,title,unit in zip(ax.flat,("head_residual_m","length_delta_m","directed_angle_error_deg"),
+        ("(a) Head endpoint transfer residual","(b) Signed endpoint length difference","(c) Directed angular difference"),
+        ("Residual (m)","Ground-plane minus native metric length (m)","Angular difference (degrees)")):
+        v=transfer[k].dropna()
+        if len(v):a.hist(v,bins=30)
+        a.set(title=title,xlabel=unit,ylabel="Image records")
+    f.suptitle("Native to ground-plane SLC endpoint transfer — same annotation, not independent evidence")
+    finish(f,stage/"native_ground_plane_endpoint_transfer.png")
+    crop=pd.DataFrame([dict(observation_id=z["observation_id"],image_id=z["image_id"],
+        representation=z.get("representation"),status=z.get("status"),reason=z.get("reason"),
+        ground_plane_geometry_eligible=z["flag_compact_vqa_geometry_eligible"]) for z in qrecords])
+    crop.to_csv(stage/"ground_plane_image_eligibility.csv",index=False)
+    crop.groupby(["representation","status","reason"],dropna=False).size().rename("image_records").to_csv(stage/"ground_plane_image_eligibility_counts.csv")
+    # Raw source codes are not assumed to be standard message types.
+    msg=pd.DataFrame([dict(product_type=row["product_type"],source_message_code=row.get("ais_message_id"),
+        navigation_status_code=row.get("ais_navigation_status_code"),speed_knots=geo.number(row.get("ais_speed_over_ground_knots")),
+        geographic_H=geo.valid_angle(row.get("ais_true_heading_deg")),geographic_C=geo.valid_angle(row.get("ais_course_over_ground_deg")))
+        for row in rows.values()])
+    msg["H_exact_zero"]=msg.geographic_H.eq(0);msg["C_exact_zero"]=msg.geographic_C.eq(0)
+    msg.groupby(["product_type","source_message_code","navigation_status_code"],dropna=False).agg(
+        observations=("product_type","size"),H_available=("geographic_H","count"),C_available=("geographic_C","count"),
+        H_exact_zero=("H_exact_zero","sum"),C_exact_zero=("C_exact_zero","sum"),median_speed_knots=("speed_knots","median")).to_csv(stage/"ais_message_navigation_population.csv")
     # Independent annotations come from the two native products, not from a resampling of one.
     m=pg.copy()
     m["frame_status"]=np.select([~m.slc_direction_frame_available & ~m.grd_direction_frame_available,
