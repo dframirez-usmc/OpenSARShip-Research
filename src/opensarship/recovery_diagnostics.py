@@ -285,6 +285,8 @@ def load_omission_inventory(root,inputs):
 def final_quality_reports(stage,root,inputs,rows,df,md,pg,qrecords,native_points):
     """Final review products; no production label, raster, split or identity mutation."""
     obs,images=load_omission_inventory(root,inputs)
+    # Conditional rate denominator is available H/C with valid SOG, not all
+    # observations; exact zero is a valid bearing. See final decision register.
     rates=zero_speed_rates(df);rates.to_csv(stage/"zero_bearing_1kt.csv",index=False)
     f,ax=figure(stage,(2,2),(13,8))
     for col,k in enumerate(("H","C")):
@@ -300,6 +302,8 @@ def final_quality_reports(stage,root,inputs,rows,df,md,pg,qrecords,native_points
         ax[0,col].legend();ax[1,col].legend()
     f.suptitle("Conditional AIS exact-zero rates by vessel speed");finish(f,stage/"zero_bearing_1kt.png")
     lookup={oid:{im["image_id"]:im for im in row.get("image_records",[])} for oid,row in rows.items()}
+    # Native-to-ground endpoint transfer checks the same human annotation;
+    # it is numerical consistency, not a second independent measurement.
     transfers=[]
     for z in qrecords:
         if not z["flag_compact_vqa_geometry_eligible"]:continue
@@ -380,4 +384,6 @@ def final_quality_reports(stage,root,inputs,rows,df,md,pg,qrecords,native_points
         dict(level="image",representation="Ground-plane SLC eligible",count=sum(z["flag_compact_vqa_geometry_eligible"] for z in qrecords))])
     pd.DataFrame(inventory).to_csv(stage/"data_taxonomy_inventory.csv",index=False)
     # Temporal candidate links remain pair evidence, not a new identity grouping.
+    # Static vessel attributes and timestamped dynamic measurements must not
+    # be conflated by future vessel-centric reconstruction.
     m.loc[m.strict_donor_candidate].to_csv(stage/"temporal_vessel_candidate_links.csv",index=False)

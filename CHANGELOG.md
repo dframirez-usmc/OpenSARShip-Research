@@ -1,3 +1,14 @@
+# v0.17.14 — Geometry feature closure and Windows ETL path fix
+
+- Normalize the reporting-to-ETL Windows path boundary without weakening checkpoint relocation or manifest guards. Verify the omission inventory against the exact unsplit input lineage. Add three regression cases covering drive/UNC/ordinary paths and mismatched manifests.
+- Final local directional-recovery validation passed 446 tests and all four stages; see [Issue #12](https://github.com/dframirez-usmc/OpenSARShip-Research/issues/12#issuecomment-7740722425).
+- Consolidate the [scientific decision register](docs/v0.17_scientific_decision_register.md), accepted and deferred scope, findings, artifact guidance and code rationale. Closure changes are documentation/comments only after the validated patch. No new split, production VQA promotion, empirical length correction or canonical changes.
+
+# v0.17.13 — Final geometry and sensor quality accounting
+
+- Add one-knot conditional exact-zero H/C rates, endpoint transfer residuals, ground-plane eligibility, AIS message/navigation population, matched measurement/provenance transitions, omission ledger and temporal candidate links.
+- Adopt Ground-plane SLC display terminology; preserve internal artifact keys. Restore the accepted conditional candidate heading withholding rule; no production directional label promotion. Preserve source values and separate candidate eligibility from upstream omissions.
+
 # v0.17.12 — Directional conflict and scientific diagnostics refinement
 
 - Retain frame-qualified H during conflict review; withhold conflicting C, report exact-zero concentration without treating north as missing. Add independent diagnostic numbering, raw H/C overlays, explicit render failures and fallback images. Suppress the reviewed multi-target GRD chip in upstream omissions (canonical files unchanged). Expand matched-frame, manual-axis, relative-length, AIS conflict, paired M* provenance, donor-opportunity and common-metric image diagnostics; keep raster transform and adaptive chipping unchanged. Candidate labels are not production VQA labels.

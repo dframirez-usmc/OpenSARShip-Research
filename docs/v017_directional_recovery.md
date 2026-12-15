@@ -1,4 +1,6 @@
-# v0.17.10 directional recovery and matched-product review
+# v0.17.10 directional recovery and matched-product review (historical)
+
+**Current policy:** see the [final v0.17 decision register](v0.17_scientific_decision_register.md). The v0.1.0 and v0.2.0 instructions below are historical; the final report version is v0.3.0, and the conditional candidate heading policy was restored with explicit researcher acceptance.
 
 The v0.17.9 compact SLC algorithm is provisionally accepted; no crop or resampling changes. Multichannel radiometry is deferred.
 
@@ -19,3 +21,15 @@ The temporary report directory must have the same SHA-256 identity basename as t
 ## v0.17.12 superseding policy
 
 See [v0.17.12 scientific review](v0.17.12_scientific_review.md). Directional conflicts no longer automatically withhold valid frame-qualified H; conflicting C is held, with all raw values available for review. The reviewed multi-target observation is suppressed upstream (omissions v0.6.1). Reports are now under `reports/directional_recovery/v0.2.0/<fingerprint>/`. The unsplit lineage changes and imagery may rebuild; do not delete canonical data or create a new experimental split.
+
+## v0.17.13–0.17.14 final reporting and closure
+
+The current optional validation command remains:
+
+```bash
+python tools/validate_release.py --profile directional-recovery --enhancement-version unsplit_v1 --publish --yes
+```
+
+Reports: `reports/directional_recovery/v0.3.0/<fingerprint>/`. Read `zero_bearing_1kt.csv/png`, `native_ground_plane_endpoint_transfer.csv/png`, `ground_plane_image_eligibility.csv`, `ground_plane_image_eligibility_counts.csv`, `ais_message_navigation_population.csv`, `matched_measurement_quality.csv`, `matched_frame_status.csv`, `matched_manual_provenance_transitions.csv`, `candidate_withheld_measurements.csv`, `candidate_withheld_counts.csv`, `etl_observation_eligibility.csv`, `etl_image_eligibility.csv`, `data_taxonomy_inventory.csv`, and `temporal_vessel_candidate_links.csv` together with the existing diagnostic files. These outputs are evidence, not automatic production-label promotion.
+
+On Windows the report generator uses extended paths for long fingerprinted directories; the ETL checkpoint readers must receive ordinary paths. v0.17.14 normalizes at that boundary and checks that the omission manifest belongs to the exact unsplit input. Do not relax relocation, integrity or manifest checks. No destructive cleanup is required for this correction. See the final validated run and deferred scope in the decision register.

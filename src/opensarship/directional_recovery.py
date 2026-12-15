@@ -106,6 +106,8 @@ def donor_values(rows,pairs):
             if value is not None:
                 values[key]={"value":value,"source":"observed","donor":None};continue
             # No ambiguous one-to-many matching or chain propagation.
+            # A strict link is not a persistent vessel identity or unique AIS
+            # transmission; dynamic values must stay within the temporal event.
             if len(donors)!=1 or len(links[donors[0]])!=1:continue
             d=rows[donors[0]]
             if not vessel_ok(d):continue
@@ -135,13 +137,18 @@ def adjudicate(row,g,values,registered):
     moving=speed is not None and speed>=POLICY["course_min_knots"]
     hc=circ(ht,ct);hm=axial(h,m);cm=axial(c,m)
     # Compare physical ground-plane directions, not anisotropic native pixel angles.
+    # Direction-only frame quality does not certify absolute chip position;
+    # keep endpoint/crop registration and positional evidence independent.
     spacing=geo.sampling(row)
     t=np.diag([*spacing,1.]) if spacing is not None else np.eye(3)
     ground=lambda a:transform_angle(t,a) if a is not None else None
     hm=axial(ground(h),ground(m));cm=axial(ground(c),ground(m))
     suspect=bool(moving and hc is not None and hc>POLICY["course_conflict_deg"] and hm is not None and hm>POLICY["manual_tolerance_deg"] and cm is not None and cm<=POLICY["course_support_deg"])
-    # Candidate-only adjudication; retain raw H even when strong evidence
-    # supports withholding it. Exact zero alone is never grounds for rejection.
+    # Accepted v0.17 candidate policy (docs/v0.17_scientific_decision_register.md).
+    # Moving C aligned with the manual axis can flag H, but axial agreement
+    # cannot prove bow polarity or independently identify a faulty AIS sensor.
+    # Retain raw H; exact zero alone is never grounds for rejection. This
+    # candidate output is not the production VQA adjudication policy.
     he=None if suspect else h
     ce=c if moving else None
     if ce is not None and he is not None and hc is not None and hc>POLICY["course_conflict_deg"]:ce=None

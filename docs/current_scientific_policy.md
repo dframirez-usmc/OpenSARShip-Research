@@ -1,6 +1,6 @@
 # Current scientific policy and verified development baseline
 
-This guide is normative for the current development series; dated sections in older guides describe historical experiments. See [CONTRIBUTING](../CONTRIBUTING.md), [curation](vqa_curation.md), [reconstruction](observation_reconstruction.md), and [geometry](image_geometry.md). No approved golden release or major tag is implied.
+This guide distinguishes the existing production-label policy from the accepted v0.17 research-candidate policy. Dated sections describe historical experiments; the [v0.17 decision register](v0.17_scientific_decision_register.md) governs the closed geometry feature. See [CONTRIBUTING](../CONTRIBUTING.md), [curation](vqa_curation.md), [reconstruction](observation_reconstruction.md), and [geometry](image_geometry.md). No approved golden release or major tag is implied.
 
 ## Last full-corpus verified baseline
 
@@ -31,3 +31,7 @@ Review current static donor support counts, exact donor and omission accounting,
 ## v0.17.2 interpretation versus golden source
 
 The developmental interpretation is not frozen. Canonical file inventory and width migration remain strict; preparation compares historical scientific counts and fingerprints as review evidence while requiring current audit/compiled associations to reconcile. New ETL uses warn for historical stage counts; existing verified strict ETL may be reused. Validation publishes actual measured counts and separate source/accounting and historical-reference booleans. Enhancement population is reconciled to the current compiled tables; split population to current IDs and configured lock. The historical reference is not replaced. See CONTRIBUTING.md. Final scientific release expectations require researcher approval.
+
+## v0.17.14 — accepted geometry and candidate recovery baseline
+
+The final directional-recovery run passed 446 tests and the full report stage ([Issue #12](https://github.com/dframirez-usmc/OpenSARShip-Research/issues/12#issuecomment-7740722425)). See the [decision register](v0.17_scientific_decision_register.md) for final decisions, counts and limitations. The 0.16 baseline above remains historical evidence for VQA/split execution, not a current v0.17 production benchmark. Ground-plane SLC and native frame-specific H/C/M/M* recovery are accepted **research candidates**; they have not been promoted into production VQA. The v0.17 conditional H-withholding rule supersedes earlier candidate-review proposals only, not the existing production selection policy. Omission of the reviewed oversized multi-target chip is an upstream research exclusion; source bytes remain canonical. Keep 2°/6° direction thresholds, separate position acceptance, no empirical length scaling, no geographic-only donors, one eventual manual orientation task and explicit provenance. No production VQA generation or new split was authorized for v0.17 closure.
