@@ -74,10 +74,12 @@ def command_text(argv):
     return subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
 
 
-def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1", enhancement_version="v1"):
+def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1", enhancement_version="v1", canonical_only=False):
     """No command is read from remote metadata or evaluated as a shell string."""
     profile = canonical_profile(profile)
     ops = operations(profile)
+    if canonical_only and "setup" not in ops:
+        raise ValueError("Canonical-only mode requires a setup operation")
     py = [sys.executable, "-u"]
     def step(name, args, evidence=None):
         return {"name": name, "argv": py + args, "evidence": str(evidence) if evidence else None}
@@ -90,7 +92,7 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
                  step("pytest", ["-m", "pytest", "-q", "--junitxml", str(run / "pytest.xml")]),
                  step("compile", ["-m", "compileall", "-q", "src", "scripts", "tools", "reports/generate_reports.py"])]
     if "setup" in ops:
-        plan += [step("setup", ["scripts/setup_dataset.py", "--offline"]),
+        plan += [step("setup", ["scripts/setup_dataset.py", "--offline"] + (["--canonical-only"] if canonical_only else [])),
                  collect("setup-evidence", "integrity")]
     if "integrity" in ops:
         plan += [collect("integrity-evidence", "integrity")]
@@ -113,6 +115,12 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
             # Verify completed receipt reuse against the same frozen membership.
             plan += [step("benchmark-repeat", ["scripts/experimental_split.py", *args]),
                      collect("benchmark-repeat-evidence", "benchmark", ["--plan", str(run / "benchmark-plan.json")])]
+    if "directional-recovery" in ops:
+        plan += [collect("directional-recovery-evidence","directional-recovery",["--enhancement-version",enhancement_version])]
+    if "ground-plane-quality" in ops:
+        plan += [collect("ground-plane-quality-evidence","ground-plane-quality",["--enhancement-version",enhancement_version])]
+    if "ground-plane" in ops:
+        plan += [collect("ground-plane-evidence","ground-plane",["--enhancement-version",enhancement_version])]
     if "geometry" in ops:
         plan += [collect("geometry-evidence", "geometry", ["--split-version", split_version])]
     if "angular" in ops:
@@ -224,7 +232,8 @@ def save(run, report):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--profile", type=canonical_profile, default="full",
-                   help="Fixed profile (full, unit-tests, setup, enhancements, experimental-split, vqa, vqa-unsplit, integrity, geometry, angular) or ordered workflow, e.g. enhancements-VQA-split-VQA; case-insensitive")
+                   help="Fixed profile (full, unit-tests, setup, enhancements, experimental-split, vqa, vqa-unsplit, integrity, geometry, angular, ground-plane) or ordered workflow, e.g. enhancements-VQA-split-VQA; case-insensitive")
+    p.add_argument("--canonical-only", action="store_true", help="With setup, rebuild ETL from exact existing golden data without archive access or source writes")
     p.add_argument("--expect-commit", help="Require this exact 40-character Git SHA")
     p.add_argument("--dry-run", action="store_true", help="Show commands and exit without creating reports or executing pipeline")
     p.add_argument("--yes", action="store_true", help="Explicitly approve displayed execution plan")
@@ -239,11 +248,13 @@ def main():
                    help="Color harness status labels (default: auto; honors NO_COLOR)")
     a = p.parse_args()
     ops = operations(a.profile)
-    if not re.fullmatch(r"v[1-9][0-9]*", a.enhancement_version):
+    if a.canonical_only and "setup" not in ops:
+        p.error("--canonical-only requires a setup operation")
+    if not re.fullmatch(r"(?:unsplit_)?v[1-9][0-9]*", a.enhancement_version):
         p.error("Invalid enhancement version")
-    if a.enhancement_version!="v1" and "vqa-unsplit" not in ops:
+    if a.enhancement_version!="v1" and not set(ops).intersection({"vqa-unsplit","ground-plane","ground-plane-quality","directional-recovery"}):
         p.error("Enhancement version requires an unsplit VQA operation")
-    if not re.fullmatch(r"v[1-9][0-9]*", a.split_version):
+    if not re.fullmatch(r"(?:split_)?v[1-9][0-9]*", a.split_version):
         p.error("Invalid split version")
     if a.split_version != "v1" and not set(ops).intersection({"split-data","geometry","angular","vqa"}):
         p.error("Split version requires a split-dependent operation")
@@ -269,12 +280,12 @@ def main():
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     base = ROOT / "reports/validation"
     run = base / run_id
-    plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split, verify_reuse=a.verify_reuse, split_version=a.split_version, enhancement_version=a.enhancement_version)
+    plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split, verify_reuse=a.verify_reuse, split_version=a.split_version, enhancement_version=a.enhancement_version, canonical_only=a.canonical_only)
     print(f"OpenSARShip Local Validation\nBranch: {branch}\nCommit: {sha}\nPython: {sys.executable}\nWorking directory: {ROOT}\nProfile: {a.profile}\n")
     for i, step in enumerate(plan, 1):
         print(f"{i}. {step['name']}: {command_text(step['argv'])}")
     print("\nNo automatic fetch, pull, install, commit, push or merge.")
-    print("Canonical writes:", "setup may perform verified staged recovery" if "setup" in ops else "not requested")
+    print("Canonical writes:", "not requested (canonical-only setup)" if a.canonical_only else ("setup may perform verified staged recovery" if "setup" in ops else "not requested"))
     print("New split:", "explicitly authorized if no lock exists" if a.allow_new_split else "prohibited")
     print("New MILP budget: 100 seconds (existing locks retain original settings)")
     print("Software:", software_version, "| Experimental split:", a.split_version, "| Enhancement input:", a.enhancement_version)

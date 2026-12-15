@@ -47,3 +47,12 @@ Retain `downloads/`, `dataset/`, `enhancements/`, and the committed reference fi
 
 
 v0.12.0 requires an exact source tree. Downstream workflows use `require_finalized_dataset`, not `prepare_dataset`. See [layout migration](layout_migration.md) for old workspaces and split locks.
+
+
+## Recover after cleanup: canonical-only setup (v0.17.1)
+
+When only the approved current dataset remains, a missing inventory checkpoint or stale latest_prepared.json is a derived-state failure, not proof of damaged sources. Run:
+
+    python tools/validate_release.py --profile setup --canonical-only --publish --yes
+
+Or directly: `python scripts/setup_dataset.py --canonical-only --offline`. This mode requires the committed scientific reference and exact current canonical paths and hashes, rejects missing/changed/extra files or pending XML migration, skips archive verification/download/extraction and legacy workspace migration, and creates a new Phase 2–9 ETL and final audit if the previous receipt is unavailable or incompatible. It publishes a new preparation pointer only after strict scientific validation. The existing run and pointer remain untouched on ETL failure; inspect the new preparation report. No source repair or golden promotion is authorized. Ordinary setup remains the separate archive-backed repair path. The integrity profile remains strictly read-only and never regenerates missing state.

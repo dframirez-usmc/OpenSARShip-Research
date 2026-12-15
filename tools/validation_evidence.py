@@ -36,18 +36,20 @@ def reference(root):
 
 def integrity(root):
     from opensarship.preparation import require_finalized_dataset
-    cfg = require_finalized_dataset(root)
-    ref = reference(root)
-    # require_finalized_dataset independently verifies the physical tree, all ETL
-    # receipts, and exact scientific equivalence to the committed reference.
+    cfg, ref = require_finalized_dataset(root,return_scientific_audit=True)
+    # Report measured current scientific evidence, not the historical snapshot.
     return {"metrics": {"canonical_files_verified": ref["counts"]["files"],
                         "physical_images": ref["counts"]["images"],
                         "observations": ref["counts"]["observations"],
                         "xml_files": ref["counts"]["xml_files"],
-                        "scientific_reference_verified": True},
+                        "canonical_source_verified": True,
+                        "developmental_accounting_verified": True,
+                        "scientific_reference_verified": ref["approved_reference_status"]=="PASSED"},
             "digests": {k: ref[k]["sha256"] for k in FINGERPRINTS},
             "local": {"etl_output": str(cfg.output_root),
-                      "basis": "Exact source scan and scientific reference comparison passed."}}
+                      "basis": "Exact source scan and current scientific accounting passed.",
+                      "historical_comparison": ref["approved_reference_status"],
+                      "reference_differences":ref["reference_differences"],"count_deltas":ref["count_deltas"]}}
 
 
 def verify_completion_accounting(taxonomy, reconstruction, ts, os):
@@ -101,10 +103,15 @@ def enhancements(root):
     tp = base / "vessel_taxonomy" / ("v" + tax.VERSION)
     op = base / "observation_reconstruction" / ("v" + rec.VERSION)
     ts, os = read_json(tp / "summary.json"), read_json(op / "summary.json")
-    ref = reference(root)
+    from opensarship.preparation import latest_prepared
+    from opensarship.pipeline import load_tables
+    cfg,_,_=latest_prepared(root)
+    current=load_tables(cfg,7,["df_compiled","df_compiled_images"])
+    obs,images=current["df_compiled"],current["df_compiled_images"]
+    require(obs.observation_id.is_unique and images.image_id.is_unique and set(o.observation_id)==set(obs.observation_id),"Current compiled observation/image coverage differs")
     for s in (ts, os):
-        require(s["observations"] == ref["counts"]["observations"] and s["images"] == ref["counts"]["images"],
-                "Enhancement population differs from approved reference")
+        require(s["observations"] == len(obs) and s["images"] == len(images),
+                "Enhancement population differs from current ETL")
         require(s["products"] == o.scene_id.nunique(), "Enhancement source product coverage differs")
     def completions(source):
         counts = ts[source]["completion_provenance_counts"]
@@ -236,13 +243,13 @@ def benchmark(root, plan):
     require(violations == 0, "Required leakage constraints violated")
     ids = set(split.loc[split.split.eq("test"), "observation_id"])
     require(ids == set(lock["test_observation_ids"]), "Published TEST IDs differ from checkpoint")
-    require(len(split) == 15697 and split.observation_id.nunique() == 15697 and
-            split.split.eq("train").sum() == 14485 and len(ids) == 1212, "Unexpected partition population")
+    observations=load_tables(cfg,7,["df_compiled"])["df_compiled"]
+    require(observations.observation_id.is_unique and split.observation_id.is_unique and set(split.observation_id)==set(observations.observation_id) and set(split.split)=={"train","test"} and len(ids)==lock["config"]["test_observations"],"Partition population differs from current ETL or frozen lock")
     exact = ready.loc[ready.check.eq("lock_exact_test_ids"), "observed"]
     require(len(exact) == 1 and int(exact.iloc[0]) == 0, "Exact membership readiness check failed")
     review = dict(zip(tables["df_phase10_review_metrics"].metric, tables["df_phase10_review_metrics"].value))
     row = feas.iloc[0]
-    metrics = {"observations": len(split), "train_observations": 14485, "test_observations": len(ids),
+    metrics = {"observations": len(split), "train_observations": int(split.split.eq("train").sum()), "test_observations": len(ids),
                "required_leakage_violations": violations, "readiness_passed": int(ready.flag_matches_target.sum()),
                "readiness_total": len(ready), "lock_exact_test_ids": int(exact.iloc[0]),
                "membership_preserved": old_digest is not None, "phase10_receipt_verified": True,
@@ -422,9 +429,66 @@ def angular_evidence(root,split_version):
             "local":{"angular_directory":str(directory),"summary":summary}}
 
 
+def ground_plane_evidence(root,enhancement_version):
+    from opensarship.pipeline import sha256_file
+    from opensarship.ground_plane_review import build,resolve_source,SCHEMA
+    from opensarship.unsplit_inputs import build_unsplit_inputs
+    from opensarship.split_exports import verify_manifest
+    inputs=build_unsplit_inputs(root,enhancement_version or "unsplit_v1")
+    source=resolve_source(root,inputs)
+    directory=build(root,inputs,source)
+    verify_manifest(directory,SCHEMA)
+    summary=read_json(directory/"summary.json")
+    require(summary["candidate_only"] is True,"Unexpected ground-plane approval status")
+    require(summary["rendered_comparisons"]>0 and summary["render_failures"]==0,"Ground-plane review rendering incomplete; see local render_failures.json")
+    counts=read_json(source/"summary.json")["counts"]
+    keys=("source_images","crop_plans","crop_plan_failures","same_take_identity_pairs","near_simultaneous_pairs","conditional_heading_conflicts","conditional_M_star","rendered_comparisons","rendered_pairs","render_failures","median_full_padding","median_compact_padding_predicted")
+    metrics={"ground_plane_"+k:summary[k] for k in keys}
+    metrics.update(ground_plane_candidate_images=counts.get("candidate",0),ground_plane_withheld_images=counts.get("withheld",0))
+    require(metrics["ground_plane_candidate_images"]+metrics["ground_plane_withheld_images"]==summary["source_images"],"Ground-plane population mismatch")
+    return {"metrics":metrics,"digests":{"ground_plane_manifest":sha256_file(source/"manifest.json"),"ground_plane_review_manifest":sha256_file(directory/"manifest.json")},"local":{"directory":str(directory),"summary":summary}}
+
+
+def ground_plane_quality_evidence(root,enhancement_version):
+    from opensarship.enhancements import build_enhancements
+    from opensarship.ground_plane_manifest import verify_ground_manifest
+    from opensarship.ground_plane_quality import REPORT_SCHEMA,verify_quality_pixels
+    from opensarship.split_exports import verify_manifest
+    from opensarship.pipeline import sha256_file
+    products=build_enhancements(root,offline=True,ground_plane=True,enhancement_version=enhancement_version or "unsplit_v1")
+    path,s=products["ground_plane_quality"];review,rs=products["ground_plane_quality_review"]
+    valid_count=verify_quality_pixels(path);verify_manifest(review,REPORT_SCHEMA)
+    require(s["candidate_only"] and rs["candidate_only"] and s["native_fallback_retained"],"Unexpected candidate policy")
+    n=s["counts"].get("candidate",0);w=s["counts"].get("withheld",0)
+    require(n+w==s["source_images"] and sum(s["crop_kinds"].values())==n,"Quality population mismatch")
+    require(valid_count==n==s["vqa_geometry_eligible_images"],"Strict valid-pixel count mismatch")
+    require(rs["rendered_comparisons"]>0,"No quality review figures")
+    metrics={"quality_debug_saved_images":s["debug_saved_images"],"quality_vqa_geometry_eligible_images":s["vqa_geometry_eligible_images"],"quality_zero_padding_verified_images":valid_count,"quality_candidate_images":n,"quality_withheld_images":w,"quality_source_images":s["source_images"],
+             "quality_square_images":s["crop_kinds"].get("square",0)+s["crop_kinds"].get("reduced_square",0),
+             "quality_rectangle_images":s["crop_kinds"].get("rectangle",0),
+             "quality_observations_with_candidate":s["observations_with_candidate"],
+             "quality_observations_with_uint8_candidate":s["observations_with_uint8_candidate"],
+             "quality_location_review_candidates":rs["location_review_candidates"],
+             "quality_location_review_without_identity_agreement":rs["location_review_without_identity_agreement"],
+             "quality_rendered_comparisons":rs["rendered_comparisons"],"quality_rendered_pairs":rs["rendered_pairs"]}
+    return {"metrics":metrics,"digests":{"quality_manifest":sha256_file(path/"manifest.json"),"quality_review_manifest":sha256_file(review/"manifest.json")},
+            "local":{"quality":str(path),"review":str(review),"summary":s,"review_summary":rs}}
+
+
+def directional_recovery_evidence(root,enhancement_version):
+    from opensarship.enhancements import build_enhancements
+    from opensarship.directional_recovery import SCHEMA
+    from opensarship.split_exports import verify_manifest
+    from opensarship.pipeline import sha256_file
+    path,s=build_enhancements(root,offline=True,directional_recovery=True,enhancement_version=enhancement_version or "unsplit_v1")["directional_recovery"]
+    verify_manifest(path,SCHEMA)
+    require(s["candidate_only"] and s["observations"]>0,"Recovery evidence incomplete")
+    require(s["location_rendered"]<=s["location_unconfirmed"],"Donor figure accounting mismatch")
+    return {"metrics":{"recovery_"+k:v for k,v in s.items() if k!="candidate_only"},"digests":{"directional_recovery_manifest":sha256_file(path/"manifest.json")},"local":{"directory":str(path),"summary":s}}
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa"])
+    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa", "ground-plane", "ground-plane-quality", "directional-recovery"])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--import-lock", type=Path)
@@ -444,6 +508,12 @@ def main():
         result=geometry_evidence(ROOT,args.split_version)
     elif args.kind=="angular":
         result=angular_evidence(ROOT,args.split_version)
+    elif args.kind=="directional-recovery":
+        result=directional_recovery_evidence(ROOT,args.enhancement_version)
+    elif args.kind=="ground-plane-quality":
+        result=ground_plane_quality_evidence(ROOT,args.enhancement_version)
+    elif args.kind=="ground-plane":
+        result=ground_plane_evidence(ROOT,args.enhancement_version)
     elif args.kind=="vqa":
         result=vqa_evidence(ROOT,args.split_version,args.enhancement_version)
     else:

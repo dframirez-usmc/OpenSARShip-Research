@@ -251,6 +251,7 @@ def render_page(items,path):
             dx,dy=direction_vector(degree,length*scale)
             end=(x+dx,y+dy)
             eligible={"heading":meta.get("flag_heading_eligible"),"course":meta.get("flag_course_eligible"),"manual":meta.get("flag_manual_orientation_eligible")}.get(name)
+            if name=="manual" and meta.get("manual_reversal_proposed") is True: eligible=False
             style="--" if eligible is False else "-" if name=="up" or (registered and name!="manual") else "--"
             if eligible is False: label+=" (held)"
             color=COLORS.get(name,"#fff36b")

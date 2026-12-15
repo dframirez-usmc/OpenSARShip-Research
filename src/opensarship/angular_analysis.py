@@ -144,7 +144,7 @@ def plot_reports(rows,summary,directory):
         counts=np.histogram(valid,bins=edges)[0]
         vals=100*counts/max(1,len(valid))
         ax.bar(edges[:-1],vals,width=10,align="edge",edgecolor="white")
-        ax.set(xlim=(0,180),xticks=np.arange(0,181,30),title=f"{title}\\nN = {len(valid):,} observations",
+        ax.set(xlim=(0,180),xticks=np.arange(0,181,30),title=f"{title}\nN = {len(valid):,} observations",
                ylabel="Percentage per 10° bin",xlabel="Absolute circular difference (degrees)")
     ax=axs.flat[-1]
     grp=[r for r in rows if r["geometry_tier"]=="GRD_candidate"]

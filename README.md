@@ -34,7 +34,7 @@ The design preserves source bytes where possible, differentiates observed from d
 
 The researcher reproduced the approved file, scientific-association, grouping and eligibility fingerprints in v0.8.0; a second run reused the final ETL. Six native single-pixel files are excluded from predictive image selection; the associated observation is additionally ineligible for the current benchmark's native-image tasks. The three valid shape-mismatch JPEGs remain in the catalog. Image-level eligibility alone is not task eligibility. See [reference snapshot](docs/reference_snapshot.md) for exact evidence and definitions.
 
-The current software is v0.13.5 (upstream orientation adjudication; local acceptance pending). v0.12.2 passed full scientific validation; the approved canonical reference remains unchanged. Sentinel-1 download and OSSDD are deferred.
+The current software is v0.17.14 (geometry improvements and scientific data-quality closure). The [final local validation](https://github.com/dframirez-usmc/OpenSARShip-Research/issues/12#issuecomment-7740722425) passed 446 tests and directional recovery evidence. See the [scientific decision register](docs/v0.17_scientific_decision_register.md) for accepted methods and deferred work. Ground-plane SLC imagery and directional recovery are research candidates; production VQA integration, geographic-only donor promotion, combined length estimation and multichannel radiometry remain deferred. The canonical reference remains unchanged. Sentinel-1 download and OSSDD remain separate proposed work.
 
 ## Quick start
 

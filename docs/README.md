@@ -15,8 +15,10 @@ Use the root [README](../README.md) for motivation, quick start and roadmap. Eac
 | Researcher | [OSSDD integration](ossdd_integration.md) | Proposed detection/segmentation annotations and association |
 | Researcher | [Research benchmarks](research_benchmarks.md) | Current fixed split, quality policy, proposed benchmark extensions |
 | Researcher | [Visual question answering](visual_question_answering.md) | Implemented classification, regression and provisional directional VQA |
-| All | [Current scientific policy](current_scientific_policy.md) | Active curation, verified v0.16.4 baseline and next validation |
-| Developer | [v0.17 geometry handoff](v017_geometry_handoff.md) | Next feature specification and fresh-chat prompt |
+| All | [Current scientific policy](current_scientific_policy.md) | Active production policy, historical VQA baseline and v0.17 candidate boundary |
+| Developer | [v0.17 geometry handoff](v017_geometry_handoff.md) | Historical geometry feature specification and handoff |
+| Researcher/developer | [v0.17 final scientific decision register](v0.17_scientific_decision_register.md) | Accepted decisions, validation statistics, limitations and deferred work |
+| Researcher/developer | [Directional recovery](v017_directional_recovery.md) | Report paths, candidate policies and validation workflow |
 | Release reviewer | [Dataset publication](dataset_publication.md) | Proposed release profiles, rights and provenance gate, Hub/Kaggle packaging |
 
 ## Machine-readable inputs (do not consolidate into prose)

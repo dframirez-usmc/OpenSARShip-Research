@@ -252,3 +252,59 @@ def test_read_only_audit_dataset(tmp_path,monkeypatch):
     r=prep.audit_dataset(tmp_path)
     assert r['canonical_complete'] and r['unexpected']==['notes.json']
     assert not (tmp_path/'reports').exists() and not (tmp_path/'downloads').exists()
+
+
+
+def canonical_only_fixture(tmp_path, monkeypatch):
+    m,pairs,calls=fixture_pipeline(monkeypatch,tmp_path)
+    ds=tmp_path/'dataset'; materialize(ds,pairs,True)
+    current=prep.PreparationManifest(m.rows,{'width_migration':{}},m.before,m.after)
+    def inspect(dataset, legacy):
+        diff=prep.scan_dataset(dataset,m.after)
+        return diff,current,[]
+    monkeypatch.setattr(prep,'inspect_width_dataset',inspect)
+    ref=tmp_path/prep.REFERENCE; ref.parent.mkdir(parents=True); ref.write_text('{}')
+    for name in ('verify_archives','extract_verified','apply_width_migration','migrate_legacy_layout','migrate_historical_products'):
+        monkeypatch.setattr(prep,name,lambda *a,**k:pytest.fail('Forbidden in canonical-only mode'))
+    pointer=tmp_path/'enhancements/outputs/latest_prepared.json'
+    pointer.parent.mkdir(parents=True)
+    old=pointer.parent/'prepared/run-stale'; old.mkdir(parents=True)
+    report=tmp_path/'reports/preparation/run-stale/final_audit'; report.mkdir(parents=True)
+    pointer.write_text(json.dumps({'complete':True,'manifest_sha256':prep.MANIFEST_SHA256,'width_schema':prep.WIDTH_SCHEMA,
+                                   'output_root':old.relative_to(tmp_path).as_posix(),'audit_root':report.relative_to(tmp_path).as_posix(),'audit_sha256':'old'}))
+    return m,ds,calls,pointer,old
+
+
+def test_canonical_only_rebuilds_missing_inventory(tmp_path,monkeypatch):
+    m,ds,calls,pointer,old=canonical_only_fixture(tmp_path,monkeypatch)
+    with pytest.raises(FileNotFoundError): prep.latest_prepared(tmp_path)
+    cfg=prep.prepare_dataset(tmp_path,canonical_only=True)
+    assert cfg.output_root!=old and old.is_dir() and calls==[ds]
+    assert json.loads(pointer.read_text())['output_root']==cfg.output_root.relative_to(tmp_path).as_posix()
+    assert prep.scan_dataset(ds,m.after)['exact_matches']
+    assert not (tmp_path/'downloads').exists()
+
+
+@pytest.mark.parametrize('defect',['missing','modified','extra'])
+def test_canonical_only_refuses_source_defects(tmp_path,monkeypatch,defect):
+    m,ds,calls,pointer,old=canonical_only_fixture(tmp_path,monkeypatch)
+    p=ds/next(iter(m.after))
+    if defect=='missing': p.unlink()
+    elif defect=='modified': p.write_bytes(b'changed')
+    else: (ds/'extra.txt').write_bytes(b'extra')
+    before=pointer.read_bytes()
+    with pytest.raises(ValueError,match='Canonical-only setup requires the exact'):
+        prep.prepare_dataset(tmp_path,canonical_only=True)
+    assert pointer.read_bytes()==before and not calls
+    assert not (tmp_path/'downloads').exists()
+
+
+def test_canonical_only_failed_etl_preserves_pointer(tmp_path,monkeypatch):
+    m,ds,calls,pointer,old=canonical_only_fixture(tmp_path,monkeypatch)
+    before=pointer.read_bytes()
+    def fail(*a,**k): raise ValueError('injected scientific failure')
+    monkeypatch.setattr(prep,'validate_scientific_audit',fail)
+    with pytest.raises(ValueError,match='injected scientific failure'):
+        prep.prepare_dataset(tmp_path,canonical_only=True)
+    assert pointer.read_bytes()==before and prep.scan_dataset(ds,m.after)['exact_matches']
+    assert not (tmp_path/'prepare_work').exists()

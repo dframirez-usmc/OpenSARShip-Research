@@ -117,7 +117,8 @@ def test_digest_header_change_is_not_value_change():
     assert digest_rows(new.rename(columns={WIDTH_FIELD:LEGACY_FIELD}),['id',LEGACY_FIELD],['id'])!=anchor
 
 
-def test_current_reference_requires_historical_equivalence(tmp_path,monkeypatch):
+@pytest.fixture
+def scientific_reference_fixture(tmp_path,monkeypatch):
     from types import SimpleNamespace
     from copy import deepcopy
     from opensarship.reference_capture import SCHEMA
@@ -130,23 +131,72 @@ def test_current_reference_requires_historical_equivalence(tmp_path,monkeypatch)
          'image_associations':digest_rows(a.rename(columns={WIDTH_FIELD:LEGACY_FIELD}),old_columns,key),
          'observation_groups':{'sha256':'groups'},'research_eligibility':{'sha256':'eligibility'}}
     path=tmp_path/prep.LEGACY_REFERENCE;path.parent.mkdir(parents=True);path.write_text(json.dumps(old))
-    new={**deepcopy(old),'counts':{},'file_inventory':{'sha256':'current'},
+    new={**deepcopy(old),'file_inventory':{'sha256':'current'},
          'image_associations':digest_rows(a,new_columns,key)}
     manifest=SimpleNamespace(metadata={'expected_file_inventory':new['file_inventory'],
         'expected_stable_image_links':digest_rows(a,key,key),'width_migration':{'fields_renamed':1}})
-    monkeypatch.setattr(prep,'load_tables',lambda cfg,phase,tables:({'df_ships':pd.DataFrame({'flag_callsign_repaired_placeholder':[True]*14})} if phase==4 else {t:None for t in tables}))
-    monkeypatch.setattr(prep,'snapshot_manifest',lambda *args,**kwargs:deepcopy(new))
+    counts={'placeholders':14}
+    monkeypatch.setattr(prep,'load_tables',lambda cfg,phase,tables:({'df_ships':pd.DataFrame({'flag_callsign_repaired_placeholder':[True]*counts['placeholders']})} if phase==4 else {t:None for t in tables}))
+    def snapshot(audit,*args,**kwargs):
+        assert kwargs['strict_counts'] is False
+        return {**deepcopy(new),'image_associations':digest_rows(audit,new_columns,key)}
+    monkeypatch.setattr(prep,'snapshot_manifest',snapshot)
     dest=tmp_path/prep.REFERENCE
-    altered=a.copy();altered[WIDTH_FIELD]='28'
-    with pytest.raises(ValueError,match='Historical scientific equivalence mismatch'):
-        prep.validate_scientific_audit(None,altered,manifest,tmp_path)
-    assert not dest.exists()
-    result=prep.validate_scientific_audit(None,a,manifest,tmp_path)
-    assert result['historical_scientific_equivalence']=='PASSED' and dest.is_file()
+    pinned={**deepcopy(new),'width_migration':manifest.metadata['width_migration']}
+    dest.write_text(json.dumps(pinned))
+    return a,manifest,dest,counts
+
+
+def test_current_reference_agreement_preserves_reference(tmp_path,scientific_reference_fixture):
+    a,manifest,dest,_=scientific_reference_fixture
     saved=dest.read_bytes()
-    prep.validate_scientific_audit(None,a,manifest,tmp_path)
+    result=prep.validate_scientific_audit(None,a,manifest,tmp_path)
+    assert result['historical_scientific_equivalence']=='PASSED'
+    assert result['approved_reference_status']=='PASSED'
+    assert result['canonical_source_verified'] and result['developmental_accounting_verified']
+    assert result['reference_differences']==[] and result['count_deltas']=={}
     assert dest.read_bytes()==saved
-    corrupt=json.loads(saved);corrupt['width_migration']['fields_renamed']=2;dest.write_text(json.dumps(corrupt))
-    with pytest.raises(ValueError,match='Current scientific reference mismatch'):
+
+
+def test_developmental_reference_deviation_is_review(tmp_path,scientific_reference_fixture):
+    a,manifest,dest,counts=scientific_reference_fixture
+    saved=dest.read_bytes()
+    altered=a.copy();altered[WIDTH_FIELD]='28'
+    counts['placeholders']=13
+    result=prep.validate_scientific_audit(None,altered,manifest,tmp_path)
+    assert result['historical_scientific_equivalence']=='REVIEW'
+    assert result['approved_reference_status']=='REVIEW'
+    assert result['canonical_source_verified'] and result['developmental_accounting_verified']
+    assert set(result['reference_differences'])=={'counts','image_associations'}
+    assert set(result['historical_reference_differences'])=={'counts','image_associations'}
+    assert result['count_deltas']=={'repaired_callsign_placeholders':{'reference':14,'observed':13}}
+    assert dest.read_bytes()==saved
+
+
+def test_missing_reference_is_not_created(tmp_path,scientific_reference_fixture):
+    a,manifest,dest,_=scientific_reference_fixture
+    dest.unlink()
+    with pytest.raises(FileNotFoundError):
         prep.validate_scientific_audit(None,a,manifest,tmp_path)
-    assert json.loads(dest.read_text())==corrupt
+    assert not dest.exists()
+
+
+@pytest.mark.parametrize('field',['file_inventory','width_migration'])
+def test_canonical_reference_fingerprint_mismatch_is_fatal(tmp_path,scientific_reference_fixture,field):
+    a,manifest,dest,_=scientific_reference_fixture
+    corrupt=json.loads(dest.read_text())
+    corrupt[field]={'invalid':True}
+    dest.write_text(json.dumps(corrupt))
+    saved=dest.read_bytes()
+    with pytest.raises(ValueError,match='Current canonical source fingerprint mismatch'):
+        prep.validate_scientific_audit(None,a,manifest,tmp_path)
+    assert dest.read_bytes()==saved
+
+
+def test_scientific_inventory_mismatch_is_fatal(tmp_path,scientific_reference_fixture):
+    a,manifest,dest,_=scientific_reference_fixture
+    saved=dest.read_bytes()
+    manifest.metadata['expected_file_inventory']={'sha256':'different'}
+    with pytest.raises(ValueError,match='Final scientific inventory differs'):
+        prep.validate_scientific_audit(None,a,manifest,tmp_path)
+    assert dest.read_bytes()==saved

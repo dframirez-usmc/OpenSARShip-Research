@@ -69,6 +69,16 @@ def filesystem_root(path):
     return Path(windows_extended_path(resolved)) if os.name == 'nt' else resolved
 
 
+def filesystem_path(path):
+    """Use extended-length Windows paths for trusted filesystem operations.
+
+    Do not resolve symlinks: manifest validation must still see reparse points.
+    Call with a trusted local path, not an unchecked archive member.
+    """
+    path=Path(path).absolute()
+    return Path(windows_extended_path(path)) if os.name=="nt" else path
+
+
 def ordinary_path(path):
     """Strip the Windows API namespace from display-only paths."""
     value = str(path)

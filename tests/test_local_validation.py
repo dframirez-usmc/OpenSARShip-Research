@@ -312,3 +312,131 @@ def test_composite_publication_quiet_but_payload_complete(tmp_path,monkeypatch,c
     assert calls[-1][1]["context"]=="local/opensarship/enhancements-vqa-split-vqa/v5/enh-v2"
     assert not pv.publish(path,dry_run=True)
     assert "all_vqa_samples" in capsys.readouterr().out and len(calls)==4
+
+
+
+def test_canonical_only_setup_plan(tmp_path):
+    plan=vr.make_plan("setup",tmp_path,canonical_only=True)
+    setup=next(s for s in plan if s["name"]=="setup")
+    assert setup["argv"][-3:]==["scripts/setup_dataset.py","--offline","--canonical-only"]
+    assert plan[-1]["name"]=="setup-evidence"
+    assert "--canonical-only" not in next(s for s in vr.make_plan("setup",tmp_path) if s["name"]=="setup")["argv"]
+    with pytest.raises(ValueError,match="requires a setup operation"):
+        vr.make_plan("integrity",tmp_path,canonical_only=True)
+
+
+def test_integrity_reports_current_counts_not_old_reference(tmp_path,monkeypatch):
+    from types import SimpleNamespace
+    from opensarship import preparation as prep
+    ref={"counts":{"files":4,"images":2,"observations":1,"xml_files":1},"approved_reference_status":"REVIEW","reference_differences":["counts"],"count_deltas":{"observations":{"reference":99,"observed":1}},**{k:{"sha256":"a"*64} for k in ve.FINGERPRINTS}}
+    monkeypatch.setattr(prep,"require_finalized_dataset",lambda root,**kw:(SimpleNamespace(output_root=tmp_path),ref))
+    e=ve.integrity(tmp_path)
+    assert e["metrics"]["observations"]==1 and e["metrics"]["canonical_source_verified"]
+    assert e["metrics"]["scientific_reference_verified"] is False
+    assert e["local"]["reference_differences"]==["counts"]
+
+
+def test_ground_plane_profile_no_split(tmp_path):
+    plan=vr.make_plan("ground-plane",tmp_path,enhancement_version="unsplit_v1")
+    assert [s["name"] for s in plan]==["pip-check","pytest","compile","ground-plane-evidence"]
+    assert plan[-1]["argv"][-2:]==["--enhancement-version","unsplit_v1"]
+
+
+@pytest.mark.parametrize("failure", [None, "render", "population"])
+def test_ground_plane_evidence_and_publication(tmp_path, monkeypatch, failure):
+    """Exercise the actual evidence collector through JSON and public payload."""
+    from opensarship import ground_plane_review as gp, unsplit_inputs as ui
+    from opensarship.split_exports import digest
+    inputs=tmp_path/"inputs";inputs.mkdir()
+    source=tmp_path/"source";source.mkdir()
+    ve.write_json(source/"summary.json",{"counts":{"candidate":3,"withheld":1}})
+    ve.write_json(source/"manifest.json",{"synthetic_source":True})
+    identity={"fixture":"ground_plane_review"}
+    review=tmp_path/digest(identity);review.mkdir()
+    summary={"candidate_only":True,"source_images":5 if failure=="population" else 4,
+             "crop_plans":2,"crop_plan_failures":1,"same_take_identity_pairs":2,
+             "near_simultaneous_pairs":1,"conditional_heading_conflicts":1,"conditional_M_star":2,
+             "rendered_comparisons":2,"rendered_pairs":1,"render_failures":1 if failure=="render" else 0,
+             "median_full_padding":0.75,"median_compact_padding_predicted":0.1}
+    ve.write_json(review/"summary.json",summary)
+    ve.write_json(review/"manifest.json",{"schema":gp.SCHEMA,"identity":identity,
+                  "identity_sha256":review.name,"files":{"summary.json":hashlib.sha256((review/"summary.json").read_bytes()).hexdigest()}})
+    def inputs_for(root,version):
+        assert root==tmp_path and version=="unsplit_v1"
+        return inputs
+    def source_for(root,actual_inputs):
+        assert root==tmp_path and actual_inputs==inputs
+        return source
+    def review_for(root,actual_inputs,actual_source):
+        assert (root,actual_inputs,actual_source)==(tmp_path,inputs,source)
+        return review
+    monkeypatch.setattr(ui,"build_unsplit_inputs",inputs_for)
+    monkeypatch.setattr(gp,"resolve_source",source_for)
+    monkeypatch.setattr(gp,"build",review_for)
+    if failure:
+        with pytest.raises(ValueError,match="rendering incomplete" if failure=="render" else "population mismatch"):
+            ve.ground_plane_evidence(tmp_path,"unsplit_v1")
+        return
+    evidence=ve.ground_plane_evidence(tmp_path,"unsplit_v1")
+    assert evidence["metrics"]["ground_plane_candidate_images"]==3
+    assert evidence["metrics"]["ground_plane_median_compact_padding_predicted"]==0.1
+    assert evidence["digests"]=={
+        "ground_plane_manifest":hashlib.sha256((source/"manifest.json").read_bytes()).hexdigest(),
+        "ground_plane_review_manifest":hashlib.sha256((review/"manifest.json").read_bytes()).hexdigest()}
+    dest=tmp_path/"evidence.json";ve.write_json(dest,evidence)
+    assert ve.read_json(dest)==evidence
+    report=sample_report()
+    report.update(profile="ground-plane",software_version="0.17.5",enhancement_version="unsplit_v1",
+                  steps=[{"name":"ground-plane-evidence","state":"PASSED","seconds":1,"exit_code":0,**evidence}])
+    body=pv.public_markdown(report)
+    assert "ground_plane_median_compact_padding_predicted" in body
+    assert all(value in body for value in evidence["digests"].values())
+    assert str(review) not in body
+
+
+def test_quality_profile_opt_in(tmp_path):
+    plan=vr.make_plan("ground-plane-quality",tmp_path,enhancement_version="unsplit_v1")
+    assert [s["name"] for s in plan]==["pip-check","pytest","compile","ground-plane-quality-evidence"]
+    assert plan[-1]["argv"][-2:]==["--enhancement-version","unsplit_v1"]
+
+
+def test_quality_evidence_collection_and_publication(tmp_path,monkeypatch):
+    from opensarship import enhancements as en, ground_plane_quality as gq, split_exports as se
+    quality=tmp_path/"quality";review=tmp_path/"review";quality.mkdir();review.mkdir()
+    for d in (quality,review):ve.write_json(d/"manifest.json",{"fixture":d.name})
+    s={"candidate_only":True,"native_fallback_retained":True,"counts":{"candidate":2,"withheld":1},"crop_kinds":{"square":1,"rectangle":1},"source_images":3,"debug_saved_images":1,"vqa_geometry_eligible_images":2,"observations_with_candidate":2,"observations_with_uint8_candidate":2}
+    rs={"candidate_only":True,"rendered_comparisons":2,"rendered_pairs":1,"location_review_candidates":1,"location_review_without_identity_agreement":1}
+    def run(root,**kw):
+        assert root==tmp_path and kw=={"offline":True,"ground_plane":True,"enhancement_version":"unsplit_v1"}
+        return {"ground_plane_quality":(quality,s),"ground_plane_quality_review":(review,rs)}
+    monkeypatch.setattr(en,"build_enhancements",run)
+    monkeypatch.setattr(gq,"verify_quality_pixels",lambda path:2)
+    monkeypatch.setattr(se,"verify_manifest",lambda *args:None)
+    result=ve.ground_plane_quality_evidence(tmp_path,"unsplit_v1")
+    assert result["metrics"]["quality_candidate_images"]==2
+    assert result["metrics"]["quality_zero_padding_verified_images"]==2
+    assert result["digests"]["quality_manifest"]==hashlib.sha256((quality/"manifest.json").read_bytes()).hexdigest()
+    dest=tmp_path/"evidence.json";ve.write_json(dest,result);assert ve.read_json(dest)==result
+    report=sample_report();report.update(profile="ground-plane-quality",software_version="0.17.8",enhancement_version="unsplit_v1",
+        steps=[{"name":"ground-plane-quality-evidence","state":"PASSED","seconds":1,"exit_code":0,**result}])
+    body=pv.public_markdown(report)
+    assert "quality_candidate_images" in body and result["digests"]["quality_manifest"] in body and str(quality) not in body
+    s["source_images"]=4
+    with pytest.raises(ValueError,match="Quality population mismatch"):ve.ground_plane_quality_evidence(tmp_path,"unsplit_v1")
+
+
+def test_directional_recovery_evidence_plan_and_publication(tmp_path,monkeypatch):
+    from opensarship import enhancements as en, split_exports as se
+    plan=vr.make_plan("directional-recovery",tmp_path,enhancement_version="unsplit_v1")
+    assert [s["name"] for s in plan]==["pip-check","pytest","compile","directional-recovery-evidence"]
+    d=tmp_path/"recovery";d.mkdir()
+    ve.write_json(d/"manifest.json",{"fixture":True})
+    s={"candidate_only":True,"observations":10,"location_rendered":1,"location_unconfirmed":2,"manual_length_withheld":3}
+    monkeypatch.setattr(en,"build_enhancements",lambda root,**kw:{"directional_recovery":(d,s)})
+    monkeypatch.setattr(se,"verify_manifest",lambda *args:None)
+    result=ve.directional_recovery_evidence(tmp_path,"unsplit_v1")
+    assert result["metrics"]["recovery_manual_length_withheld"]==3
+    report=sample_report();report.update(profile="directional-recovery",software_version="0.17.10",enhancement_version="unsplit_v1",
+        steps=[{"name":"directional-recovery-evidence","state":"PASSED","seconds":1,"exit_code":0,**result}])
+    body=pv.public_markdown(report)
+    assert "recovery_manual_length_withheld" in body and str(d) not in body

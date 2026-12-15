@@ -31,3 +31,7 @@ The local evidence contract is implemented by the Python validation and publicat
 ## Current v0.16.5 acceptance
 
 The verified v0.16.4 unsplit v4 and split v6 reports are documented in [current scientific policy](current_scientific_policy.md). Earlier fixed counts above refer to canonical or full assigned source populations, not effective exported research subsets. Use current record accounting, manifest verification, recovery donor support, and required leakage checks; historical enhancement completion counts are comparison evidence only. The proposed one-take recovery changes reconstruction lineage and needs a new v5 enhancement and v7 split. Keep v6 intact. See the current guide for exact commands.
+
+## Final v0.17 validation baseline
+
+The [successful v0.17.14 directional-recovery run](https://github.com/dframirez-usmc/OpenSARShip-Research/issues/12#issuecomment-7740722425) passed pip-check, 446 tests, compilation and full report evidence. See [decision register](v0.17_scientific_decision_register.md) for exact run/commit, counts and scope. Use the same directional-recovery profile to reproduce review artifacts; no new split or production VQA run is required for geometry closure. A successful report validates integrity and execution, not independent ground truth or model prediction accuracy. Source-code comments participate in the report identity hash; a documentation/comment-only change may require regenerating recovery reports without changing scientific algorithms.

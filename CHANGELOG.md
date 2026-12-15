@@ -1,3 +1,66 @@
+# v0.17.14 — Geometry feature closure and Windows ETL path fix
+
+- Normalize the reporting-to-ETL Windows path boundary without weakening checkpoint relocation or manifest guards. Verify the omission inventory against the exact unsplit input lineage. Add three regression cases covering drive/UNC/ordinary paths and mismatched manifests.
+- Final local directional-recovery validation passed 446 tests and all four stages; see [Issue #12](https://github.com/dframirez-usmc/OpenSARShip-Research/issues/12#issuecomment-7740722425).
+- Consolidate the [scientific decision register](docs/v0.17_scientific_decision_register.md), accepted and deferred scope, findings, artifact guidance and code rationale. Closure changes are documentation/comments only after the validated patch. No new split, production VQA promotion, empirical length correction or canonical changes.
+
+# v0.17.13 — Final geometry and sensor quality accounting
+
+- Add one-knot conditional exact-zero H/C rates, endpoint transfer residuals, ground-plane eligibility, AIS message/navigation population, matched measurement/provenance transitions, omission ledger and temporal candidate links.
+- Adopt Ground-plane SLC display terminology; preserve internal artifact keys. Restore the accepted conditional candidate heading withholding rule; no production directional label promotion. Preserve source values and separate candidate eligibility from upstream omissions.
+
+# v0.17.12 — Directional conflict and scientific diagnostics refinement
+
+- Retain frame-qualified H during conflict review; withhold conflicting C, report exact-zero concentration without treating north as missing. Add independent diagnostic numbering, raw H/C overlays, explicit render failures and fallback images. Suppress the reviewed multi-target GRD chip in upstream omissions (canonical files unchanged). Expand matched-frame, manual-axis, relative-length, AIS conflict, paired M* provenance, donor-opportunity and common-metric image diagnostics; keep raster transform and adaptive chipping unchanged. Candidate labels are not production VQA labels.
+
+# v0.17.11 — Directional recovery report publication fix
+
+- Use a fingerprint-named staging directory with Windows extended-length paths, verify its manifest before atomic publication, and verify the published report again. Regression tests exercise real manifest validation, publication, and rejection of tampered artifacts. No changes to imagery, scientific policies, VQA, or split membership.
+
+# v0.17.10 — Directional recovery and measurement review
+
+- Freeze the provisionally accepted compact raster policy. Add split-independent directional recovery candidates, independent position/direction gates, 2°/6° sensitivity policy, same-take missing-only geographic donors, M-axis-first adjudication, matched frame/length diagnostics, and review figures for unconfirmed location associations. Withhold three reviewed manual SAR length measurements and severe measurement discrepancies from VQA without excluding observations. No automatic directional VQA promotion or multichannel radiometry.
+
+# v0.17.9 — Windows long-path raster integration fix
+
+- Use extended-length filesystem paths for ground-plane imagery staging, verification and publication, retaining complete content fingerprints and relative catalog paths. Exercise real TIFF and debug artifact creation and reuse in deliberately long workspaces. No changes to geometry, angular math or eligibility thresholds.
+
+# v0.17.8 — Full-width adaptive SLC chipping
+
+- Preserve all valid horizontal pixels; adapt height from 2:1 for small widths to square for large widths, expand to retain the two-pixel real endpoint border. Remove independent three-pixel length gate. Save failed real-pixel debug crops separately; flag geometry eligibility for VQA without modifying existing VQA generation. Preserve both native slant-image and ground-plane angular evidence, including inverse-transformed conditional M*.
+
+# v0.17.7 — Strict valid-pixel SLC chips
+
+- Prohibit all artificial padding in compact enhancement rasters; require two real pixels around the transformed endpoint bounding box, retain target sampling gate, and allow shifted rectangular crops with height <=2x width. Remove arbitrary minimum dimension. Maximize valid context within proportional requested size, verify every output mask and endpoint measurement, and redirect legacy bulk export to strict policy. New content-addressed v0.3.0 product; prior products unchanged.
+
+# v0.17.6 — Mask-aware ground-plane quality candidates
+
+- Prefer target-proportional squares with at most 10% actual mask padding; fall back to centered rectangles no greater than 2:1, with minimum target length 3 pixels, minimum dimension 6 pixels and a one-pixel valid endpoint/center guard. Preserve native imagery and candidate-only orientation. Add actual quality review, location-only donor diagnostics and opt-in Enhancements integration/validation. No changes to VQA, source data or existing angular gates.
+
+# v0.17.5 — Ground-plane validation evidence import fix
+
+- Import the file fingerprint helper in the ground-plane evidence collector. Add synthetic regression coverage for successful evidence collection, JSON round-trip, sanitized publication, rendering failure and population mismatch. No changes to ground-plane geometry, report generator, data-product schema or scientific acceptance policy; reuse existing verified artifacts.
+
+# v0.17.4 — Target-proportional SLC candidate chipping and scientific review
+
+- Add actual native/derived/cropped raster reports and a separate optional compact enhancement, empirical native sizing analysis, same-data-take identity/geospatial pairing, conditional orientation diagnostics and threshold sweeps. Improve population plots, held manual overlays and progress logging. No changes to existing acceptance gates or VQA label selection.
+
+# v0.17.3 — Developmental reference regression correction
+
+- Replace the obsolete historical-equivalence test with explicit synthetic checks for matching and divergent scientific interpretations, missing committed references, strict canonical inventory/width-migration fingerprints and reference immutability. No changes to preparation runtime policy, geometry algorithms or data-product versions.
+
+# v0.17.2 — Ground-plane raster manifest correction
+
+- Verify nested raster/mask artifacts with a dedicated strict manifest, including record coverage and prepublication checks; correct TIFF signature dispatch. Preserve previous unverified candidate products. No geometric threshold or golden-source changes. Treat historical interpretation counts/fingerprints as comparison evidence; reconcile preparation, enhancements and split against current records and preserve strict physical source and lineage gates.
+
+# v0.17.1 — Canonical-only ETL recovery
+
+- Recover from a stale or missing finalized preparation checkpoint after cleanup using explicit canonical-only setup. Require exact current canonical source and the existing reference; skip archives, repair, XML migration and legacy relocation. Rebuild and verify Phase 2–9, then update the active preparation pointer. Keep integrity read-only and preserve failed-run evidence. No scientific label or raster algorithm changes.
+
+# v0.17.0 — Geometry Improvements (initial candidate)
+
+- Add named split/unsplit extracts and conditional SLC ground-plane raster generation, affine annotations, masks and synthetic tests. Full-corpus review pending.
+
 # v0.16.5 — Single independent donor recovery and geometry handoff
 
 - Accept one independent original donor data-take for static numeric recovery, excluding the recipient take and preserving all identity, object, validity and agreement checks. Record single/multiple support tiers and VQA flags; dynamically verify support accounting. Prior v0.16.4 audit predicts 515 additional retained missing-field recoveries, zero benefit from doubling tolerance under the prior policy. Rebuild enhancement v5 and split v7; preserve verified v4/v6. No direction/geometry changes. Consolidate current scientific policy, contributor documentation, and v0.17 starting prompt. Full-corpus validation pending.

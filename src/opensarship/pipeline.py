@@ -60,7 +60,7 @@ class RunConfig:
         if self.reference_policy not in ('warn','strict','off'): raise ValueError('reference_policy must be warn, strict or off')
     def __post_init__(self):
         self._validate_policy()
-        if not re.fullmatch(r'v[1-9][0-9]*', self.benchmark_version):
+        if not re.fullmatch(r'(?:split_)?v[1-9][0-9]*', self.benchmark_version):
             raise ValueError('Benchmark version must be v1, v2, etc.')
         if self.canonical_inventory and self.reference_profile != 'standardized_consolidated':
             raise ValueError('Canonical inventory requires standardized_consolidated profile')

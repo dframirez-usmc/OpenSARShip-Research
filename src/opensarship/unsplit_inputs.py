@@ -15,7 +15,7 @@ from .split_exports import (SCHEMA, VERSION, assemble_enhanced_frame, parquet_ta
 
 def build_unsplit_inputs(root, enhancement_version="v1"):
     """A name groups content-addressed snapshots, not mutable or historical label selection."""
-    require(isinstance(enhancement_version,str) and re.fullmatch(r"v[1-9][0-9]*",enhancement_version) is not None,"Invalid enhancement version")
+    require(isinstance(enhancement_version,str) and re.fullmatch(r"(?:unsplit_)?v[1-9][0-9]*",enhancement_version) is not None,"Invalid enhancement version")
     import pyarrow
     import pyarrow.parquet as pq
     root=Path(root).resolve()

@@ -69,3 +69,17 @@ def test_completed_taxonomies_are_preserved_for_vqa_support():
     assert by_id["c"]["marinetraffic_type_support_after"]==2
     assert by_id["f"]["ais_type_support_before"] is None
     assert summary["singleton_rounds"]==0
+
+def test_reviewed_multi_target_observation_suppressed_before_export():
+    bad=next(iter(om.REVIEWED_BAD_CHIPS))
+    ids=[bad,"valid"]
+    obs=pd.DataFrame({"observation_id":ids})
+    tax=pd.DataFrame({"observation_id":ids,"ais_taxonomy_type":["A","A"],"marinetraffic_taxonomy_type":["X","X"]})
+    rec=pd.DataFrame({"observation_id":ids,"object_status":["ship_candidate_not_independently_verified"]*2,"native_patch_candidate":[True]*2})
+    images=pd.DataFrame({"observation_id":ids,"image_id":["a","b"],"image_representation":["Patch_Uint8"]*2})
+    q=pd.DataFrame({"image_id":["a","b"],"flag_research_excluded":[False,False]})
+    rows,im,s=om.classify(obs,tax,rec,images,q)
+    assert [r["observation_id"] for r in rows if r["flag_observation_omitted"]]==[bad]
+    assert next(r for r in rows if r["observation_id"]==bad)["omission_reasons"]==["native_patch_quality"]
+    assert [r["image_id"] for r in im if r["flag_image_omitted"]]==["a"]
+    assert s["retained_observations"]==1

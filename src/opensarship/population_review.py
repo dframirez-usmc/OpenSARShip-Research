@@ -77,8 +77,8 @@ def render_figures(ang,sweep,crop,stage):
     fig,ax=plt.subplots(figsize=(9,5))
     subset=ang.dropna(subset=["ais_sar_time_offset_sec","heading_manual_axial_error_deg"])
     ax.scatter(subset.ais_sar_time_offset_sec.abs()/60,subset.heading_manual_axial_error_deg,s=5,alpha=.22)
-    ax.set_xscale("symlog",linthresh=1);ax.axvline(2,color="red",linestyle="--");ax.axhline(30,color="red",linestyle="--")
-    ax.set(xlabel="Absolute AIS–SAR time offset (minutes; symlog)",ylabel="Axial heading–manual error (degrees)",title="Heading Disagreement vs. Temporal Offset")
+    ax.axvline(2,color="red",linestyle="--",label="2 min diagnostic flag (not exclusion)");ax.axhline(30,color="orange",linestyle="--",label="30° reference");ax.legend()
+    ax.set(xlabel="Absolute AIS–SAR time offset (minutes; linear)",ylabel="Axial heading–manual error (degrees)",title="Heading Disagreement vs. Temporal Offset")
     fig.tight_layout();fig.savefig(stage/"heading_error_vs_time.png",dpi=180);plt.close(fig)
     fig,ax=plt.subplots(figsize=(9,5))
     subset=ang.dropna(subset=["speed_knots","heading_course_true_error_deg"])
@@ -103,7 +103,7 @@ def render_crop_samples(crop,obs,ang,chars,catalog,data_root,stage):
     selection=selection.loc[selection.decode_status.eq("ok")]
     selection=selection.merge(catalog[["image_id","filepath","file_sha256","resolved_polarization"]],on="image_id",validate="one_to_one")
     selection=selection.merge(obs[["observation_id","sar_head_x","sar_head_y","sar_tail_x","sar_tail_y"]],on="observation_id",validate="many_to_one")
-    selection=selection.merge(ang[["observation_id","manual_original_deg","manual_corrected_deg","candidate_ais_image_heading_deg","candidate_ais_image_course_deg","candidate_north_image_deg","flag_heading_eligible","flag_course_eligible","flag_manual_orientation_eligible"]],on="observation_id",validate="many_to_one")
+    selection=selection.merge(ang[["observation_id","manual_original_deg","manual_corrected_deg","manual_reversal_proposed","candidate_ais_image_heading_deg","candidate_ais_image_course_deg","candidate_north_image_deg","flag_heading_eligible","flag_course_eligible","flag_manual_orientation_eligible"]],on="observation_id",validate="many_to_one")
     groups=["dataset","product_type","metadata_pass","representation","x_order","y_order"]
     selected=selection.sort_values("image_id").groupby(groups,dropna=False,sort=True).sample(n=1,random_state=42).sort_values(groups).head(48)
     index=[]
@@ -145,7 +145,7 @@ def render_crop_samples(crop,obs,ang,chars,catalog,data_root,stage):
                 b=np.deg2rad(angle);length=min(w,h)*fraction
                 dx,dy=np.sin(b)*length,-np.cos(b)*length
                 flag={"H":"flag_heading_eligible","C":"flag_course_eligible","M":"flag_manual_orientation_eligible"}.get(label)
-                held=flag is not None and row.get(flag) is False
+                held=(flag is not None and row.get(flag) is False) or (label=="M" and row.get("manual_reversal_proposed") is True)
                 ax.annotate("",xy=(x+dx,y+dy),xytext=(x,y),arrowprops={"arrowstyle":"->","color":color,"lw":1.5,"linestyle":"--" if held else "-","alpha":.6 if held else 1.})
                 ax.text(x+dx,y+dy,label+(" (held)" if held else ""),color=color,fontsize=9)
             ax.set(xlim=(-.5,w-.5),ylim=(h-.5,-.5),title=f"{row['dataset']} | {row['product_type']} | {row['representation']}\n{row['x_order']}, {row['y_order']} | {w}×{h} | endpoints inside: {inside}")
