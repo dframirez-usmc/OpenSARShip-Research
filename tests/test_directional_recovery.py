@@ -144,3 +144,36 @@ def test_endpoint_transfer_anisotropic_native_and_crop_translation():
     assert e["head_residual_m"]==pytest.approx(0,abs=1e-9)
     assert e["length_delta_m"]==pytest.approx(0,abs=1e-9)
     assert e["directed_angle_error_deg"]==pytest.approx(0,abs=1e-9)
+
+
+
+@pytest.mark.parametrize("incoming,ordinary",[
+    (r"\\?\D:\Code\OpenSARShip",r"D:\Code\OpenSARShip"),
+    (r"\\?\UNC\server\share\OpenSARShip",r"\\server\share\OpenSARShip"),
+    (r"D:\Code\OpenSARShip",r"D:\Code\OpenSARShip"),
+])
+def test_omission_inventory_uses_ordinary_etl_paths(monkeypatch,tmp_path,incoming,ordinary):
+    """Regression for v0.17.13: extended Windows namespace leaked into ETL."""
+    from pathlib import Path
+    from opensarship import preparation, omitted_observations, recovery_diagnostics as diag
+    inputs=tmp_path/"input";inputs.mkdir()
+    omissions=tmp_path/"omissions";omissions.mkdir()
+    d.write_json(omissions/"manifest.json",{"fixture":"omissions"})
+    d.write_json(inputs/"manifest.json",{"identity":{"omissions_manifest_sha256":d.sha256_file(omissions/"manifest.json")}})
+    cfg=object();obs=object();images=object();calls=[]
+    def prepared(root):
+        assert root==Path(ordinary)
+        calls.append("prepared")
+        return cfg,None,None
+    def load(root,config):
+        assert root==Path(ordinary) and config is cfg
+        calls.append("omissions")
+        return omissions,obs,images
+    monkeypatch.setattr(preparation,"latest_prepared",prepared)
+    monkeypatch.setattr(omitted_observations,"load_omissions",load)
+    assert diag.load_omission_inventory(incoming,inputs)==(obs,images)
+    assert calls==["prepared","omissions"]
+    # A stale/mismatched omission artifact must still fail closed.
+    d.write_json(omissions/"manifest.json",{"fixture":"different"})
+    with pytest.raises(ValueError,match="omission inventory differs"):
+        diag.load_omission_inventory(incoming,inputs)

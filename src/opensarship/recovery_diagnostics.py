@@ -1,15 +1,16 @@
 """Review-only scientific diagnostics. No raster mutation or identity promotion."""
 from collections import Counter
+from pathlib import Path
 import math
 import numpy as np
 import pandas as pd
 import tifffile
-from . import image_geometry as geo
+from . import acquisition as acq, image_geometry as geo
 from .ground_plane_review import figure, finish, read_full
 from .ground_plane import transform_angle, transform_points
 from .pipeline import sha256_file
 from .runtime import progress
-from .split_exports import require
+from .split_exports import require, read_json
 
 def fold_axis(a):
     """Unsigned physical angle from image azimuth, modulo 180 degrees."""
@@ -263,8 +264,27 @@ def endpoint_transfer(native, stored, transform, spacing, gsd):
         directed_angle_error_deg=err,axial_angle_error_deg=min(err,180-err) if err is not None else None)
 
 
+def load_omission_inventory(root,inputs):
+    """Read ETL eligibility with ordinary paths and verify exact unsplit lineage.
+
+    Extended Windows paths are appropriate for long raster/report filenames,
+    but ETL checkpoints compare their original ordinary absolute paths.
+    Do not relax the checkpoint relocation guard or rewrite its metadata.
+    """
+    from .preparation import latest_prepared
+    from .omitted_observations import load_omissions
+    etl_root=Path(acq.ordinary_path(root))
+    cfg,_,_=latest_prepared(etl_root)
+    omission_path,obs,images=load_omissions(etl_root,cfg)
+    expected=read_json(inputs/"manifest.json")["identity"]["omissions_manifest_sha256"]
+    require(sha256_file(omission_path/"manifest.json")==expected,
+            "Report omission inventory differs from unsplit input lineage")
+    return obs,images
+
+
 def final_quality_reports(stage,root,inputs,rows,df,md,pg,qrecords,native_points):
     """Final review products; no production label, raster, split or identity mutation."""
+    obs,images=load_omission_inventory(root,inputs)
     rates=zero_speed_rates(df);rates.to_csv(stage/"zero_bearing_1kt.csv",index=False)
     f,ax=figure(stage,(2,2),(13,8))
     for col,k in enumerate(("H","C")):
@@ -344,11 +364,6 @@ def final_quality_reports(stage,root,inputs,rows,df,md,pg,qrecords,native_points
     l.to_csv(stage/"candidate_withheld_measurements.csv",index=False)
     l.groupby(["product_type","field","reason"],dropna=False).size().rename("observations").to_csv(stage/"candidate_withheld_counts.csv")
     # Existing canonical observation/image omission inventory; no new exclusions.
-    from .preparation import latest_prepared
-    from .omitted_observations import load_omissions
-    from .split_exports import read_json
-    cfg,_,_=latest_prepared(root)
-    omission_path,obs,images=load_omissions(root,cfg)
     obs.to_csv(stage/"etl_observation_eligibility.csv",index=False)
     images.to_csv(stage/"etl_image_eligibility.csv",index=False)
     inventory=[]
