@@ -27,12 +27,12 @@ from .vqa import resolve_image_path
 from . import recovery_diagnostics as diag
 
 SCHEMA="opensarship-directional-recovery-v1"
-VERSION="v0.2.0"
+VERSION="v0.3.0"
 POLICY={"local_deg":2.0,"corner_deg":6.0,"pair_frame_deg":6.0,"donor_distance_m":100.0,
         "donor_sar_seconds":30.0,"donor_ais_seconds":120.0,"manual_tolerance_deg":OLD["manual_tolerance_deg"],
         "course_min_knots":OLD["course_support_min_knots"],"course_support_deg":OLD["course_support_deg"],
         "course_conflict_deg":OLD["course_conflict_deg"],"course_manual_conflict_deg":OLD["course_manual_conflict_deg"],
-        "heading_conflict_action":"review_only_retain_H","zero_bearing_action":"diagnostic_only"}
+        "heading_conflict_action":"candidate_withhold_if_moving_course_manual_corroborate","zero_bearing_action":"conditional_not_sentinel"}
 
 def circ(a,b):
     return geo.circular_error(a,b) if a is not None and b is not None else None
@@ -140,12 +140,11 @@ def adjudicate(row,g,values,registered):
     ground=lambda a:transform_angle(t,a) if a is not None else None
     hm=axial(ground(h),ground(m));cm=axial(ground(c),ground(m))
     suspect=bool(moving and hc is not None and hc>POLICY["course_conflict_deg"] and hm is not None and hm>POLICY["manual_tolerance_deg"] and cm is not None and cm<=POLICY["course_support_deg"])
-    # Preserve H when the image frame is valid. The old conflict rule is
-    # diagnostic evidence, not permission to discard a true-heading reading.
-    # Exact zero is a legitimate northward bearing, not a missing sentinel.
-    he=h
+    # Candidate-only adjudication; retain raw H even when strong evidence
+    # supports withholding it. Exact zero alone is never grounds for rejection.
+    he=None if suspect else h
     ce=c if moving else None
-    if ce is not None and hc is not None and hc>POLICY["course_conflict_deg"]:ce=None
+    if ce is not None and he is not None and hc is not None and hc>POLICY["course_conflict_deg"]:ce=None
     star=None;basis="manual_unavailable" if m is None else "manual_uncorroborated"
     prior=(row.get("orientation_record") or {}).get("manual_corrected_deg")
     if m is not None:
@@ -163,7 +162,12 @@ def adjudicate(row,g,values,registered):
     if ce is not None and m is not None:
         e=circ(ground(ce),ground(star)) if star is not None and basis!="manual_uncorroborated" else cm
         if e is not None and e>POLICY["course_manual_conflict_deg"]:ce=None
-    return {"position_pass":position_pass(g),"direction_frame_candidate":j is not None and ok,
+    h_reason=None if he is not None else "heading_course_manual_conflict" if suspect else "heading_unavailable" if ht is None else "direction_frame_or_identity_unavailable"
+    c_reason=None if ce is not None else "course_unavailable" if ct is None else "speed_unavailable" if speed is None else "course_low_speed" if not moving else "direction_frame_or_identity_unavailable" if c is None else "heading_course_conflict" if he is not None and hc is not None and hc>POLICY["course_conflict_deg"] else "course_manual_conflict"
+    m_reason=None if m is not None else "manual_endpoints_or_identity_unavailable"
+    star_reason=None if star is not None else basis
+    return {"H_withheld_reason":h_reason,"C_withheld_reason":c_reason,"M_withheld_reason":m_reason,"M_star_withheld_reason":star_reason,
+            "position_pass":position_pass(g),"direction_frame_candidate":j is not None and ok,
             "frame_verified":False,"manual_registered":registered,"geographic_H":ht,"geographic_C":ct,
             "H_source":values.get("H",{}).get("source"),"C_source":values.get("C",{}).get("source"),
             "H_donor":values.get("H",{}).get("donor"),"C_donor":values.get("C",{}).get("donor"),
@@ -259,6 +263,11 @@ def build(root,inputs,source,quality):
             "slc_mt_length_m":s.get("mt_length_overall_m"),"grd_mt_length_m":g.get("mt_length_overall_m"),
             "slc_length_flagged":a["flag_manual_length_inconsistent"],"grd_length_flagged":b["flag_manual_length_inconsistent"],
             "slc_ais_datetime_utc":s.get("ais_datetime_utc"),"grd_ais_datetime_utc":g.get("ais_datetime_utc"),
+            "slc_direction_frame_available":lookup[s["observation_id"]]["direction_frame_candidate"],
+            "grd_direction_frame_available":lookup[g["observation_id"]]["direction_frame_candidate"],
+            "slc_ais_sar_offset_sec":time_delta(s.get("ais_datetime_utc"),s.get("sar_datetime_utc")),
+            "grd_ais_sar_offset_sec":time_delta(g.get("ais_datetime_utc"),g.get("sar_datetime_utc")),
+            "slc_navigation_status":s.get("ais_navigation_status_code"),"grd_navigation_status":g.get("ais_navigation_status_code"),
             "slc_ais_message_id":s.get("ais_message_id"),"grd_ais_message_id":g.get("ais_message_id"),
             "slc_speed_knots":s.get("ais_speed_over_ground_knots"),"grd_speed_knots":g.get("ais_speed_over_ground_knots")})
     with report_stage(dest) as stage:
@@ -275,10 +284,10 @@ def build(root,inputs,source,quality):
         pg.loc[pg.same_ais_message_id.eq(True) & ((pg.ais_time_difference_sec.fillna(0)>0)|(pg.heading_difference_deg.fillna(0)>0)|(pg.course_difference_deg.fillna(0)>0))].to_csv(stage/"ais_message_disagreements.csv",index=False)
         pd.DataFrame(locations).to_csv(stage/"location_donor_candidates.csv",index=False)
         coverage=[]
-        for name,group in (("GRD",df[df.product_type.eq("GRD")]),("native SLC",df[df.product_type.eq("SLC")]),("compact SLC",df[df.compact_geometry_eligible])):
+        for name,group in (("GRD",df[df.product_type.eq("GRD")]),("native SLC",df[df.product_type.eq("SLC")]),("Ground-plane SLC",df[df.compact_geometry_eligible])):
             for k in ("H","C","M","M_star"):
                 coverage.append({"representation":name,"annotation":k,"observations":len(group),
-                    "prior":int(group["prior_"+("M" if k=="M_star" else k)+"_eligible"].sum()),"proposed":int(group[("ground_" if name=="compact SLC" else "native_")+k].notna().sum())})
+                    "prior":int(group["prior_"+("M" if k=="M_star" else k)+"_eligible"].sum()),"proposed":int(group[("ground_" if name=="Ground-plane SLC" else "native_")+k].notna().sum())})
         cov=pd.DataFrame(coverage);cov.to_csv(stage/"directional_availability.csv",index=False)
         sensitivity=[]
         for typ in ("GRD","SLC"):
@@ -303,6 +312,7 @@ def build(root,inputs,source,quality):
         finish(f,stage/"independent_geometry_gates.png")
         diag.matched_population(stage,pg)
         diag.paired_provenance(stage,pg,df)
+        diag.final_quality_reports(stage,root,inputs,rows,df,md,pg,qrecords,native_points)
         # Inspect all reported manual-length discrepancies >10 m, including the
         # accepted 11.7 m case, and the proposed heading-conflict population.
         review_cases=[(z["observation_id"],"length") for z in measure if z["absolute_error_m"] is not None and z["absolute_error_m"]>10]
@@ -336,8 +346,8 @@ def build(root,inputs,source,quality):
                     display(ax[0,1],a,"(b) Raw H/C and proposed M/M*",spacing,pts,angles,overlays=bool(pts))
                     for label in ax[0,1].texts:
                         if label.get_text()=="C (candidate)" and p["native_C"] is None:label.set_text("C (held)")
-                        if label.get_text()=="H (candidate)" and p["H_zero_conflict"]:label.set_text("H (zero; review)")
-                        elif label.get_text()=="H (candidate)" and p["heading_conflict"]:label.set_text("H (conflict; review)")
+                        if label.get_text()=="H (candidate)" and p["H_zero_conflict"]:label.set_text("H (zero; withheld)")
+                        elif label.get_text()=="H (candidate)" and p["heading_conflict"]:label.set_text("H (conflict; withheld)")
                     if not pts:ax[0,1].set_title("(b) Registration unavailable — no overlay")
                     title=(f"Manual length {m['manual_length_m']:.1f} m; projected {m['endpoint_ground_length_m']:.1f} m | {m['measurement_status']}" if kind=="length" else
                            f"H–C {p['H_C_true_deg']:.1f}° | H={p['geographic_H']}° C={p['geographic_C']}° | SOG={p['speed_knots']} kt | {p['M_star_basis']}")

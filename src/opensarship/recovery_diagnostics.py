@@ -6,7 +6,7 @@ import pandas as pd
 import tifffile
 from . import image_geometry as geo
 from .ground_plane_review import figure, finish, read_full
-from .ground_plane import transform_angle
+from .ground_plane import transform_angle, transform_points
 from .pipeline import sha256_file
 from .runtime import progress
 from .split_exports import require
@@ -48,7 +48,7 @@ def heading_population(stage,df):
 
 def manual_population(stage,df):
     rows=[]
-    groups=[("GRD",df[df.product_type.eq("GRD")]),("native SLC",df[df.product_type.eq("SLC")]),("compact SLC",df[df.compact_geometry_eligible])]
+    groups=[("GRD",df[df.product_type.eq("GRD")]),("native SLC",df[df.product_type.eq("SLC")]),("Ground-plane SLC",df[df.compact_geometry_eligible])]
     for name,g in groups:
         for basis,b in g.groupby("M_star_basis"):
             rows.append(dict(representation=name,basis=basis,observations=len(b),population=len(g),
@@ -79,12 +79,15 @@ def matched_population(stage,pg):
     pg.to_csv(stage/"matched_length_relative_error.csv",index=False)
     f,ax=figure(stage,(2,3),(15,9))
     for j,(k,name,bins) in enumerate((("slc_incidence_deg","Incidence angle (°)",np.arange(25,51,2)),("slc_axis_acute_deg","Acute angle from azimuth (°)",np.arange(0,101,10)),("grd_length_m","GRD endpoint length (m)",np.arange(0,701,50)))):
-        for i,(y,label) in enumerate((("length_delta_m","SLC − GRD (m)"),("relative_length_error_pct","SLC − GRD / GRD (%)"))):
+        for i,(y,label) in enumerate((("length_delta_m","SLC − GRD (m)"),("relative_length_error_pct","(SLC − GRD) / GRD (%)"))):
             a=ax[i,j];a.scatter(pg[k],pg[y],s=5,alpha=.2);a.axhline(0,ls=":")
-            z=pg.groupby(pd.cut(pg[k],bins,include_lowest=True),observed=True)[y].agg(["median",lambda s:s.quantile(.25),lambda s:s.quantile(.75)])
-            centers=np.array([b.mid for b in z.index]);a.plot(centers,z["median"],color="tab:orange")
-            a.fill_between(centers,z.iloc[:,1].to_numpy(),z.iloc[:,2].to_numpy(),color="tab:orange",alpha=.2)
-            a.set(title=("Absolute" if i==0 else "Relative")+" error vs "+name,xlabel=name,ylabel=label)
+            z=pg.groupby(pd.cut(pg[k],bins,include_lowest=True),observed=True)[y].agg(n="count",median="median",q25=lambda s:s.quantile(.25),q75=lambda s:s.quantile(.75))
+            z=z.reindex(pd.IntervalIndex(pd.cut(pd.Series([],dtype=float),bins,include_lowest=True).cat.categories))
+            centers=np.array([b.mid for b in z.index]);supported=z.n.ge(20)
+            a.plot(centers,z["median"].where(supported),color="tab:orange")
+            a.fill_between(centers,z.q25.where(supported).to_numpy(),z.q75.where(supported).to_numpy(),color="tab:orange",alpha=.2)
+            z.assign(supported=supported).to_csv(stage/f"length_trend_{k}_{y}.csv")
+            a.set(title=("Signed length difference" if i==0 else "Relative length difference")+" vs "+name,xlabel=name,ylabel=label)
             if k=="slc_axis_acute_deg":a.set_xlim(0,90)
     f.suptitle("Matched manual endpoint length differences — median and interquartile range")
     finish(f,stage/"matched_length_diagnostics.png")
@@ -163,14 +166,14 @@ def render_pair(stage,page,p,rows,root,quality,qmap,native_points,resolve,decode
         if z and z["flag_compact_vqa_geometry_eligible"]:
             ca,mask=read_full(quality,z)
             angles={k:transform_angle(np.asarray(z["transform"],float),v) if v is not None else None for k,v in native_angles(lookup[s["observation_id"]]).items()}
-            ext.append(metric_panel(ax[0,1],ca,[z["gsd_m"]]*2,"(b) Compact SLC",z["points"],angles,mask))
+            ext.append(metric_panel(ax[0,1],ca,[z["gsd_m"]]*2,"(b) Ground-plane SLC (10 m)",z["points"],angles,mask))
             entry["slc_compact_path"]=(quality/z["raster"]).relative_to(root).as_posix()
         elif z and z.get("debug_raster"):
             ca=tifffile.imread(quality/z["debug_raster"]);mask=tifffile.imread(quality/z["debug_mask"])
             ext.append(metric_panel(ax[0,1],ca,[z["gsd_m"]]*2,"(b) Debug — VQA excluded",z["debug_crop_plan"]["points"],mask=mask))
             entry["slc_debug_path"]=(quality/z["debug_raster"]).relative_to(root).as_posix()
         else:
-            ax[0,1].text(.5,.5,"Compact unavailable\n"+str(entry["compact_reason"] or "No compact record"),ha="center",va="center",transform=ax[0,1].transAxes,wrap=True)
+            ax[0,1].text(.5,.5,"Ground-plane SLC unavailable\n"+str(entry["compact_reason"] or "No compact record"),ha="center",va="center",transform=ax[0,1].transAxes,wrap=True)
         # All axes have identical physical extents and equal units. Blank area
         # is figure background, never synthetic image pixels.
         mx=max(max(abs(e[0]),abs(e[1])) for e in ext);my=max(max(abs(e[2]),abs(e[3])) for e in ext)
@@ -223,3 +226,117 @@ def paired_provenance(stage,pg,df):
                 both_available=int((s.notna()&g0.notna()).sum()),both_missing=int((s.isna()&g0.isna()).sum()),
                 slc_missing_grd_available=int((s.isna()&g0.notna()).sum()),grd_missing_slc_available=int((g0.isna()&s.notna()).sum())))
     pd.DataFrame(rows).to_csv(stage/"directional_donor_opportunities.csv",index=False)
+
+
+def zero_speed_rates(df):
+    """One-knot conditional exact-zero rates; denominator is available H or C."""
+    records=[]
+    for typ,g in [("all",df),*list(df.groupby("product_type"))]:
+        for k in ("H","C"):
+            q=g.loc[g["geographic_"+k].notna() & g.speed_knots.ge(0) & np.isfinite(g.speed_knots)].copy()
+            q["speed_bin"]=np.floor(q.speed_knots).astype(int)
+            baseline=float(q["geographic_"+k].eq(0).mean()) if len(q) else np.nan
+            for i,b in q.groupby("speed_bin"):
+                n=len(b);zero=int(b["geographic_"+k].eq(0).sum());p=zero/n
+                # Wilson interval: descriptive, not independent-vessel inference.
+                d=1+1.96**2/n; center=(p+1.96**2/(2*n))/d
+                half=1.96*math.sqrt(p*(1-p)/n+1.96**2/(4*n*n))/d
+                records.append(dict(product_type=typ,annotation=k,speed_bin_start_knots=int(i),
+                    speed_bin_end_knots=int(i)+1,available=n,exact_zero=zero,rate=p,
+                    baseline_rate=baseline,rate_ratio=p/baseline if baseline>0 else np.nan,
+                    wilson_low=max(0.,center-half),wilson_high=min(1.,center+half)))
+    return pd.DataFrame(records,columns=["product_type","annotation","speed_bin_start_knots","speed_bin_end_knots","available","exact_zero","rate","baseline_rate","rate_ratio","wilson_low","wilson_high"])
+
+
+def endpoint_transfer(native, stored, transform, spacing, gsd):
+    """Compare transformed stored endpoints, not a second human annotation."""
+    a=np.asarray([native["head"],native["tail"]],float)
+    b=np.asarray([stored["head"],stored["tail"]],float)
+    predicted=transform_points(np.asarray(transform,float),a)
+    residual=np.linalg.norm(predicted-b,axis=1)*gsd
+    v=(a[0]-a[1])*np.asarray(spacing,float);w=(b[0]-b[1])*gsd
+    length0=float(np.linalg.norm(v));length1=float(np.linalg.norm(w))
+    angle=lambda x:math.degrees(math.atan2(x[0],-x[1]))%360
+    err=geo.circular_error(angle(v),angle(w)) if min(length0,length1)>0 else None
+    return dict(head_residual_m=float(residual[0]),tail_residual_m=float(residual[1]),
+        native_ground_length_m=length0,ground_plane_length_m=length1,length_delta_m=length1-length0,
+        directed_angle_error_deg=err,axial_angle_error_deg=min(err,180-err) if err is not None else None)
+
+
+def final_quality_reports(stage,root,inputs,rows,df,md,pg,qrecords,native_points):
+    """Final review products; no production label, raster, split or identity mutation."""
+    rates=zero_speed_rates(df);rates.to_csv(stage/"zero_bearing_1kt.csv",index=False)
+    f,ax=figure(stage,(2,2),(13,8))
+    for col,k in enumerate(("H","C")):
+        for typ,z in rates.loc[rates.annotation.eq(k)].groupby("product_type"):
+            x=z.speed_bin_start_knots+.5
+            ax[0,col].plot(x,100*z.rate,marker="o",ms=3,label=typ)
+            ax[1,col].plot(x,z.available,marker=".",label=typ)
+            if typ=="all":
+                ax[0,col].axhline(100*z.baseline_rate.iloc[0],ls="--",color="gray",label="Overall rate")
+                ax[0,col].fill_between(x.to_numpy(),100*z.wilson_low.to_numpy(),100*z.wilson_high.to_numpy(),alpha=.12)
+        ax[0,col].set(title=f"({chr(97+col)}) P({k}=0° | speed, available)",ylabel="Exact-zero rate (%)",xlabel="Speed (kt; 1-kt bins)")
+        ax[1,col].set(title=f"({chr(99+col)}) {k} sample support",ylabel="Available observations",xlabel="Speed (kt; 1-kt bins)",yscale="log")
+        ax[0,col].legend();ax[1,col].legend()
+    f.suptitle("Conditional AIS exact-zero rates by vessel speed");finish(f,stage/"zero_bearing_1kt.png")
+    lookup={oid:{im["image_id"]:im for im in row.get("image_records",[])} for oid,row in rows.items()}
+    transfers=[]
+    for z in qrecords:
+        if not z["flag_compact_vqa_geometry_eligible"]:continue
+        oid=z["observation_id"];im=lookup.get(oid,{}).get(z["image_id"])
+        p=native_points(rows[oid],im) if im is not None else {}
+        rec=dict(observation_id=oid,image_id=z["image_id"],status="not_assessed")
+        if p and all(k in z.get("points",{}) for k in ("head","tail")):
+            spacing=geo.sampling(rows[oid])
+            if spacing is not None:
+                rec.update(endpoint_transfer(p,z["points"],z["transform"],spacing,float(z["gsd_m"])),status="compared")
+        transfers.append(rec)
+    pd.DataFrame(transfers).to_csv(stage/"native_ground_plane_endpoint_transfer.csv",index=False)
+    # Independent annotations come from the two native products, not from a resampling of one.
+    m=pg.copy()
+    m["frame_status"]=np.select([~m.slc_direction_frame_available & ~m.grd_direction_frame_available,
+        ~m.slc_direction_frame_available,~m.grd_direction_frame_available,
+        m.ground_frame_max_error_deg.isna(),m.ground_frame_agrees.eq(True)],
+        ["both_unavailable","slc_unavailable","grd_unavailable","comparison_unavailable","agrees"],default="disagrees")
+    m["manual_axis_review_gt30"]=m.ground_manual_axial_error_deg.gt(30)
+    m["slc_axis_acute_deg"]=fold_axis(m.slc_ground_axis_deg)
+    m["same_local_message_code"]=m.same_ais_message_id
+    m["timestamp_and_H_C_agree"]=m.ais_time_difference_sec.eq(0)&m.heading_difference_deg.eq(0)&m.course_difference_deg.eq(0)
+    m.to_csv(stage/"matched_measurement_quality.csv",index=False)
+    m.groupby("frame_status").size().rename("pairs").to_csv(stage/"matched_frame_status.csv")
+    z=m.merge(df[["observation_id","M_star_basis"]],left_on="slc_observation_id",right_on="observation_id").rename(columns={"M_star_basis":"slc_basis"}).drop(columns="observation_id")
+    z=z.merge(df[["observation_id","M_star_basis"]],left_on="grd_observation_id",right_on="observation_id").rename(columns={"M_star_basis":"grd_basis"})
+    pd.crosstab(z.slc_basis,z.grd_basis).to_csv(stage/"matched_manual_provenance_transitions.csv")
+    # One row per withheld field; separate raw availability, geometry and conflict.
+    ledger=[]
+    for k in ("H","C","M","M_star"):
+        for row in df.loc[df["native_"+k].isna(),["observation_id","product_type",k+"_withheld_reason"]].to_dict("records"):
+            ledger.append(dict(observation_id=row["observation_id"],product_type=row["product_type"],field=k,reason=row[k+"_withheld_reason"]))
+    for row in md.loc[md.flag_manual_length_inconsistent].to_dict("records"):
+        ledger.append(dict(observation_id=row["observation_id"],product_type=row["product_type"],field="manual_length",reason=row["measurement_status"]))
+    l=pd.DataFrame(ledger,columns=["observation_id","product_type","field","reason"])
+    l.to_csv(stage/"candidate_withheld_measurements.csv",index=False)
+    l.groupby(["product_type","field","reason"],dropna=False).size().rename("observations").to_csv(stage/"candidate_withheld_counts.csv")
+    # Existing canonical observation/image omission inventory; no new exclusions.
+    from .preparation import latest_prepared
+    from .omitted_observations import load_omissions
+    from .split_exports import read_json
+    cfg,_,_=latest_prepared(root)
+    omission_path,obs,images=load_omissions(root,cfg)
+    obs.to_csv(stage/"etl_observation_eligibility.csv",index=False)
+    images.to_csv(stage/"etl_image_eligibility.csv",index=False)
+    inventory=[]
+    for product,g in df.groupby("product_type"):
+        inventory.append(dict(level="observation",representation=product,count=len(g)))
+    for product in sorted(df.product_type.unique()):
+        counts=Counter(im["benchmark"]["image_representation"] for row in rows.values() if row["product_type"]==product for im in row.get("image_records",[]))
+        inventory.extend(dict(level="research_image",representation=product+" / "+k,count=v) for k,v in sorted(counts.items()))
+    inventory.extend([dict(level="observation",representation="canonical",count=len(obs)),
+        dict(level="observation",representation="ETL omitted",count=int(obs.flag_observation_omitted.sum())),
+        dict(level="image",representation="canonical catalog",count=len(images)),
+        dict(level="image",representation="ETL omitted",count=int(images.flag_image_omitted.sum())),
+        dict(level="observation",representation="Ground-plane SLC eligible",count=int(df.compact_geometry_eligible.sum())),
+        dict(level="image",representation="Ground-plane SLC eligible",count=sum(z["flag_compact_vqa_geometry_eligible"] for z in qrecords))])
+    pd.DataFrame(inventory).to_csv(stage/"data_taxonomy_inventory.csv",index=False)
+    # Temporal candidate links remain pair evidence, not a new identity grouping.
+    m.loc[m.strict_donor_candidate].to_csv(stage/"temporal_vessel_candidate_links.csv",index=False)

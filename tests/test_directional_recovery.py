@@ -27,10 +27,11 @@ def test_manual_survives_unverified_frame():
     assert a["native_M"]==90 and a["native_M_star"]==90 and not a["M_star_corroborated"]
     assert a["native_H"] is None and not a["frame_verified"]
 
-def test_heading_conflict_is_review_only_and_zero_is_not_a_sentinel():
+def test_heading_conflict_candidate_withholds_and_recovers_course():
     a=d.adjudicate(row(),geom(),{"H":{"value":0.},"C":{"value":90.}},True)
-    assert a["heading_conflict"] and a["H_zero_conflict"] and a["native_H"]==0 and a["native_C"] is None
-    assert a["native_M"]==90 and a["M_star_basis"]=="manual_conflict"
+    assert a["heading_conflict"] and a["H_zero_conflict"] and a["native_H"] is None and a["native_C"]==90
+    assert a["native_H_raw_candidate"]==0 and a["native_M"]==90 and a["M_star_basis"]=="course_manual"
+    assert a["H_withheld_reason"]=="heading_course_manual_conflict"
 
 def test_donor_missing_only_and_no_ambiguous_links():
     a=row(ais_true_heading_deg=None,ais_datetime_utc="2016-01-01T00:00:00Z",sar_datetime_utc="2016-01-01T00:00:00Z")
@@ -121,3 +122,25 @@ def test_metric_panel_uses_physical_extent_and_native_direction():
     assert "Endpoint length" in ax.get_title()
     assert ax.get_aspect()==1.0
     fig.clear()
+
+
+def test_zero_speed_conditional_denominator():
+    import pandas as pd
+    from opensarship.recovery_diagnostics import zero_speed_rates
+    q=pd.DataFrame(dict(product_type=["GRD"]*5,speed_knots=[5.,5.9,5.1,6.,None],
+        geographic_H=[0.,90.,None,0.,0.],geographic_C=[1.,2.,3.,0.,0.]))
+    z=zero_speed_rates(q)
+    h=z[(z.product_type=="all")&(z.annotation=="H")].set_index("speed_bin_start_knots")
+    assert h.loc[5,"available"]==2 and h.loc[5,"rate"]==.5
+    assert h.loc[6,"rate"]==1 and h.loc[5,"baseline_rate"]==pytest.approx(2/3)
+
+
+def test_endpoint_transfer_anisotropic_native_and_crop_translation():
+    from opensarship.recovery_diagnostics import endpoint_transfer
+    native={"head":[4.,2.],"tail":[0.,0.]}
+    t=np.array([[.4,0,5],[0,1.4,1],[0,0,1.]])
+    stored={"head":[6.6,3.8],"tail":[5.,1.]}
+    e=endpoint_transfer(native,stored,t,[4.,14.],10.)
+    assert e["head_residual_m"]==pytest.approx(0,abs=1e-9)
+    assert e["length_delta_m"]==pytest.approx(0,abs=1e-9)
+    assert e["directed_angle_error_deg"]==pytest.approx(0,abs=1e-9)
