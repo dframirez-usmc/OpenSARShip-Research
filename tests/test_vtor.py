@@ -72,3 +72,25 @@ def test_derived_lineage_and_debug():
     assert next(x for x in t["rasters"] if x["kind"].endswith("debug"))["eligible"] is False
     t["raster_lineage"][-1]["parent_raster_id"]="r0"
     with pytest.raises(ValueError,match="lineage"):validate(t)
+
+
+def test_persisted_manifest_rechecks_relations(tmp_path):
+    import pyarrow.parquet as pq
+    from opensarship.vtor import SCHEMA, POLICY, verify
+    from opensarship.split_exports import digest, write_json
+    from opensarship.pipeline import sha256_file
+    t=build_tables(*fixture())
+    identity={"schema":SCHEMA,"ground_manifests":{}}
+    d=tmp_path/digest(identity);d.mkdir()
+    def publish():
+        for name,records in t.items():
+            pq.write_table(arrow_table(name,records),d/(name+".parquet"))
+        write_json(d/"schema.json",SPECS);write_json(d/"policy.json",POLICY)
+        write_json(d/"summary.json",summary(t,[]))
+        write_json(d/"manifest.json",{"schema":SCHEMA,"identity":identity,"identity_sha256":d.name,
+            "counts":{k:len(v) for k,v in t.items()},"files":{p.name:sha256_file(p) for p in d.iterdir() if p.name!="manifest.json"}})
+    publish();verify(d)
+    # Even a newly hashed, internally inconsistent product must be rejected.
+    t["observations"][0]["time_candidate_id"]="missing"
+    publish()
+    with pytest.raises(ValueError,match="Orphan observation"):verify(d)

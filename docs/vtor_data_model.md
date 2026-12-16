@@ -10,7 +10,7 @@ Requires a verified finalized ETL, existing current Enhancements and PyArrow. Th
     python reports/generate_reports.py --diagnostic vtor --enhancement-version unsplit_v1
     python tools/validate_release.py --profile vtor --enhancement-version unsplit_v1 --publish --yes
 
-Product: enhancements/metadata/vtor/v0.1.0/<fingerprint>/; report: reports/vtor/v0.1.0/<fingerprint>/. Flat typed Parquet relations, schema/policy/summary JSON, exact file manifest and staged verified publication. Source checkpoint, input and raster manifest hashes define product identity. Do not publish row-level source records, IDs or coordinates.
+Product: enhancements/metadata/vtor/v0.1.0/<fingerprint>/; report: reports/vtor/v0.1.0/<fingerprint>/. Flat typed Parquet relations, schema/policy/summary JSON, exact file manifest and staged verified publication. Every readback rechecks typed relation integrity and aggregate accounting, not only file hashes. Source checkpoint, input and raster manifest hashes define product identity. Do not publish row-level source records, IDs or coordinates.
 
 ## Interpretation
 

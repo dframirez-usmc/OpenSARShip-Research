@@ -1,7 +1,7 @@
 """VTOR structural catalog: source conservation, candidate associations, no new label policy."""
 from collections import Counter, defaultdict
 from itertools import combinations
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import math
 import tempfile
 
@@ -99,6 +99,13 @@ def distance(a, b):
 def difference(a,b,field):
     x,y = num(a.get(field)),num(b.get(field))
     return None if x is None or y is None else abs(x-y)
+
+
+def safe_relative(value):
+    p=PurePosixPath(value)
+    require(not p.is_absolute() and ".." not in p.parts and ":" not in value and "\\" not in value
+            and bool(p.parts),"Unsafe source-relative path")
+    return p.as_posix()
 
 
 def portable_metadata(row):
@@ -238,9 +245,11 @@ def build_tables(observations, images, raw, scenes, takes, identity_edges, cross
         require(source in ims and ims[source]["observation_id"]==o,"Native source link mismatch")
         path={"OpenSARShip-1":"OpenSARShip_1","OpenSARShip-2":"OpenSARShip_2","OpenSARShip-uint8":"OpenSARShip_uint8"}[r["dataset"]]+"/"+r["relative_path"].replace("\\","/")
         t["rasters"].append(dict(raster_id=k,observation_id=o,native_image_id=k,representation=r["image_representation"],
-            polarization=r.get("resolved_polarization"),kind="native",relative_path="dataset/"+path,sha256=r["file_sha256"],
+            polarization=r.get("resolved_polarization"),kind="native",relative_path=safe_relative("dataset/"+path),sha256=r["file_sha256"],
             width_px=c.get("image_width_px"),height_px=c.get("image_height_px"),channel_count=c.get("image_channel_count"),
-            mask_path=None,mask_sha256=None,eligible=not oi[k]["flag_image_omitted"],evidence_json=js(c)))
+            mask_path=None,mask_sha256=None,eligible=not oi[k]["flag_image_omitted"],evidence_json=js({"characterization":c,"source_image_id":source,
+                "source_image_link_status":r.get("source_image_link_status"),"content_status":r.get("content_status"),
+                "resolved_polarization_source":r.get("resolved_polarization_source")})))
         if source!=k:
             t["raster_lineage"].append(dict(child_raster_id=k,parent_raster_id=source,relation="source_image_association"))
         t["eligibility"].append(dict(decision_id=uid("eligibility","raster",k),entity_type="raster",entity_id=k,
@@ -276,8 +285,8 @@ def add_derived(t,ims,products):
                 mask="debug_mask" if debug else "mask"
                 t["rasters"].append(dict(raster_id=rid,observation_id=o,native_image_id=k,representation=z["representation"],
                     polarization=ims[k].get("resolved_polarization"),kind=kind+("_debug" if debug else ""),
-                    relative_path=relative+"/"+z[field],sha256=h,width_px=shape[1],height_px=shape[0],
-                    channel_count=shape[2] if len(shape)>2 else 1,mask_path=relative+"/"+z[mask],
+                    relative_path=safe_relative(relative+"/"+z[field]),sha256=h,width_px=shape[1],height_px=shape[0],
+                    channel_count=shape[2] if len(shape)>2 else 1,mask_path=safe_relative(relative+"/"+z[mask]),
                     mask_sha256=z["debug_mask_sha256" if debug else "mask_sha256"],
                     eligible=False if debug else z.get("flag_compact_vqa_geometry_eligible"),
                     evidence_json=js({f:z.get(f) for f in ("gsd_m","transform","inverse","points","derived_angles","ground_plane_image_angles","crop_plan","debug_crop_plan")})))
@@ -326,7 +335,20 @@ def validate(t):
             require(k not in seen,"Raster lineage cycle")
             seen.add(k);k=parents[k]
     for x in t["eligibility"]:
-        require(x["entity_id"] in (o if x["entity_type"]=="observation" else r),"Orphan eligibility")
+        require(x["entity_type"] in ("observation","raster") and x["entity_id"] in (o if x["entity_type"]=="observation" else r),"Orphan eligibility")
+    for name,keys in (("source_records",set(o)),("ais_records",set(o)),("sar_annotations",set(o))):
+        require(Counter(x["observation_id"] for x in t[name])=={k:1 for k in keys},"Evidence cardinality mismatch: "+name)
+    require(Counter(x["observation_id"] for x in t["position_evidence"])=={k:3 for k in o},"Position evidence coverage mismatch")
+    for x in t["source_records"]:
+        require(o[x["observation_id"]]["xml_record_id"]==x["xml_record_id"],"Source XML association mismatch")
+    for x in t["ais_records"]:
+        require(o[x["observation_id"]]["xml_record_id"]==x["xml_record_id"],"AIS XML association mismatch")
+    for name in ("vessel_identifiers","vessel_attributes"):
+        require(all(x["vessel_candidate_id"]==o[x["observation_id"]]["vessel_candidate_id"] for x in t[name]),"Vessel evidence mismatch")
+    for x in t["raster_attempts"]:
+        require(x["native_image_id"] in r and r[x["native_image_id"]]["observation_id"]==x["observation_id"],"Raster attempt mismatch")
+    require(Counter((x["entity_type"],x["entity_id"]) for x in t["eligibility"])==
+            {**{("observation",k):1 for k in o},**{("raster",k):1 for k in r}},"Eligibility coverage mismatch")
     return True
 
 
@@ -380,9 +402,14 @@ def verify(directory):
     expected={name+".parquet" for name in SPECS}|{"schema.json","policy.json","summary.json"}
     require(set(m["files"])==expected,"VTOR file set mismatch")
     require(read_json(directory/"schema.json")==SPECS and read_json(directory/"policy.json")==POLICY,"VTOR schema or policy mismatch")
+    tables={}
     for name in SPECS:
         table=pq.read_table(directory/(name+".parquet"))
         require(table.schema==arrow_table(name,[]).schema and table.num_rows==m["counts"][name],"VTOR relation schema/count mismatch")
+        tables[name]=table.to_pylist()
+    validate(tables)
+    products=[(k,) for k in m["identity"].get("ground_manifests",{})]
+    require(summary(tables,products)==read_json(directory/"summary.json"),"VTOR summary differs from persisted relations")
     return m
 
 
