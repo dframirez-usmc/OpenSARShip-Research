@@ -60,7 +60,7 @@ def test_orphan_coverage_rejected():
         build_tables(*f)
 
 def test_derived_lineage_and_debug():
-    z=dict(image_id="r1",observation_id="1",source_sha256="a"*64",representation="Patch",
+    z=dict(image_id="r1",observation_id="1",source_sha256="a"*64,representation="Patch",
         status="candidate",raster="rasters/full.tif",mask="rasters/full_mask.tif",
         derived_sha256="b"*64,mask_sha256="c"*64,output_shape=[40,20])
     debug=dict(z,status="withheld",reason="review",debug_raster="rasters/debug.tif",
