@@ -500,9 +500,26 @@ def vtor_evidence(root, enhancement_version):
             "local":{"directory":str(path),"report_directory":str(review),"summary":s}}
 
 
+def vtor_identity_evidence(root, enhancement_version):
+    from opensarship import vtor, vtor_identity
+    from opensarship.vtor_identity_review import build_report
+    from opensarship.vtor_review import build_report as structural_report
+    from opensarship.pipeline import sha256_file
+    product=vtor.build(root,enhancement_version or "unsplit_v1")
+    path=vtor_identity.build(root,product)
+    review=build_report(root,path,product)
+    structural=structural_report(root,product)
+    s=read_json(path/"summary.json")
+    require(set(s)==set(vtor_identity.METRIC_KEYS),"VTOR identity aggregate metric mismatch")
+    return {"metrics":{"vtor_identity_"+k:v for k,v in s.items()},
+        "digests":{"vtor_manifest":sha256_file(product/"manifest.json"),"vtor_review_manifest":sha256_file(structural/"manifest.json"),
+            "vtor_identity_manifest":sha256_file(path/"manifest.json"),"vtor_identity_review_manifest":sha256_file(review/"manifest.json")},
+        "local":{"directory":str(path),"report_directory":str(review),"structural_report_directory":str(structural),"summary":s}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa", "ground-plane", "ground-plane-quality", "directional-recovery", "vtor"])
+    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa", "ground-plane", "ground-plane-quality", "directional-recovery", "vtor", "vtor-identity"])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--import-lock", type=Path)
@@ -522,6 +539,8 @@ def main():
         result=geometry_evidence(ROOT,args.split_version)
     elif args.kind=="angular":
         result=angular_evidence(ROOT,args.split_version)
+    elif args.kind=="vtor-identity":
+        result=vtor_identity_evidence(ROOT,args.enhancement_version)
     elif args.kind=="vtor":
         result=vtor_evidence(ROOT,args.enhancement_version)
     elif args.kind=="directional-recovery":

@@ -1,3 +1,8 @@
+# v0.18.1 — Multi-attribute vessel identity and spatiotemporal diagnostics
+
+- Add candidate-only cross-group identity discovery, explicit blocking audits, source-specific similarity, observed identifier history, geographic residuals, dynamic payload fingerprints, and potential static other-take support. Preserve v0.18.0 structural membership and all existing scientific policy. No motion projection or new acceptance decisions.
+- Add identity report and validation profiles; improve structural population axes and temporal ECDF presentation. Record researcher acceptance of v0.18.0 and future COG/SOG kinematic validation scope.
+
 # v0.18.0 — VTOR structural foundation
 
 - Add candidate-only normalized Vessel, Time, Observation, Raster, source evidence, association, and eligibility relations with full canonical accounting, 1200-second temporal upper bound diagnostics and verified existing imagery lineage. No new scientific membership or measurement rules, split or VQA.

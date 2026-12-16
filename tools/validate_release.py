@@ -115,6 +115,8 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
             # Verify completed receipt reuse against the same frozen membership.
             plan += [step("benchmark-repeat", ["scripts/experimental_split.py", *args]),
                      collect("benchmark-repeat-evidence", "benchmark", ["--plan", str(run / "benchmark-plan.json")])]
+    if "vtor-identity" in ops:
+        plan += [collect("vtor-identity-evidence","vtor-identity",["--enhancement-version",enhancement_version])]
     if "vtor" in ops:
         plan += [collect("vtor-evidence","vtor",["--enhancement-version",enhancement_version])]
     if "directional-recovery" in ops:
@@ -254,7 +256,7 @@ def main():
         p.error("--canonical-only requires a setup operation")
     if not re.fullmatch(r"(?:unsplit_)?v[1-9][0-9]*", a.enhancement_version):
         p.error("Invalid enhancement version")
-    if a.enhancement_version!="v1" and not set(ops).intersection({"vqa-unsplit","ground-plane","ground-plane-quality","directional-recovery","vtor"}):
+    if a.enhancement_version!="v1" and not set(ops).intersection({"vqa-unsplit","ground-plane","ground-plane-quality","directional-recovery","vtor","vtor-identity"}):
         p.error("Enhancement version requires an unsplit VQA operation")
     if not re.fullmatch(r"(?:split_)?v[1-9][0-9]*", a.split_version):
         p.error("Invalid split version")

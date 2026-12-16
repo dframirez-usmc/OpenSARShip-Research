@@ -17,7 +17,7 @@ PROFILES = set(FIXED_PROFILES) | {"unit","benchmark"}  # historical fixed profil
 STATES = {"PASSED", "FAILED", "BLOCKED", "CANCELLED"}
 STEP_NAMES = {"pip-check", "pytest", "compile", "setup", "setup-evidence", "integrity-evidence",
               "enhancements", "enhancements-evidence", "benchmark-plan", "benchmark",
-              "benchmark-evidence", "benchmark-repeat", "benchmark-repeat-evidence", "geometry-evidence", "angular-evidence", "vqa", "vqa-evidence", "vqa-unsplit", "vqa-unsplit-evidence", "ground-plane-evidence", "ground-plane-quality-evidence", "directional-recovery-evidence", "vtor-evidence"}
+              "benchmark-evidence", "benchmark-repeat", "benchmark-repeat-evidence", "geometry-evidence", "angular-evidence", "vqa", "vqa-evidence", "vqa-unsplit", "vqa-unsplit-evidence", "ground-plane-evidence", "ground-plane-quality-evidence", "directional-recovery-evidence", "vtor-evidence", "vtor-identity-evidence"}
 METRIC_KEYS = {"canonical_files_verified", "physical_images", "observations", "xml_files",
                "scientific_reference_verified", "canonical_source_verified", "developmental_accounting_verified", "products", "ais_completions", "mt_completions",
                "classification_disagreements", "static_values_recovered", "mt_width_recovered", "static_recoveries_single_take", "static_recoveries_multiple_takes",
@@ -57,7 +57,9 @@ from opensarship.omitted_observations import OBS_REASONS, IMAGE_REASONS
 METRIC_KEYS |= {"omitted_observations","retained_observations","omitted_images","retained_images","singleton_rounds","exported_train_observations","exported_test_observations","exported_train_images","exported_test_images"} | {"omission_observation_"+k for k in OBS_REASONS} | {"omission_image_"+k for k in IMAGE_REASONS}
 from opensarship.vtor import METRIC_KEYS as VTOR_METRICS
 METRIC_KEYS |= {"vtor_"+k for k in VTOR_METRICS}
-DIGEST_KEYS = {"vtor_manifest","vtor_review_manifest","enhancement_input_manifest","unsplit_membership","omissions_manifest","orientation_manifest","file_inventory", "image_associations", "observation_groups", "research_eligibility",
+from opensarship.vtor_identity import METRIC_KEYS as VTOR_IDENTITY_METRICS
+METRIC_KEYS |= {"vtor_identity_"+k for k in VTOR_IDENTITY_METRICS}
+DIGEST_KEYS = {"vtor_identity_manifest","vtor_identity_review_manifest","vtor_manifest","vtor_review_manifest","enhancement_input_manifest","unsplit_membership","omissions_manifest","orientation_manifest","file_inventory", "image_associations", "observation_groups", "research_eligibility",
                "taxonomy_manifest", "reconstruction_manifest", "test_membership", "split_lock",
                "phase10_checkpoint", "vqa_manifest", "split_input_manifest", "geometry_manifest", "angular_manifest","ground_plane_manifest","ground_plane_review_manifest","quality_manifest","quality_review_manifest","directional_recovery_manifest"}
 
@@ -235,7 +237,7 @@ def publish(report_path, *, yes=False, dry_run=False, show_payload=False):
     state = {"PASSED": "success", "FAILED": "failure", "BLOCKED": "error", "CANCELLED": "error"}[report["state"]]
     ops=set(operations(report["profile"]))
     gh_post(f"repos/{REPOSITORY}/statuses/{report['commit']}",
-            {"state": state, "context": "local/opensarship/" + report["profile"] + ("/" + report["split_version"] if report.get("split_version", "v1") != "v1" and ops.intersection({"split-data","geometry","angular","vqa"}) else "") + ("/enh-" + report["enhancement_version"] if ops.intersection({"vqa-unsplit","ground-plane","ground-plane-quality","directional-recovery"}) and "enhancement_version" in report else ""),
+            {"state": state, "context": "local/opensarship/" + report["profile"] + ("/" + report["split_version"] if report.get("split_version", "v1") != "v1" and ops.intersection({"split-data","geometry","angular","vqa"}) else "") + ("/enh-" + report["enhancement_version"] if ops.intersection({"vqa-unsplit","ground-plane","ground-plane-quality","directional-recovery","vtor","vtor-identity"}) and "enhancement_version" in report else ""),
              "description": "Local validation " + report["state"].lower(),
              "target_url": receipt["comment_url"]})
     receipt["complete"] = True

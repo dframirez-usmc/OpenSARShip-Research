@@ -453,3 +453,16 @@ def test_vtor_profile_no_split_and_safe_publication(tmp_path):
     body=pv.public_markdown(report)
     assert "vtor_observations" in body and "vtor_manifest" in body
     assert "123456789" not in body and "private-vessel" not in body
+
+
+def test_vtor_identity_profile_and_safe_publication(tmp_path):
+    plan=vr.make_plan("vtor-identity",tmp_path,enhancement_version="unsplit_v1")
+    assert [s["name"] for s in plan]==["pip-check","pytest","compile","vtor-identity-evidence"]
+    report=sample_report()
+    report.update(profile="vtor-identity",software_version="0.18.1",enhancement_version="unsplit_v1",
+        steps=[{"name":"vtor-identity-evidence","state":"PASSED","seconds":1,"exit_code":0,
+                "metrics":{"vtor_identity_cross_group_pairs":42,"vtor_identity_raw_mmsi":"123456789"},
+                "digests":{"vtor_identity_manifest":"a"*64},"local":{"vessel_id":"private-vessel"}}])
+    body=pv.public_markdown(report)
+    assert "vtor_identity_cross_group_pairs" in body and "vtor_identity_manifest" in body
+    assert "123456789" not in body and "private-vessel" not in body

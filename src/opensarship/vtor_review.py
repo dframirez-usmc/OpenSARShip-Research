@@ -65,8 +65,17 @@ def build_report(root,product):
                 ("Observations per vessel candidate","Observations per Time candidate","Time candidates per vessel candidate","Rasters per observation"),
                 ("Observations","Observations","Time candidates","Rasters")):
             distribution=series.value_counts().sort_index()
-            ax.bar(distribution.index,distribution.values);ax.set_yscale("log")
-            ax.set(title=f"{title} (N={len(series):,})",xlabel=xlabel,ylabel="Entity count (log)")
+            ax.bar(distribution.index,distribution.values)
+            from matplotlib.ticker import MaxNLocator
+            ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+            if title=="Observations per Time candidate":
+                for x,y in distribution.items():
+                    ax.annotate(f"{y:,} ({100*y/len(series):.1f}%)",(x,y),xytext=(0,4),textcoords="offset points",ha="center")
+                ax.set_ylim(0,max(distribution.values)*1.15 if len(distribution) else 1)
+                ax.set(title=f"{title} (N={len(series):,})",xlabel=xlabel,ylabel="Entity count")
+            else:
+                ax.set_yscale("log")
+                ax.set(title=f"{title} (N={len(series):,})",xlabel=xlabel,ylabel="Entity count (log)")
         fig.suptitle("VTOR structural population — provisional groups, not verified vessels")
         fig.savefig(stage/"hierarchy_population.png",dpi=150);plt.close(fig)
         fig,axes=plt.subplots(2,2,figsize=(12,8),constrained_layout=True)
@@ -76,7 +85,9 @@ def build_report(root,product):
             if len(x):
                 import numpy as np
                 ax.step(x,np.arange(1,len(x)+1)/len(x),where="post")
-            if col=="time_difference_seconds":ax.axvline(1200,color="tab:red",linestyle="--",label="20 min upper bound");ax.legend()
+            if col=="time_difference_seconds":
+                ax.text(.98,.04,"1200 s upper bound (off scale)" if not len(x) or max(x)<1200 else "1200 s upper bound",transform=ax.transAxes,ha="right",fontsize=9)
+                if len(x) and max(x)>=1200:ax.axvline(1200,color="tab:red",linestyle="--")
             ax.set(title=f"{title} (available {len(x):,}/{len(p):,})",xlabel=f"Absolute difference ({unit})",ylabel="Empirical cumulative fraction")
         fig.suptitle("Temporal association candidate evidence — no new matches accepted")
         fig.savefig(stage/"temporal_similarity.png",dpi=150);plt.close(fig)
