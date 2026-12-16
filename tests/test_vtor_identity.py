@@ -82,3 +82,36 @@ def test_validate_rejects_group_mismatch():
     o,s,v,p=example();t=i.analyze(i.records_from_source(o,s),v,p)
     t["identity_pairs"][0]["vessel_id_a"]="bad"
     with pytest.raises(ValueError,match="Pair group mismatch"):i.validate(t,o,v,p)
+
+
+def test_serialized_identity_and_report_roundtrip(tmp_path):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from opensarship.pipeline import sha256_file
+    from opensarship.split_exports import digest, write_json, verify_manifest
+    from opensarship.vtor_identity_review import build_report, SCHEMA as REPORT_SCHEMA
+    o,s,v,p=example()
+    # Minimal structural evidence input for this report/serialization test;
+    # full structural manifest verification is covered by test_vtor.py.
+    parent=tmp_path/"source";parent.mkdir()
+    for name,rows in zip(("observations","source_records","vessels","temporal_candidates"),(o,s,v,p)):
+        pq.write_table(pa.Table.from_pylist(rows),parent/(name+".parquet"))
+    write_json(parent/"manifest.json",{"fixture":True})
+    t=i.analyze(i.records_from_source(o,s),v,p)
+    key={"structural_manifest":sha256_file(parent/"manifest.json")}
+    d=tmp_path/digest(key);d.mkdir()
+    for name,rows in t.items():pq.write_table(i.arrow(name,rows),d/(name+".parquet"))
+    write_json(d/"schema.json",i.SPECS);write_json(d/"policy.json",i.POLICY);write_json(d/"summary.json",i.summary(t))
+    def manifest():
+        write_json(d/"manifest.json",{"schema":i.SCHEMA,"identity":key,"identity_sha256":d.name,
+            "counts":{k:len(v) for k,v in t.items()},"files":{p.name:sha256_file(p) for p in d.iterdir() if p.name!="manifest.json"}})
+    manifest();i.verify(d,parent)
+    report=build_report(tmp_path,d,parent)
+    verify_manifest(report,REPORT_SCHEMA)
+    assert (report/"geographic_consistency.png").is_file()
+    assert (report/"dynamic_payloads_per_time.csv").is_file()
+    # New hashes cannot hide omitted legacy evidence.
+    row=next(x for x in t["identity_pairs"] if "legacy_temporal" in x["blocks"])
+    row["blocks"]=";".join(x for x in row["blocks"].split(";") if x!="legacy_temporal")
+    pq.write_table(i.arrow("identity_pairs",t["identity_pairs"]),d/"identity_pairs.parquet");manifest()
+    with pytest.raises(ValueError,match="Legacy temporal pair"):i.verify(d,parent)

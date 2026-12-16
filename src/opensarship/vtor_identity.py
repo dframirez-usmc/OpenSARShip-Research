@@ -339,7 +339,7 @@ def validate(t,observations,vessels,legacy_pairs):
     obs=vtor.index(observations,"observation_id");vs=vtor.index(vessels,"vessel_id")
     require(set(vtor.index(t["position_residuals"],"observation_id"))==set(obs),"Position coverage differs")
     require(set(vtor.index(t["group_profiles"],"vessel_id"))==set(vs),"Group coverage differs")
-    seen=set();cross=Counter();counts=Counter()
+    seen=set();cross=Counter();counts=Counter();legacy_seen=set();within_seen=set()
     for p in t["identity_pairs"]:
         a,b=p["observation_id_a"],p["observation_id_b"]
         require(a<b and a in obs and b in obs and (a,b) not in seen,"Duplicate/orphan identity pair")
@@ -347,12 +347,22 @@ def validate(t,observations,vessels,legacy_pairs):
         require(p["vessel_id_a"]==x["vessel_candidate_id"] and p["vessel_id_b"]==y["vessel_candidate_id"],"Pair group mismatch")
         require(p["same_vessel"]==(p["vessel_id_a"]==p["vessel_id_b"]) and p["same_take"]==(x["data_take_group_id"]==y["data_take_group_id"]),"Pair context mismatch")
         blocks=p["blocks"].split(";");counts.update(blocks)
+        require(p["same_scene"]==(x["scene_id"]==y["scene_id"]) and p["same_time"]==(x["time_candidate_id"]==y["time_candidate_id"]),"Pair scene/time mismatch")
+        if "legacy_temporal" in blocks:legacy_seen.add((a,b))
+        if "legacy_vessel" in blocks:within_seen.add((a,b))
         if "same_take_geography" in blocks:
             require(p["same_take"] and p["sar_dt_s"] is not None and p["sar_dt_s"]<=1200 and p["sar_distance_m"] is not None and p["sar_distance_m"]<=POLICY["geographic_radius_m"]+1e-6,"Geographic block mismatch")
         if not p["same_vessel"]:cross[tuple(sorted((p["vessel_id_a"],p["vessel_id_b"])))]+=1
-    require({tuple(sorted((r["observation_id_a"],r["observation_id_b"]))) for r in legacy_pairs}<=seen,"Legacy temporal pair lost")
+    require({tuple(sorted((r["observation_id_a"],r["observation_id_b"]))) for r in legacy_pairs}==legacy_seen,"Legacy temporal pair lost or mislabeled")
+    members=defaultdict(list)
+    for k,row in obs.items():members[row["vessel_candidate_id"]].append(k)
+    expected={pair for ids in members.values() for pair in combinations(sorted(ids),2)}
+    require(within_seen==expected,"Legacy vessel pair lost or mislabeled")
+    require(all(x["observations"]==len(members[x["vessel_id"]]) for x in t["group_profiles"]),"Group observation counts differ")
     require(len(t["group_pairs"])==len(cross) and cross=={(r["vessel_id_a"],r["vessel_id_b"]):r["observation_pair_count"] for r in t["group_pairs"]},"Group pair accounting differs")
-    require(all(counts[r["block"]]==r["candidate_edges"] for r in t["blocking_audit"]),"Blocking accounting differs")
+    audit=vtor.index(t["blocking_audit"],"block")
+    require(set(audit)=={"legacy_vessel","legacy_temporal","exact_mmsi","exact_imo","exact_name","exact_callsign",*BLOCKS,"same_take_geography"} and set(counts)<=set(audit),"Unknown or missing candidate block")
+    require(all(counts[k]==r["candidate_edges"] for k,r in audit.items()),"Blocking accounting differs")
     require(len(t["static_support"])==len(obs)*len(STATIC) and {(x["observation_id"],x["field"]) for x in t["static_support"]}=={(k,f) for k in obs for f in STATIC},"Static support coverage differs")
     for x in t["position_residuals"]+t["static_support"]:
         require(x["vessel_id"]==obs[x["observation_id"]]["vessel_candidate_id"],"Evidence membership mismatch")
@@ -411,6 +421,8 @@ def build(root,product):
         write_json(stage/"schema.json",SPECS);write_json(stage/"policy.json",POLICY);write_json(stage/"summary.json",summary(t))
         write_json(stage/"manifest.json",{"schema":SCHEMA,"identity":identity,"identity_sha256":dest.name,
             "counts":{k:len(v) for k,v in t.items()},"files":{p.name:sha256_file(p) for p in sorted(stage.iterdir())}})
+        # Release the large in-memory pair graph before reading persisted tables.
+        del t,records,rows,table,o,s,v,p
         verify(stage,product);acq.publish_directory(stage,dest)
     print("VTOR identity diagnostics:",dest,flush=True)
     return dest
