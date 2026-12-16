@@ -22,6 +22,13 @@ def quantiles(frame,fields,cohort):
     return rows
 
 
+def static_support_percentages(support):
+    """Original and potential availability, with explicit column selection."""
+    avail=support.groupby("field")["observed"].mean()*100
+    potential=support.assign(potential=support["observed"]|support["has_other_take"]).groupby("field")["potential"].mean()*100
+    return avail,potential
+
+
 def build_report(root,product,structural):
     import matplotlib
     matplotlib.use("Agg")
@@ -139,8 +146,8 @@ def build_report(root,product,structural):
         axes[1].set(xlabel="SAR timestamp separation (s)",ylabel="SAR center separation (m)",xscale="symlog",yscale="symlog",title=f"Geographic block (n={len(valid):,})")
         fig.savefig(stage/"geographic_motion_context.png",dpi=150);plt.close(fig)
         fig,ax=plt.subplots(figsize=(11,5),constrained_layout=True)
-        avail=support.groupby("field").observed.mean()*100
-        potential=support.assign(potential=support.observed|support.has_other_take).groupby("field").potential.mean()*100
+        # GroupBy.observed is a pandas configuration flag, not the column.
+        avail,potential=static_support_percentages(support)
         xx=np.arange(len(avail));ax.bar(xx,avail.values,label="Original normalized availability")
         ax.bar(xx,(potential-avail).values,bottom=avail.values,label="Missing with other-take evidence (not recovered)")
         ax.set_xticks(xx,avail.index,rotation=35,ha="right");ax.set(ylabel="Observations (%)",ylim=(0,105))

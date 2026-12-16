@@ -110,8 +110,20 @@ def test_serialized_identity_and_report_roundtrip(tmp_path):
     verify_manifest(report,REPORT_SCHEMA)
     assert (report/"geographic_consistency.png").is_file()
     assert (report/"dynamic_payloads_per_time.csv").is_file()
+    assert (report/"static_support.png").is_file()
     # New hashes cannot hide omitted legacy evidence.
     row=next(x for x in t["identity_pairs"] if "legacy_temporal" in x["blocks"])
     row["blocks"]=";".join(x for x in row["blocks"].split(";") if x!="legacy_temporal")
     pq.write_table(i.arrow("identity_pairs",t["identity_pairs"]),d/"identity_pairs.parquet");manifest()
     with pytest.raises(ValueError,match="Legacy temporal pair"):i.verify(d,parent)
+
+
+def test_static_support_percentages_no_groupby_attribute_collision():
+    import pandas as pd
+    from opensarship.vtor_identity_review import static_support_percentages
+    support=pd.DataFrame({"field":["length","length","length","width","width"],
+        "observed":[True,False,False,True,False],
+        "has_other_take":[False,True,False,False,False]})
+    observed,potential=static_support_percentages(support)
+    assert observed.to_dict()==pytest.approx({"length":100/3,"width":50})
+    assert potential.to_dict()==pytest.approx({"length":200/3,"width":50})

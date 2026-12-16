@@ -1,5 +1,7 @@
 # v0.18.1 — Multi-attribute vessel identity and spatiotemporal diagnostics
 
+- Correct pandas GroupBy `observed` attribute collision in static-support availability reporting; add direct numerical regression and assert plot generation in the report round-trip test.
+
 - Add candidate-only cross-group identity discovery, explicit blocking audits, source-specific similarity, observed identifier history, geographic residuals, dynamic payload fingerprints, and potential static other-take support. Preserve v0.18.0 structural membership and all existing scientific policy. No motion projection or new acceptance decisions.
 - Add identity report and validation profiles; improve structural population axes and temporal ECDF presentation. Record researcher acceptance of v0.18.0 and future COG/SOG kinematic validation scope.
 
