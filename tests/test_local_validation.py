@@ -440,3 +440,16 @@ def test_directional_recovery_evidence_plan_and_publication(tmp_path,monkeypatch
         steps=[{"name":"directional-recovery-evidence","state":"PASSED","seconds":1,"exit_code":0,**result}])
     body=pv.public_markdown(report)
     assert "recovery_manual_length_withheld" in body and str(d) not in body
+
+
+def test_vtor_profile_no_split_and_safe_publication(tmp_path):
+    plan=vr.make_plan("vtor",tmp_path,enhancement_version="unsplit_v1")
+    assert [s["name"] for s in plan]==["pip-check","pytest","compile","vtor-evidence"]
+    report=sample_report()
+    report.update(profile="vtor",software_version="0.18.0",enhancement_version="unsplit_v1",
+        steps=[{"name":"vtor-evidence","state":"PASSED","seconds":1,"exit_code":0,
+                "metrics":{"vtor_observations":42,"vtor_raw_mmsi":"123456789"},
+                "digests":{"vtor_manifest":"a"*64},"local":{"vessel_id":"private-vessel"}}])
+    body=pv.public_markdown(report)
+    assert "vtor_observations" in body and "vtor_manifest" in body
+    assert "123456789" not in body and "private-vessel" not in body

@@ -1,3 +1,8 @@
+# v0.18.0 — VTOR structural foundation
+
+- Add candidate-only normalized Vessel, Time, Observation, Raster, source evidence, association, and eligibility relations with full canonical accounting, 1200-second temporal upper bound diagnostics and verified existing imagery lineage. No new scientific membership or measurement rules, split or VQA.
+- Add local structural reports, synthetic regression tests and opt-in VTOR validation profile. See [VTOR](docs/vtor_data_model.md) and [decision register](docs/v0.18_scientific_decision_register.md).
+
 # v0.17.14 — Geometry feature closure and Windows ETL path fix
 
 - Normalize the reporting-to-ETL Windows path boundary without weakening checkpoint relocation or manifest guards. Verify the omission inventory against the exact unsplit input lineage. Add three regression cases covering drive/UNC/ordinary paths and mismatched manifests.

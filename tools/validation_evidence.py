@@ -486,9 +486,23 @@ def directional_recovery_evidence(root,enhancement_version):
     require(s["location_rendered"]<=s["location_unconfirmed"],"Donor figure accounting mismatch")
     return {"metrics":{"recovery_"+k:v for k,v in s.items() if k!="candidate_only"},"digests":{"directional_recovery_manifest":sha256_file(path/"manifest.json")},"local":{"directory":str(path),"summary":s}}
 
+def vtor_evidence(root, enhancement_version):
+    from opensarship.vtor import build, verify, METRIC_KEYS
+    from opensarship.vtor_review import build_report
+    from opensarship.pipeline import sha256_file
+    path=build(root,enhancement_version or "unsplit_v1")
+    verify(path)
+    review=build_report(root,path)
+    s=read_json(path/"summary.json")
+    require(set(s)==set(METRIC_KEYS),"VTOR aggregate metric mismatch")
+    return {"metrics":{"vtor_"+k:v for k,v in s.items()},
+            "digests":{"vtor_manifest":sha256_file(path/"manifest.json"),"vtor_review_manifest":sha256_file(review/"manifest.json")},
+            "local":{"directory":str(path),"report_directory":str(review),"summary":s}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa", "ground-plane", "ground-plane-quality", "directional-recovery"])
+    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa", "ground-plane", "ground-plane-quality", "directional-recovery", "vtor"])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--import-lock", type=Path)
@@ -508,6 +522,8 @@ def main():
         result=geometry_evidence(ROOT,args.split_version)
     elif args.kind=="angular":
         result=angular_evidence(ROOT,args.split_version)
+    elif args.kind=="vtor":
+        result=vtor_evidence(ROOT,args.enhancement_version)
     elif args.kind=="directional-recovery":
         result=directional_recovery_evidence(ROOT,args.enhancement_version)
     elif args.kind=="ground-plane-quality":

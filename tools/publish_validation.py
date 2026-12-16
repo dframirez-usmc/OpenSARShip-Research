@@ -17,7 +17,7 @@ PROFILES = set(FIXED_PROFILES) | {"unit","benchmark"}  # historical fixed profil
 STATES = {"PASSED", "FAILED", "BLOCKED", "CANCELLED"}
 STEP_NAMES = {"pip-check", "pytest", "compile", "setup", "setup-evidence", "integrity-evidence",
               "enhancements", "enhancements-evidence", "benchmark-plan", "benchmark",
-              "benchmark-evidence", "benchmark-repeat", "benchmark-repeat-evidence", "geometry-evidence", "angular-evidence", "vqa", "vqa-evidence", "vqa-unsplit", "vqa-unsplit-evidence", "ground-plane-evidence", "ground-plane-quality-evidence", "directional-recovery-evidence"}
+              "benchmark-evidence", "benchmark-repeat", "benchmark-repeat-evidence", "geometry-evidence", "angular-evidence", "vqa", "vqa-evidence", "vqa-unsplit", "vqa-unsplit-evidence", "ground-plane-evidence", "ground-plane-quality-evidence", "directional-recovery-evidence", "vtor-evidence"}
 METRIC_KEYS = {"canonical_files_verified", "physical_images", "observations", "xml_files",
                "scientific_reference_verified", "canonical_source_verified", "developmental_accounting_verified", "products", "ais_completions", "mt_completions",
                "classification_disagreements", "static_values_recovered", "mt_width_recovered", "static_recoveries_single_take", "static_recoveries_multiple_takes",
@@ -55,7 +55,9 @@ from opensarship.orientation_enhancements import STATES as ORIENTATION_STATES, C
 METRIC_KEYS |= {"orientation_candidates","orientation_reversals","orientation_approved"} | {"orientation_status_"+k for k in ORIENTATION_STATES} | {"orientation_crop_"+k for k in CROP_STATES}
 from opensarship.omitted_observations import OBS_REASONS, IMAGE_REASONS
 METRIC_KEYS |= {"omitted_observations","retained_observations","omitted_images","retained_images","singleton_rounds","exported_train_observations","exported_test_observations","exported_train_images","exported_test_images"} | {"omission_observation_"+k for k in OBS_REASONS} | {"omission_image_"+k for k in IMAGE_REASONS}
-DIGEST_KEYS = {"enhancement_input_manifest","unsplit_membership","omissions_manifest","orientation_manifest","file_inventory", "image_associations", "observation_groups", "research_eligibility",
+from opensarship.vtor import METRIC_KEYS as VTOR_METRICS
+METRIC_KEYS |= {"vtor_"+k for k in VTOR_METRICS}
+DIGEST_KEYS = {"vtor_manifest","vtor_review_manifest","enhancement_input_manifest","unsplit_membership","omissions_manifest","orientation_manifest","file_inventory", "image_associations", "observation_groups", "research_eligibility",
                "taxonomy_manifest", "reconstruction_manifest", "test_membership", "split_lock",
                "phase10_checkpoint", "vqa_manifest", "split_input_manifest", "geometry_manifest", "angular_manifest","ground_plane_manifest","ground_plane_review_manifest","quality_manifest","quality_review_manifest","directional_recovery_manifest"}
 
