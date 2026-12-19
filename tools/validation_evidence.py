@@ -486,9 +486,63 @@ def directional_recovery_evidence(root,enhancement_version):
     require(s["location_rendered"]<=s["location_unconfirmed"],"Donor figure accounting mismatch")
     return {"metrics":{"recovery_"+k:v for k,v in s.items() if k!="candidate_only"},"digests":{"directional_recovery_manifest":sha256_file(path/"manifest.json")},"local":{"directory":str(path),"summary":s}}
 
+def vtor_evidence(root, enhancement_version):
+    from opensarship.vtor import build, verify, METRIC_KEYS
+    from opensarship.vtor_review import build_report
+    from opensarship.pipeline import sha256_file
+    path=build(root,enhancement_version or "unsplit_v1")
+    verify(path)
+    review=build_report(root,path)
+    s=read_json(path/"summary.json")
+    require(set(s)==set(METRIC_KEYS),"VTOR aggregate metric mismatch")
+    return {"metrics":{"vtor_"+k:v for k,v in s.items()},
+            "digests":{"vtor_manifest":sha256_file(path/"manifest.json"),"vtor_review_manifest":sha256_file(review/"manifest.json")},
+            "local":{"directory":str(path),"report_directory":str(review),"summary":s}}
+
+
+def vtor_identity_evidence(root, enhancement_version):
+    from opensarship import vtor, vtor_identity
+    from opensarship.vtor_identity_review import build_report
+    from opensarship.vtor_review import build_report as structural_report
+    from opensarship.pipeline import sha256_file
+    product=vtor.build(root,enhancement_version or "unsplit_v1")
+    path=vtor_identity.build(root,product)
+    review=build_report(root,path,product)
+    structural=structural_report(root,product)
+    s=read_json(path/"summary.json")
+    require(set(s)==set(vtor_identity.METRIC_KEYS),"VTOR identity aggregate metric mismatch")
+    return {"metrics":{"vtor_identity_"+k:v for k,v in s.items()},
+        "digests":{"vtor_manifest":sha256_file(product/"manifest.json"),"vtor_review_manifest":sha256_file(structural/"manifest.json"),
+            "vtor_identity_manifest":sha256_file(path/"manifest.json"),"vtor_identity_review_manifest":sha256_file(review/"manifest.json")},
+        "local":{"directory":str(path),"report_directory":str(review),"structural_report_directory":str(structural),"summary":s}}
+
+
+def vtor_graph_evidence(root, enhancement_version):
+    import time
+    from opensarship import vtor, vtor_identity, vtor_graph
+    from opensarship.vtor_graph_review import build_report
+    from opensarship.pipeline import sha256_file
+    product=vtor.build(root,enhancement_version or "unsplit_v1")
+    identity=vtor_identity.build(root,product)
+    path=vtor_graph.build(root,product,identity)
+    start=time.perf_counter()
+    graph=vtor_graph.load_graph(path)
+    elapsed=time.perf_counter()-start
+    s=read_json(path/"summary.json")
+    require(set(s)==set(vtor_graph.METRIC_KEYS),"VTOR graph metric mismatch")
+    require(graph.number_of_nodes()==s["graph_nodes"] and graph.number_of_edges()==s["graph_edges"],"Graph reload conservation differs")
+    del graph
+    review=build_report(root,path)
+    print(f"VTOR full NetworkX graph reload: {elapsed:.2f}s",flush=True)
+    return {"metrics":{"vtor_graph_"+k:v for k,v in s.items()},
+            "digests":{"vtor_manifest":sha256_file(product/"manifest.json"),"vtor_identity_manifest":sha256_file(identity/"manifest.json"),
+                       "vtor_graph_manifest":sha256_file(path/"manifest.json"),"vtor_graph_review_manifest":sha256_file(review/"manifest.json")},
+            "local":{"directory":str(path),"report_directory":str(review),"summary":s,"graph_reload_seconds":elapsed}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa", "ground-plane", "ground-plane-quality", "directional-recovery"])
+    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa", "ground-plane", "ground-plane-quality", "directional-recovery", "vtor", "vtor-identity", "vtor-graph"])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--import-lock", type=Path)
@@ -508,6 +562,12 @@ def main():
         result=geometry_evidence(ROOT,args.split_version)
     elif args.kind=="angular":
         result=angular_evidence(ROOT,args.split_version)
+    elif args.kind=="vtor-graph":
+        result=vtor_graph_evidence(ROOT,args.enhancement_version)
+    elif args.kind=="vtor-identity":
+        result=vtor_identity_evidence(ROOT,args.enhancement_version)
+    elif args.kind=="vtor":
+        result=vtor_evidence(ROOT,args.enhancement_version)
     elif args.kind=="directional-recovery":
         result=directional_recovery_evidence(ROOT,args.enhancement_version)
     elif args.kind=="ground-plane-quality":

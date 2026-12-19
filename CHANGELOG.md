@@ -1,3 +1,21 @@
+# v0.18.2 — VTOR graph modeling and evidence-based vessel entity resolution
+
+- Add a transient NetworkX MultiDiGraph backed by fingerprinted typed Parquet node/relationship products, preserving all VTOR structural rows and source lineage. No database server.
+- Add identifier-conditioned partial intrinsic blocking, exact simultaneous AIS position discovery, strong-identifier component reconciliation proposals, historical MMSI and combined Time span/scene review, potential original other-take static donors, and aggregate graph diagnostics. No automatic accepted membership or value promotion.
+- Record D16–D31, add graph validation and report/CLI paths, and defer kinematic validation beyond v0.18. No golden data, imagery, split or VQA changes. See [VTOR graph](docs/vtor_graph.md).
+
+# v0.18.1 — Multi-attribute vessel identity and spatiotemporal diagnostics
+
+- Correct pandas GroupBy `observed` attribute collision in static-support availability reporting; add direct numerical regression and assert plot generation in the report round-trip test.
+
+- Add candidate-only cross-group identity discovery, explicit blocking audits, source-specific similarity, observed identifier history, geographic residuals, dynamic payload fingerprints, and potential static other-take support. Preserve v0.18.0 structural membership and all existing scientific policy. No motion projection or new acceptance decisions.
+- Add identity report and validation profiles; improve structural population axes and temporal ECDF presentation. Record researcher acceptance of v0.18.0 and future COG/SOG kinematic validation scope.
+
+# v0.18.0 — VTOR structural foundation
+
+- Add candidate-only normalized Vessel, Time, Observation, Raster, source evidence, association, and eligibility relations with full canonical accounting, 1200-second temporal upper bound diagnostics and verified existing imagery lineage. No new scientific membership or measurement rules, split or VQA.
+- Add local structural reports, synthetic regression tests and opt-in VTOR validation profile. See [VTOR](docs/vtor_data_model.md) and [decision register](docs/v0.18_scientific_decision_register.md).
+
 # v0.17.14 — Geometry feature closure and Windows ETL path fix
 
 - Normalize the reporting-to-ETL Windows path boundary without weakening checkpoint relocation or manifest guards. Verify the omission inventory against the exact unsplit input lineage. Add three regression cases covering drive/UNC/ordinary paths and mismatched manifests.

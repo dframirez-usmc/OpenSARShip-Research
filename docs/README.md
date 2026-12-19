@@ -21,6 +21,13 @@ Use the root [README](../README.md) for motivation, quick start and roadmap. Eac
 | Researcher/developer | [Directional recovery](v017_directional_recovery.md) | Report paths, candidate policies and validation workflow |
 | Release reviewer | [Dataset publication](dataset_publication.md) | Proposed release profiles, rights and provenance gate, Hub/Kaggle packaging |
 
+| Researcher/developer | [VTOR structural foundation](vtor_data_model.md) | Normalized provisional catalog and local validation |
+| Researcher/developer | [v0.18 decision register](v0.18_scientific_decision_register.md) | Approved VTOR architecture and open scientific decisions |
+
+| Researcher/developer | [VTOR identity diagnostics](vtor_identity.md) | Multi-attribute candidate discovery and geographic consistency |
+| Researcher/developer | [VTOR graph modeling](vtor_graph.md) | Parquet-backed NetworkX and conflict-aware entity review |
+| Researcher | [Future kinematic validation](vtor_kinematic_validation.md) | COG/SOG projection validation plan |
+
 ## Machine-readable inputs (do not consolidate into prose)
 
 - `tests/reference_snapshots/preparation_manifest.csv.gz` and `.json`: pinned canonical path/byte transformation and population evidence.
