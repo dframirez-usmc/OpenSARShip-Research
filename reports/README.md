@@ -46,3 +46,9 @@ Use enhancement v4. Review `course_manual_conflicts.csv/png`, `static_donor_summ
 ## v0.16.5
 
 Use enhancement v5 (and new split v7 after review). `static_donor_sensitivity.csv/png` now reports active one-take gains relative to the legacy two-take rule, plus hypothetical further gains from doubled tolerance; the latter is not applied. See [current scientific policy](../docs/current_scientific_policy.md).
+
+### VTOR graph (v0.18.2)
+
+    python reports/generate_reports.py --diagnostic vtor-graph --enhancement-version unsplit_v1
+
+See [graph design and review](../docs/vtor_graph.md). No split or VQA generation.

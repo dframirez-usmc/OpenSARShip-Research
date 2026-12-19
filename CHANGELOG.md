@@ -1,3 +1,9 @@
+# v0.18.2 — VTOR graph modeling and evidence-based vessel entity resolution
+
+- Add a transient NetworkX MultiDiGraph backed by fingerprinted typed Parquet node/relationship products, preserving all VTOR structural rows and source lineage. No database server.
+- Add identifier-conditioned partial intrinsic blocking, exact simultaneous AIS position discovery, strong-identifier component reconciliation proposals, historical MMSI and combined Time span/scene review, potential original other-take static donors, and aggregate graph diagnostics. No automatic accepted membership or value promotion.
+- Record D16–D31, add graph validation and report/CLI paths, and defer kinematic validation beyond v0.18. No golden data, imagery, split or VQA changes. See [VTOR graph](docs/vtor_graph.md).
+
 # v0.18.1 — Multi-attribute vessel identity and spatiotemporal diagnostics
 
 - Correct pandas GroupBy `observed` attribute collision in static-support availability reporting; add direct numerical regression and assert plot generation in the report round-trip test.
