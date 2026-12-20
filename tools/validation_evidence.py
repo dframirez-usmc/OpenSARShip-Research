@@ -91,7 +91,7 @@ def verify_completion_accounting(taxonomy, reconstruction, ts, os):
                 "Static completion accounting differs: "+field)
 
 
-def enhancements(root):
+def enhancements(root, cfg=None):
     from opensarship import source_taxonomies as tax, observation_reconstruction as rec
     from opensarship.pipeline import sha256_file
     # These readers validate file hashes, source reference, taxonomy lineage,
@@ -105,7 +105,8 @@ def enhancements(root):
     ts, os = read_json(tp / "summary.json"), read_json(op / "summary.json")
     from opensarship.preparation import latest_prepared
     from opensarship.pipeline import load_tables
-    cfg,_,_=latest_prepared(root)
+    if cfg is None:
+        cfg,_,_=latest_prepared(root)
     current=load_tables(cfg,7,["df_compiled","df_compiled_images"])
     obs,images=current["df_compiled"],current["df_compiled_images"]
     require(obs.observation_id.is_unique and images.image_id.is_unique and set(o.observation_id)==set(obs.observation_id),"Current compiled observation/image coverage differs")
@@ -130,8 +131,6 @@ def enhancements(root):
     metrics["static_recoveries_multiple_takes"]=os["static_recovery_support_counts"].get("multiple_independent_takes",0)
     require(os["split_assignments_changed"] is False, "Reconstruction reports changed split")
     from opensarship.orientation_enhancements import load_orientation, STATES, CROP_STATES
-    from opensarship.preparation import latest_prepared
-    cfg,_,_=latest_prepared(root)
     orientation_dir,labels=load_orientation(root,cfg)
     orient=read_json(orientation_dir/"summary.json")
     require(orient["observations"]==metrics["observations"] and orient["images"]==metrics["physical_images"],"Orientation population differs")
@@ -540,6 +539,20 @@ def vtor_graph_evidence(root, enhancement_version):
             "local":{"directory":str(path),"report_directory":str(review),"summary":s,"graph_reload_seconds":elapsed}}
 
 
+def build_evidence(root, version, run_id):
+    from opensarship.preparation import require_finalized_dataset
+    from opensarship.vtor_build import Stages
+    from opensarship.vtor_comparison import validate
+
+    stages = Stages()
+    with stages("Canonical file hashes and scientific audit"):
+        cfg, ref = require_finalized_dataset(root, return_scientific_audit=True)
+    with stages("Enhancement metadata"):
+        enhanced = enhancements(root, cfg)
+    return validate(root, version, run_id, cfg, {k: ref[k]["sha256"] for k in FINGERPRINTS},
+                    enhanced["digests"], stages)
+
+
 def audit_evidence(root, version, run):
     """Keep detailed file paths and nested evidence out of the harness summary."""
     from opensarship.pipeline import sha256_file
@@ -569,7 +582,11 @@ def audit_evidence(root, version, run):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa", "ground-plane", "ground-plane-quality", "directional-recovery", "vtor", "vtor-identity", "vtor-graph", "vtor-vessel", "vtor-audit", "vtor-build"])
+    checks = {"ground-plane": ground_plane_evidence, "ground-plane-quality": ground_plane_quality_evidence,
+              "directional-recovery": directional_recovery_evidence, "vtor": vtor_evidence,
+              "vtor-identity": vtor_identity_evidence, "vtor-graph": vtor_graph_evidence}
+    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark",
+                        "geometry", "angular", "vqa", *checks, "vtor-vessel", "vtor-audit", "vtor-build"])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--import-lock", type=Path)
@@ -591,31 +608,21 @@ def main():
     elif args.kind=="angular":
         result=angular_evidence(ROOT,args.split_version)
     elif args.kind == "vtor-build":
-        from opensarship.vtor_comparison import validate
-        result = validate(ROOT, args.enhancement_version or "unsplit_v1", args.baseline_run,
-                          integrity(ROOT), enhancements(ROOT))
+        result = build_evidence(ROOT, args.enhancement_version or "unsplit_v1", args.baseline_run)
     elif args.kind == "vtor-audit":
         result = audit_evidence(ROOT, args.enhancement_version or "unsplit_v1", dest.parent)
     elif args.kind=="vtor-vessel":
         from opensarship.vtor_vessel_review import validate
         result=validate(ROOT, args.enhancement_version or "unsplit_v1")
-    elif args.kind=="vtor-graph":
-        result=vtor_graph_evidence(ROOT,args.enhancement_version)
-    elif args.kind=="vtor-identity":
-        result=vtor_identity_evidence(ROOT,args.enhancement_version)
-    elif args.kind=="vtor":
-        result=vtor_evidence(ROOT,args.enhancement_version)
-    elif args.kind=="directional-recovery":
-        result=directional_recovery_evidence(ROOT,args.enhancement_version)
-    elif args.kind=="ground-plane-quality":
-        result=ground_plane_quality_evidence(ROOT,args.enhancement_version)
-    elif args.kind=="ground-plane":
-        result=ground_plane_evidence(ROOT,args.enhancement_version)
+    elif args.kind in checks:
+        result = checks[args.kind](ROOT, args.enhancement_version)
     elif args.kind=="vqa":
         result=vqa_evidence(ROOT,args.split_version,args.enhancement_version)
     else:
         result = {"integrity": integrity, "enhancements": enhancements}[args.kind](ROOT)
     write_json(dest, result)
+    if args.kind == "vtor-build":
+        return
     print(f"Evidence collected: {args.kind}\n\n{dest.resolve()}\n", flush=True)
 
 

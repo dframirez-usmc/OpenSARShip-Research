@@ -1,8 +1,14 @@
+# v0.19.2 — VTOR runtime and validation reporting
+
+- Reuse the verified preparation and measurement view in the same run. Share the structural writer. Recheck file hashes when reusing successful component checks. Keep one independent graph replay.
+- Rank identical dimension vectors once per block. Preserve distinct-group limits, exclusions and lexical ties. Simplify the identifier conflict check for partial records.
+- Add stage timings and a single local build receipt with a Markdown summary. See the [comparison procedure](docs/v0.19_vtor_consolidation.md). Full-corpus timing and comparison remain pending.
+
 # v0.19.1 — Unified VTOR builder and upstream measurement inputs
 
 - Build a separate measurement view from verified checkpoints and metadata. Preserve the complete structural population and the existing scientific kernels.
 - Index immutable components in a candidate snapshot. Support offline construction without an unsplit export and verified imagery reuse for the comparison run.
-- Add the private [vtor-build validation profile](docs/v0.19_vtor_consolidation.md) for audited input and relation comparisons. Workstation validation pending. No migration of readers, split, VQA or cleanup.
+- Add the private [vtor-build validation profile](docs/v0.19_vtor_consolidation.md) for audited input and relation comparisons. No migration of readers, split, VQA or cleanup.
 
 # v0.19.0 — VTOR baseline and migration audit
 

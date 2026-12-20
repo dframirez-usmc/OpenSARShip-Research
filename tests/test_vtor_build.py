@@ -109,7 +109,7 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
              "df_vessel_identity_edges", "df_cross_product_candidates", "df_image_characteristics")
     tables = {k: pd.DataFrame(v) for k, v in zip(names, f)}
     root = tmp_path
-    reference = root/vb.REFERENCE
+    reference = root/vc.REFERENCE
     reference.parent.mkdir(parents=True)
     reference.write_text("synthetic")
     metadata = root/"enhancements/metadata"
@@ -117,10 +117,10 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
                       metadata/"observation_reconstruction"/("v"+mi.rec.VERSION), metadata):
         directory.mkdir(parents=True, exist_ok=True)
         write_json(directory/"manifest.json", {})
-    for module in (vb, mi, pipeline):
+    for module in (vb.vtor, mi, pipeline):
         monkeypatch.setattr(module, "_verify_checkpoint", lambda cfg, i: {"checkpoint_sha256": str(i)})
         monkeypatch.setattr(module, "load_tables", lambda cfg, i, keys: {k: tables[k] for k in keys})
-    for module in (vb, mi, omitted_observations):
+    for module in (mi, omitted_observations):
         monkeypatch.setattr(module, "load_omissions", lambda *a: (metadata, pd.DataFrame(f[8]), pd.DataFrame(f[9])))
     monkeypatch.setattr(vb, "require_finalized_dataset", lambda root: None)
     monkeypatch.setattr(vv, "_acquisitions", lambda *a: [])
@@ -139,13 +139,23 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
         vb.ground(root, inputs, slc, vb.Imagery(reuse.manifests, "f"*64, payload))
     with pytest.raises(ValueError, match="payload"):
         vb.ground(root, inputs, slc, vb.Imagery(reuse.manifests, reuse.source_manifest, "f"*64))
+    replays = []
+    analyze = vb.vg.analytical_tables
+
+    def count(*args):
+        replays.append(1)
+        return analyze(*args)
+
+    monkeypatch.setattr(vb.vg, "analytical_tables", count)
     dest = vb.build(root, reuse=reuse)
+    assert len(replays) == 2  # construction and independent verification
     result = verify_manifest(dest, vb.SCHEMA)["identity"]
     assert result["roster"]["targets"] == result["roster"]["native_images"] == 2
     assert result["cohort"] == cohort and cohort["targets"] == cohort["images"] == 1
     assert result["relations"]["structural.raster_attempts"]["rows"] == 2
     assert len(result["relations"]) == 50
     assert vb.build(root, reuse=reuse).samefile(dest)
+    assert len(replays) == 3  # warm reuse still replays once
     assert not (root/"enhancements/vqa_inputs").exists() and not (root/"outputs").exists()
     # Introduce the old products only now. Exercise the comparison adapter with
     # independently located copies and the original snapshot as reference.
@@ -184,3 +194,61 @@ def test_measurement_assembly_uses_checkpoints_only(monkeypatch, tmp_path):
     assert tables["df_experimental_dual_views"].empty
     with pytest.raises(ValueError, match="Target coverage"):
         mi.assemble(tmp_path, None, None, None, targets.iloc[:2], physical)
+
+
+def test_single_receipt_with_timings(tmp_path, monkeypatch, capsys):
+    from types import SimpleNamespace
+    monkeypatch.setattr(runner, "ROOT", tmp_path)
+    monkeypatch.setattr(runner, "checkout", lambda: ("c"*40, "fixture", "", False))
+    monkeypatch.setattr(runner, "version_at_commit", lambda *args: "0.19.2")
+    monkeypatch.setattr(runner.importlib.util, "find_spec",
+                        lambda name: SimpleNamespace(origin=tmp_path/"src/opensarship/__init__.py"))
+    monkeypatch.setattr(sys, "argv", ["validate_release.py", "--profile", "vtor-build", "--yes"])
+
+    def execute(argv, log, **kwargs):
+        if "--junitxml" in argv:
+            Path(argv[-1]).write_text('<testsuite tests="1"/>')
+        if "--output" in argv:
+            write_json(Path(argv[argv.index("--output")+1]), dict(metrics={"relations_equal": 50},
+                       digests={"snapshot": "a"*64}, local=dict(audit_run=RUN, imagery="verified reuse",
+                       relations={"structural.observations": 2}, stage_seconds={"Graph": 1.25})))
+        return 0
+
+    monkeypatch.setattr(runner, "run_command", execute)
+    assert runner.main() == 0
+    assert "MILP" not in capsys.readouterr().out
+    path = tmp_path/read_json(tmp_path/"reports/validation/latest.json")["report"]
+    receipt = read_json(path)
+    assert receipt["state"] == "PASSED" and receipt["commit_verified"]
+    assert receipt["steps"][-1]["local"]["relations"]["structural.observations"] == 2
+    assert "Graph" in path.with_suffix(".md").read_text(encoding="utf-8")
+    assert not (path.parent/".vtor-build.pending").exists()
+    assert list(path.parent.glob("*.json")) == [path]
+
+
+def test_verified_replay_is_local_and_checks_bytes(tmp_path):
+    calls = []
+    identity = dict(test=True)
+    path = tmp_path/digest(identity)
+    path.mkdir()
+    file = path/"rows"
+    file.write_bytes(b"original")
+    write_json(path/"manifest.json", dict(schema="test", identity=identity, identity_sha256=path.name,
+               files={"rows": sha256_file(file)}))
+
+    @vb.vtor.verified_once("test")
+    def check(directory, *, reconstruct=False):
+        calls.append(reconstruct)
+        return verify_manifest(directory, "test")
+
+    with vb.vtor.verification_scope():
+        check(path)
+        check(path)
+        check(path, reconstruct=True)
+        assert calls == [False, True]
+        file.write_bytes(b"corrupt")
+        with pytest.raises(ValueError, match="hash mismatch"):
+            check(path)
+    file.write_bytes(b"original")
+    check(path)
+    assert calls == [False, True, False]

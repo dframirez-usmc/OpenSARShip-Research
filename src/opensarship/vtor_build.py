@@ -1,17 +1,15 @@
 """Coordinated, offline VTOR construction. No split, VQA export or latest-product lookup."""
+from contextlib import contextmanager
 from dataclasses import dataclass
+from time import monotonic
 from pathlib import Path
 import tempfile
-
-import pyarrow as pa
-import pyarrow.parquet as pq
 
 from . import acquisition as acq, measurement_inputs as measurements
 from . import vtor, vtor_graph as vg, vtor_identity as vi, vtor_vessel as vv
 from .ground_plane_manifest import verify_ground_manifest
-from .omitted_observations import load_omissions
-from .pipeline import _verify_checkpoint, load_tables, sha256_file
-from .preparation import REFERENCE, require_finalized_dataset
+from .pipeline import sha256_file
+from .preparation import require_finalized_dataset
 from .split_exports import digest, read_json, require, verify_manifest, write_json
 from .vtor_audit import check_roster
 
@@ -72,54 +70,20 @@ def ground(root, inputs, slc, reuse):
     return products
 
 
-def structural(root, cfg, inputs, products):
-    """Preserve the frozen v0.18 producer fingerprint and its separate legacy resolver."""
-    omission, targets, images = load_omissions(root, cfg)
-    identity = dict(schema=vtor.SCHEMA, version=vtor.VERSION, policy=vtor.POLICY,
-                    reference_sha256=sha256_file(root/REFERENCE),
-                    phase_checkpoints={str(i): _verify_checkpoint(cfg, i)["checkpoint_sha256"]
-                                       for i in (2, 4, 6, 7, 8)},
-                    omissions_manifest=fingerprint(omission), measurement_manifest=fingerprint(inputs),
-                    ground_manifests={kind: sha for kind, _, sha, _ in products},
-                    generator_sha256=sha256_file(Path(__file__)), kernel_sha256=sha256_file(Path(vtor.__file__)),
-                    pyarrow=pa.__version__)
-    require(read_json(inputs/"manifest.json")["identity"]["omissions_manifest_sha256"] ==
-            identity["omissions_manifest"], "Measurement omission lineage differs")
-    parent = acq.filesystem_path(root/"enhancements/vtor/structural"/vtor.VERSION)
-    dest = parent/digest(identity)
-    if dest.exists():
-        vtor.verify(dest)
-        return dest
+class Stages:
+    """Keep wall times out of immutable product identities."""
+    def __init__(self):
+        self.seconds = {}
 
-    # Supply the entire roster to the same scientific kernel used in the comparison release.
-    def phase(number, *names):
-        data = load_tables(cfg, number, list(names))
-        return [data[n] for n in names]
-
-    source = [*phase(7, "df_compiled", "df_compiled_images"), *phase(4, "df_ship_raw", "df_scenes"),
-              *phase(2, "df_data_take_groups"), *phase(6, "df_vessel_identity_edges", "df_cross_product_candidates"),
-              *phase(8, "df_image_characteristics"), targets, images]
-    tables = vtor.build_tables(*map(vtor.rows, source), derived=products)
-    del source
-    parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=parent, prefix=".stage-") as tmp:
-        stage = Path(tmp)/dest.name
-        stage.mkdir()
-        for name, rows in tables.items():
-            table = vtor.arrow_table(name, rows)
-            file = stage/(name+".parquet")
-            pq.write_table(table, file, compression="zstd")
-            require(pq.read_table(file).equals(table), "Structural round-trip differs for "+name)
-        write_json(stage/"schema.json", vtor.SPECS)
-        write_json(stage/"policy.json", vtor.POLICY)
-        write_json(stage/"summary.json", vtor.summary(tables, products))
-        write_json(stage/"manifest.json", dict(schema=vtor.SCHEMA, identity=identity, identity_sha256=dest.name,
-                   counts={k: len(v) for k, v in tables.items()},
-                   files={p.name: sha256_file(p) for p in sorted(stage.iterdir())}))
-        del tables, rows, table
-        vtor.verify(stage)
-        acq.publish_directory(stage, dest)
-    return dest
+    @contextmanager
+    def __call__(self, label):
+        start = monotonic()
+        print(f"[VTOR] {label}", flush=True)
+        try:
+            yield
+        finally:
+            self.seconds[label] = round(monotonic()-start, 3)
+            print(f"[elapsed] {label} | {self.seconds[label]:.1f} s", flush=True)
 
 
 def publish(root, inputs, layers, roster, cohort):
@@ -151,23 +115,34 @@ def publish(root, inputs, layers, roster, cohort):
 
 def build(root, version="unsplit_v1", *, reuse=None):
     root = Path(root).resolve()
-    cfg = require_finalized_dataset(root)
-    if reuse is None:
-        from .enhancements import build_enhancements
-        build_enhancements(root, offline=True)
-    print("VTOR 1/5 | Independent measurement view", flush=True)
-    inputs = measurements.build(root, cfg, version)
-    cohort, slc = measurements.cohort(inputs)
-    print("VTOR 2/5 | Full and compact SLC imagery", flush=True)
-    products = ground(root, inputs, slc, reuse)
-    print("VTOR 3/5 | Complete source roster and raster lineage", flush=True)
-    base = structural(root, cfg, inputs, products)
-    del products, slc
-    roster = check_roster(root, base, cfg)
-    print("VTOR 4/5 | Identity and graph relations", flush=True)
-    identity = vi.build(root, base)
-    graph = vg.build(root, base, identity)
-    print("VTOR 5/5 | Vessel evidence and snapshot", flush=True)
-    parents = vv.Parents(base, identity, graph)
-    layers = dict(vars(parents), vessel=vv.build(root, parents))
-    return publish(root, inputs, layers, roster, cohort)
+    stages = Stages()
+    with stages("Canonical source and metadata"):
+        cfg = require_finalized_dataset(root)
+        if reuse is None:
+            from .enhancements import build_enhancements
+            build_enhancements(root, offline=True)
+    with stages("Measurement inputs"):
+        inputs = measurements.build(root, cfg, version)
+    return _assemble(root, cfg, inputs, reuse, stages)
+
+
+@vtor.verification_scope()
+def _assemble(root, cfg, inputs, reuse, stages):
+    """Continue from inputs verified in this call, never from a saved success flag."""
+    with stages("Processing cohort"):
+        cohort, slc = measurements.cohort(inputs)
+    with stages("Full and compact imagery with masks"):
+        products = ground(root, inputs, slc, reuse)
+    with stages("Canonical roster and raster lineage"):
+        base = vtor.build_structural(root, cfg, inputs, products)
+        del products, slc
+        roster = check_roster(root, base, cfg)
+    with stages("Vessel identity"):
+        identity = vi.build(root, base)
+    with stages("Graph construction and verification"):
+        graph = vg.build(root, base, identity)
+    with stages("Vessel evidence"):
+        parents = vv.Parents(base, identity, graph)
+        layers = dict(vars(parents), vessel=vv.build(root, parents))
+    with stages("Snapshot manifests"):
+        return publish(root, inputs, layers, roster, cohort)

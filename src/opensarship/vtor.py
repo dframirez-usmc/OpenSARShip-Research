@@ -1,4 +1,7 @@
 """VTOR structural catalog: source conservation, candidate associations, no new label policy."""
+from contextlib import contextmanager
+from contextvars import ContextVar
+from functools import wraps
 from collections import Counter, defaultdict
 from itertools import combinations
 from pathlib import Path, PurePosixPath
@@ -396,6 +399,38 @@ def summary(t,products):
         compact_product_available=any(x[0]=="ground_plane_compact" for x in products),raster_attempts=len(t["raster_attempts"]))
 
 
+# A component may be requested again by every downstream builder. Only a
+# successful replay in this build is reusable. Always rehash the files.
+_replays = ContextVar("vtor_replays", default=None)
+
+
+@contextmanager
+def verification_scope():
+    token = _replays.set(set())
+    try:
+        yield
+    finally:
+        _replays.reset(token)
+
+
+def verified_once(schema):
+    def decorate(check):
+        @wraps(check)
+        def verify(directory, *parents, **options):
+            seen = _replays.get()
+            if seen is None or options:
+                return check(directory, *parents, **options)
+            key = (schema, *(sha256_file(Path(p)/"manifest.json") for p in (directory, *parents)))
+            if key in seen:
+                return verify_manifest(directory, schema)
+            result = check(directory, *parents)
+            seen.add(key)
+            return result
+        return verify
+    return decorate
+
+
+@verified_once(SCHEMA)
 def verify(directory):
     import pyarrow.parquet as pq
     m=verify_manifest(directory,SCHEMA)
@@ -414,22 +449,35 @@ def verify(directory):
 
 
 def build(root,enhancement_version="unsplit_v1"):
-    import pyarrow
-    import pyarrow.parquet as pq
-    from .preparation import require_finalized_dataset, REFERENCE
-    from .omitted_observations import load_omissions
+    from .preparation import require_finalized_dataset
     from .unsplit_inputs import build_unsplit_inputs
     root=Path(root).resolve()
     cfg=require_finalized_dataset(root)
-    omission,oo,oi=load_omissions(root,cfg)
     inputs=build_unsplit_inputs(root,enhancement_version)
+    return build_structural(root, cfg, inputs, existing_ground_products(root,inputs),
+                            enhancement_version=enhancement_version)
+
+
+def build_structural(root, cfg, inputs, derived, *, enhancement_version=None):
+    """One canonical writer. Only the dependency and product namespace differ."""
+    import pyarrow
+    import pyarrow.parquet as pq
+    from .preparation import REFERENCE
+    from .omitted_observations import load_omissions
+    omission,oo,oi=load_omissions(root,cfg)
     require(read_json(inputs/"manifest.json")["identity"]["omissions_manifest_sha256"]==sha256_file(omission/"manifest.json"),"Omission lineage mismatch")
-    derived=existing_ground_products(root,inputs)
-    identity={"schema":SCHEMA,"version":VERSION,"policy":POLICY,"enhancement_version":enhancement_version,
+    identity={"schema":SCHEMA,"version":VERSION,"policy":POLICY,
         "reference_sha256":sha256_file(root/REFERENCE),"phase_checkpoints":{str(p):_verify_checkpoint(cfg,p)["checkpoint_sha256"] for p in (2,4,6,7,8)},
-        "omissions_manifest":sha256_file(omission/"manifest.json"),"unsplit_manifest":sha256_file(inputs/"manifest.json"),
+        "omissions_manifest":sha256_file(omission/"manifest.json"),
         "ground_manifests":{k:h for k,_,h,_ in derived},"generator_sha256":sha256_file(Path(__file__)),"pyarrow":pyarrow.__version__}
-    parent=acq.filesystem_path(root/"enhancements/metadata/vtor"/VERSION);parent.mkdir(parents=True,exist_ok=True)
+    if enhancement_version is None:
+        family="enhancements/vtor/structural"
+        identity.update(measurement_manifest=sha256_file(inputs/"manifest.json"))
+    else:
+        family="enhancements/metadata/vtor"
+        identity.update(unsplit_manifest=sha256_file(inputs/"manifest.json"), enhancement_version=enhancement_version)
+    parent=acq.filesystem_path(root/family/VERSION)
+    parent.mkdir(parents=True,exist_ok=True)
     dest=parent/digest(identity)
     if dest.exists():
         verify(dest)
@@ -455,7 +503,8 @@ def build(root,enhancement_version="unsplit_v1"):
         write_json(stage/"schema.json",SPECS);write_json(stage/"policy.json",POLICY);write_json(stage/"summary.json",s)
         write_json(stage/"manifest.json",{"schema":SCHEMA,"identity":identity,"identity_sha256":dest.name,
             "counts":{k:len(v) for k,v in t.items()},"files":{p.name:sha256_file(p) for p in sorted(stage.iterdir())}})
+        del p2,p4,p6,p7,p8,t,records,table
         verify(stage);acq.publish_directory(stage,dest)
-    verify(dest)
+    verify_manifest(dest, SCHEMA)
     print("VTOR product:",dest,flush=True)
     return dest

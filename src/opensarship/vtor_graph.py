@@ -127,6 +127,9 @@ def conditioned_discovery(records, known_pairs):
                    if records[k]["imo"] is None or records[k]["mmsi"] is None]
         for value, k in progress(queries, desc="VTOR conditioned " + field):
             a = records[k]
+            # At least one identifier is missing. Only the other can conflict.
+            field_id = "imo" if a["imo"] is not None else "mmsi"
+            known = a[field_id]
             counts["queries"] += 1
             lo, hi = bisect_left(values, value / ratio), bisect_right(values, value * ratio)
             right = bisect_left(values, value)
@@ -148,9 +151,9 @@ def conditioned_discovery(records, known_pairs):
                 for b_id in by_value[values[j]]:
                     b = records[b_id]
                     group = b["vessel_candidate_id"]
-                    if group in best or group == a["vessel_candidate_id"] or any(
-                        vi.state(a[f], b[f]) == "conflict" for f in ("imo", "mmsi")
-                    ):
+                    if group in best or group == a["vessel_candidate_id"]:
+                        continue
+                    if known is not None and b[field_id] not in (None, known):
                         continue
                     best[group] = b_id
                     if len(best) > limit:
@@ -514,6 +517,7 @@ def metrics(directory, counts):
     return result
 
 
+@vtor.verified_once(SCHEMA)
 def verify(directory, product, identity_product, *, reconstruct=False):
     """Verify parent lineage, schemas, full topology and analytical consistency.
 
@@ -580,6 +584,7 @@ def build(root, product, identity_product):
         write_json(stage / "summary.json", metrics(stage, counts))
         write_json(stage / "manifest.json", dict(schema=SCHEMA, identity=identity, identity_sha256=dest.name,
                                                 counts=counts, files={p.name: sha256_file(p) for p in sorted(stage.iterdir())}))
+        print("Replaying graph analysis and topology for verification", flush=True)
         verify(stage, product, identity_product)
         acq.publish_directory(stage, dest)
     print("VTOR graph product:", dest, flush=True)

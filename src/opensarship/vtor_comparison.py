@@ -71,40 +71,42 @@ def compare_layers(root, anchor, snapshot):
     return checked
 
 
-def validate(root, version, run_id, source, enhanced):
+def validate(root, version, run_id, cfg, source, enhanced, stages):
     root = Path(root).resolve()
-    anchor, commit, selected = audit(root, version, run_id)
-    cfg, _, pointer = latest_prepared(root)
-    require(anchor["source"] == source["digests"] and anchor["enhancements"] == enhanced["digests"]
-            and anchor["preparation"] == pointer, "Source, preparation or metadata changed since audit")
-    require(anchor["references"] == {str(p): sha256_file(root/p) for p in (MANIFEST, REFERENCE, LEGACY_REFERENCE)}
-            and anchor["checkpoints"] == {str(i): _verify_checkpoint(cfg, i)["checkpoint_sha256"]
-                                          for i in range(2, 10)}, "Stale references or checkpoints")
-    print("Building independent measurement view before opening historical comparator", flush=True)
-    inputs = measurements.build(root, cfg, version)
-    old = native.select(root/"enhancements/vqa_inputs"/version, anchor["unsplit"])
-    original = verify_manifest(old, SCHEMA)
-    new = verify_manifest(inputs, SCHEMA)
-    require(original["counts"]["all"] == new["counts"]["all"] and original["json_columns"] == new["json_columns"]
-            and original["columns"] == new["columns"], "Measurement schema, decoding or membership differs")
-    compare(old/"all.parquet", inputs/"all.parquet", "measurements")
+    with stages("Audit and checkpoint lineage"):
+        anchor, commit, selected = audit(root, version, run_id)
+        _, _, pointer = latest_prepared(root)
+        require(anchor["source"] == source and anchor["enhancements"] == enhanced
+                and anchor["preparation"] == pointer, "Source, preparation or metadata changed since audit")
+        require(anchor["references"] == {str(p): sha256_file(root/p) for p in (MANIFEST, REFERENCE, LEGACY_REFERENCE)}
+                and anchor["checkpoints"] == {str(i): _verify_checkpoint(cfg, i)["checkpoint_sha256"]
+                                              for i in range(2, 10)}, "Stale references or checkpoints")
+    with stages("Measurement inputs and comparison"):
+        inputs = measurements.build(root, cfg, version)
+        old = native.select(root/"enhancements/vqa_inputs"/version, anchor["unsplit"])
+        original = verify_manifest(old, SCHEMA)
+        new = verify_manifest(inputs, SCHEMA)
+        require(original["counts"]["all"] == new["counts"]["all"] and original["json_columns"] == new["json_columns"]
+                and original["columns"] == new["columns"], "Measurement schema, decoding or membership differs")
+        compare(old/"all.parquet", inputs/"all.parquet", "measurements")
     # Bind the verified logical equivalence to this exact candidate. The native builder
     # can now check the bytes without opening any historical VQA product.
     reuse = native.Imagery(anchor["ground"], anchor["unsplit"], new["files"]["all.parquet"])
-    path = native.build(root, version, reuse=reuse)
-    snapshot = verify_manifest(path, native.SCHEMA)["identity"]
-    require(snapshot["roster"] == anchor["roster"]
-            and snapshot["components"]["measurements"]["sha256"] == native.fingerprint(inputs),
-            "Roster or measurement parent changed")
-    checked = compare_layers(root, anchor, snapshot)
+    path = native._assemble(root, cfg, inputs, reuse, stages)
+    with stages("Audited relation comparison"):
+        snapshot = verify_manifest(path, native.SCHEMA)["identity"]
+        require(snapshot["roster"] == anchor["roster"]
+                and snapshot["components"]["measurements"]["sha256"] == native.fingerprint(inputs),
+                "Roster or measurement parent changed")
+        checked = compare_layers(root, anchor, snapshot)
     cohort = snapshot["cohort"]
     metrics = dict(canonical_targets=anchor["roster"]["targets"], native_images=anchor["roster"]["native_images"],
                    processing_targets=cohort["targets"], processing_images=cohort["images"],
                    measurement_fields=len(new["columns"]), relations_equal=len(checked),
                    raster_attempts=checked["structural.raster_attempts"], rasters=checked["structural.rasters"],
                    events=checked["structural.vessel_times"], candidate_links=checked["vessel.associations"])
-    print("Verified candidate snapshot", path, metrics, flush=True)
+    print(f"Matched {len(checked)} relations and {len(new['columns'])} measurement fields", flush=True)
     return dict(metrics=metrics, digests=dict(baseline=digest(anchor), snapshot=native.fingerprint(path),
                 measurements=native.fingerprint(inputs), target_ids=cohort["target_ids"], image_ids=cohort["image_ids"],
                 **anchor["ground"]), local=dict(snapshot=str(path), audit_run=selected, audit_commit=commit,
-                imagery="verified reuse", relations=checked, cleanup_authorized=False))
+                stage_seconds=stages.seconds, imagery="verified reuse", relations=checked, cleanup_authorized=False))

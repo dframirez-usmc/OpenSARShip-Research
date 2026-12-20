@@ -22,7 +22,7 @@ from validation_evidence import read_json, write_json
 from release_series import version_at_commit, series
 
 ROOT = Path(__file__).resolve().parents[1]
-from validation_profiles import LOCAL_ONLY, PROFILES, PROFILE_ALIASES, canonical_profile, operations
+from validation_profiles import ENHANCEMENT_CHECKS, LOCAL_ONLY, PROFILES, PROFILE_ALIASES, canonical_profile, operations
 
 
 STATUS_COLORS = {"PASSED": "1;32", "FAILED": "1;31", "RUNNING": "36",
@@ -84,7 +84,8 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
     def step(name, args, evidence=None):
         return {"name": name, "argv": py + args, "evidence": str(evidence) if evidence else None}
     def collect(name, kind, extra=()):
-        dest = run / (name + ".json")
+        # The builder passes evidence to the runner for a single durable JSON receipt.
+        dest = run / (".vtor-build.pending" if kind == "vtor-build" else name + ".json")
         return step(name, ["tools/validation_evidence.py", kind, "--output", str(dest), *extra], dest)
     plan = []
     # Every validation profile starts with software checks.
@@ -115,31 +116,14 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
             # Verify completed receipt reuse against the same frozen membership.
             plan += [step("benchmark-repeat", ["scripts/experimental_split.py", *args]),
                      collect("benchmark-repeat-evidence", "benchmark", ["--plan", str(run / "benchmark-plan.json")])]
-    if "vtor-build" in ops:
-        extra = ["--enhancement-version", enhancement_version]
-        if baseline_run:
-            extra += ["--baseline-run", baseline_run]
-        plan += [collect("vtor-build-evidence", "vtor-build", extra)]
-    if "vtor-audit" in ops:
-        plan += [collect("vtor-audit-evidence", "vtor-audit", ["--enhancement-version", enhancement_version])]
-    if "vtor-vessel" in ops:
-        plan += [collect("vtor-vessel-evidence","vtor-vessel",["--enhancement-version",enhancement_version])]
-    if "vtor-graph" in ops:
-        plan += [collect("vtor-graph-evidence","vtor-graph",["--enhancement-version",enhancement_version])]
-    if "vtor-identity" in ops:
-        plan += [collect("vtor-identity-evidence","vtor-identity",["--enhancement-version",enhancement_version])]
-    if "vtor" in ops:
-        plan += [collect("vtor-evidence","vtor",["--enhancement-version",enhancement_version])]
-    if "directional-recovery" in ops:
-        plan += [collect("directional-recovery-evidence","directional-recovery",["--enhancement-version",enhancement_version])]
-    if "ground-plane-quality" in ops:
-        plan += [collect("ground-plane-quality-evidence","ground-plane-quality",["--enhancement-version",enhancement_version])]
-    if "ground-plane" in ops:
-        plan += [collect("ground-plane-evidence","ground-plane",["--enhancement-version",enhancement_version])]
-    if "geometry" in ops:
-        plan += [collect("geometry-evidence", "geometry", ["--split-version", split_version])]
-    if "angular" in ops:
-        plan += [collect("angular-evidence", "angular", ["--split-version", split_version])]
+    for kind in ops:
+        if kind in ENHANCEMENT_CHECKS:
+            extra = ["--enhancement-version", enhancement_version]
+            if kind == "vtor-build" and baseline_run:
+                extra += ["--baseline-run", baseline_run]
+            plan.append(collect(kind+"-evidence", kind, extra))
+        elif kind in ("geometry", "angular"):
+            plan.append(collect(kind+"-evidence", kind, ["--split-version", split_version]))
     if "vqa" in ops:
         plan += [step("vqa", ["scripts/create_vqa_samples.py", "--split-version", split_version]),
                  collect("vqa-evidence", "vqa", ["--split-version", split_version])]
@@ -183,6 +167,7 @@ def run_command(argv, log, *, root=ROOT, silence_seconds=30, color="auto"):
                     chunks.put(None)
             threading.Thread(target=reader, daemon=True).start()
             started = time.monotonic()
+            activity = ""
             try:
                 while True:
                     heartbeat = False
@@ -191,9 +176,11 @@ def run_command(argv, log, *, root=ROOT, silence_seconds=30, color="auto"):
                     except queue.Empty:
                         heartbeat = True
                         # Only display a heartbeat during silence, not over active progress bars.
-                        data = f"\n[RUNNING — no new output; {time.monotonic()-started:.0f}s elapsed]\n".encode("utf-8")
+                        data = f"\n[RUNNING | {activity or 'waiting for output'} | {time.monotonic()-started:.0f}s total]\n".encode("utf-8")
                     if data is None:
                         break
+                    if b"[VTOR] " in data:
+                        activity = data.rsplit(b"[VTOR] ", 1)[1].split(b"\n", 1)[0].decode(errors="replace").strip()
                     sink.write(data)
                     sink.flush()
                     emit(data.replace(b"[RUNNING", ("[" + status_text("RUNNING", color)).encode("utf-8"), 1) if heartbeat else data)
@@ -225,6 +212,25 @@ def markdown(report):
              f"Software: {report.get('software_version', 'legacy')}", f"Experimental split: {report.get('split_version', 'v1')}",
              f"Enhancement input: {report.get('enhancement_version', 'v1')}",
              f"Python: {report['python']}", f"OS: {report['platform']}", ""]
+    if report["profile"] == "vtor-build":
+        lines = [line for line in lines if not line.startswith("Experimental split:")]
+        local = report["steps"][-1].get("local", {})
+        total = sum(s.get("seconds", 0) for s in report["steps"])
+        lines += [f"**Total measured time** {total:.1f} s", "", "| Step | Status | Seconds |", "|---|---|---:|"]
+        for item in report["steps"]:
+            lines.append(f"| {item['name']} | {item['state']} | {item.get('seconds', '—')} |")
+        if local.get("stage_seconds"):
+            lines += ["", f"Audit run `{local['audit_run']}` · Imagery {local['imagery']}", "",
+                      "## Build timings", "", "| Stage | Seconds |", "|---|---:|"]
+            lines += [f"| {name} | {seconds:.1f} |" for name, seconds in local["stage_seconds"].items()]
+            lines += ["", "## Comparison", "", "| Measure | Result |", "|---|---:|"]
+            for item in report["steps"]:
+                lines += [f"| {k.replace('_', ' ')} | {v:,} |" for k,v in item.get("metrics", {}).items()]
+        lines += ["", "See `validation_report.json` for commands, fingerprints and per-relation counts."]
+        for item in report["steps"]:
+            if item.get("error"):
+                lines += ["", f"Inspect `{item['name']}.log`.", "", "~~~text", item["error"], "~~~"]
+        return "\n".join(lines) + "\n"
     for s in report["steps"]:
         lines += [f"## {s['name']} — {s['state']}", "", f"Command: `{command_text(s['argv'])}`",
                   f"Exit code: {s.get('exit_code')}; seconds: {s.get('seconds')}", f"Log: {s.get('log', 'not run')}", ""]
@@ -274,8 +280,8 @@ def main():
         p.error("--canonical-only requires a setup operation")
     if not re.fullmatch(r"(?:unsplit_)?v[1-9][0-9]*", a.enhancement_version):
         p.error("Invalid enhancement version")
-    if a.enhancement_version!="v1" and not set(ops).intersection({"vqa-unsplit","ground-plane","ground-plane-quality","directional-recovery","vtor","vtor-identity","vtor-graph","vtor-vessel","vtor-audit","vtor-build"}):
-        p.error("Enhancement version requires an unsplit VQA operation")
+    if a.enhancement_version!="v1" and not set(ops).intersection({"vqa-unsplit", *ENHANCEMENT_CHECKS}):
+        p.error("Enhancement version requires an enhancement-based profile")
     if not re.fullmatch(r"(?:split_)?v[1-9][0-9]*", a.split_version):
         p.error("Invalid split version")
     if a.split_version != "v1" and not set(ops).intersection({"split-data","geometry","angular","vqa"}):
@@ -308,9 +314,12 @@ def main():
         print(f"{i}. {step['name']}: {command_text(step['argv'])}")
     print("\nNo automatic fetch, pull, install, commit, push or merge.")
     print("Canonical writes:", "not requested (canonical-only setup)" if a.canonical_only else ("setup may perform verified staged recovery" if "setup" in ops else "not requested"))
-    print("New split:", "explicitly authorized if no lock exists" if a.allow_new_split else "prohibited")
-    print("New MILP budget: 100 seconds (existing locks retain original settings)")
-    print("Software:", software_version, "| Experimental split:", a.split_version, "| Enhancement input:", a.enhancement_version)
+    if "split-data" in ops:
+        print("New split:", "explicitly authorized if no lock exists" if a.allow_new_split else "prohibited")
+        print("New MILP budget: 100 seconds (existing locks retain original settings)")
+    print("Software:", software_version, "| Enhancement input:", a.enhancement_version)
+    if set(ops).intersection({"split-data", "geometry", "angular", "vqa"}):
+        print("Experimental split:", a.split_version)
     print("GitHub publication:", f"aggregate public {series(software_version)} issue + commit status" if a.publish else "OFF")
     if a.dry_run:
         return 0
@@ -342,7 +351,7 @@ def main():
                 current = step
                 step.update(state="RUNNING", started_utc=utc(), log=str(run / (step["name"] + ".log")))
                 save(run, report)
-                print(f"\n[{i}/{len(plan)}] {status_text('RUNNING', a.color)}: {step['name']}\n{command_text(step['argv'])}", flush=True)
+                print(f"\n[{i}/{len(plan)}] {status_text('RUNNING', a.color)}: {step['name']}", flush=True)
                 t = time.monotonic()
                 try:
                     code = run_command(step["argv"], step["log"], color=a.color)
@@ -363,6 +372,8 @@ def main():
                         prior = next(s for s in report["steps"] if s["name"] == "benchmark-evidence")
                         if step["digests"] != prior["digests"]:
                             raise RuntimeError("Repeated benchmark changed checkpoint or lock hashes")
+                    if step["name"] == "vtor-build-evidence":
+                        step["evidence"] = str(run / "validation_report.json")
                     step["state"] = "PASSED"
                 except KeyboardInterrupt:
                     step["state"] = "CANCELLED"
@@ -374,6 +385,9 @@ def main():
                 finally:
                     step.update(seconds=round(time.monotonic() - t, 3), ended_utc=utc())
                     save(run, report)
+                    # Retire only this fresh run's transient handoff after the atomic save.
+                    if step["name"] == "vtor-build-evidence" and step["state"] == "PASSED":
+                        (run / ".vtor-build.pending").unlink()
                     print(f"\n[{i}/{len(plan)}] {status_text(step['state'], a.color)}: {step['name']} ({step['seconds']:.1f}s)", flush=True)
             report["state"] = "PASSED"
         except KeyboardInterrupt:
