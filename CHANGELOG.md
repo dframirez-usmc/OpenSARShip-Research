@@ -1,8 +1,14 @@
+# v0.19.4 — Raster geometry and orientation evidence
+
+- Extend the candidate snapshot with 11 [raster relations](docs/v0.19_vtor_consolidation.md#raster-review). Preserve withheld attempts, debug geometry and separate native and ground bearings.
+- Verify channel components, scene coverage, parent and mask associations, inverse transforms and compact crop offsets. Keep all directional decisions provisional.
+- Share the Phase 8 read and projection writer. Use the existing local `vtor-build` profile, original audit and single receipt. No cleanup or consumer migration.
+
 # v0.19.3 — VTOR metadata and eligibility
 
 - Record researcher acceptance of the v0.19.2 comparison. Extend the candidate index with 13 [metadata relations](docs/v0.19_vtor_consolidation.md#metadata-review) and a verified reader.
 - Check original and completed claims, static donors, constraints, grouping, screening, omission causes and processing membership. Retain separate task candidates and all omitted records.
-- Keep the same local `vtor-build` profile and baseline. Existing scientific rules, graph topology, split, VQA and historical files remain unchanged. Workstation validation pending.
+- Keep the same local `vtor-build` profile and baseline. Existing scientific rules, graph topology, split, VQA and historical files remain unchanged. Workstation comparison passed.
 
 # v0.19.2 — VTOR runtime and validation reporting
 

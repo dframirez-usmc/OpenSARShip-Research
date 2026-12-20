@@ -2,19 +2,17 @@
 from collections import Counter
 import json
 from pathlib import Path
-import tempfile
 
 import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from . import acquisition as acq, measurement_inputs as mi, observation_reconstruction as rec
+from . import measurement_inputs as mi, observation_reconstruction as rec
 from . import omitted_observations as om, source_taxonomies as tax
 from .pipeline import load_tables, sha256_file, _verify_checkpoint
-from .runtime import progress
+from .vtor_projection import frame, publish_tables
 from .research_catalog import numeric, research_image_catalog
-from .split_exports import (canonical, digest, membership_digest, plain, read_json,
-                            require, verify_manifest, write_json)
+from .split_exports import canonical, membership_digest, plain, read_json, require
 
 SCHEMA = "opensarship-vtor-metadata-v1"
 # Dense source projections retain their checkpoint column types. Declare types
@@ -43,10 +41,6 @@ def table(name, rows):
         for col, value in zip(columns, row, strict=True):
             col.append(value)
     return pa.Table.from_arrays(columns, schema=pa.schema([(k, types[t[0] if t else "s"]) for k, *t in fields]))
-
-
-def frame(data):
-    return pa.Table.from_pandas(data, preserve_index=False).replace_schema_metadata(None)
 
 
 def source_frames(root, cfg):
@@ -145,7 +139,7 @@ def constraints(edges, records, directory):
     return frame(edges[keys].assign(source_ordinal=range(len(edges))))
 
 
-def relations(cfg, data, directory, cohort):
+def relations(cfg, data, directory, cohort, p8):
     obs, physical = data["df_compiled"], data["df_compiled_images"]
     targets, images = data["targets"], data["images"]
     labels = {r.observation_id: r for r in data["taxonomy"].itertuples(index=False)}
@@ -154,7 +148,6 @@ def relations(cfg, data, directory, cohort):
             and set(records) == set(obs.observation_id) == set(labels) == set(targets.observation_id),
             "Incomplete target metadata")
     p9 = load_tables(cfg, 9, ["df_phase9_observation_eda", "df_mt_taxonomy"])
-    p8 = load_tables(cfg, 8, ["df_image_characteristics", "df_image_research_eligibility"])
     p6 = load_tables(cfg, 6, ["df_split_constraint_edges"])
     features = obs[["observation_id", "xml_record_id", "scene_id", "flag_identity_conflict",
                     "flag_canonical_component_conflict", *rec.GROUP_FIELDS]].merge(
@@ -215,7 +208,7 @@ def relations(cfg, data, directory, cohort):
     yield "completion_donors", table("completion_donors", donors)
 
 
-def build(root, cfg, inputs, cohort, data=None):
+def build(root, cfg, inputs, cohort, p8, data=None):
     """Compare every column against the verified sources on both creation and reuse."""
     if data is None:
         data = source_frames(root, cfg)
@@ -227,39 +220,16 @@ def build(root, cfg, inputs, cohort, data=None):
     hashes = {k: sha256_file(v/"manifest.json") for k,v in parents.items()}
     require(all(source[k+"_manifest_sha256"] == h for k,h in hashes.items()), "Stale metadata parents")
     identity = dict(schema=SCHEMA, parents=hashes, measurement_manifest=sha256_file(inputs/"manifest.json"),
-                    constraints=_verify_checkpoint(cfg, 6)["checkpoint_sha256"], generator=sha256_file(Path(__file__)),
-                    pandas=pd.__version__, pyarrow=pa.__version__)
-    parent = acq.filesystem_path(root/"enhancements/vtor/metadata")
-    parent.mkdir(parents=True, exist_ok=True)
-    dest = parent/digest(identity)
-    cached = verify_manifest(dest, SCHEMA) if dest.exists() else None
-    with tempfile.TemporaryDirectory(dir=parent, prefix=".stage-") as tmp:
-        stage = dest if cached else Path(tmp)/dest.name
-        if not cached:
-            stage.mkdir()
-        counts = {}
-        for name, expected in progress(relations(cfg, data, directory, cohort), total=len(SPECS),
-                                       desc="Verify VTOR metadata tables"):
-            file = stage/(name+".parquet")
-            if not cached:
-                pq.write_table(expected, file, compression="zstd")
-            require(pq.read_table(file).equals(expected), "Metadata source mismatch in "+name)
-            counts[name] = len(expected)
-        require(set(counts) == set(SPECS), "Metadata relation coverage differs")
-        reasons = pq.read_table(stage/"decision_reasons.parquet", columns=["entity_kind", "reason"],
-                                filters=[("scope", "=", "omission")])
-        observed = Counter(zip(reasons["entity_kind"].to_pylist(), reasons["reason"].to_pylist()))
-        summary = read_json(data["omissions"]/"summary.json")
-        for kind, field in (("target", "observation_reason_counts"), ("image", "image_reason_counts")):
-            require(Counter({r:n for (k,r),n in observed.items() if k == kind}) == Counter(summary[field]),
-                    "Omission cause totals differ for "+kind)
-        if cached:
-            require(cached["counts"] == counts and set(cached["files"]) == {n+".parquet" for n in counts},
-                    "Metadata manifest coverage differs")
-        else:
-            write_json(stage/"manifest.json", dict(schema=SCHEMA, identity=identity, identity_sha256=dest.name,
-                       counts=counts, files={p.name:sha256_file(p) for p in sorted(stage.iterdir())}))
-            verify_manifest(stage, SCHEMA)
-            acq.publish_directory(stage, dest)
-    print(f"Verified {len(counts)} metadata relations against source records", flush=True)
-    return dest
+                    constraints=_verify_checkpoint(cfg, 6)["checkpoint_sha256"], generator=sha256_file(Path(__file__)))
+    return publish_tables(root, "metadata", identity, SPECS, relations(cfg, data, directory, cohort, p8),
+                          lambda stage: check_omissions(stage, data["omissions"]))
+
+
+def check_omissions(stage, directory):
+    reasons = pq.read_table(stage/"decision_reasons.parquet", columns=["entity_kind", "reason"],
+                            filters=[("scope", "=", "omission")])
+    observed = Counter(zip(reasons["entity_kind"].to_pylist(), reasons["reason"].to_pylist()))
+    summary = read_json(directory/"summary.json")
+    for kind, field in (("target", "observation_reason_counts"), ("image", "image_reason_counts")):
+        require(Counter({r:n for (k,r),n in observed.items() if k == kind}) == Counter(summary[field]),
+                "Omission cause totals differ for "+kind)

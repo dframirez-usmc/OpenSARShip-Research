@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from opensarship import vtor_metadata as vm
-from opensarship.split_exports import membership_digest
+from opensarship.split_exports import membership_digest, write_json
 
 
 def sources(metadata):
@@ -50,7 +50,7 @@ def sources(metadata):
             flag_single_pixel=False,flag_tiny_image=False,flag_all_channels_constant=False,flag_all_zero=False,
             flag_gray_low_information=False,nonfinite_value_count=0,band_count_status="ok")
     edge = dict(observation_id_a="0", observation_id_b="1", constraint_type="acquisition", evidence_id="shared")
-    vm.write_json(metadata/"summary.json", dict(observation_reason_counts={"identity_conflict":1,"native_patch_quality":1},
+    write_json(metadata/"summary.json", dict(observation_reason_counts={"identity_conflict":1,"native_patch_quality":1},
                   image_reason_counts={"omitted_observation":1,"source_research_exclusion":1}))
     path = metadata/"observation_reconstruction"/("v"+vm.rec.VERSION)
     (path/"relations").mkdir(parents=True, exist_ok=True)
@@ -67,7 +67,7 @@ def test_projection_keeps_omitted_and_unevaluated(tmp_path, monkeypatch):
     data, tables, directory = sources(tmp_path)
     monkeypatch.setattr(vm,"load_tables",lambda cfg, phase, keys: {k:tables[k] for k in keys})
     cohort = dict(target_ids=membership_digest(["0"]),image_ids=membership_digest(["r0"]))
-    result = dict(vm.relations(None, data, directory, cohort))
+    result = dict(vm.relations(None, data, directory, cohort, tables))
     assert set(result) == set(vm.SPECS)
     assert len(result["constraint_edges"]) == 2 and len(result["group_members"]) == 12
     assert result["target_features"]["in_measurement_view"].to_pylist() == [True, False]
@@ -78,10 +78,10 @@ def test_projection_keeps_omitted_and_unevaluated(tmp_path, monkeypatch):
     assert result["task_decisions"]["candidate"].to_pylist() == [True, None, False, False]
     assert len(result["decision_reasons"]) == 8
     with pytest.raises(ValueError,match="Processing membership"):
-        dict(vm.relations(None, data, directory, dict(cohort, image_ids="wrong")))
+        dict(vm.relations(None, data, directory, dict(cohort, image_ids="wrong"), tables))
     tables["df_split_constraint_edges"] = tables["df_split_constraint_edges"].iloc[:1]
     with pytest.raises(ValueError,match="witnesses"):
-        dict(vm.relations(None, data, directory, cohort))
+        dict(vm.relations(None, data, directory, cohort, tables))
 
 
 def test_static_support_uses_original_other_take(tmp_path):

@@ -130,6 +130,15 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
     monkeypatch.setattr(vb, "require_finalized_dataset", lambda root: None)
     monkeypatch.setattr(vv, "_acquisitions", lambda *a: [])
     monkeypatch.setattr(mi, "load_orientation", lambda *a: (metadata, None))
+    from test_vtor_raster import sources as raster_sources
+    raster_data = raster_sources(metadata)
+    monkeypatch.setattr(vb.vr.orientation, "load_orientation", lambda *a: (metadata, None))
+    raster_data["df_image_research_eligibility"] = checkpoints["df_image_research_eligibility"]
+    quality = raster_data["df_image_characteristics"]
+    for field, values in checkpoints["df_image_characteristics"].items():
+        if field not in quality:
+            quality[field] = values
+    monkeypatch.setattr(vb, "load_tables", lambda cfg, i, keys: {k: raster_data[k] for k in keys})
     record = dict(image_id="r0", compiled=f[1][0])
     frame = pd.DataFrame([dict(observation_id="0", product_type="SLC", split="all", image_records=[record])])
     monkeypatch.setattr(mi, "assemble", lambda *a: frame)
@@ -158,7 +167,9 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
     assert result["roster"]["targets"] == result["roster"]["native_images"] == 2
     assert result["cohort"] == cohort and cohort["targets"] == cohort["images"] == 1
     assert result["relations"]["structural.raster_attempts"]["rows"] == 2
-    assert len(result["relations"]) == 50 + len(vb.vm.SPECS)
+    assert len(result["relations"]) == 50 + len(vb.vm.SPECS) + len(vb.vr.SPECS)
+    assert vb.read_raster(dest, "raster_transforms")["raster_id"].null_count == 2
+    assert vb.read_raster(dest, "channel_statistics", columns=["image_id"]).num_rows == 3
     assert result["relations"]["metadata.static_completions"]["rows"] == 14
     selected = vb.read_metadata(dest, "target_features", columns=["observation_id"],
                                 filters=[("in_measurement_view", "==", False)])
@@ -186,13 +197,14 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
     anchor.update(source={}, preparation={}, unsplit=vb.fingerprint(inputs), ground=reuse.manifests,
                   roster=result["roster"], references={p:sha256_file(root/p) for p in (vc.MANIFEST,vc.LEGACY_REFERENCE,vc.REFERENCE)},
                   checkpoints={str(i):str(i) for i in range(2,10)},
-                  enhancements={k+"_manifest":vb.fingerprint(metadata) for k in ("taxonomy","reconstruction","omissions")})
+                  enhancements={k+"_manifest":vb.fingerprint(metadata) for k in ("taxonomy","reconstruction","omissions","orientation")})
     monkeypatch.setattr(vc, "latest_prepared", lambda root: (None,None,{}))
     monkeypatch.setattr(vc, "_verify_checkpoint", vb.vm._verify_checkpoint)
     monkeypatch.setattr(vc, "audit", lambda *args, **kwargs:(anchor, "a"*40, RUN))
     report = vc.validate(root, "unsplit_v1", RUN, None, {}, anchor["enhancements"], vb.Stages(), data.copy())
     assert report["metrics"]["relations_equal"] == 50
     assert report["metrics"]["metadata_relations_verified"] == len(vb.vm.SPECS)
+    assert report["metrics"]["raster_relations_verified"] == len(vb.vr.SPECS)
     assert report["digests"]["snapshot"] == vb.fingerprint(dest)
     metadata_path = vb.acq.filesystem_path(root/result["components"]["metadata"]["path"])
     bad = metadata_path/"group_members.parquet"

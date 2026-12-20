@@ -34,7 +34,16 @@ def inventory_counts(data):
                 mt_taxonomy=phases["9"]["tables"]["dataframes.df_mt_taxonomy"]["rows"])
 
 
-def audit(root, version, run_id=None, *, expected=None):
+def raster_counts(data):
+    phase = data["checkpoints"]["8"]["tables"]
+    counts = {k: phase["dataframes."+v]["rows"] for k,v in native.vr.PHASE8.items()}
+    counts.update({k: data["legacy_parquet"]["orientation."+k]["rows"] for k in native.vr.ORIENTATION})
+    counts["scene_diagnostics"] = data["relations"]["structural.source_products"]["rows"]
+    counts["raster_transforms"] = data["relations"]["structural.raster_attempts"]["rows"]
+    return counts
+
+
+def audit(root, version, run_id=None, *, expected=None, raster_expected=None):
     parent = root/"reports/validation"
     if run_id is None:
         paths = list(parent.glob("*/vtor-baseline.json"))
@@ -58,6 +67,8 @@ def audit(root, version, run_id=None, *, expected=None):
             and digest(anchor) == data["baseline_sha256"] == evidence["baseline"], "Audit anchor differs")
     if expected is not None:
         expected.update(inventory_counts(data))
+    if raster_expected is not None:
+        raster_expected.update(raster_counts(data))
     return anchor, report["commit"], run_id
 
 
@@ -92,15 +103,16 @@ def compare_layers(root, anchor, snapshot):
             checked[key] = compare(old/file, current/file, key)
             require(checked[key] == snapshot["relations"][key]["rows"] == previous["counts"][name],
                     "Recorded count differs for "+key)
-    require(set(checked) | {"metadata."+k for k in native.vm.SPECS} == set(snapshot["relations"]), "Snapshot relation coverage differs")
+    extra = {layer+"."+k for layer,module in native.PROJECTIONS.items() for k in module.SPECS}
+    require(set(checked) | extra == set(snapshot["relations"]), "Snapshot relation coverage differs")
     return checked
 
 
 def validate(root, version, run_id, cfg, source, enhanced, stages, frames):
     root = Path(root).resolve()
     with stages("Audit and checkpoint lineage"):
-        expected = {}
-        anchor, commit, selected = audit(root, version, run_id, expected=expected)
+        expected, raster_expected = {}, {}
+        anchor, commit, selected = audit(root, version, run_id, expected=expected, raster_expected=raster_expected)
         _, _, pointer = latest_prepared(root)
         require(anchor["source"] == source and anchor["enhancements"] == enhanced
                 and anchor["preparation"] == pointer, "Source, preparation or metadata changed since audit")
@@ -138,6 +150,18 @@ def validate(root, version, run_id, cfg, source, enhanced, stages, frames):
             require(counts[name] == n, f"Metadata inventory mismatch in {name}: {counts[name]} vs {n}")
         require(counts["target_features"] == counts["identity_screening"] == anchor["roster"]["targets"]
                 and counts["image_eligibility"] == anchor["roster"]["native_images"], "Metadata roster differs")
+        component = snapshot["components"]["raster"]
+        directory = acq.filesystem_path(root/component["path"])
+        raster = verify_manifest(directory, native.vr.SCHEMA)
+        binding = raster["identity"]
+        require(native.fingerprint(directory) == component["sha256"]
+                and binding["measurement_manifest"] == native.fingerprint(inputs)
+                and binding["structural_manifest"] == snapshot["components"]["structural"]["sha256"]
+                and binding["orientation"] == anchor["enhancements"]["orientation_manifest"]
+                and binding["checkpoint"] == anchor["checkpoints"]["8"] and binding["ground"] == anchor["ground"],
+                "Raster lineage differs from audit")
+        for name, n in raster_expected.items():
+            require(raster["counts"][name] == n, f"Raster inventory mismatch in {name}")
     cohort = snapshot["cohort"]
     metrics = dict(canonical_targets=anchor["roster"]["targets"], native_images=anchor["roster"]["native_images"],
                    processing_targets=cohort["targets"], processing_images=cohort["images"],
@@ -145,8 +169,10 @@ def validate(root, version, run_id, cfg, source, enhanced, stages, frames):
                    raster_attempts=checked["structural.raster_attempts"], rasters=checked["structural.rasters"],
                    events=checked["structural.vessel_times"], candidate_links=checked["vessel.associations"])
     metrics.update(metadata_relations_verified=len(counts), **counts)
+    metrics.update(raster_relations_verified=len(raster["counts"]), **raster["counts"])
     print(f"Matched {len(checked)} relations and {len(new['columns'])} measurement fields", flush=True)
     return dict(metrics=metrics, digests=dict(baseline=digest(anchor), snapshot=native.fingerprint(path),
-                measurements=native.fingerprint(inputs), metadata=item["sha256"], target_ids=cohort["target_ids"], image_ids=cohort["image_ids"],
+                measurements=native.fingerprint(inputs), metadata=item["sha256"], raster=component["sha256"],
+                target_ids=cohort["target_ids"], image_ids=cohort["image_ids"],
                 **anchor["ground"]), local=dict(snapshot=str(path), audit_run=selected, audit_commit=commit,
                 stage_seconds=stages.seconds, imagery="verified reuse", relations=checked, cleanup_authorized=False))

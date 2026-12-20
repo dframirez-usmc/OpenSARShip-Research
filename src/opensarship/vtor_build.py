@@ -6,16 +6,17 @@ from pathlib import Path
 import tempfile
 
 from . import acquisition as acq, measurement_inputs as measurements
-from . import vtor, vtor_graph as vg, vtor_identity as vi, vtor_vessel as vv, vtor_metadata as vm
+from . import vtor, vtor_graph as vg, vtor_identity as vi, vtor_vessel as vv, vtor_metadata as vm, vtor_raster as vr
 from .ground_plane_manifest import verify_ground_manifest
-from .pipeline import sha256_file
+from .pipeline import load_tables, sha256_file
 from .preparation import require_finalized_dataset
 from .split_exports import digest, read_json, require, verify_manifest, write_json
 from .vtor_audit import check_roster
 
-SCHEMA = "opensarship-vtor-snapshot-v2"
+SCHEMA = "opensarship-vtor-snapshot-v3"
 AUDITED = dict(structural=vtor, identity=vi, graph=vg, vessel=vv)
-LAYERS = dict(AUDITED, metadata=vm)
+PROJECTIONS = dict(metadata=vm, raster=vr)
+LAYERS = dict(AUDITED, **PROJECTIONS)
 GROUND = {"ground_plane_full": "slc_ground_plane/v0.1.1",
           "ground_plane_compact": "slc_ground_plane_chipped/v0.4.0"}
 
@@ -133,41 +134,60 @@ def _assemble(root, cfg, inputs, reuse, stages, frames=None):
     with stages("Processing cohort"):
         cohort, slc = measurements.cohort(inputs)
     with stages("Metadata, constraints and task decisions"):
-        metadata = vm.build(root, cfg, inputs, cohort, frames)
+        # The compressed checkpoint is sequential. Read it once for both projections.
+        p8 = load_tables(cfg, 8, [*vr.PHASE8.values(), "df_image_research_eligibility"])
+        metadata = vm.build(root, cfg, inputs, cohort, p8, frames)
         if frames is not None:
             frames.clear()  # Release the run's source frames before graph replay.
     with stages("Full and compact imagery with masks"):
         products = ground(root, inputs, slc, reuse)
     with stages("Canonical roster and raster lineage"):
         base = vtor.build_structural(root, cfg, inputs, products)
-        del products, slc
         roster = check_roster(root, base, cfg)
+    with stages("Raster measurements, orientation and transforms"):
+        raster = vr.build(root, cfg, inputs, base, products, p8)
+        del products, slc, p8
     with stages("Vessel identity"):
         identity = vi.build(root, base)
     with stages("Graph construction and verification"):
         graph = vg.build(root, base, identity)
     with stages("Vessel evidence"):
         parents = vv.Parents(base, identity, graph)
-        layers = dict(vars(parents), vessel=vv.build(root, parents), metadata=metadata)
+        layers = dict(vars(parents), vessel=vv.build(root, parents), metadata=metadata, raster=raster)
     with stages("Snapshot manifests"):
         return publish(root, inputs, layers, roster, cohort)
 
 
 def read_metadata(snapshot, name, *, columns=None, filters=None):
+    return _read(snapshot, "metadata", name, columns, filters)
+
+
+def read_raster(snapshot, name, *, columns=None, filters=None):
+    return _read(snapshot, "raster", name, columns, filters)
+
+
+def _read(snapshot, layer, name, columns, filters):
     """Read a typed relation from one explicit snapshot without scanning the graph."""
     import pyarrow.parquet as pq
 
-    require(name in vm.SPECS, "Unknown metadata relation")
+    module = PROJECTIONS[layer]
+    require(name in module.SPECS, f"Unknown {layer} relation")
     snapshot = acq.filesystem_path(Path(snapshot))
-    index = verify_manifest(snapshot, SCHEMA)["identity"]
-    item = index["components"]["metadata"]
-    component = snapshot.parent.parent/"metadata"/Path(item["path"]).name
+    schema = read_json(snapshot/"manifest.json")["schema"]
+    require(schema == SCHEMA or (layer == "metadata" and schema == "opensarship-vtor-snapshot-v2"),
+            "Unsupported snapshot version for "+layer)
+    index = verify_manifest(snapshot, schema)["identity"]
+    item = index["components"][layer]
+    component = snapshot.parent.parent/layer/Path(item["path"]).name
     require(component.relative_to(snapshot.parents[3]).as_posix() == item["path"]
-            and fingerprint(component) == item["sha256"], "Metadata snapshot binding differs")
+            and fingerprint(component) == item["sha256"], f"{layer} snapshot binding differs")
     file = name+".parquet"
-    manifest = verify_manifest(component, vm.SCHEMA, only=[file])
-    relation = index["relations"]["metadata."+name]
+    manifest = verify_manifest(component, module.SCHEMA, only=[file])
+    relation = index["relations"][layer+"."+name]
     require(manifest["identity"]["measurement_manifest"] == index["components"]["measurements"]["sha256"]
             and manifest["files"][file] == relation["sha256"] and manifest["counts"][name] == relation["rows"],
-            "Metadata relation binding differs")
+            f"{layer} relation binding differs")
+    if layer == "raster":
+        require(manifest["identity"]["structural_manifest"] == index["components"]["structural"]["sha256"],
+                "Raster structural binding differs")
     return pq.read_table(component/file, columns=columns, filters=filters)
