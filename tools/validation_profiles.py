@@ -2,7 +2,7 @@
 
 No profile text is evaluated or passed as a shell command.
 """
-PROFILES = ("unit-tests", "integrity", "setup", "enhancements", "split-data", "geometry", "angular", "vqa", "vqa-unsplit", "ground-plane", "ground-plane-quality", "directional-recovery", "full")
+PROFILES = ("unit-tests", "integrity", "setup", "enhancements", "split-data", "geometry", "angular", "vqa", "vqa-unsplit", "ground-plane", "ground-plane-quality", "directional-recovery", "vtor", "vtor-identity", "vtor-graph", "vtor-vessel", "full")
 PROFILE_ALIASES = {"unit": "unit-tests", "benchmark": "split-data", "split": "split-data", "experimental-split": "split-data"}
 FIXED = {p:(p,) for p in PROFILES}
 FIXED["unit-tests"]=()

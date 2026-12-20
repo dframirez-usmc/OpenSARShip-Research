@@ -115,6 +115,14 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
             # Verify completed receipt reuse against the same frozen membership.
             plan += [step("benchmark-repeat", ["scripts/experimental_split.py", *args]),
                      collect("benchmark-repeat-evidence", "benchmark", ["--plan", str(run / "benchmark-plan.json")])]
+    if "vtor-vessel" in ops:
+        plan += [collect("vtor-vessel-evidence","vtor-vessel",["--enhancement-version",enhancement_version])]
+    if "vtor-graph" in ops:
+        plan += [collect("vtor-graph-evidence","vtor-graph",["--enhancement-version",enhancement_version])]
+    if "vtor-identity" in ops:
+        plan += [collect("vtor-identity-evidence","vtor-identity",["--enhancement-version",enhancement_version])]
+    if "vtor" in ops:
+        plan += [collect("vtor-evidence","vtor",["--enhancement-version",enhancement_version])]
     if "directional-recovery" in ops:
         plan += [collect("directional-recovery-evidence","directional-recovery",["--enhancement-version",enhancement_version])]
     if "ground-plane-quality" in ops:
@@ -241,18 +249,22 @@ def main():
     p.add_argument("--show-public-payload",action="store_true",help="Print the complete sanitized GitHub tables even with --yes")
     p.add_argument("--import-lock", type=Path, help="Explicit previously approved frozen lock")
     p.add_argument("--allow-new-split", action="store_true", help="Explicitly authorize new optimization only if no lock exists")
-    p.add_argument("--enhancement-version",default="v1",help="Named unsplit enhancement input")
+    p.add_argument("--enhancement-version",default=None,help="Named unsplit enhancement input")
     p.add_argument("--split-version", default="v1", help="Named experimental split version (v1 historical, v2 etc. isolated)")
     p.add_argument("--verify-reuse", action="store_true", help="Run split-data twice and compare checkpoint and lock hashes")
     p.add_argument("--color", choices=("auto", "always", "never"), default="auto",
                    help="Color harness status labels (default: auto; honors NO_COLOR)")
     a = p.parse_args()
     ops = operations(a.profile)
+    if a.enhancement_version is None:
+        a.enhancement_version = "unsplit_v1" if "vtor-vessel" in ops else "v1"
+    if "vtor-vessel" in ops and a.publish:
+        p.error("VTOR vessel review is local only. No publication authorized.")
     if a.canonical_only and "setup" not in ops:
         p.error("--canonical-only requires a setup operation")
     if not re.fullmatch(r"(?:unsplit_)?v[1-9][0-9]*", a.enhancement_version):
         p.error("Invalid enhancement version")
-    if a.enhancement_version!="v1" and not set(ops).intersection({"vqa-unsplit","ground-plane","ground-plane-quality","directional-recovery"}):
+    if a.enhancement_version!="v1" and not set(ops).intersection({"vqa-unsplit","ground-plane","ground-plane-quality","directional-recovery","vtor","vtor-identity","vtor-graph","vtor-vessel"}):
         p.error("Enhancement version requires an unsplit VQA operation")
     if not re.fullmatch(r"(?:split_)?v[1-9][0-9]*", a.split_version):
         p.error("Invalid split version")
