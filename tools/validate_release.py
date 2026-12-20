@@ -22,7 +22,7 @@ from validation_evidence import read_json, write_json
 from release_series import version_at_commit, series
 
 ROOT = Path(__file__).resolve().parents[1]
-from validation_profiles import PROFILES, PROFILE_ALIASES, canonical_profile, operations
+from validation_profiles import LOCAL_ONLY, PROFILES, PROFILE_ALIASES, canonical_profile, operations
 
 
 STATUS_COLORS = {"PASSED": "1;32", "FAILED": "1;31", "RUNNING": "36",
@@ -115,6 +115,8 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
             # Verify completed receipt reuse against the same frozen membership.
             plan += [step("benchmark-repeat", ["scripts/experimental_split.py", *args]),
                      collect("benchmark-repeat-evidence", "benchmark", ["--plan", str(run / "benchmark-plan.json")])]
+    if "vtor-audit" in ops:
+        plan += [collect("vtor-audit-evidence", "vtor-audit", ["--enhancement-version", enhancement_version])]
     if "vtor-vessel" in ops:
         plan += [collect("vtor-vessel-evidence","vtor-vessel",["--enhancement-version",enhancement_version])]
     if "vtor-graph" in ops:
@@ -240,7 +242,7 @@ def save(run, report):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--profile", type=canonical_profile, default="full",
-                   help="Fixed profile (full, unit-tests, setup, enhancements, experimental-split, vqa, vqa-unsplit, integrity, geometry, angular, ground-plane) or ordered workflow, e.g. enhancements-VQA-split-VQA; case-insensitive")
+                   help="Fixed profile (full, unit-tests, setup, enhancements, experimental-split, vqa, vqa-unsplit, integrity, geometry, angular, ground-plane, vtor-audit) or ordered workflow, e.g. enhancements-VQA-split-VQA; case-insensitive")
     p.add_argument("--canonical-only", action="store_true", help="With setup, rebuild ETL from exact existing golden data without archive access or source writes")
     p.add_argument("--expect-commit", help="Require this exact 40-character Git SHA")
     p.add_argument("--dry-run", action="store_true", help="Show commands and exit without creating reports or executing pipeline")
@@ -257,14 +259,14 @@ def main():
     a = p.parse_args()
     ops = operations(a.profile)
     if a.enhancement_version is None:
-        a.enhancement_version = "unsplit_v1" if "vtor-vessel" in ops else "v1"
-    if "vtor-vessel" in ops and a.publish:
-        p.error("VTOR vessel review is local only. No publication authorized.")
+        a.enhancement_version = "unsplit_v1" if LOCAL_ONLY.intersection(ops) else "v1"
+    if LOCAL_ONLY.intersection(ops) and a.publish:
+        p.error(f"{a.profile} is local only. No publication authorized.")
     if a.canonical_only and "setup" not in ops:
         p.error("--canonical-only requires a setup operation")
     if not re.fullmatch(r"(?:unsplit_)?v[1-9][0-9]*", a.enhancement_version):
         p.error("Invalid enhancement version")
-    if a.enhancement_version!="v1" and not set(ops).intersection({"vqa-unsplit","ground-plane","ground-plane-quality","directional-recovery","vtor","vtor-identity","vtor-graph","vtor-vessel"}):
+    if a.enhancement_version!="v1" and not set(ops).intersection({"vqa-unsplit","ground-plane","ground-plane-quality","directional-recovery","vtor","vtor-identity","vtor-graph","vtor-vessel","vtor-audit"}):
         p.error("Enhancement version requires an unsplit VQA operation")
     if not re.fullmatch(r"(?:split_)?v[1-9][0-9]*", a.split_version):
         p.error("Invalid split version")

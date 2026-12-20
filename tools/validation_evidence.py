@@ -540,9 +540,36 @@ def vtor_graph_evidence(root, enhancement_version):
             "local":{"directory":str(path),"report_directory":str(review),"summary":s,"graph_reload_seconds":elapsed}}
 
 
+def audit_evidence(root, version, run):
+    """Keep detailed file paths and nested evidence out of the harness summary."""
+    from opensarship.pipeline import sha256_file
+    from opensarship.vtor_audit import capture
+
+    dest = run / "vtor-baseline.json"
+    require(not dest.exists(), "Audit output already exists. Use a new validation run.")
+    source = integrity(root)
+    enhanced = enhancements(root)
+    data = capture(root, version, run, source, enhanced)
+    data["integrity"] = source
+    data["enhancement_metrics"] = enhanced["metrics"]
+    write_json(dest, data)
+    metrics = dict(source["metrics"], relations=len(data["relations"]),
+                   checkpoint_tables=sum(len(p["tables"]) for p in data["checkpoints"].values()),
+                   nested_fields=len(data["nested_fields"]), frozen_locks=len(data["locks"]),
+                   generated_files=len(data["generated_files"]),
+                   generated_bytes=sum(r["bytes"] for r in data["generated_files"]),
+                   warnings=len(data["warnings"]))
+    for warning in data["warnings"]:
+        print("REVIEW", warning, flush=True)
+    print(f"Private VTOR baseline\n\n{dest.resolve()}\n", flush=True)
+    return {"metrics": metrics,
+            "digests": {"baseline": data["baseline_sha256"], "audit_file": sha256_file(dest)},
+            "local": {"baseline": str(dest), "warnings": data["warnings"], "cleanup_authorized": False}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa", "ground-plane", "ground-plane-quality", "directional-recovery", "vtor", "vtor-identity", "vtor-graph", "vtor-vessel"])
+    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa", "ground-plane", "ground-plane-quality", "directional-recovery", "vtor", "vtor-identity", "vtor-graph", "vtor-vessel", "vtor-audit"])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--import-lock", type=Path)
@@ -562,6 +589,8 @@ def main():
         result=geometry_evidence(ROOT,args.split_version)
     elif args.kind=="angular":
         result=angular_evidence(ROOT,args.split_version)
+    elif args.kind == "vtor-audit":
+        result = audit_evidence(ROOT, args.enhancement_version or "unsplit_v1", dest.parent)
     elif args.kind=="vtor-vessel":
         from opensarship.vtor_vessel_review import validate
         result=validate(ROOT, args.enhancement_version or "unsplit_v1")

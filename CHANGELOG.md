@@ -1,6 +1,12 @@
+# v0.19.0 — VTOR baseline and migration audit
+
+- Record acceptance of the v0.18 candidate model and [D32–D43](docs/v0.19_vtor_consolidation.md).
+- Add the local-only vtor-audit profile, field and artifact inventory, parent and roster verification, private review notebook and migration matrix.
+- Preserve existing algorithms, products, locks and receipts. No dataset regeneration, cleanup or promotion. Workstation audit pending.
+
 # v0.18.4 — Windows VTOR parent-resolution test compatibility
 
-- Verify parent directory identity and manifest fingerprints independently of Windows extended-length path spelling. Preserve the production resolver, scientific policy, artifact schemas and fingerprints. Full-corpus validation remains pending.
+- Verify parent directory identity and manifest fingerprints independently of Windows extended-length path spelling. Preserve the production resolver, scientific policy, artifact schemas and fingerprints. Researcher subsequently accepted the candidate evidence model.
 
 # v0.18.3 — Proposed vessel-centered VTOR evidence and association review
 
