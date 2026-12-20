@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from time import monotonic
 from pathlib import Path
 import tempfile
+import re
 
 from . import acquisition as acq, measurement_inputs as measurements
 from . import vtor, vtor_graph as vg, vtor_identity as vi, vtor_vessel as vv, vtor_metadata as vm, vtor_raster as vr
@@ -110,6 +111,56 @@ def relation_index(layers):
             relations[layer+"."+name] = dict(rows=manifest["counts"][name],
                                               sha256=manifest["files"][name+".parquet"])
     return relations
+
+
+def receipt(root, version, run, profile):
+    """Read a successful local receipt by exact ID without trusting embedded file paths."""
+    require(run and re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}", run), "Invalid candidate run ID")
+    directory = root/"reports/validation"/run
+    acq.check_plain(directory)
+    acq.check_plain(directory/"validation_report.json")
+    report = read_json(directory/"validation_report.json")
+    require(report["run_id"] == run and report["profile"] == profile and report["state"] == "PASSED"
+            and report["commit_verified"] is True and report["enhancement_version"] == version
+            and re.fullmatch("[0-9a-f]{40}", report["commit"])
+            and all(s["state"] == "PASSED" for s in report["steps"]), "Unverified candidate receipt")
+    steps = [s for s in report["steps"] if s["name"] == profile+"-evidence"]
+    require(len(steps) == 1, "Expected one matching evidence step")
+    return report, steps[0]
+
+
+def components(root, path):
+    """Verify a version 4 snapshot, every component and the inter-layer parent hashes."""
+    acq.check_plain(path)
+    acq.check_plain(path/"manifest.json")
+    index = verify_manifest(path, SCHEMA)["identity"]
+    require(set(index["components"]) == {*LAYERS, "measurements"}, "Snapshot component set differs")
+    base = acq.filesystem_path(root)
+    paths = {}
+    for key, item in index["components"].items():
+        relative = vtor.safe_relative(item["path"])
+        directory = base/relative
+        require(relative.startswith(("enhancements/vtor/", "enhancements/metadata/"))
+                and directory.resolve().is_relative_to(base.resolve()), "Component outside workspace")
+        acq.check_plain(directory)
+        acq.check_plain(directory/"manifest.json")
+        require(fingerprint(directory) == item["sha256"], "Component fingerprint differs for "+key)
+        paths[key] = directory
+    measurements_manifest = verify_manifest(paths["measurements"], measurements.SCHEMA)
+    require(measurements_manifest["identity"].get("role") == "vtor_measurements_v1",
+            "Expected native measurements")
+    identifiers = {k: item["sha256"] for k,item in index["components"].items()}
+    bindings = {k: read_json(directory/"manifest.json")["identity"] for k,directory in paths.items()}
+    for layer, parents in {"identity": ("structural",), "graph": ("structural", "identity"),
+                           "raster": ("structural",)}.items():
+        require(all(bindings[layer][k+"_manifest"] == identifiers[k] for k in parents), "Stale "+layer+" parent")
+    for layer, parents in {"vessel": ("structural", "identity", "graph"), "recovery": ("metadata", "raster")}.items():
+        require(bindings[layer]["parents"] == {k: identifiers[k] for k in parents}, "Stale "+layer+" parents")
+    require(all(bindings[k]["measurement_manifest"] == identifiers["measurements"]
+                for k in ("structural", *PROJECTIONS)), "Stale measurement parent")
+    require(bindings["raster"]["ground"] == bindings["structural"]["ground_manifests"], "Stale imagery parents")
+    require(relation_index(paths) == index["relations"], "Snapshot index differs from component manifests")
+    return index, paths
 
 
 def publish(root, inputs, layers, roster, cohort):

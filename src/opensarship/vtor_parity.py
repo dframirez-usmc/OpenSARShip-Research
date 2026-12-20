@@ -3,7 +3,6 @@ from contextlib import ExitStack
 import hashlib
 import json
 from pathlib import Path
-import re
 import shutil
 import tempfile
 
@@ -21,45 +20,18 @@ from .vtor_vessel_review import peak_memory_bytes
 
 def candidate(root, version, run):
     """Use receipt digests, never paths supplied in a receipt or a latest pointer."""
-    require(run and re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}", run), "Invalid candidate run ID")
-    directory = root/"reports/validation"/run
-    acq.check_plain(directory)
-    report = read_json(directory/"validation_report.json")
-    require(report["run_id"] == run and report["profile"] == "vtor-build" and report["state"] == "PASSED"
-            and report["commit_verified"] is True and report["enhancement_version"] == version
-            and re.fullmatch("[0-9a-f]{40}", report["commit"])
-            and all(s["state"] == "PASSED" for s in report["steps"]), "Unverified candidate receipt")
-    steps = [s for s in report["steps"] if s["name"] == "vtor-build-evidence"]
-    require(len(steps) == 1, "Expected one build evidence step")
-    step = steps[0]
+    report, step = vb.receipt(root, version, run, "vtor-build")
     audit_run = step["local"]["audit_run"]
     anchor, commit, _ = vc.audit(root, version, audit_run)
     hashes = step["digests"]
     require(commit == step["local"]["audit_commit"] and digest(anchor) == hashes["baseline"]
             and all(hashes[k] == v for k,v in anchor["ground"].items()), "Candidate audit binding differs")
     path = vb.select(root/"enhancements/vtor/snapshots", hashes["snapshot"])
-    index, paths = components(root, path)
+    index, paths = vb.components(root, path)
     require(index["roster"] == anchor["roster"] and all(index["components"][k]["sha256"] == hashes[k]
             for k in ("measurements", *vb.PROJECTIONS)), "Candidate snapshot binding differs")
     return anchor, index, paths, dict(candidate_run=run, candidate_commit=report["commit"], audit_run=audit_run,
                                      candidate_snapshot=hashes["snapshot"])
-
-
-def components(root, path):
-    index = verify_manifest(path, vb.SCHEMA)["identity"]
-    require(set(index["components"]) == {*vb.LAYERS, "measurements"}, "Snapshot component set differs")
-    base = acq.filesystem_path(root)
-    paths = {}
-    for key, item in index["components"].items():
-        relative = vb.vtor.safe_relative(item["path"])
-        directory = base/relative
-        require(relative.startswith(("enhancements/vtor/", "enhancements/metadata/"))
-                and directory.resolve().is_relative_to(base.resolve()), "Component outside workspace")
-        acq.check_plain(directory)
-        require(vb.fingerprint(directory) == item["sha256"], "Component fingerprint differs for "+key)
-        paths[key] = directory
-    require(vb.relation_index(paths) == index["relations"], "Snapshot index differs from component manifests")
-    return index, paths
 
 
 def compare_snapshot(expected, original, rebuilt, fresh):
@@ -175,7 +147,7 @@ def validate(root, version, run):
 
         cold = rebuild("Cold", None)
         with stages("Compare all reconstructed relations"):
-            index, paths = components(work, cold)
+            index, paths = vb.components(work, cold)
             checked = compare_snapshot(expected, original, index, paths)
             cold_hash = vb.fingerprint(cold)
             print(f"Verified {len(checked)} relations and {len(right['columns'])} measurement fields", flush=True)

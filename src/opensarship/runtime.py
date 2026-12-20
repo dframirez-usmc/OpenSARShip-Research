@@ -3,6 +3,8 @@ from contextvars import ContextVar
 from contextlib import contextmanager
 from time import monotonic
 import builtins
+import json
+import os
 import re
 from tqdm.auto import tqdm
 
@@ -15,7 +17,7 @@ STAGE = ContextVar("opensarship_stage", default=None)
 
 
 class _LineProgress:
-    """Append-only progress for piped validation, including nested iterators."""
+    """Send updates to the terminal owner. Redirected runs keep one completion per slow loop."""
     def __init__(self, iterable, total, desc):
         self.items = iterable
         self.total = total if total is not None else (len(iterable) if hasattr(iterable, "__len__") else None)
@@ -26,21 +28,26 @@ class _LineProgress:
         self.details = "".join(f" | {key} {value:,}" for key,value in values.items())
 
     def __iter__(self):
+        live = os.environ.get("OPENSARSHIP_LIVE_PROGRESS") == "1"
         started = last = monotonic()
         count = 0
         for count, item in enumerate(self.items, 1):
             yield item
-            now = monotonic()
-            if now-last >= 15 and count != self.total:
-                self.show(count, now-started)
-                last = now
+            if live:
+                now = monotonic()
+                if now-last >= 0.5 and count != self.total:
+                    self.update(count, now-started, False)
+                    last = now
         elapsed = monotonic()-started
-        if elapsed >= 1:
-            self.show(count, elapsed)
+        if live and last != started:
+            self.update(count, elapsed, True)
+        elif elapsed >= 1:
+            total = f"/{self.total:,}" if self.total is not None else ""
+            print(f"{STAGE.get()} PROGRESS | {self.label} | {count:,}{total}{self.details} | {elapsed:.1f} s", flush=True)
 
-    def show(self, count, elapsed):
-        total = f"/{self.total:,}" if self.total is not None else ""
-        print(f"{STAGE.get()} PROGRESS | {self.label} | {count:,}{total}{self.details} | {elapsed:.1f} s", flush=True)
+    def update(self, count, elapsed, done):
+        event = [self.label, count, self.total, self.details, round(elapsed, 2), done]
+        print("@VTOR_PROGRESS", json.dumps(event), flush=True)
 
 
 def progress(iterable, *, total=None, desc=None):

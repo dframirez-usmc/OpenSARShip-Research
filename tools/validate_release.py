@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 from validation_profiles import ENHANCEMENT_CHECKS, LOCAL_ONLY, PROFILES, PROFILE_ALIASES, canonical_profile, operations
 
 
-VTOR_RECEIPTS = {"vtor-build", "vtor-parity"}
+VTOR_RECEIPTS = {"vtor-build", "vtor-parity", "vtor-consumers"}
 
 STATUS_COLORS = {"PASSED": "1;32", "FAILED": "1;31", "RUNNING": "36",
                  "BLOCKED": "1;33", "CANCELLED": "33", "PENDING": "90"}
@@ -76,7 +76,7 @@ def command_text(argv):
     return subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
 
 
-def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1", enhancement_version="v1", canonical_only=False, baseline_run=None, candidate_run=None):
+def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1", enhancement_version="v1", canonical_only=False, baseline_run=None, candidate_run=None, parity_run=None):
     """No command is read from remote metadata or evaluated as a shell string."""
     profile = canonical_profile(profile)
     ops = operations(profile)
@@ -125,6 +125,8 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
                 extra += ["--baseline-run", baseline_run]
             if kind == "vtor-parity" and candidate_run:
                 extra += ["--candidate-run", candidate_run]
+            if kind == "vtor-consumers" and parity_run:
+                extra += ["--parity-run", parity_run]
             plan.append(collect(kind+"-evidence", kind, extra))
         elif kind in ("geometry", "angular"):
             plan.append(collect(kind+"-evidence", kind, ["--split-version", split_version]))
@@ -153,13 +155,63 @@ def emit(data):
         sys.stdout.flush()
 
 
-def run_command(argv, log, *, root=ROOT, silence_seconds=30, color="auto"):
+def display_path(path):
+    """Normalize only display strings. Keep Windows extended paths for file operations."""
+    from opensarship.acquisition import ordinary_path
+    return os.path.normpath(ordinary_path(path))
+
+
+def stage_line(data, tag):
+    """Keep path lines clickable, including UNC shares and paths with spaces."""
+    line = data.decode("utf-8", errors="replace").rstrip("\r\n")
+    if not line or line.startswith("[VTOR"):
+        return data
+    label, sep, value = line.partition(": ")
+    if os.path.isabs(value if sep else line):
+        prefix = f"{tag} INFO | {label}:\n" if sep else ""
+        return (prefix + display_path(value if sep else line) + "\n").encode()
+    return f"{tag} INFO | ".encode() + data
+
+
+class LiveProgress:
+    """One transient tqdm bar for the child process, even for nested loops."""
+    bar = None
+
+    def close(self):
+        if self.bar is not None:
+            self.bar.close()
+            sys.stdout.flush()  # tqdm writes text, the child tee writes bytes.
+            self.bar = None
+
+    def update(self, data, tag):
+        from tqdm import tqdm
+        label, count, total, details, elapsed, done = json.loads(data.split(b" ", 1)[1])
+        if self.bar is None or self.bar.desc != label:
+            self.close()
+            self.bar = tqdm(desc=label, total=total, file=sys.stdout, leave=False, dynamic_ncols=True,
+                            unit="item", mininterval=0, delay=0.1)
+            self.bar.start_t -= elapsed
+            self.bar.last_print_t = self.bar.start_t
+        self.bar.postfix = details.removeprefix(" | ")
+        self.bar.update(count - self.bar.n)
+        if done:
+            self.close()
+            suffix = f"/{total:,}" if total is not None else ""
+            return f"{tag} INFO | {label} | {count:,}{suffix}{details} | {elapsed:.1f} s\n".encode()
+
+
+def run_command(argv, log, *, root=ROOT, silence_seconds=30, color="auto", progress="auto"):
     """Tee child output, tracking complete stage labels even across pipe chunks."""
     vtor = any(arg in VTOR_RECEIPTS for arg in argv)
+    env = child_environment()
+    live = vtor and (progress == "always" or (progress == "auto" and sys.stdout.isatty()
+                                             and os.environ.get("TERM") != "dumb"))
+    env["OPENSARSHIP_LIVE_PROGRESS"] = "1" if live else "0"
+    display = LiveProgress()
     with Path(log).open("xb") as sink:
         with subprocess.Popen(argv, cwd=root, shell=False, stdin=subprocess.DEVNULL,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=-1 if vtor else 0,
-                              env=child_environment()) as child:
+                              env=env) as child:
             chunks = queue.Queue(maxsize=128)
             def reader():
                 try:
@@ -189,18 +241,28 @@ def run_command(argv, log, *, root=ROOT, silence_seconds=30, color="auto"):
                             data = f"\n[RUNNING | waiting for output | {now-started:.1f} s total]\n".encode()
                     if data is None:
                         break
+                    state = "RUNNING" if heartbeat else None
+                    if live and data.startswith(b"@VTOR_PROGRESS "):
+                        data = display.update(data, activity[0] if activity else "[VTOR]")
+                        if data is None:
+                            continue
+                    else:
+                        display.close()
                     if vtor and not heartbeat:
                         data = data.replace(b"\r\n", b"\n")
                         match = re.fullmatch(r"(\[VTOR \d+\]) (RUNNING|PASSED|FAILED|CANCELLED) \| (.*)",
                                              data.decode(errors="replace").rstrip())
                         if match:
-                            activity = (match[1], match[3]) if match[2] == "RUNNING" else ""
+                            state = match[2]
+                            activity = (match[1], match[3]) if state == "RUNNING" else ""
+                            if activity:
+                                data = b"\n" + data
                             stage_start = time.monotonic()
-                        elif activity and data.strip() and not data.startswith(b"[VTOR "):
-                            data = f"{activity[0]} INFO | ".encode() + data
+                        elif activity:
+                            data = stage_line(data, activity[0])
                     sink.write(data)
                     sink.flush()
-                    emit(data.replace(b"RUNNING", status_text("RUNNING", color).encode(), 1) if heartbeat else data)
+                    emit(data.replace(state.encode(), status_text(state, color).encode(), 1) if state else data)
                 return child.wait()
             except BaseException:
                 if child.poll() is None:
@@ -211,6 +273,8 @@ def run_command(argv, log, *, root=ROOT, silence_seconds=30, color="auto"):
                         child.kill()
                         child.wait()
                 raise
+            finally:
+                display.close()
 
 
 def pytest_counts(path):
@@ -237,10 +301,15 @@ def markdown(report):
         for item in report["steps"]:
             lines.append(f"| {item['name']} | {item['state']} | {item.get('seconds', '—')} |")
         if local.get("stage_seconds"):
-            lines += ["", f"Audit run `{local['audit_run']}` · Imagery {local['imagery']}", "",
-                      "## Build timings", "", "| Stage | Seconds |", "|---|---:|"]
+            lines += ["", f"Audit run `{local['audit_run']}`"]
+            if local.get("parity_run"):
+                lines += [f"Parity run `{local['parity_run']}` · Build `{local['candidate_run']}`",
+                          f"Unsplit VQA v{local['vqa_version']} · Frozen split comparison deferred"]
+            elif local.get("imagery"):
+                lines += [f"Imagery {local['imagery']}"]
+            lines += ["", "## Stage timings", "", "| Stage | Seconds |", "|---|---:|"]
             lines += [f"| {name} | {seconds:.1f} |" for name, seconds in local["stage_seconds"].items()]
-            if local.get("candidate_run"):
+            if local.get("assembly_seconds"):
                 times = local["assembly_seconds"]
                 lines += ["", f"Assembly times · Cold {times['Cold']:.1f} s · Warm {times['Warm']:.1f} s"]
                 if local.get("peak_process_bytes"):
@@ -249,7 +318,7 @@ def markdown(report):
             lines += ["", "## Comparison", "", "| Measure | Result |", "|---|---:|"]
             for item in report["steps"]:
                 lines += [f"| {k.replace('_', ' ')} | {v:,} |" for k,v in item.get("metrics", {}).items()]
-        lines += ["", "See `validation_report.json` for commands, fingerprints and per-relation counts."]
+        lines += ["", "See `validation_report.json` for commands, fingerprints and detailed results."]
         for item in report["steps"]:
             if item.get("error"):
                 lines += ["", f"Inspect `{item['name']}.log`.", "", "~~~text", item["error"], "~~~"]
@@ -276,9 +345,10 @@ def save(run, report):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--profile", type=canonical_profile, default="full",
-                   help="Fixed profile (full, unit-tests, setup, enhancements, experimental-split, vqa, vqa-unsplit, integrity, geometry, angular, ground-plane, vtor-audit, vtor-build, vtor-parity) or ordered workflow, e.g. enhancements-VQA-split-VQA; case-insensitive")
+                   help="Fixed profile (full, unit-tests, setup, enhancements, experimental-split, vqa, vqa-unsplit, integrity, geometry, angular, ground-plane, vtor-audit, vtor-build, vtor-parity, vtor-consumers) or ordered workflow, e.g. enhancements-VQA-split-VQA; case-insensitive")
     p.add_argument("--canonical-only", action="store_true", help="With setup, rebuild ETL from exact existing golden data without archive access or source writes")
     p.add_argument("--baseline-run", help="Exact local vtor-audit run ID for vtor-build")
+    p.add_argument("--parity-run", help="Exact successful vtor-parity run ID for vtor-consumers")
     p.add_argument("--candidate-run", help="Exact successful vtor-build run ID for vtor-parity")
     p.add_argument("--expect-commit", help="Require this exact 40-character Git SHA")
     p.add_argument("--dry-run", action="store_true", help="Show commands and exit without creating reports or executing pipeline")
@@ -290,17 +360,20 @@ def main():
     p.add_argument("--enhancement-version",default=None,help="Named unsplit enhancement input")
     p.add_argument("--split-version", default="v1", help="Named experimental split version (v1 historical, v2 etc. isolated)")
     p.add_argument("--verify-reuse", action="store_true", help="Run split-data twice and compare checkpoint and lock hashes")
+    p.add_argument("--progress", choices=("auto", "always", "never"), default="auto",
+                   help="Live VTOR progress bars in terminals. Use always for a terminal behind a pipe.")
     p.add_argument("--color", choices=("auto", "always", "never"), default="auto",
                    help="Color harness status labels (default: auto; honors NO_COLOR)")
     a = p.parse_args()
     ops = operations(a.profile)
     if a.baseline_run is not None and ("vtor-build" not in ops or not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}", a.baseline_run)):
         p.error("--baseline-run requires vtor-build and an exact audit run ID")
-    if "vtor-parity" in ops:
-        if not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}", a.candidate_run or ""):
-            p.error("vtor-parity requires --candidate-run with the reviewed vtor-build run ID")
-    elif a.candidate_run is not None:
-        p.error("--candidate-run requires vtor-parity")
+    for profile, option, value in (("vtor-parity", "--candidate-run", a.candidate_run),
+                                   ("vtor-consumers", "--parity-run", a.parity_run)):
+        if profile in ops and not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}", value or ""):
+            p.error(f"{profile} requires {option} with an exact run ID")
+        if profile not in ops and value is not None:
+            p.error(f"{option} requires {profile}")
     if a.enhancement_version is None:
         a.enhancement_version = "unsplit_v1" if LOCAL_ONLY.intersection(ops) else "v1"
     if LOCAL_ONLY.intersection(ops) and a.publish:
@@ -337,13 +410,15 @@ def main():
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     base = ROOT / "reports/validation"
     run = base / run_id
-    plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split, verify_reuse=a.verify_reuse, split_version=a.split_version, enhancement_version=a.enhancement_version, canonical_only=a.canonical_only, baseline_run=a.baseline_run, candidate_run=a.candidate_run)
-    print(f"OpenSARShip Local Validation\nBranch: {branch}\nCommit: {sha}\nPython: {sys.executable}\nWorking directory: {ROOT}\nProfile: {a.profile}\n")
+    plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split, verify_reuse=a.verify_reuse, split_version=a.split_version, enhancement_version=a.enhancement_version, canonical_only=a.canonical_only, baseline_run=a.baseline_run, candidate_run=a.candidate_run, parity_run=a.parity_run)
+    print(f"OpenSARShip Local Validation\nBranch: {branch}\nCommit: {sha}\nPython\n{display_path(sys.executable)}\nWorking directory\n{display_path(ROOT)}\nProfile: {a.profile}\n")
     for i, step in enumerate(plan, 1):
         detail = "" if a.profile in VTOR_RECEIPTS and a.yes and not a.dry_run else ": " + command_text(step["argv"])
         print(f"{i}. {step['name']}{detail}")
     if a.profile == "vtor-parity":
         print("Comparison build:", a.candidate_run, "| Temporary rebuild including SLC imagery and full graph")
+    elif a.parity_run:
+        print("Comparison parity run:", a.parity_run, "| Read-only Catalog and unsplit VQA")
     elif a.baseline_run:
         print("Comparison audit:", a.baseline_run)
     print("\nNo automatic fetch, pull, install, commit, push or merge.")
@@ -365,7 +440,7 @@ def main():
     try:
         guard.mkdir()
     except FileExistsError:
-        print(f"{status_text('BLOCKED', a.color)}: Another validation run or stale lock exists. Inspect before removing:", guard)
+        print(f"{status_text('BLOCKED', a.color)}: Another validation run or stale lock exists. Inspect before removing.\n" + display_path(guard))
         return 2
     try:
         run.mkdir()
@@ -388,7 +463,7 @@ def main():
                 print(f"\n[{i}/{len(plan)}] {status_text('RUNNING', a.color)} | {step['name']}", flush=True)
                 t = time.monotonic()
                 try:
-                    code = run_command(step["argv"], step["log"], color=a.color)
+                    code = run_command(step["argv"], step["log"], color=a.color, progress=a.progress)
                     step["exit_code"] = code
                     if step["name"] == "pytest" and (run / "pytest.xml").exists():
                         step["metrics"] = pytest_counts(run / "pytest.xml")
@@ -422,7 +497,7 @@ def main():
                     # Retire only this fresh run's transient handoff after the atomic save.
                     if a.profile in VTOR_RECEIPTS and step["name"] == a.profile+"-evidence" and step["state"] == "PASSED":
                         (run / f".{a.profile}.pending").unlink()
-                    print(f"\n[{i}/{len(plan)}] {status_text(step['state'], a.color)} | {step['name']} | {step['seconds']:.1f} s", flush=True)
+                    print(f"[{i}/{len(plan)}] {status_text(step['state'], a.color)} | {step['name']} | {step['seconds']:.1f} s", flush=True)
             report["state"] = "PASSED"
         except KeyboardInterrupt:
             report["state"], result = "CANCELLED", 130
@@ -441,7 +516,9 @@ def main():
                 report["identity_error"] = "Git commit or clean working tree could not be verified after execution"
             report["ended_utc"] = utc()
             save(run, report)
-            print(f"\nVALIDATION {status_text(report['state'], a.color)}\nLocal report:\n\n{(run / 'validation_report.json').resolve()}\n\nMarkdown:\n\n{(run / 'validation_report.md').resolve()}\n", flush=True)
+            print(f"\nVALIDATION {status_text(report['state'], a.color)}", flush=True)
+            for label, name in (("Local report", "validation_report.json"), ("Markdown", "validation_report.md")):
+                print(label, display_path((run / name).resolve()), sep="\n", flush=True)
         if a.publish and report["commit_verified"]:
             from publish_validation import publish
             try:

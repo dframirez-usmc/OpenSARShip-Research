@@ -34,7 +34,7 @@ The design preserves source bytes where possible, differentiates observed from d
 
 The canonical catalog retains omitted observations. Eligibility depends on the research task. See the [reference snapshot](docs/reference_snapshot.md) for definitions and the [scientific policy](docs/current_scientific_policy.md) for production boundaries.
 
-**Current development** · [VTOR consolidation](docs/v0.19_vtor_consolidation.md) compares a candidate Vessel–Time–Observation–Raster snapshot with the audited [vessel evidence model](docs/vtor_vessel.md). Run `vtor-build` for this comparison and `vtor-parity` to rehearse reconstruction against a reviewed build. Existing split and VQA workflows still use their established inputs.
+**Current development** · [VTOR consolidation](docs/v0.19_vtor_consolidation.md) compares a candidate Vessel–Time–Observation–Raster snapshot with the audited [vessel evidence model](docs/vtor_vessel.md). Use `vtor-build` to compare with the audit, `vtor-parity` to rehearse reconstruction and [`vtor-consumers`](docs/v0.19_vtor_consolidation.md#validate-snapshot-consumers) to verify the Catalog and unsplit VQA reader. Existing split and VQA workflows still use their established inputs.
 
 ## Quick start
 
@@ -81,7 +81,8 @@ df_images = load_research_images(config)
 | Notebook | Purpose |
 | --- | --- |
 | `Setup_Dataset.ipynb` | Prepare and inspect the canonical catalog |
-| `Build_Enhancements.ipynb` | Generate and inspect source classifications, observation graph and recovered metadata |
+| `Build_Enhancements.ipynb` | Inspect verified VTOR classifications, donor evidence, task decisions and image records |
+| `VTOR_Vessel_Review.ipynb` | Query vessel histories, events, raster ancestry and the induced graph from the same snapshot |
 | `Experimental_Split.ipynb` | Construct or reuse the frozen benchmark |
 | `Create_VQA_Samples.ipynb` | Generate and inspect versioned VQA samples |
 | `Exploratory_Data_Analysis.ipynb` | Inspect benchmark results and render publication figures |

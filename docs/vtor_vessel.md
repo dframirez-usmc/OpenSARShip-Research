@@ -93,13 +93,11 @@ The [notebook](../notebooks/VTOR_Vessel_Review.ipynb) demonstrates both directio
 
 ```python
 from pathlib import Path
-from opensarship import vtor_vessel as vv
 from opensarship.vtor_queries import Catalog
 
 root = Path.cwd()
-parents = vv.resolve(root, "unsplit_v1")
-product = vv.build(root, parents)
-c = Catalog(product, parents)
+c = Catalog.from_parity(root, input("Successful vtor-parity run ID ").strip())
+all_targets = c.all_targets()
 targets = c.targets(scope="candidate")
 row = targets.iloc[0]
 history = c.vessel_history(row.vessel_id, scope="candidate")
@@ -110,12 +108,13 @@ if not source["rasters"].empty:
 unresolved = c.unresolved_associations()
 conflicts = c.identity_conflicts()
 assert c.targets(scope="accepted").empty
-small = vv.load_graph(product, parents, node_types={"vessels", "encounters", "vessel_times"}, check=True)
+enhanced = c.enhancement_evidence(row.target_id)
+small = c.graph(node_types={"vessels", "encounters", "vessel_times"})
 ```
 
 Qualified names such as `identity.blocking_audit`, `graph.blocking_audit`, `graph.edges` and `vessel.edges` select the intended product. The combined MultiDiGraph preserves parallel keyed edges and source pointers. Full verification compares each row against its reconstruction and every node and keyed relationship against both persisted layers. A subgraph checks its induced topology only.
 
-## E. Local acceptance procedure
+## E. Historical v0.18 acceptance procedure
 
 Use the validated v0.18.2 parents in a clean working tree. Run the last two commands separately for the individual build and diagnostic, or use the validation profile alone after installation. All commands work in Windows Conda.
 

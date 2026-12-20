@@ -1,3 +1,9 @@
+# v0.19.7 — VTOR snapshot consumers and terminal output
+
+- Open all seven layers through a verified Catalog. Migrate the enhancement and vessel notebooks to read-only queries. Keep metadata generation available through the existing script.
+- Add local [consumer validation](docs/v0.19_vtor_consolidation.md#validate-snapshot-consumers) for historical queries, induced graph traversal, unsplit records and in-memory VQA equivalence. Existing split locks and production outputs remain untouched.
+- Group validation stages, color terminal statuses and render tqdm progress in place. Keep logs plain and print native paths on their own lines.
+
 # v0.19.6 — Isolated VTOR parity and validation logging
 
 - Add the local [vtor-parity rehearsal](docs/v0.19_vtor_consolidation.md#rehearse-scientific-parity) from retained preparation checkpoints. Verify regenerated imagery, compare all 79 relations, reload the graph and check warm reuse.

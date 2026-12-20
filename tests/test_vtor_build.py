@@ -147,8 +147,14 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
     }.items():
         file = metadata/(name+".parquet")
         pd.read_parquet(file).assign(**dict.fromkeys(fields.split())).to_parquet(file, index=False)
-    record = dict(image_id="r0", path="sample.tif", compiled=f[1][0])
-    frame = pd.DataFrame([dict(observation_id="0", product_type="SLC", split="all", image_records=[record])])
+    from opensarship import vqa
+    record = dict(image_id="r0", path="sample.tif", compiled=f[1][0], characterization={},
+                  benchmark=dict(file_sha256="a"*64, image_representation="Patch_Uint8",
+                                 resolved_polarization="VV", product_type="SLC", flag_image_usable=True))
+    omissions = {k:{} for k in vqa.OBSERVED_FIELDS if k != "ais_speed_over_ground_knots"}
+    frame = pd.DataFrame([dict(observation_id="0", product_type="SLC", split="all", image_records=[record],
+                          reconstruction_record=dict(object_status="ship_candidate_not_independently_verified"),
+                          ais_speed_over_ground_knots=3., label_omissions=omissions)])
     frame = frame.assign(**{k: f[0][0].get(k) for k in vb.recovery.MEASUREMENTS if k not in frame})
     monkeypatch.setattr(mi, "assemble", lambda *a: frame)
     inputs = mi.build(root, None, "unsplit_v1")
@@ -259,12 +265,58 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
     assert set(parity["local"]["assembly_seconds"]) == {"Cold", "Warm"}
     assert not list(run.parent.glob(".parity-*"))
     assert vb.fingerprint(dest) == report["digests"]["snapshot"]
+    from opensarship import vtor_consumers as consumers
+    from opensarship.vtor_queries import Catalog
+    parity_id = "20260101T000001Z-12345678"
+    folder = run.parent/parity_id
+    folder.mkdir()
+    receipt = dict(profile="vtor-parity", state="PASSED", run_id=parity_id,
+                   commit_verified=True, commit="d"*40, enhancement_version="unsplit_v1",
+                   steps=[dict(name="vtor-parity-evidence", state="PASSED", **parity)])
+    write_json(folder/"validation_report.json", receipt)
+    catalog = Catalog.from_parity(root, parity_id)
+    assert len(catalog.index["relations"]) == 79
+    assert catalog.read("metadata.target_features", ["observation_id"],
+                        [("in_measurement_view", "=", False)]).observation_id.tolist() == ["1"]
+    assert catalog.enhancement_evidence("1")["recovery.directional_observations"].empty
+    assert len(catalog.enhancement_evidence("1")["metadata.label_omissions"])
+    with pytest.raises(ValueError, match="Unknown relation"):
+        catalog.read("metadata.../unsafe")
+    with pytest.raises(ValueError, match="fingerprint"):
+        Catalog.from_snapshot(dest, expected_sha256="f"*64)
+    # Exercise both notebook workflows with real verified tables and no legacy discovery.
+    import json
+    with monkeypatch.context() as ctx:
+        ctx.chdir(root)
+        for name in ("Build_Enhancements", "VTOR_Vessel_Review"):
+            notebook = Path(__file__).resolve().parents[1]/"notebooks"/(name+".ipynb")
+            scope = dict(input=lambda _: parity_id, display=lambda *a: None)
+            for cell in json.loads(notebook.read_text(encoding="utf-8"))["cells"]:
+                if cell["cell_type"] == "code":
+                    assert not cell["outputs"] and cell["execution_count"] is None
+                    exec("".join(cell["source"]), scope)
+    # The synthetic scene ID "s0" has no Sentinel metadata. Use a valid SLC
+    # collection for that parser only, then exercise both actual generators.
+    with monkeypatch.context() as ctx:
+        parsed = vqa.parse_sentinel1_product("S1A_IW_SLC__1SDV_20151008T102506_20151008T102535_008060_00B4A7_A1F1")
+        ctx.setattr(vqa, "parse_sentinel1_product", lambda scene: parsed)
+        consumer = consumers.validate(root, "unsplit_v1", parity_id)
+        assert consumer["metrics"]["canonical_targets"] == 2 and consumer["metrics"]["accepted_paths"] == 0
+        assert consumer["metrics"]["vqa_samples_equal"] == 1
+        assert consumer["digests"]["snapshot"] == vb.fingerprint(dest)
+        assert not (root/"outputs").exists()
+    receipt["steps"][0]["local"]["candidate_commit"] = "b"*40
+    write_json(folder/"validation_report.json", receipt)
+    with pytest.raises(ValueError, match="binding"):
+        Catalog.from_parity(root, parity_id)
     metadata_path = vb.acq.filesystem_path(root/result["components"]["metadata"]["path"])
     bad = metadata_path/"group_members.parquet"
     original = bad.read_bytes()
     bad.write_bytes(b"tampered")
     with pytest.raises(ValueError, match="hash mismatch"):
         vb.read_metadata(dest, "group_members")
+    with pytest.raises(ValueError, match="hash mismatch"):
+        Catalog.from_snapshot(dest)
     bad.write_bytes(original)
     (inputs/"all.parquet").write_bytes(b"changed")
     with pytest.raises(ValueError, match="hash mismatch"):
@@ -295,7 +347,7 @@ def test_measurement_assembly_uses_checkpoints_only(monkeypatch, tmp_path):
         mi.assemble(tmp_path, None, None, None, targets.iloc[:2], physical)
 
 
-@pytest.mark.parametrize("profile", ["vtor-build", "vtor-parity"])
+@pytest.mark.parametrize("profile", ["vtor-build", "vtor-parity", "vtor-consumers"])
 def test_single_receipt_with_timings(tmp_path, monkeypatch, capsys, profile):
     from types import SimpleNamespace
     monkeypatch.setattr(runner, "ROOT", tmp_path)
@@ -303,7 +355,7 @@ def test_single_receipt_with_timings(tmp_path, monkeypatch, capsys, profile):
     monkeypatch.setattr(runner, "version_at_commit", lambda *args: "0.19.2")
     monkeypatch.setattr(runner.importlib.util, "find_spec",
                         lambda name: SimpleNamespace(origin=tmp_path/"src/opensarship/__init__.py"))
-    extra = ["--candidate-run", RUN] if profile == "vtor-parity" else []
+    extra = {"vtor-parity": ["--candidate-run", RUN], "vtor-consumers": ["--parity-run", RUN]}.get(profile, [])
     monkeypatch.setattr(sys, "argv", ["validate_release.py", "--profile", profile, "--yes", *extra])
 
     def execute(argv, log, **kwargs):
@@ -317,7 +369,10 @@ def test_single_receipt_with_timings(tmp_path, monkeypatch, capsys, profile):
 
     monkeypatch.setattr(runner, "run_command", execute)
     assert runner.main() == 0
-    assert "MILP" not in capsys.readouterr().out
+    console = capsys.readouterr().out
+    assert "MILP" not in console
+    assert "Working directory\n"+str(tmp_path)+"\nProfile" in console
+    assert "Local report\n" in console and "validation_report.json\nMarkdown\n" in console
     path = tmp_path/read_json(tmp_path/"reports/validation/latest.json")["report"]
     receipt = read_json(path)
     assert receipt["state"] == "PASSED" and receipt["commit_verified"]

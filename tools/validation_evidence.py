@@ -590,7 +590,7 @@ def main():
               "directional-recovery": directional_recovery_evidence, "vtor": vtor_evidence,
               "vtor-identity": vtor_identity_evidence, "vtor-graph": vtor_graph_evidence}
     parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark",
-                        "geometry", "angular", "vqa", *checks, "vtor-vessel", "vtor-audit", "vtor-build", "vtor-parity"])
+                        "geometry", "angular", "vqa", *checks, "vtor-vessel", "vtor-audit", "vtor-build", "vtor-parity", "vtor-consumers"])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--import-lock", type=Path)
@@ -599,6 +599,7 @@ def main():
     parser.add_argument("--enhancement-version")
     parser.add_argument("--baseline-run")
     parser.add_argument("--candidate-run")
+    parser.add_argument("--parity-run")
     args = parser.parse_args()
     # Evidence outputs are confined to the local validation reports workspace.
     dest = args.output.resolve()
@@ -612,6 +613,9 @@ def main():
         result=geometry_evidence(ROOT,args.split_version)
     elif args.kind=="angular":
         result=angular_evidence(ROOT,args.split_version)
+    elif args.kind == "vtor-consumers":
+        from opensarship.vtor_consumers import validate
+        result = validate(ROOT, args.enhancement_version or "unsplit_v1", args.parity_run)
     elif args.kind == "vtor-parity":
         from opensarship.vtor_parity import validate
         result = validate(ROOT, args.enhancement_version or "unsplit_v1", args.candidate_run)
@@ -629,7 +633,7 @@ def main():
     else:
         result = {"integrity": integrity, "enhancements": enhancements}[args.kind](ROOT)
     write_json(dest, result)
-    if args.kind in ("vtor-build", "vtor-parity"):
+    if args.kind in ("vtor-build", "vtor-parity", "vtor-consumers"):
         return
     print(f"Evidence collected: {args.kind}\n\n{dest.resolve()}\n", flush=True)
 
