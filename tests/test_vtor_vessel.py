@@ -298,8 +298,13 @@ def test_resolve_only_matching_parent_chain(tmp_path, monkeypatch):
         phase_checkpoints={str(i):str(i) for i in (2,4,6,7,8)}, ground_manifests={}))
     i, ih = stub("metadata/vtor_identity/"+vi.VERSION, dict(policy=vi.POLICY, structural_manifest=sh))
     meta = dict(policy=vg.POLICY, structural_manifest=sh, identity_manifest=ih)
-    g, _ = stub("metadata/vtor_graph/"+vg.VERSION, meta)
-    assert vv.resolve(root) == vv.Parents(s, i, g)
+    g, gh = stub("metadata/vtor_graph/"+vg.VERSION, meta)
+    resolved = vv.resolve(root)
+    # On Windows the resolver intentionally uses extended-length paths.
+    # Compare directory identity and manifest hashes, independent of path spelling.
+    for actual, expected in zip((resolved.structural, resolved.identity, resolved.graph), (s, i, g)):
+        assert actual.samefile(vv.acq.filesystem_path(expected))
+    assert resolved.fingerprints() == {"structural": sh, "identity": ih, "graph": gh}
     stub("metadata/vtor_graph/"+vg.VERSION, dict(meta, variant=2))
     with pytest.raises(ValueError, match="found 2"):
         vv.resolve(root)

@@ -1,3 +1,7 @@
+# v0.18.4 — Windows VTOR parent-resolution test compatibility
+
+- Verify parent directory identity and manifest fingerprints independently of Windows extended-length path spelling. Preserve the production resolver, scientific policy, artifact schemas and fingerprints. Full-corpus validation remains pending.
+
 # v0.18.3 — Proposed vessel-centered VTOR evidence and association review
 
 - Add a separately verified Parquet enhancement with product, match, patch, band, raster lineage and review evidence. Reuse the three VTOR parents and every legacy target and event ID.
