@@ -139,8 +139,17 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
         if field not in quality:
             quality[field] = values
     monkeypatch.setattr(vb, "load_tables", lambda cfg, i, keys: {k: raster_data[k] for k in keys})
+    # Supply the geometry columns used by the shared recovery kernel.
+    for name, fields in {
+        "orientation_labels": "ais_true_heading_deg ais_course_over_ground_deg manual_corrected_deg flag_heading_eligible flag_course_eligible flag_manual_orientation_eligible",
+        "geometry_candidates": "target_error_px median_loo_error_px p90_loo_error_px inner_outer_direction_error_deg corner_direction_error_deg j_east_per_x j_east_per_y j_north_per_x j_north_per_y",
+        "image_orientation_eligibility": "crop_status crop_origin_x_px crop_origin_y_px crop_center_x_px crop_center_y_px",
+    }.items():
+        file = metadata/(name+".parquet")
+        pd.read_parquet(file).assign(**dict.fromkeys(fields.split())).to_parquet(file, index=False)
     record = dict(image_id="r0", compiled=f[1][0])
     frame = pd.DataFrame([dict(observation_id="0", product_type="SLC", split="all", image_records=[record])])
+    frame = frame.assign(**{k: f[0][0].get(k) for k in vb.recovery.MEASUREMENTS if k not in frame})
     monkeypatch.setattr(mi, "assemble", lambda *a: frame)
     inputs = mi.build(root, None, "unsplit_v1")
     cohort, slc = mi.cohort(inputs)
@@ -167,7 +176,8 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
     assert result["roster"]["targets"] == result["roster"]["native_images"] == 2
     assert result["cohort"] == cohort and cohort["targets"] == cohort["images"] == 1
     assert result["relations"]["structural.raster_attempts"]["rows"] == 2
-    assert len(result["relations"]) == 50 + len(vb.vm.SPECS) + len(vb.vr.SPECS)
+    assert len(result["relations"]) == 50 + len(vb.vm.SPECS) + len(vb.vr.SPECS) + len(vb.recovery.SPECS)
+    assert vb.read_recovery(dest, "directional_observations")["candidate_only"].to_pylist() == [True]
     assert vb.read_raster(dest, "raster_transforms")["raster_id"].null_count == 2
     assert vb.read_raster(dest, "channel_statistics", columns=["image_id"]).num_rows == 3
     assert result["relations"]["metadata.static_completions"]["rows"] == 14
@@ -201,10 +211,15 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
     monkeypatch.setattr(vc, "latest_prepared", lambda root: (None,None,{}))
     monkeypatch.setattr(vc, "_verify_checkpoint", vb.vm._verify_checkpoint)
     monkeypatch.setattr(vc, "audit", lambda *args, **kwargs:(anchor, "a"*40, RUN))
+    # The historical experiment needs a matched pair. Its complete gate is
+    # exercised separately with both representations and a withheld length.
+    monkeypatch.setattr(vc, "recovery_reference", lambda *args: metadata)
+    monkeypatch.setattr(vc, "compare_recovery", lambda *args: {})
     report = vc.validate(root, "unsplit_v1", RUN, None, {}, anchor["enhancements"], vb.Stages(), data.copy())
     assert report["metrics"]["relations_equal"] == 50
     assert report["metrics"]["metadata_relations_verified"] == len(vb.vm.SPECS)
     assert report["metrics"]["raster_relations_verified"] == len(vb.vr.SPECS)
+    assert report["metrics"]["recovery_relations_verified"] == len(vb.recovery.SPECS)
     assert report["digests"]["snapshot"] == vb.fingerprint(dest)
     metadata_path = vb.acq.filesystem_path(root/result["components"]["metadata"]["path"])
     bad = metadata_path/"group_members.parquet"

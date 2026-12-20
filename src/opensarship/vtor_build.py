@@ -7,15 +7,16 @@ import tempfile
 
 from . import acquisition as acq, measurement_inputs as measurements
 from . import vtor, vtor_graph as vg, vtor_identity as vi, vtor_vessel as vv, vtor_metadata as vm, vtor_raster as vr
+from . import vtor_recovery as recovery
 from .ground_plane_manifest import verify_ground_manifest
 from .pipeline import load_tables, sha256_file
 from .preparation import require_finalized_dataset
 from .split_exports import digest, read_json, require, verify_manifest, write_json
 from .vtor_audit import check_roster
 
-SCHEMA = "opensarship-vtor-snapshot-v3"
+SCHEMA = "opensarship-vtor-snapshot-v4"
 AUDITED = dict(structural=vtor, identity=vi, graph=vg, vessel=vv)
-PROJECTIONS = dict(metadata=vm, raster=vr)
+PROJECTIONS = dict(metadata=vm, raster=vr, recovery=recovery)
 LAYERS = dict(AUDITED, **PROJECTIONS)
 GROUND = {"ground_plane_full": "slc_ground_plane/v0.1.1",
           "ground_plane_compact": "slc_ground_plane_chipped/v0.4.0"}
@@ -147,13 +148,15 @@ def _assemble(root, cfg, inputs, reuse, stages, frames=None):
     with stages("Raster measurements, orientation and transforms"):
         raster = vr.build(root, cfg, inputs, base, products, p8)
         del products, slc, p8
+    with stages("Directional and measurement candidates"):
+        directions = recovery.build(root, inputs, metadata, raster)
     with stages("Vessel identity"):
         identity = vi.build(root, base)
     with stages("Graph construction and verification"):
         graph = vg.build(root, base, identity)
     with stages("Vessel evidence"):
         parents = vv.Parents(base, identity, graph)
-        layers = dict(vars(parents), vessel=vv.build(root, parents), metadata=metadata, raster=raster)
+        layers = dict(vars(parents), vessel=vv.build(root, parents), metadata=metadata, raster=raster, recovery=directions)
     with stages("Snapshot manifests"):
         return publish(root, inputs, layers, roster, cohort)
 
@@ -166,6 +169,11 @@ def read_raster(snapshot, name, *, columns=None, filters=None):
     return _read(snapshot, "raster", name, columns, filters)
 
 
+def read_recovery(snapshot, name, *, columns=None, filters=None):
+    """Read experimental observations, image bearings or pair evidence without promoting labels."""
+    return _read(snapshot, "recovery", name, columns, filters)
+
+
 def _read(snapshot, layer, name, columns, filters):
     """Read a typed relation from one explicit snapshot without scanning the graph."""
     import pyarrow.parquet as pq
@@ -174,7 +182,8 @@ def _read(snapshot, layer, name, columns, filters):
     require(name in module.SPECS, f"Unknown {layer} relation")
     snapshot = acq.filesystem_path(Path(snapshot))
     schema = read_json(snapshot/"manifest.json")["schema"]
-    require(schema == SCHEMA or (layer == "metadata" and schema == "opensarship-vtor-snapshot-v2"),
+    require(schema == SCHEMA or (layer in ("metadata", "raster") and schema == "opensarship-vtor-snapshot-v3")
+            or (layer == "metadata" and schema == "opensarship-vtor-snapshot-v2"),
             "Unsupported snapshot version for "+layer)
     index = verify_manifest(snapshot, schema)["identity"]
     item = index["components"][layer]
@@ -190,4 +199,7 @@ def _read(snapshot, layer, name, columns, filters):
     if layer == "raster":
         require(manifest["identity"]["structural_manifest"] == index["components"]["structural"]["sha256"],
                 "Raster structural binding differs")
+    if layer == "recovery":
+        require(manifest["identity"]["candidate_only"] is True and manifest["identity"]["parents"] ==
+                {k:index["components"][k]["sha256"] for k in ("metadata","raster")}, "Recovery snapshot binding differs")
     return pq.read_table(component/file, columns=columns, filters=filters)

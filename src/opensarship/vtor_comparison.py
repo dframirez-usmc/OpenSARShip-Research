@@ -1,12 +1,15 @@
 """Private comparison gate. Only this adapter opens the historical unsplit product."""
+from io import StringIO
 from itertools import zip_longest
 from pathlib import Path
 import re
 
+import pandas as pd
 import pyarrow.parquet as pq
 
 from . import acquisition as acq, measurement_inputs as measurements, vtor_build as native
 from .pipeline import _verify_checkpoint, sha256_file
+from .vtor_projection import frame
 from .preparation import latest_prepared, LEGACY_REFERENCE, MANIFEST, REFERENCE
 from .split_exports import SCHEMA, digest, read_json, require, verify_manifest
 
@@ -43,7 +46,7 @@ def raster_counts(data):
     return counts
 
 
-def audit(root, version, run_id=None, *, expected=None, raster_expected=None):
+def audit(root, version, run_id=None, *, expected=None, raster_expected=None, recovery=None):
     parent = root/"reports/validation"
     if run_id is None:
         paths = list(parent.glob("*/vtor-baseline.json"))
@@ -69,6 +72,8 @@ def audit(root, version, run_id=None, *, expected=None, raster_expected=None):
         expected.update(inventory_counts(data))
     if raster_expected is not None:
         raster_expected.update(raster_counts(data))
+    if recovery is not None:
+        recovery.extend(data["directional_reports"])
     return anchor, report["commit"], run_id
 
 
@@ -111,14 +116,17 @@ def compare_layers(root, anchor, snapshot):
 def validate(root, version, run_id, cfg, source, enhanced, stages, frames):
     root = Path(root).resolve()
     with stages("Audit and checkpoint lineage"):
-        expected, raster_expected = {}, {}
-        anchor, commit, selected = audit(root, version, run_id, expected=expected, raster_expected=raster_expected)
+        expected, raster_expected, reports = {}, {}, []
+        anchor, commit, selected = audit(root, version, run_id, expected=expected, raster_expected=raster_expected,
+                                         recovery=reports)
         _, _, pointer = latest_prepared(root)
         require(anchor["source"] == source and anchor["enhancements"] == enhanced
                 and anchor["preparation"] == pointer, "Source, preparation or metadata changed since audit")
         require(anchor["references"] == {str(p): sha256_file(root/p) for p in (MANIFEST, REFERENCE, LEGACY_REFERENCE)}
                 and anchor["checkpoints"] == {str(i): _verify_checkpoint(cfg, i)["checkpoint_sha256"]
                                               for i in range(2, 10)}, "Stale references or checkpoints")
+    with stages("Pinned directional recovery reference"):
+        reference = recovery_reference(root, anchor, reports)
     with stages("Measurement inputs and comparison"):
         inputs = measurements.build(root, cfg, version)
         old = native.select(root/"enhancements/vqa_inputs"/version, anchor["unsplit"])
@@ -162,6 +170,16 @@ def validate(root, version, run_id, cfg, source, enhanced, stages, frames):
                 "Raster lineage differs from audit")
         for name, n in raster_expected.items():
             require(raster["counts"][name] == n, f"Raster inventory mismatch in {name}")
+    with stages("Directional recovery comparison"):
+        recovery = snapshot["components"]["recovery"]
+        path_recovery = acq.filesystem_path(root/recovery["path"])
+        manifest = verify_manifest(path_recovery, native.recovery.SCHEMA)
+        binding = manifest["identity"]
+        require(native.fingerprint(path_recovery) == recovery["sha256"] and binding["candidate_only"] is True
+                and binding["measurement_manifest"] == native.fingerprint(inputs)
+                and binding["parents"] == {"metadata":item["sha256"], "raster":component["sha256"]},
+                "Recovery lineage differs from snapshot")
+        recovery_metrics = compare_recovery(reference, path_recovery)
     cohort = snapshot["cohort"]
     metrics = dict(canonical_targets=anchor["roster"]["targets"], native_images=anchor["roster"]["native_images"],
                    processing_targets=cohort["targets"], processing_images=cohort["images"],
@@ -170,9 +188,96 @@ def validate(root, version, run_id, cfg, source, enhanced, stages, frames):
                    events=checked["structural.vessel_times"], candidate_links=checked["vessel.associations"])
     metrics.update(metadata_relations_verified=len(counts), **counts)
     metrics.update(raster_relations_verified=len(raster["counts"]), **raster["counts"])
+    metrics.update(recovery_relations_verified=len(manifest["counts"]), **manifest["counts"], **recovery_metrics)
     print(f"Matched {len(checked)} relations and {len(new['columns'])} measurement fields", flush=True)
     return dict(metrics=metrics, digests=dict(baseline=digest(anchor), snapshot=native.fingerprint(path),
                 measurements=native.fingerprint(inputs), metadata=item["sha256"], raster=component["sha256"],
+                recovery=recovery["sha256"], recovery_reference=native.fingerprint(reference),
                 target_ids=cohort["target_ids"], image_ids=cohort["image_ids"],
                 **anchor["ground"]), local=dict(snapshot=str(path), audit_run=selected, audit_commit=commit,
-                stage_seconds=stages.seconds, imagery="verified reuse", relations=checked, cleanup_authorized=False))
+                recovery_version=native.recovery.dr.VERSION, stage_seconds=stages.seconds, imagery="verified reuse", relations=checked, cleanup_authorized=False))
+
+
+def recovery_reference(root, anchor, reports):
+    """Select the reviewed experiment from the signed-off audit, never by recency."""
+    dr = native.recovery.dr
+    version = "v0.3.0"
+    choices = [r for r in reports if r["path"].startswith(version+"/")]
+    require(dr.VERSION == version and len(choices) == 1,
+            "Expected one audited v0.3.0 directional recovery report. Preserve all variants for review.")
+    entry = choices[0]
+    path = native.select(root/"reports/directional_recovery"/version, entry["manifest"])
+    identity = verify_manifest(path, dr.SCHEMA)["identity"]
+    require(entry["path"] == f"{version}/{path.name}/manifest.json"
+            and identity["input_manifest"] == anchor["unsplit"]
+            and identity["quality_manifest"] == anchor["ground"]["ground_plane_compact"]
+            and identity["policy"] == dr.POLICY and identity["length_policy"] == dr.LENGTH_POLICY,
+            "Directional reference lineage or policy differs")
+    geometry = native.select(root/"reports/geometry_analysis"/("v"+dr.geo.VERSION), identity["geometry_manifest"])
+    fit = verify_manifest(geometry, dr.geo.SCHEMA)
+    require(fit["identity"]["input_manifest_sha256"] == anchor["unsplit"] and fit["candidate_only"] is True,
+            "Directional geometry reference differs")
+    return path
+
+
+def compare_candidates(reference, name, data, keys, *, parquet=False):
+    """Ignore physical row order only. Preserve nulls, zero bearings and empty CSV strings."""
+    if parquet:
+        old = pq.read_table(reference/(name+".parquet"))
+        new = data
+    else:
+        # Round-trip through the historical writer so no numeric inference,
+        # NA tokens or float tolerance can hide a changed value.
+        def csv(path):
+            return frame(pd.read_csv(path, dtype=str, na_filter=False, skip_blank_lines=False))
+        old = csv(reference/(name+".csv"))
+        new = csv(StringIO(data.to_pandas().to_csv(index=False)))
+    require(len(old) == len(new), f"Recovery population differs in {name}: {len(old)} vs {len(new)}")
+    require(old.schema == new.schema, f"Recovery schema differs in {name}")
+    order = [(k, "ascending") for k in keys]
+    a, b = old.sort_by(order), new.sort_by(order)
+    changed = [k for k in a.column_names if not a[k].equals(b[k])]
+    if changed:
+        field = changed[0]
+        row = next(i for i,(x,y) in enumerate(zip(a[field],b[field])) if not x.equals(y))
+        key = {k:a[k][row].as_py() for k in keys}
+        raise ValueError(f"Recovery mismatch in {name}, fields {changed}, first reference key {key}")
+
+
+def compare_recovery(reference, directory):
+    summary = read_json(reference/"summary.json")
+    require(summary["candidate_only"] is True, "Expected a candidate recovery report")
+    results = {}
+    for name, keys in native.recovery.SPECS.items():
+        table = pq.read_table(directory/(name+".parquet"))
+        print(f"Checking recovery {name} | {len(table):,} rows", flush=True)
+        if name == "directional_image_candidates":
+            table = table.drop(["raster_id", "attempt_id"])
+        compare_candidates(reference, name, table, keys, parquet=name.startswith("directional_"))
+        if name == "directional_image_candidates":
+            continue
+        data = table.to_pandas()
+        if name == "directional_observations":
+            results.update(observations=len(data), direction_frame_candidates=int(data.direction_frame_candidate.sum()),
+                           direction_without_position=int((data.direction_frame_candidate & ~data.position_pass).sum()),
+                           heading_conflicts=int(data.heading_conflict.sum()), H_donor_recovered=int(data.H_donor.notna().sum()),
+                           C_donor_recovered=int(data.C_donor.notna().sum()), manual_star_flipped=int(data.M_star_flipped.sum()),
+                           manual_star_corroborated=int(data.M_star_corroborated.sum()))
+        elif name == "measurement_quality":
+            withheld = table.filter(table["flag_manual_length_inconsistent"])
+            compare_candidates(reference, "manual_length_withheld", withheld, keys)
+            results["manual_length_withheld"] = len(withheld)
+        elif name == "matched_frame_validation":
+            agreement = data.ground_frame_agrees
+            results.update(matched_pairs=len(data), strict_donor_pairs=int(data.strict_donor_candidate.sum()),
+                           matched_frames_agree=int(agreement.eq(True).sum()))
+            missing = int(agreement.isna().sum())
+            disagree = int(agreement.eq(False).sum())
+        elif name == "location_donor_candidates":
+            results["location_unconfirmed"] = int((data.location_review_candidate & data.identity_agreement.eq("")).sum())
+    for key, value in results.items():
+        require(value == summary[key], "Recovery summary differs for "+key)
+    results.update(matched_frames_unavailable=missing, matched_frames_disagree=disagree)
+    print(f"Matched v0.3.0 recovery | {results['matched_pairs']:,} pairs | "
+          f"{results['matched_frames_agree']:,} agree | {disagree:,} disagree | {missing:,} unavailable", flush=True)
+    return {"recovery_"+k:v for k,v in results.items()}

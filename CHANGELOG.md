@@ -1,3 +1,9 @@
+# v0.19.5 — Directional recovery reconciliation
+
+- Confirm the v0.19.4 raster comparison. Add five [candidate relations](docs/v0.19_vtor_consolidation.md#directional-recovery-reconciliation) to a version 4 VTOR snapshot.
+- Share the v0.3.0 calculation with the legacy diagnostics. Rebuild from selected columns, resolve each candidate image to its raster and compare six historical artifacts without regenerating plots.
+- Retain the original audit, reports and all imagery. Use the same local `vtor-build` command and single receipt. No split, identity or production label changes.
+
 # v0.19.4 — Raster geometry and orientation evidence
 
 - Extend the candidate snapshot with 11 [raster relations](docs/v0.19_vtor_consolidation.md#raster-review). Preserve withheld attempts, debug geometry and separate native and ground bearings.
