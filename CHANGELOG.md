@@ -1,8 +1,14 @@
+# v0.19.3 — VTOR metadata and eligibility
+
+- Record researcher acceptance of the v0.19.2 comparison. Extend the candidate index with 13 [metadata relations](docs/v0.19_vtor_consolidation.md#metadata-review) and a verified reader.
+- Check original and completed claims, static donors, constraints, grouping, screening, omission causes and processing membership. Retain separate task candidates and all omitted records.
+- Keep the same local `vtor-build` profile and baseline. Existing scientific rules, graph topology, split, VQA and historical files remain unchanged. Workstation validation pending.
+
 # v0.19.2 — VTOR runtime and validation reporting
 
 - Reuse the verified preparation and measurement view in the same run. Share the structural writer. Recheck file hashes when reusing successful component checks. Keep one independent graph replay.
 - Rank identical dimension vectors once per block. Preserve distinct-group limits, exclusions and lexical ties. Simplify the identifier conflict check for partial records.
-- Add stage timings and a single local build receipt with a Markdown summary. See the [comparison procedure](docs/v0.19_vtor_consolidation.md). Full-corpus timing and comparison remain pending.
+- Add stage timings and a single local build receipt with a Markdown summary. See the [comparison procedure](docs/v0.19_vtor_consolidation.md). Full-corpus comparison subsequently accepted.
 
 # v0.19.1 — Unified VTOR builder and upstream measurement inputs
 

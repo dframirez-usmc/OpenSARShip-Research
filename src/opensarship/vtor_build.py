@@ -6,15 +6,16 @@ from pathlib import Path
 import tempfile
 
 from . import acquisition as acq, measurement_inputs as measurements
-from . import vtor, vtor_graph as vg, vtor_identity as vi, vtor_vessel as vv
+from . import vtor, vtor_graph as vg, vtor_identity as vi, vtor_vessel as vv, vtor_metadata as vm
 from .ground_plane_manifest import verify_ground_manifest
 from .pipeline import sha256_file
 from .preparation import require_finalized_dataset
 from .split_exports import digest, read_json, require, verify_manifest, write_json
 from .vtor_audit import check_roster
 
-SCHEMA = "opensarship-vtor-snapshot-v1"
-LAYERS = dict(structural=vtor, identity=vi, graph=vg, vessel=vv)
+SCHEMA = "opensarship-vtor-snapshot-v2"
+AUDITED = dict(structural=vtor, identity=vi, graph=vg, vessel=vv)
+LAYERS = dict(AUDITED, metadata=vm)
 GROUND = {"ground_plane_full": "slc_ground_plane/v0.1.1",
           "ground_plane_compact": "slc_ground_plane_chipped/v0.4.0"}
 
@@ -87,7 +88,7 @@ class Stages:
 
 
 def publish(root, inputs, layers, roster, cohort):
-    """Commit a single index only after all four immutable component builders succeed."""
+    """Commit a single index only after all immutable component builders succeed."""
     base = acq.filesystem_path(root)
     components = {k: dict(path=acq.filesystem_path(v).relative_to(base).as_posix(), sha256=fingerprint(v))
                   for k, v in dict(layers, measurements=inputs).items()}
@@ -127,10 +128,14 @@ def build(root, version="unsplit_v1", *, reuse=None):
 
 
 @vtor.verification_scope()
-def _assemble(root, cfg, inputs, reuse, stages):
+def _assemble(root, cfg, inputs, reuse, stages, frames=None):
     """Continue from inputs verified in this call, never from a saved success flag."""
     with stages("Processing cohort"):
         cohort, slc = measurements.cohort(inputs)
+    with stages("Metadata, constraints and task decisions"):
+        metadata = vm.build(root, cfg, inputs, cohort, frames)
+        if frames is not None:
+            frames.clear()  # Release the run's source frames before graph replay.
     with stages("Full and compact imagery with masks"):
         products = ground(root, inputs, slc, reuse)
     with stages("Canonical roster and raster lineage"):
@@ -143,6 +148,26 @@ def _assemble(root, cfg, inputs, reuse, stages):
         graph = vg.build(root, base, identity)
     with stages("Vessel evidence"):
         parents = vv.Parents(base, identity, graph)
-        layers = dict(vars(parents), vessel=vv.build(root, parents))
+        layers = dict(vars(parents), vessel=vv.build(root, parents), metadata=metadata)
     with stages("Snapshot manifests"):
         return publish(root, inputs, layers, roster, cohort)
+
+
+def read_metadata(snapshot, name, *, columns=None, filters=None):
+    """Read a typed relation from one explicit snapshot without scanning the graph."""
+    import pyarrow.parquet as pq
+
+    require(name in vm.SPECS, "Unknown metadata relation")
+    snapshot = acq.filesystem_path(Path(snapshot))
+    index = verify_manifest(snapshot, SCHEMA)["identity"]
+    item = index["components"]["metadata"]
+    component = snapshot.parent.parent/"metadata"/Path(item["path"]).name
+    require(component.relative_to(snapshot.parents[3]).as_posix() == item["path"]
+            and fingerprint(component) == item["sha256"], "Metadata snapshot binding differs")
+    file = name+".parquet"
+    manifest = verify_manifest(component, vm.SCHEMA, only=[file])
+    relation = index["relations"]["metadata."+name]
+    require(manifest["identity"]["measurement_manifest"] == index["components"]["measurements"]["sha256"]
+            and manifest["files"][file] == relation["sha256"] and manifest["counts"][name] == relation["rows"],
+            "Metadata relation binding differs")
+    return pq.read_table(component/file, columns=columns, filters=filters)

@@ -91,7 +91,7 @@ def verify_completion_accounting(taxonomy, reconstruction, ts, os):
                 "Static completion accounting differs: "+field)
 
 
-def enhancements(root, cfg=None):
+def enhancements(root, cfg=None, *, frames=None):
     from opensarship import source_taxonomies as tax, observation_reconstruction as rec
     from opensarship.pipeline import sha256_file
     # These readers validate file hashes, source reference, taxonomy lineage,
@@ -155,6 +155,9 @@ def enhancements(root, cfg=None):
         metrics["identity_history_unresolved"]=int(omission_obs.flag_effective_identity_conflict.sum())
     metrics.update({"omission_observation_"+k:om["observation_reason_counts"].get(k,0) for k in OBS_REASONS})
     metrics.update({"omission_image_"+k:om["image_reason_counts"].get(k,0) for k in IMAGE_REASONS})
+    if frames is not None:
+        frames.update(taxonomy=t, reconstruction=o, omissions=omission_dir,
+                      targets=omission_obs, images=omission_images, **current)
     return {"metrics": metrics, "digests": {"omissions_manifest":sha256_file(omission_dir/"manifest.json"),"taxonomy_manifest": sha256_file(tp / "manifest.json"),
                                            "reconstruction_manifest": sha256_file(op / "manifest.json"),
                                            "orientation_manifest":sha256_file(orientation_dir/"manifest.json")},
@@ -548,9 +551,10 @@ def build_evidence(root, version, run_id):
     with stages("Canonical file hashes and scientific audit"):
         cfg, ref = require_finalized_dataset(root, return_scientific_audit=True)
     with stages("Enhancement metadata"):
-        enhanced = enhancements(root, cfg)
+        frames = {}
+        enhanced = enhancements(root, cfg, frames=frames)
     return validate(root, version, run_id, cfg, {k: ref[k]["sha256"] for k in FINGERPRINTS},
-                    enhanced["digests"], stages)
+                    enhanced["digests"], stages, frames)
 
 
 def audit_evidence(root, version, run):

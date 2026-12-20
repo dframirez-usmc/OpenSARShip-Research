@@ -122,6 +122,11 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
         monkeypatch.setattr(module, "load_tables", lambda cfg, i, keys: {k: tables[k] for k in keys})
     for module in (mi, omitted_observations):
         monkeypatch.setattr(module, "load_omissions", lambda *a: (metadata, pd.DataFrame(f[8]), pd.DataFrame(f[9])))
+    from test_vtor_metadata import sources
+    data, checkpoints, _ = sources(metadata)
+    monkeypatch.setattr(vb.vm, "source_frames", lambda *a: data)
+    monkeypatch.setattr(vb.vm, "load_tables", lambda cfg, i, keys: {k: checkpoints[k] for k in keys})
+    monkeypatch.setattr(vb.vm, "_verify_checkpoint", lambda cfg, i: {"checkpoint_sha256": str(i)})
     monkeypatch.setattr(vb, "require_finalized_dataset", lambda root: None)
     monkeypatch.setattr(vv, "_acquisitions", lambda *a: [])
     monkeypatch.setattr(mi, "load_orientation", lambda *a: (metadata, None))
@@ -132,7 +137,7 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
     cohort, slc = mi.cohort(inputs)
     assert slc == {"r0": ("0", "a"*64)}
     payload = sha256_file(inputs/"all.parquet")
-    reuse = imagery(root, "b"*64, payload)
+    reuse = imagery(root, vb.fingerprint(inputs), payload)
     with pytest.raises(ValueError, match="ownership"):
         vb.ground(root, inputs, {}, reuse)
     with pytest.raises(ValueError, match="footprint input"):
@@ -153,7 +158,13 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
     assert result["roster"]["targets"] == result["roster"]["native_images"] == 2
     assert result["cohort"] == cohort and cohort["targets"] == cohort["images"] == 1
     assert result["relations"]["structural.raster_attempts"]["rows"] == 2
-    assert len(result["relations"]) == 50
+    assert len(result["relations"]) == 50 + len(vb.vm.SPECS)
+    assert result["relations"]["metadata.static_completions"]["rows"] == 14
+    selected = vb.read_metadata(dest, "target_features", columns=["observation_id"],
+                                filters=[("in_measurement_view", "==", False)])
+    assert selected.to_pylist() == [{"observation_id":"1"}]
+    with pytest.raises(ValueError, match="Unknown metadata"):
+        vb.read_metadata(dest, "../unknown")
     assert vb.build(root, reuse=reuse).samefile(dest)
     assert len(replays) == 3  # warm reuse still replays once
     assert not (root/"enhancements/vqa_inputs").exists() and not (root/"outputs").exists()
@@ -167,6 +178,29 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
     anchor = dict(parents={k: result["components"][k]["sha256"] for k in ("structural", "identity", "graph")},
                   vessel=result["components"]["vessel"]["sha256"])
     assert len(vc.compare_layers(root, anchor, result)) == 50
+    # Model the audited legacy partition for the integrated comparison gate.
+    old = vb.acq.filesystem_path(root/"enhancements/vqa_inputs/unsplit_v1"/inputs.name)
+    shutil.copytree(inputs, old)
+    for name in (vc.MANIFEST, vc.LEGACY_REFERENCE):
+        (root/name).write_text("reference")
+    anchor.update(source={}, preparation={}, unsplit=vb.fingerprint(inputs), ground=reuse.manifests,
+                  roster=result["roster"], references={p:sha256_file(root/p) for p in (vc.MANIFEST,vc.LEGACY_REFERENCE,vc.REFERENCE)},
+                  checkpoints={str(i):str(i) for i in range(2,10)},
+                  enhancements={k+"_manifest":vb.fingerprint(metadata) for k in ("taxonomy","reconstruction","omissions")})
+    monkeypatch.setattr(vc, "latest_prepared", lambda root: (None,None,{}))
+    monkeypatch.setattr(vc, "_verify_checkpoint", vb.vm._verify_checkpoint)
+    monkeypatch.setattr(vc, "audit", lambda *args, **kwargs:(anchor, "a"*40, RUN))
+    report = vc.validate(root, "unsplit_v1", RUN, None, {}, anchor["enhancements"], vb.Stages(), data.copy())
+    assert report["metrics"]["relations_equal"] == 50
+    assert report["metrics"]["metadata_relations_verified"] == len(vb.vm.SPECS)
+    assert report["digests"]["snapshot"] == vb.fingerprint(dest)
+    metadata_path = vb.acq.filesystem_path(root/result["components"]["metadata"]["path"])
+    bad = metadata_path/"group_members.parquet"
+    original = bad.read_bytes()
+    bad.write_bytes(b"tampered")
+    with pytest.raises(ValueError, match="hash mismatch"):
+        vb.read_metadata(dest, "group_members")
+    bad.write_bytes(original)
     (inputs/"all.parquet").write_bytes(b"changed")
     with pytest.raises(ValueError, match="hash mismatch"):
         vb.build(root, reuse=reuse)

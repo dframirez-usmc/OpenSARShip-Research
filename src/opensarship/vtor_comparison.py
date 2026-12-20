@@ -11,7 +11,30 @@ from .preparation import latest_prepared, LEGACY_REFERENCE, MANIFEST, REFERENCE
 from .split_exports import SCHEMA, digest, read_json, require, verify_manifest
 
 
-def audit(root, version, run_id=None):
+def inventory_counts(data):
+    """Independent expectations from the original audit, without corpus constants."""
+    phases = data["checkpoints"]
+    nested = data["nested_fields"]
+    obs = phases["7"]["tables"]["dataframes.df_compiled"]
+    n = obs["rows"]
+    flags = sum(f["name"].startswith("flag_task_") and f["name"].endswith("_candidate") for f in obs["fields"])
+    tasks = sum(sum(v.values()) for k,v in nested.items() if k.startswith("reconstruction/task_candidates/"))
+    donors = sum(sum(v.values()) for k,v in nested.items()
+                 if k.startswith("reconstruction/static_attributes/") and k.endswith("/completed/donors/[]"))
+    static = sum(sum(v.values()) for k,v in nested.items()
+                 if k.startswith("reconstruction/static_attributes/") and k.count("/") == 2)
+    return dict(target_features=n, identity_screening=n,
+                image_eligibility=data["legacy_parquet"]["omissions.image_eligibility"]["rows"],
+                class_claims=2*n, class_completions=2*n, static_completions=static,
+                task_decisions=tasks+flags*n, completion_donors=donors,
+                group_members=n*len(native.vm.rec.GROUP_FIELDS),
+                label_omissions=data["enhancement_metrics"]["identity_label_review_observations"]*
+                                len(native.vm.om.IDENTITY_LABEL_FIELDS),
+                constraint_edges=phases["6"]["tables"]["dataframes.df_split_constraint_edges"]["rows"],
+                mt_taxonomy=phases["9"]["tables"]["dataframes.df_mt_taxonomy"]["rows"])
+
+
+def audit(root, version, run_id=None, *, expected=None):
     parent = root/"reports/validation"
     if run_id is None:
         paths = list(parent.glob("*/vtor-baseline.json"))
@@ -33,6 +56,8 @@ def audit(root, version, run_id=None):
     anchor = data["baseline"]
     require(data["schema"] == "opensarship-vtor-audit-v1"
             and digest(anchor) == data["baseline_sha256"] == evidence["baseline"], "Audit anchor differs")
+    if expected is not None:
+        expected.update(inventory_counts(data))
     return anchor, report["commit"], run_id
 
 
@@ -53,7 +78,7 @@ def compare_layers(root, anchor, snapshot):
     metadata = root/"enhancements/metadata"
     hashes = dict(anchor["parents"], vessel=anchor["vessel"])
     checked = {}
-    for layer, module in native.LAYERS.items():
+    for layer, module in native.AUDITED.items():
         print("Checking audited relations", layer, flush=True)
         old = native.select(metadata/module.__name__.split(".")[-1]/module.VERSION, hashes[layer])
         previous = verify_manifest(old, module.SCHEMA)
@@ -67,14 +92,15 @@ def compare_layers(root, anchor, snapshot):
             checked[key] = compare(old/file, current/file, key)
             require(checked[key] == snapshot["relations"][key]["rows"] == previous["counts"][name],
                     "Recorded count differs for "+key)
-    require(set(checked) == set(snapshot["relations"]), "Snapshot relation coverage differs")
+    require(set(checked) | {"metadata."+k for k in native.vm.SPECS} == set(snapshot["relations"]), "Snapshot relation coverage differs")
     return checked
 
 
-def validate(root, version, run_id, cfg, source, enhanced, stages):
+def validate(root, version, run_id, cfg, source, enhanced, stages, frames):
     root = Path(root).resolve()
     with stages("Audit and checkpoint lineage"):
-        anchor, commit, selected = audit(root, version, run_id)
+        expected = {}
+        anchor, commit, selected = audit(root, version, run_id, expected=expected)
         _, _, pointer = latest_prepared(root)
         require(anchor["source"] == source and anchor["enhancements"] == enhanced
                 and anchor["preparation"] == pointer, "Source, preparation or metadata changed since audit")
@@ -92,21 +118,35 @@ def validate(root, version, run_id, cfg, source, enhanced, stages):
     # Bind the verified logical equivalence to this exact candidate. The native builder
     # can now check the bytes without opening any historical VQA product.
     reuse = native.Imagery(anchor["ground"], anchor["unsplit"], new["files"]["all.parquet"])
-    path = native._assemble(root, cfg, inputs, reuse, stages)
+    path = native._assemble(root, cfg, inputs, reuse, stages, frames)
     with stages("Audited relation comparison"):
         snapshot = verify_manifest(path, native.SCHEMA)["identity"]
         require(snapshot["roster"] == anchor["roster"]
                 and snapshot["components"]["measurements"]["sha256"] == native.fingerprint(inputs),
                 "Roster or measurement parent changed")
         checked = compare_layers(root, anchor, snapshot)
+        item = snapshot["components"]["metadata"]
+        directory = acq.filesystem_path(root/item["path"])
+        metadata = verify_manifest(directory, native.vm.SCHEMA)
+        require(native.fingerprint(directory) == item["sha256"]
+                and metadata["identity"]["measurement_manifest"] == native.fingerprint(inputs)
+                and metadata["identity"]["constraints"] == anchor["checkpoints"]["6"]
+                and all(anchor["enhancements"][k+"_manifest"] == v for k,v in metadata["identity"]["parents"].items()),
+                "Metadata lineage differs from audit")
+        counts = metadata["counts"]
+        for name, n in expected.items():
+            require(counts[name] == n, f"Metadata inventory mismatch in {name}: {counts[name]} vs {n}")
+        require(counts["target_features"] == counts["identity_screening"] == anchor["roster"]["targets"]
+                and counts["image_eligibility"] == anchor["roster"]["native_images"], "Metadata roster differs")
     cohort = snapshot["cohort"]
     metrics = dict(canonical_targets=anchor["roster"]["targets"], native_images=anchor["roster"]["native_images"],
                    processing_targets=cohort["targets"], processing_images=cohort["images"],
                    measurement_fields=len(new["columns"]), relations_equal=len(checked),
                    raster_attempts=checked["structural.raster_attempts"], rasters=checked["structural.rasters"],
                    events=checked["structural.vessel_times"], candidate_links=checked["vessel.associations"])
+    metrics.update(metadata_relations_verified=len(counts), **counts)
     print(f"Matched {len(checked)} relations and {len(new['columns'])} measurement fields", flush=True)
     return dict(metrics=metrics, digests=dict(baseline=digest(anchor), snapshot=native.fingerprint(path),
-                measurements=native.fingerprint(inputs), target_ids=cohort["target_ids"], image_ids=cohort["image_ids"],
+                measurements=native.fingerprint(inputs), metadata=item["sha256"], target_ids=cohort["target_ids"], image_ids=cohort["image_ids"],
                 **anchor["ground"]), local=dict(snapshot=str(path), audit_run=selected, audit_commit=commit,
                 stage_seconds=stages.seconds, imagery="verified reuse", relations=checked, cleanup_authorized=False))
