@@ -12,6 +12,8 @@ import hashlib
 import json
 import tempfile
 import shutil
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
@@ -284,8 +286,32 @@ def validate_scientific_audit(cfg,audit,manifest,root):
     return observed
 
 
+_reconstruction = ContextVar("opensarship_isolated_preparation", default=None)
+
+
+@contextmanager
+def isolated_preparation(source, workspace):
+    """Share a verified, read-only Phase 2–9 input with one empty reconstruction workspace.
+
+    Checkpoints contain absolute canonical paths. Keep their original configuration
+    and receipts intact. Enhancement writers still receive the new workspace root.
+    """
+    source, workspace = Path(source).resolve(), Path(workspace).resolve()
+    if source == workspace or any(workspace.iterdir()) or _reconstruction.get() is not None:
+        raise ValueError("Expected a fresh, empty reconstruction workspace")
+    cfg, observed = require_finalized_dataset(source, return_scientific_audit=True)
+    token = _reconstruction.set((workspace, source, cfg, observed))
+    try:
+        yield cfg, observed
+    finally:
+        _reconstruction.reset(token)
+
+
 def latest_prepared(root):
     """Read a committed prepared output pointer, validating checkpoint lineage."""
+    binding = _reconstruction.get()
+    if binding and Path(root).resolve() == binding[0]:
+        root = binding[1]
     root=Path(root).resolve(); pointer=root/'enhancements/outputs/latest_prepared.json'
     record=json.loads(pointer.read_text(encoding='utf-8'))
     if not record.get('complete') or record['manifest_sha256']!=MANIFEST_SHA256 or record.get('width_schema')!=WIDTH_SCHEMA or not (root/REFERENCE).is_file(): raise ValueError('Prepared dataset receipt is not current')
@@ -455,6 +481,9 @@ def require_finalized_dataset(root, *, offline=True, assume_yes=False, sevenzip=
     never downloads, repairs, migrates or creates source data.
     """
     root=Path(root).expanduser().resolve()
+    binding = _reconstruction.get()
+    if binding and root == binding[0]:
+        return binding[2:] if return_scientific_audit else binding[2]
     for name in ('setup_work','fix_work','rename_work','prepare_work'):
         if (root/name).exists() or (root/name).is_symlink():
             raise RuntimeError(f'Unfinished or concurrent setup: {root/name}')

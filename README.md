@@ -34,7 +34,7 @@ The design preserves source bytes where possible, differentiates observed from d
 
 The canonical catalog retains omitted observations. Eligibility depends on the research task. See the [reference snapshot](docs/reference_snapshot.md) for definitions and the [scientific policy](docs/current_scientific_policy.md) for production boundaries.
 
-**Current development** · [VTOR consolidation](docs/v0.19_vtor_consolidation.md) compares a candidate Vessel–Time–Observation–Raster snapshot with the audited [vessel evidence model](docs/vtor_vessel.md). Run `vtor-build` for this comparison. Existing split and VQA workflows still use their established inputs.
+**Current development** · [VTOR consolidation](docs/v0.19_vtor_consolidation.md) compares a candidate Vessel–Time–Observation–Raster snapshot with the audited [vessel evidence model](docs/vtor_vessel.md). Run `vtor-build` for this comparison and `vtor-parity` to rehearse reconstruction against a reviewed build. Existing split and VQA workflows still use their established inputs.
 
 ## Quick start
 

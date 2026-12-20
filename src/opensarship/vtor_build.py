@@ -13,6 +13,7 @@ from .pipeline import load_tables, sha256_file
 from .preparation import require_finalized_dataset
 from .split_exports import digest, read_json, require, verify_manifest, write_json
 from .vtor_audit import check_roster
+from .runtime import STAGE
 
 SCHEMA = "opensarship-vtor-snapshot-v4"
 AUDITED = dict(structural=vtor, identity=vi, graph=vg, vessel=vv)
@@ -77,16 +78,38 @@ class Stages:
     """Keep wall times out of immutable product identities."""
     def __init__(self):
         self.seconds = {}
+        self.prefix = ""
 
     @contextmanager
     def __call__(self, label):
+        label = self.prefix + label
+        tag = f"[VTOR {len(self.seconds)+1:02d}]"
+        token = STAGE.set(tag)
         start = monotonic()
-        print(f"[VTOR] {label}", flush=True)
+        state = "FAILED"
         try:
+            print(f"{tag} RUNNING | {label}", flush=True)
             yield
+            state = "PASSED"
+        except KeyboardInterrupt:
+            state = "CANCELLED"
+            raise
         finally:
+            STAGE.reset(token)
             self.seconds[label] = round(monotonic()-start, 3)
-            print(f"[elapsed] {label} | {self.seconds[label]:.1f} s", flush=True)
+            print(f"{tag} {state} | {label} | {self.seconds[label]:.1f} s", flush=True)
+
+
+def relation_index(layers):
+    """Recompute the complete index from the actual, verified component files."""
+    relations = {}
+    for layer, module in LAYERS.items():
+        manifest = verify_manifest(layers[layer], module.SCHEMA)
+        require(set(manifest["counts"]) == set(module.SPECS), "Unexpected relation set in "+layer)
+        for name in module.SPECS:
+            relations[layer+"."+name] = dict(rows=manifest["counts"][name],
+                                              sha256=manifest["files"][name+".parquet"])
+    return relations
 
 
 def publish(root, inputs, layers, roster, cohort):
@@ -94,12 +117,7 @@ def publish(root, inputs, layers, roster, cohort):
     base = acq.filesystem_path(root)
     components = {k: dict(path=acq.filesystem_path(v).relative_to(base).as_posix(), sha256=fingerprint(v))
                   for k, v in dict(layers, measurements=inputs).items()}
-    relations = {}
-    for layer, module in LAYERS.items():
-        manifest = verify_manifest(layers[layer], module.SCHEMA)
-        for name in module.SPECS:
-            relations[layer+"."+name] = dict(rows=manifest["counts"][name],
-                                              sha256=manifest["files"][name+".parquet"])
+    relations = relation_index(layers)
     identity = dict(schema=SCHEMA, components=components, relations=relations, roster=roster, cohort=cohort,
                     generator=sha256_file(Path(__file__)))
     parent = base/"enhancements/vtor/snapshots"
@@ -130,7 +148,7 @@ def build(root, version="unsplit_v1", *, reuse=None):
 
 
 @vtor.verification_scope()
-def _assemble(root, cfg, inputs, reuse, stages, frames=None):
+def _assemble(root, cfg, inputs, reuse, stages, frames=None, *, reconcile=None):
     """Continue from inputs verified in this call, never from a saved success flag."""
     with stages("Processing cohort"):
         cohort, slc = measurements.cohort(inputs)
@@ -142,6 +160,8 @@ def _assemble(root, cfg, inputs, reuse, stages, frames=None):
             frames.clear()  # Release the run's source frames before graph replay.
     with stages("Full and compact imagery with masks"):
         products = ground(root, inputs, slc, reuse)
+        if reconcile is not None:
+            products = reconcile(products)
     with stages("Canonical roster and raster lineage"):
         base = vtor.build_structural(root, cfg, inputs, products)
         roster = check_roster(root, base, cfg)

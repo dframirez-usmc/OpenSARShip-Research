@@ -147,7 +147,7 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
     }.items():
         file = metadata/(name+".parquet")
         pd.read_parquet(file).assign(**dict.fromkeys(fields.split())).to_parquet(file, index=False)
-    record = dict(image_id="r0", compiled=f[1][0])
+    record = dict(image_id="r0", path="sample.tif", compiled=f[1][0])
     frame = pd.DataFrame([dict(observation_id="0", product_type="SLC", split="all", image_records=[record])])
     frame = frame.assign(**{k: f[0][0].get(k) for k in vb.recovery.MEASUREMENTS if k not in frame})
     monkeypatch.setattr(mi, "assemble", lambda *a: frame)
@@ -221,6 +221,44 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
     assert report["metrics"]["raster_relations_verified"] == len(vb.vr.SPECS)
     assert report["metrics"]["recovery_relations_verified"] == len(vb.recovery.SPECS)
     assert report["digests"]["snapshot"] == vb.fingerprint(dest)
+    # Run the same tiny corpus through isolated reconstruction and warm replay.
+    # Stand in for the large prepared dataset and pixel kernels only.
+    from opensarship import vtor_parity as vp
+    run = root/"reports/validation"/RUN
+    run.mkdir(parents=True)
+    write_json(run/"validation_report.json", dict(profile="vtor-build", state="PASSED", run_id=RUN,
+        commit_verified=True, commit="c"*40, enhancement_version="unsplit_v1",
+        steps=[dict(name="vtor-build-evidence", state="PASSED", **report)]))
+    (root/"dataset").mkdir()
+    (root/"dataset/sample.tif").write_bytes(b"synthetic")
+    monkeypatch.setattr(vp, "_verify_checkpoint", vb.vm._verify_checkpoint)
+    monkeypatch.setattr(vp.preparation, "latest_prepared", vc.latest_prepared)
+    monkeypatch.setattr(vp.preparation, "require_finalized_dataset", lambda *a, **kw: (None, {}))
+    for policy in (vp.taxonomy, vp.source_taxonomies):
+        monkeypatch.setattr(policy, "POLICY_PATH", vc.REFERENCE)
+
+    def metadata_fixture(work, offline):
+        assert offline and not (work/"enhancements").exists()
+        for name in ("vessel_taxonomy", "observation_reconstruction"):
+            shutil.copytree(metadata/name, work/"enhancements/metadata"/name)
+
+    ground = vb.ground
+
+    def pixels(work, inputs, slc, reuse):
+        assert (work/"dataset/sample.tif").read_bytes() == b"synthetic"
+        if reuse is None:
+            assert not (work/"enhancements/imagery").exists()
+            reuse = imagery(work, vb.fingerprint(inputs), payload)
+        return ground(work, inputs, slc, reuse)
+
+    monkeypatch.setattr(vp, "build_enhancements", metadata_fixture)
+    monkeypatch.setattr(vb, "ground", pixels)
+    parity = vp.validate(root, "unsplit_v1", RUN)
+    assert parity["metrics"]["relations_equal"] == 79
+    assert parity["metrics"]["graph_edges"] > 0 and parity["metrics"]["repeat_snapshot_equal"] == 1
+    assert set(parity["local"]["assembly_seconds"]) == {"Cold", "Warm"}
+    assert not list(run.parent.glob(".parity-*"))
+    assert vb.fingerprint(dest) == report["digests"]["snapshot"]
     metadata_path = vb.acq.filesystem_path(root/result["components"]["metadata"]["path"])
     bad = metadata_path/"group_members.parquet"
     original = bad.read_bytes()
@@ -257,14 +295,16 @@ def test_measurement_assembly_uses_checkpoints_only(monkeypatch, tmp_path):
         mi.assemble(tmp_path, None, None, None, targets.iloc[:2], physical)
 
 
-def test_single_receipt_with_timings(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("profile", ["vtor-build", "vtor-parity"])
+def test_single_receipt_with_timings(tmp_path, monkeypatch, capsys, profile):
     from types import SimpleNamespace
     monkeypatch.setattr(runner, "ROOT", tmp_path)
     monkeypatch.setattr(runner, "checkout", lambda: ("c"*40, "fixture", "", False))
     monkeypatch.setattr(runner, "version_at_commit", lambda *args: "0.19.2")
     monkeypatch.setattr(runner.importlib.util, "find_spec",
                         lambda name: SimpleNamespace(origin=tmp_path/"src/opensarship/__init__.py"))
-    monkeypatch.setattr(sys, "argv", ["validate_release.py", "--profile", "vtor-build", "--yes"])
+    extra = ["--candidate-run", RUN] if profile == "vtor-parity" else []
+    monkeypatch.setattr(sys, "argv", ["validate_release.py", "--profile", profile, "--yes", *extra])
 
     def execute(argv, log, **kwargs):
         if "--junitxml" in argv:
@@ -283,7 +323,7 @@ def test_single_receipt_with_timings(tmp_path, monkeypatch, capsys):
     assert receipt["state"] == "PASSED" and receipt["commit_verified"]
     assert receipt["steps"][-1]["local"]["relations"]["structural.observations"] == 2
     assert "Graph" in path.with_suffix(".md").read_text(encoding="utf-8")
-    assert not (path.parent/".vtor-build.pending").exists()
+    assert not (path.parent/f".{profile}.pending").exists()
     assert list(path.parent.glob("*.json")) == [path]
 
 

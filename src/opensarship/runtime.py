@@ -11,7 +11,41 @@ PROGRESS=ContextVar('opensarship_progress',default=True)
 COLOR=ContextVar('opensarship_color',default=True)
 STAGE_NAMES={2:'Inventory and product identification',3:'XML audit',4:'Metadata normalization',5:'Image and metadata association',6:'Redundancy and vessel identity',7:'Compiled dataset construction',8:'Image characterization',9:'Population and taxonomy analysis',10:'Static benchmark construction',11:'Research visualization'}
 
+STAGE = ContextVar("opensarship_stage", default=None)
+
+
+class _LineProgress:
+    """Append-only progress for piped validation, including nested iterators."""
+    def __init__(self, iterable, total, desc):
+        self.items = iterable
+        self.total = total if total is not None else (len(iterable) if hasattr(iterable, "__len__") else None)
+        self.label = (desc or "Items").removeprefix("VTOR ")
+        self.details = ""
+
+    def set_postfix(self, refresh=False, **values):
+        self.details = "".join(f" | {key} {value:,}" for key,value in values.items())
+
+    def __iter__(self):
+        started = last = monotonic()
+        count = 0
+        for count, item in enumerate(self.items, 1):
+            yield item
+            now = monotonic()
+            if now-last >= 15 and count != self.total:
+                self.show(count, now-started)
+                last = now
+        elapsed = monotonic()-started
+        if elapsed >= 1:
+            self.show(count, elapsed)
+
+    def show(self, count, elapsed):
+        total = f"/{self.total:,}" if self.total is not None else ""
+        print(f"{STAGE.get()} PROGRESS | {self.label} | {count:,}{total}{self.details} | {elapsed:.1f} s", flush=True)
+
+
 def progress(iterable, *, total=None, desc=None):
+    if STAGE.get() and PROGRESS.get():
+        return _LineProgress(iterable, total, desc)
     return tqdm(iterable,total=total,desc=desc,unit='item',disable=not PROGRESS.get(),mininterval=1,leave=True)
 
 def status(label, state):

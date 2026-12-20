@@ -1,3 +1,9 @@
+# v0.19.6 — Isolated VTOR parity and validation logging
+
+- Add the local [vtor-parity rehearsal](docs/v0.19_vtor_consolidation.md#rehearse-scientific-parity) from retained preparation checkpoints. Verify regenerated imagery, compare all 79 relations, reload the graph and check warm reuse.
+- Use numbered VTOR stages, periodic line-based progress and elapsed seconds. Record separate assembly times and peak memory in the consolidated local report.
+- Retain the reviewed candidate, audit, historical products and split locks. Consumer migration and cleanup remain pending.
+
 # v0.19.5 — Directional recovery reconciliation
 
 - Confirm the v0.19.4 raster comparison. Add five [candidate relations](docs/v0.19_vtor_consolidation.md#directional-recovery-reconciliation) to a version 4 VTOR snapshot.
