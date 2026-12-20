@@ -569,13 +569,14 @@ def audit_evidence(root, version, run):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa", "ground-plane", "ground-plane-quality", "directional-recovery", "vtor", "vtor-identity", "vtor-graph", "vtor-vessel", "vtor-audit"])
+    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa", "ground-plane", "ground-plane-quality", "directional-recovery", "vtor", "vtor-identity", "vtor-graph", "vtor-vessel", "vtor-audit", "vtor-build"])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--import-lock", type=Path)
     parser.add_argument("--allow-new-split", action="store_true")
     parser.add_argument("--split-version",default="v1")
     parser.add_argument("--enhancement-version")
+    parser.add_argument("--baseline-run")
     args = parser.parse_args()
     # Evidence outputs are confined to the local validation reports workspace.
     dest = args.output.resolve()
@@ -589,6 +590,10 @@ def main():
         result=geometry_evidence(ROOT,args.split_version)
     elif args.kind=="angular":
         result=angular_evidence(ROOT,args.split_version)
+    elif args.kind == "vtor-build":
+        from opensarship.vtor_comparison import validate
+        result = validate(ROOT, args.enhancement_version or "unsplit_v1", args.baseline_run,
+                          integrity(ROOT), enhancements(ROOT))
     elif args.kind == "vtor-audit":
         result = audit_evidence(ROOT, args.enhancement_version or "unsplit_v1", dest.parent)
     elif args.kind=="vtor-vessel":

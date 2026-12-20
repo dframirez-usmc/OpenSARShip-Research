@@ -74,7 +74,7 @@ def command_text(argv):
     return subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
 
 
-def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1", enhancement_version="v1", canonical_only=False):
+def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1", enhancement_version="v1", canonical_only=False, baseline_run=None):
     """No command is read from remote metadata or evaluated as a shell string."""
     profile = canonical_profile(profile)
     ops = operations(profile)
@@ -115,6 +115,11 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
             # Verify completed receipt reuse against the same frozen membership.
             plan += [step("benchmark-repeat", ["scripts/experimental_split.py", *args]),
                      collect("benchmark-repeat-evidence", "benchmark", ["--plan", str(run / "benchmark-plan.json")])]
+    if "vtor-build" in ops:
+        extra = ["--enhancement-version", enhancement_version]
+        if baseline_run:
+            extra += ["--baseline-run", baseline_run]
+        plan += [collect("vtor-build-evidence", "vtor-build", extra)]
     if "vtor-audit" in ops:
         plan += [collect("vtor-audit-evidence", "vtor-audit", ["--enhancement-version", enhancement_version])]
     if "vtor-vessel" in ops:
@@ -242,8 +247,9 @@ def save(run, report):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--profile", type=canonical_profile, default="full",
-                   help="Fixed profile (full, unit-tests, setup, enhancements, experimental-split, vqa, vqa-unsplit, integrity, geometry, angular, ground-plane, vtor-audit) or ordered workflow, e.g. enhancements-VQA-split-VQA; case-insensitive")
+                   help="Fixed profile (full, unit-tests, setup, enhancements, experimental-split, vqa, vqa-unsplit, integrity, geometry, angular, ground-plane, vtor-audit, vtor-build) or ordered workflow, e.g. enhancements-VQA-split-VQA; case-insensitive")
     p.add_argument("--canonical-only", action="store_true", help="With setup, rebuild ETL from exact existing golden data without archive access or source writes")
+    p.add_argument("--baseline-run", help="Exact local vtor-audit run ID for vtor-build")
     p.add_argument("--expect-commit", help="Require this exact 40-character Git SHA")
     p.add_argument("--dry-run", action="store_true", help="Show commands and exit without creating reports or executing pipeline")
     p.add_argument("--yes", action="store_true", help="Explicitly approve displayed execution plan")
@@ -258,6 +264,8 @@ def main():
                    help="Color harness status labels (default: auto; honors NO_COLOR)")
     a = p.parse_args()
     ops = operations(a.profile)
+    if a.baseline_run is not None and ("vtor-build" not in ops or not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}", a.baseline_run)):
+        p.error("--baseline-run requires vtor-build and an exact audit run ID")
     if a.enhancement_version is None:
         a.enhancement_version = "unsplit_v1" if LOCAL_ONLY.intersection(ops) else "v1"
     if LOCAL_ONLY.intersection(ops) and a.publish:
@@ -266,7 +274,7 @@ def main():
         p.error("--canonical-only requires a setup operation")
     if not re.fullmatch(r"(?:unsplit_)?v[1-9][0-9]*", a.enhancement_version):
         p.error("Invalid enhancement version")
-    if a.enhancement_version!="v1" and not set(ops).intersection({"vqa-unsplit","ground-plane","ground-plane-quality","directional-recovery","vtor","vtor-identity","vtor-graph","vtor-vessel","vtor-audit"}):
+    if a.enhancement_version!="v1" and not set(ops).intersection({"vqa-unsplit","ground-plane","ground-plane-quality","directional-recovery","vtor","vtor-identity","vtor-graph","vtor-vessel","vtor-audit","vtor-build"}):
         p.error("Enhancement version requires an unsplit VQA operation")
     if not re.fullmatch(r"(?:split_)?v[1-9][0-9]*", a.split_version):
         p.error("Invalid split version")
@@ -294,7 +302,7 @@ def main():
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     base = ROOT / "reports/validation"
     run = base / run_id
-    plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split, verify_reuse=a.verify_reuse, split_version=a.split_version, enhancement_version=a.enhancement_version, canonical_only=a.canonical_only)
+    plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split, verify_reuse=a.verify_reuse, split_version=a.split_version, enhancement_version=a.enhancement_version, canonical_only=a.canonical_only, baseline_run=a.baseline_run)
     print(f"OpenSARShip Local Validation\nBranch: {branch}\nCommit: {sha}\nPython: {sys.executable}\nWorking directory: {ROOT}\nProfile: {a.profile}\n")
     for i, step in enumerate(plan, 1):
         print(f"{i}. {step['name']}: {command_text(step['argv'])}")

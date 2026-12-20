@@ -1,8 +1,14 @@
+# v0.19.1 — Unified VTOR builder and upstream measurement inputs
+
+- Build a separate measurement view from verified checkpoints and metadata. Preserve the complete structural population and the existing scientific kernels.
+- Index immutable components in a candidate snapshot. Support offline construction without an unsplit export and verified imagery reuse for the comparison run.
+- Add the private [vtor-build validation profile](docs/v0.19_vtor_consolidation.md) for audited input and relation comparisons. Workstation validation pending. No migration of readers, split, VQA or cleanup.
+
 # v0.19.0 — VTOR baseline and migration audit
 
 - Record acceptance of the v0.18 candidate model and [D32–D43](docs/v0.19_vtor_consolidation.md).
 - Add the local-only vtor-audit profile, field and artifact inventory, parent and roster verification, private review notebook and migration matrix.
-- Preserve existing algorithms, products, locks and receipts. No dataset regeneration, cleanup or promotion. Workstation audit pending.
+- Preserve existing algorithms, products, locks and receipts. No dataset regeneration, cleanup or promotion. Workstation audit subsequently reviewed for the v0.19.1 comparison.
 
 # v0.18.4 — Windows VTOR parent-resolution test compatibility
 

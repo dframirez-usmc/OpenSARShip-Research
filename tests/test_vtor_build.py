@@ -1,0 +1,186 @@
+"""Regression tests for the offline snapshot and private audit gate."""
+from pathlib import Path
+import sys
+import shutil
+
+import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
+import pytest
+
+from opensarship import measurement_inputs as mi, vtor_build as vb, vtor_comparison as vc
+from opensarship import omitted_observations, pipeline, vtor_vessel as vv
+from opensarship.ground_plane_manifest import SCHEMA as GROUND_SCHEMA
+from opensarship.pipeline import sha256_file
+from opensarship.split_exports import digest, read_json, write_json, verify_manifest
+from test_vtor_vessel import example
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"tools"))
+import validate_release as runner
+import publish_validation as publisher
+from test_local_validation import sample_report
+
+RUN = "20260101T000000Z-01234567"
+
+
+def test_build_is_local_and_pinned(tmp_path):
+    plan = runner.make_plan("vtor-build", tmp_path, enhancement_version="unsplit_v1", baseline_run=RUN)
+    assert [s["name"] for s in plan] == ["pip-check", "pytest", "compile", "vtor-build-evidence"]
+    assert plan[-1]["argv"][-4:] == ["--enhancement-version", "unsplit_v1", "--baseline-run", RUN]
+    assert not list(tmp_path.iterdir())
+    with pytest.raises(ValueError, match="publication"):
+        publisher.public_payloads(dict(sample_report(), profile="vtor-build"))
+
+
+def test_pinned_audit_requires_receipts(tmp_path):
+    run = tmp_path/"reports/validation"/RUN
+    run.mkdir(parents=True)
+    path = run/"vtor-baseline.json"
+    anchor = {"synthetic": True}
+    write_json(path, dict(schema="opensarship-vtor-audit-v1", baseline=anchor, baseline_sha256=digest(anchor)))
+    hashes = dict(baseline=digest(anchor), audit_file=sha256_file(path))
+    write_json(run/"vtor-audit-evidence.json", dict(digests=hashes))
+    report = dict(profile="vtor-audit", state="PASSED", run_id=RUN, enhancement_version="unsplit_v1",
+                  commit_verified=True, commit="c"*40,
+                  steps=[dict(name="vtor-audit-evidence", state="PASSED", digests=hashes)])
+    write_json(run/"validation_report.json", report)
+    assert vc.audit(tmp_path, "unsplit_v1") == (anchor, report["commit"], RUN)
+    with pytest.raises(ValueError, match="incompatible"):
+        vc.audit(tmp_path, "v2", RUN)
+    with pytest.raises(ValueError, match="Invalid audit"):
+        vc.audit(tmp_path, "unsplit_v1", "../"+RUN)
+    other = run.parent/"other"
+    other.mkdir()
+    (other/path.name).write_bytes(path.read_bytes())
+    with pytest.raises(ValueError, match="Expected one"):
+        vc.audit(tmp_path, "unsplit_v1")
+    path.write_text("{}")
+    with pytest.raises(ValueError, match="receipt"):
+        vc.audit(tmp_path, "unsplit_v1", RUN)
+
+
+def test_decoded_comparison(tmp_path):
+    a, b = tmp_path/"a", tmp_path/"b"
+    table = pa.table({"id": range(300), "value": [None]*299+["a"]})
+    pq.write_table(table, a, row_group_size=50)
+    pq.write_table(table, b, row_group_size=299, compression="zstd")
+    assert vc.compare(a, b, "x") == 300
+    pq.write_table(table.set_column(1, "value", pa.array([None]*299+["b"])), b)
+    with pytest.raises(ValueError, match="batch 1.*value"):
+        vc.compare(a, b, "x")
+    pq.write_table(table.slice(1), b)
+    with pytest.raises(ValueError, match="population"):
+        vc.compare(a, b, "x")
+
+
+def test_select_rejects_duplicate_and_missing(tmp_path):
+    for i in range(2):
+        path = tmp_path/str(i)
+        path.mkdir()
+        write_json(path/"manifest.json", dict(same=True))
+        if not i:
+            assert vb.select(tmp_path, vb.fingerprint(path)).samefile(path)
+    for value in (vb.fingerprint(path), "c"*64):
+        with pytest.raises(ValueError, match="Missing or ambiguous"):
+            vb.select(tmp_path, value)
+
+
+def imagery(root, source, payload):
+    hashes = {}
+    for kind, family in vb.GROUND.items():
+        identity = (dict(input_manifest=source) if not hashes else
+                    dict(input_manifest_sha256=source, source_manifest_sha256=hashes["ground_plane_full"]))
+        path = vb.acq.filesystem_path(root/"enhancements/imagery"/family/digest(identity))
+        (path/"rasters").mkdir(parents=True)
+        write_json(path/"records.json", [dict(image_id="r0", observation_id="0", source_sha256="a"*64,
+                                               status="withheld", reason="synthetic")])
+        write_json(path/"summary.json", dict(counts={"withheld": 1}))
+        (path/"review_index.csv").write_text("id")
+        write_json(path/"manifest.json", dict(schema=GROUND_SCHEMA, identity=identity, identity_sha256=path.name,
+                   files={p.name: sha256_file(p) for p in path.iterdir() if p.is_file()}))
+        hashes[kind] = vb.fingerprint(path)
+    return vb.Imagery(hashes, source, payload)
+
+
+def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
+    f = example()
+    f[0][0]["product_type"] = f[3][0]["product_type"] = "SLC"
+    names = ("df_compiled", "df_compiled_images", "df_ship_raw", "df_scenes", "df_data_take_groups",
+             "df_vessel_identity_edges", "df_cross_product_candidates", "df_image_characteristics")
+    tables = {k: pd.DataFrame(v) for k, v in zip(names, f)}
+    root = tmp_path
+    reference = root/vb.REFERENCE
+    reference.parent.mkdir(parents=True)
+    reference.write_text("synthetic")
+    metadata = root/"enhancements/metadata"
+    for directory in (metadata/"vessel_taxonomy"/("v"+mi.tax.VERSION),
+                      metadata/"observation_reconstruction"/("v"+mi.rec.VERSION), metadata):
+        directory.mkdir(parents=True, exist_ok=True)
+        write_json(directory/"manifest.json", {})
+    for module in (vb, mi, pipeline):
+        monkeypatch.setattr(module, "_verify_checkpoint", lambda cfg, i: {"checkpoint_sha256": str(i)})
+        monkeypatch.setattr(module, "load_tables", lambda cfg, i, keys: {k: tables[k] for k in keys})
+    for module in (vb, mi, omitted_observations):
+        monkeypatch.setattr(module, "load_omissions", lambda *a: (metadata, pd.DataFrame(f[8]), pd.DataFrame(f[9])))
+    monkeypatch.setattr(vb, "require_finalized_dataset", lambda root: None)
+    monkeypatch.setattr(vv, "_acquisitions", lambda *a: [])
+    monkeypatch.setattr(mi, "load_orientation", lambda *a: (metadata, None))
+    record = dict(image_id="r0", compiled=f[1][0])
+    frame = pd.DataFrame([dict(observation_id="0", product_type="SLC", split="all", image_records=[record])])
+    monkeypatch.setattr(mi, "assemble", lambda *a: frame)
+    inputs = mi.build(root, None, "unsplit_v1")
+    cohort, slc = mi.cohort(inputs)
+    assert slc == {"r0": ("0", "a"*64)}
+    payload = sha256_file(inputs/"all.parquet")
+    reuse = imagery(root, "b"*64, payload)
+    with pytest.raises(ValueError, match="ownership"):
+        vb.ground(root, inputs, {}, reuse)
+    with pytest.raises(ValueError, match="footprint input"):
+        vb.ground(root, inputs, slc, vb.Imagery(reuse.manifests, "f"*64, payload))
+    with pytest.raises(ValueError, match="payload"):
+        vb.ground(root, inputs, slc, vb.Imagery(reuse.manifests, reuse.source_manifest, "f"*64))
+    dest = vb.build(root, reuse=reuse)
+    result = verify_manifest(dest, vb.SCHEMA)["identity"]
+    assert result["roster"]["targets"] == result["roster"]["native_images"] == 2
+    assert result["cohort"] == cohort and cohort["targets"] == cohort["images"] == 1
+    assert result["relations"]["structural.raster_attempts"]["rows"] == 2
+    assert len(result["relations"]) == 50
+    assert vb.build(root, reuse=reuse).samefile(dest)
+    assert not (root/"enhancements/vqa_inputs").exists() and not (root/"outputs").exists()
+    # Introduce the old products only now. Exercise the comparison adapter with
+    # independently located copies and the original snapshot as reference.
+    historical = vb.acq.filesystem_path(metadata/"vtor"/vb.vtor.VERSION)
+    historical.mkdir(parents=True)
+    component = result["components"]["structural"]
+    structural = vb.acq.filesystem_path(root/component["path"])
+    shutil.copytree(structural, historical/structural.name)
+    anchor = dict(parents={k: result["components"][k]["sha256"] for k in ("structural", "identity", "graph")},
+                  vessel=result["components"]["vessel"]["sha256"])
+    assert len(vc.compare_layers(root, anchor, result)) == 50
+    (inputs/"all.parquet").write_bytes(b"changed")
+    with pytest.raises(ValueError, match="hash mismatch"):
+        vb.build(root, reuse=reuse)
+
+
+def test_measurement_assembly_uses_checkpoints_only(monkeypatch, tmp_path):
+    obs = pd.DataFrame(dict(observation_id=["a", "b", "c"], patch_area_px=[4, 1, 4]))
+    images = pd.DataFrame(dict(image_id=["aa", "bb", "cc"], observation_id=obs.observation_id))
+    targets = obs.assign(flag_observation_omitted=[False, False, True])
+    physical = images.assign(flag_image_omitted=[False, True, False])
+    data = {7: dict(df_compiled=obs, df_compiled_images=images),
+            9: dict(df_phase9_observation_eda=obs[["observation_id"]].assign(flag_task_sar_manual_length_candidate=True)),
+            8: dict(df_image_characteristics=None, df_image_research_eligibility=None)}
+    monkeypatch.setattr(mi, "load_tables", lambda cfg, phase, keys: data[phase])
+
+    def catalog(frame, source, char, eligibility, excluded, policy):
+        assert excluded == {"bb"} and policy == mi.POLICY
+        assert frame.eligible_sar_manual_length.tolist() == [True, False, False]
+        return source.copy()
+
+    monkeypatch.setattr(mi, "research_image_catalog", catalog)
+    monkeypatch.setattr(mi, "assemble_enhanced_frame", lambda root, cfg, tables, *args: tables)
+    tables = mi.assemble(tmp_path, None, None, None, targets, physical)
+    assert tables["df_experimental_observations"].split.tolist() == ["all"]*3
+    assert tables["df_experimental_dual_views"].empty
+    with pytest.raises(ValueError, match="Target coverage"):
+        mi.assemble(tmp_path, None, None, None, targets.iloc[:2], physical)
