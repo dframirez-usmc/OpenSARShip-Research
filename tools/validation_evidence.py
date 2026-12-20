@@ -542,7 +542,7 @@ def vtor_graph_evidence(root, enhancement_version):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa", "ground-plane", "ground-plane-quality", "directional-recovery", "vtor", "vtor-identity", "vtor-graph"])
+    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa", "ground-plane", "ground-plane-quality", "directional-recovery", "vtor", "vtor-identity", "vtor-graph", "vtor-vessel"])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--import-lock", type=Path)
@@ -562,6 +562,9 @@ def main():
         result=geometry_evidence(ROOT,args.split_version)
     elif args.kind=="angular":
         result=angular_evidence(ROOT,args.split_version)
+    elif args.kind=="vtor-vessel":
+        from opensarship.vtor_vessel_review import validate
+        result=validate(ROOT, args.enhancement_version or "unsplit_v1")
     elif args.kind=="vtor-graph":
         result=vtor_graph_evidence(ROOT,args.enhancement_version)
     elif args.kind=="vtor-identity":

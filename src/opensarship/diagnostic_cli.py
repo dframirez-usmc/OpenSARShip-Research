@@ -4,7 +4,7 @@ from pathlib import Path
 
 def add_diagnostic_arguments(parser):
     group=parser.add_argument_group("Analytical report options (no new split)")
-    group.add_argument("--diagnostic",choices=("geometry","angular","review","eligibility","population","vqa","vtor","vtor-identity","vtor-graph","all"),
+    group.add_argument("--diagnostic",choices=("geometry","angular","review","eligibility","population","vqa","vtor","vtor-identity","vtor-graph","vtor-vessel","all"),
                        help="Generate a report family, or all applicable families in dependency order")
     group.add_argument("--input-dir",type=Path,help="Exact existing serialized split or unsplit enhancement input")
     group.add_argument("--enhancement-version",help="Use current verified enhancements without TRAIN/TEST splitting")
@@ -81,6 +81,13 @@ def run_diagnostic(root,args,parser):
         parser.error("Angular analysis requires one partition")
     if mode=="eligibility" and (args.split is not None or args.geometry_dir is not None):
         parser.error("Eligibility review covers the full corpus and both existing partitions")
+    if mode=="vtor-vessel":
+        if any(getattr(args, k, None) is not None for k in ("input_dir", "geometry_dir", "split", "split_version")):
+            parser.error("VTOR vessel review requires existing unsplit VTOR parents")
+        from . import vtor_vessel
+        from .vtor_vessel_review import build_report
+        parents = vtor_vessel.resolve(root, args.enhancement_version or "unsplit_v1")
+        return build_report(root, vtor_vessel.build(root, parents), parents)
     if mode=="vtor-graph":
         if args.input_dir is not None or args.geometry_dir is not None or args.split is not None or getattr(args,"split_version",None) is not None:
             parser.error("VTOR graph uses verified pre-split structural and identity input")

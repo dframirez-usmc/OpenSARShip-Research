@@ -1,3 +1,9 @@
+# v0.18.3 — Proposed vessel-centered VTOR evidence and association review
+
+- Add a separately verified Parquet enhancement with product, match, patch, band, raster lineage and review evidence. Reuse the three VTOR parents and every legacy target and event ID.
+- Extend the transient MultiDiGraph with singleton encounters and keyed candidate links. Add append-only decision previews, explicit query scope, a Python notebook and the local-only `vtor-vessel` profile.
+- Add the [model, diagram and review procedure](docs/vtor_vessel.md) and [schema inventory](docs/vtor_schema.md). Scientific acceptance and workstation validation remain pending. No membership, donor, kinematic, golden data, imagery, split or VQA changes.
+
 # v0.18.2 — VTOR graph modeling and evidence-based vessel entity resolution
 
 - Add a transient NetworkX MultiDiGraph backed by fingerprinted typed Parquet node/relationship products, preserving all VTOR structural rows and source lineage. No database server.

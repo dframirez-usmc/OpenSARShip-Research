@@ -52,3 +52,9 @@ Use enhancement v5 (and new split v7 after review). `static_donor_sensitivity.cs
     python reports/generate_reports.py --diagnostic vtor-graph --enhancement-version unsplit_v1
 
 See [graph design and review](../docs/vtor_graph.md). No split or VQA generation.
+
+### VTOR vessel evidence (proposed v0.18.3)
+
+    python reports/generate_reports.py --diagnostic vtor-vessel --enhancement-version unsplit_v1
+
+This local diagnostic reads verified VTOR parents. For the three review priorities, denominators and validation profile, see the [vessel-centered review procedure](../docs/vtor_vessel.md).
