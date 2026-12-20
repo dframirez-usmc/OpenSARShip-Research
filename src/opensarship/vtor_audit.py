@@ -9,6 +9,7 @@ import stat
 import pyarrow.parquet as pq
 
 from . import acquisition as acq, storage, vtor_vessel as vv
+from .runtime import STAGE, progress
 from .layout import read_split_lock
 from .pipeline import _receipt, _verify_checkpoint, sha256_file
 from .preparation import REQUIRED_ARCHIVES, REFERENCE, MANIFEST, LEGACY_REFERENCE
@@ -42,7 +43,10 @@ def inventory(root, run):
         if not os.path.lexists(folder):
             continue
         print(f"Inventory of {name}", flush=True)
-        for path in _walk(folder, skip):
+        files = _walk(folder, skip)
+        if STAGE.get():
+            files = progress(files, desc=f"Fingerprint {name}")
+        for path in files:
             rel = path.relative_to(root).as_posix()
             # Historical dataset backups may be large. Capture their control files only.
             if name == "archived" and path.name not in LOCK_NAMES | {"manifest.json", "preservation.json"}:
@@ -67,7 +71,8 @@ def archive_status(root):
         acq.check_plain(folder)
         require(folder.is_dir(), "Invalid downloads directory")
     result = {}
-    for name in REQUIRED_ARCHIVES:
+    archives = progress(REQUIRED_ARCHIVES, desc="Verify local ZIPs") if STAGE.get() else REQUIRED_ARCHIVES
+    for name in archives:
         path = folder/name
         expected = acq.REFERENCE[name]["sha256"]
         if not os.path.lexists(path):
@@ -75,7 +80,7 @@ def archive_status(root):
             continue
         acq.check_plain(path)
         require(path.is_file(), f"Invalid archive: {name}")
-        actual = acq.sha256_archive(path)["sha256"]
+        actual = acq.sha256_archive(path, verbose=STAGE.get() is None)["sha256"]
         require(actual == expected, f"Archive checksum mismatch: {name}")
         result[name] = dict(status="verified", sha256=actual)
     return result

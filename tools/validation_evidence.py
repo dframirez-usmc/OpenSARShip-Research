@@ -585,12 +585,13 @@ def audit_evidence(root, version, run):
 
 
 def main():
+    from validation_profiles import VTOR_INPUTS
     parser = argparse.ArgumentParser(description=__doc__)
     checks = {"ground-plane": ground_plane_evidence, "ground-plane-quality": ground_plane_quality_evidence,
               "directional-recovery": directional_recovery_evidence, "vtor": vtor_evidence,
               "vtor-identity": vtor_identity_evidence, "vtor-graph": vtor_graph_evidence}
     parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark",
-                        "geometry", "angular", "vqa", *checks, "vtor-vessel", "vtor-audit", "vtor-build", "vtor-parity", "vtor-consumers"])
+                        "geometry", "angular", "vqa", *checks, "vtor-vessel", "vtor-audit", *VTOR_INPUTS])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--import-lock", type=Path)
@@ -600,6 +601,7 @@ def main():
     parser.add_argument("--baseline-run")
     parser.add_argument("--candidate-run")
     parser.add_argument("--parity-run")
+    parser.add_argument("--consumer-run")
     args = parser.parse_args()
     # Evidence outputs are confined to the local validation reports workspace.
     dest = args.output.resolve()
@@ -613,6 +615,10 @@ def main():
         result=geometry_evidence(ROOT,args.split_version)
     elif args.kind=="angular":
         result=angular_evidence(ROOT,args.split_version)
+    elif args.kind in ("vtor-replay", "vtor-retirement"):
+        from opensarship.vtor_retirement import validate
+        result = validate(ROOT, args.enhancement_version or "unsplit_v1", args.consumer_run,
+                          dest.parent if args.kind == "vtor-retirement" else None)
     elif args.kind == "vtor-consumers":
         from opensarship.vtor_consumers import validate
         result = validate(ROOT, args.enhancement_version or "unsplit_v1", args.parity_run)
@@ -633,7 +639,7 @@ def main():
     else:
         result = {"integrity": integrity, "enhancements": enhancements}[args.kind](ROOT)
     write_json(dest, result)
-    if args.kind in ("vtor-build", "vtor-parity", "vtor-consumers"):
+    if args.kind in VTOR_INPUTS:
         return
     print(f"Evidence collected: {args.kind}\n\n{dest.resolve()}\n", flush=True)
 

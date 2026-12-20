@@ -3,6 +3,7 @@ from collections import Counter
 import hashlib
 from itertools import islice
 from pathlib import Path
+import re
 
 import pandas as pd
 import pyarrow as pa
@@ -116,3 +117,36 @@ def validate(root, version, run):
                 local=dict(parity_run=run, audit_run=local["audit_run"], candidate_run=local["candidate_run"],
                            stage_seconds=stages.seconds, snapshot=str(vb.acq.ordinary_path(current.snapshot)),
                            vqa_version=vqa.VERSION, split_comparison="deferred", cleanup_authorized=False))
+
+
+def replay(root, version, run, stages):
+    """Check one native projection against the prior two-input consumer comparison."""
+    with stages("Consumer receipt and retained VTOR snapshot"):
+        report, step = vb.receipt(root, version, run, "vtor-consumers")
+        local, hashes = step["local"], step["digests"]
+        parity_id = local["parity_run"]
+        _, parity = vb.receipt(root, version, parity_id, "vtor-parity")
+        current = Catalog.from_parity(root, parity_id, version)
+        require(all(local[k] == parity["local"][k] for k in ("audit_run", "candidate_run"))
+                and hashes["baseline"] == parity["digests"]["baseline"]
+                and hashes["snapshot"] == parity["digests"]["candidate"] == vb.fingerprint(current.snapshot)
+                and re.fullmatch("[0-9a-f]{64}", hashes["input_namespace"])
+                and local["vqa_version"] == vqa.VERSION, "Consumer binding differs. Repeat vtor-consumers")
+        print("Reviewed snapshot:", current.snapshot, flush=True)
+    with stages("Replay unsplit VQA from VTOR"):
+        frame = current.measurements()
+        result = vqa_projection(frame, hashes["input_namespace"])
+        metrics = dict(processing_targets=len(frame), processing_images=result["images"],
+                       vqa_samples_equal=result["samples"], skipped_pairs=result["skipped"],
+                       singleton_omissions=result["singleton_omissions"])
+        require(result["payload"] == hashes["vqa_rows"] and result["accounting"] == hashes["vqa_accounting"]
+                and all(step["metrics"][k] == v for k,v in metrics.items())
+                and len(frame) == current.index["cohort"]["targets"]
+                and result["images"] == current.index["cohort"]["images"],
+                "VQA replay differs from consumer receipt")
+        print(f"Matched {result['samples']:,} samples and {result['skipped']:,} skipped pairs", flush=True)
+    return dict(metrics=metrics, digests=dict(hashes),
+                local=dict(consumer_run=run, consumer_commit=report["commit"], parity_run=parity_id,
+                           audit_run=local["audit_run"], candidate_run=local["candidate_run"],
+                           vqa_version=vqa.VERSION, stage_seconds=stages.seconds,
+                           split_comparison="deferred", cleanup_authorized=False))

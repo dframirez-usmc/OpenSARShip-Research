@@ -26,7 +26,7 @@ Use the root [README](../README.md) for motivation, quick start and roadmap. Eac
 | Researcher/developer | [VTOR identity diagnostics](vtor_identity.md) | Multi-attribute candidate discovery and geographic consistency |
 | Researcher/developer | [VTOR graph modeling](vtor_graph.md) | Parquet-backed NetworkX and conflict-aware entity review |
 | Researcher/developer | [Vessel-centered review](vtor_vessel.md) and [schema inventory](vtor_schema.md) | Target, event, encounter and vessel hypotheses, source tracing and local validation |
-| Developer/reviewer | [VTOR consolidation](v0.19_vtor_consolidation.md) | Current build command, consolidated validation report, migration matrix and D32–D43 |
+| Developer/reviewer | [VTOR consolidation](v0.19_vtor_consolidation.md) | [Validation sequence and retirement review](v0.19_vtor_consolidation.md#review-retirement-readiness), migration matrix and D32–D43 |
 | Researcher | [Future kinematic validation](vtor_kinematic_validation.md) | COG/SOG projection validation plan |
 
 ## Machine-readable inputs (do not consolidate into prose)

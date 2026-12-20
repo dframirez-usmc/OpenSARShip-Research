@@ -1,3 +1,9 @@
+# v0.19.8 — Native unsplit replay and retirement review
+
+- Use one measurement builder for VTOR and legacy unsplit requests. Verify previously generated inputs before reusing their sample IDs.
+- Add local `vtor-replay` and [vtor-retirement](docs/v0.19_vtor_consolidation.md#review-retirement-readiness) checks. Compare one projection with a successful two-input receipt.
+- Inventory generated files, archive availability, split locks, historical imagery and manifest references without moving or removing products.
+
 # v0.19.7 — VTOR snapshot consumers and terminal output
 
 - Open all seven layers through a verified Catalog. Migrate the enhancement and vessel notebooks to read-only queries. Keep metadata generation available through the existing script.

@@ -104,6 +104,15 @@ def reconcile_imagery(work, products, references, crosswalk):
     return output
 
 
+def verify_prepared(root, cfg, source, anchor):
+    require(anchor["source"] == {k:source[k]["sha256"] for k in anchor["source"]}
+            and anchor["preparation"] == preparation.latest_prepared(root)[2]
+            and anchor["checkpoints"] == {str(i):_verify_checkpoint(cfg,i)["checkpoint_sha256"] for i in range(2,10)}
+            and anchor["references"] == {k:sha256_file(root/k) for k in
+                 (preparation.MANIFEST, preparation.REFERENCE, preparation.LEGACY_REFERENCE)},
+            "Prepared inputs no longer match the audit")
+
+
 def validate(root, version, run):
     root = Path(root).resolve()
     stages = vb.Stages()
@@ -117,12 +126,7 @@ def validate(root, version, run):
         work = Path(temp).resolve()
         with stages("Canonical hashes and prepared checkpoints"):
             cfg, source = stack.enter_context(preparation.isolated_preparation(root, work))
-            require(anchor["source"] == {k:source[k]["sha256"] for k in anchor["source"]}
-                    and anchor["preparation"] == preparation.latest_prepared(root)[2]
-                    and anchor["checkpoints"] == {str(i):_verify_checkpoint(cfg,i)["checkpoint_sha256"] for i in range(2,10)}
-                    and anchor["references"] == {k:sha256_file(root/k) for k in
-                         (preparation.MANIFEST, preparation.REFERENCE, preparation.LEGACY_REFERENCE)},
-                    "Prepared inputs no longer match the audit")
+            verify_prepared(root, cfg, source, anchor)
             for rel in (preparation.REFERENCE, taxonomy.POLICY_PATH, source_taxonomies.POLICY_PATH):
                 (work/rel).parent.mkdir(exist_ok=True, parents=True)
                 shutil.copyfile(root/rel, work/rel)
