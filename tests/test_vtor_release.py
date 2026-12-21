@@ -187,3 +187,27 @@ def test_raster_resolver(tmp_path):
     row["mask_path"] = "../secret"
     with pytest.raises(ValueError, match="Unsafe"):
         catalog.raster_path("chip", mask=True)
+
+
+@pytest.mark.parametrize("exports, status", [(0, "SKIPPED"), (1, "PASSED")])
+def test_release_report_separates_split_checks(exports, status):
+    frozen = dict(membership_status="PASSED", partition_vqa_status=status, exports=exports)
+    local = dict(stage_seconds={"Graph":1.2, "Imagery":3.5},
+                 release=dict(summary="Checked one lock.", frozen=frozen))
+    step = dict(name="vtor-rebuild-evidence", state="PASSED", seconds=4.7, local=local,
+                metrics=dict(vqa_samples=1234, canonical_files_verified=2000))
+    report = dict(profile="vtor-rebuild", run_id="fixture", state="PASSED", commit="a"*40,
+                  python="3.11", platform="test", steps=[step])
+    summary = runner.markdown(report).split("<details>")[0]
+    assert "Frozen membership and leakage · PASSED" in summary
+    assert "Partitioned VQA · "+status in summary
+    assert "Unsplit VQA samples · 1,234" in summary and "Longest stage · Imagery" in summary
+
+
+def test_failed_stage_overrides_skip(capsys):
+    from opensarship.vtor_build import Stages
+    with pytest.raises(ValueError), Stages()("Check") as outcome:
+        outcome.skipped = True
+        raise ValueError("corrupt lock")
+    log = capsys.readouterr().out
+    assert "FAILED | Check" in log and "SKIPPED" not in log

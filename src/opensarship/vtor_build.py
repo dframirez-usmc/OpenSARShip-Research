@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from dataclasses import dataclass
 from time import monotonic
+from types import SimpleNamespace
 from pathlib import Path
 import tempfile
 import re
@@ -135,8 +136,9 @@ class Stages:
         state = "FAILED"
         try:
             print(f"{tag} RUNNING | {label}", flush=True)
-            yield
-            state = "PASSED"
+            outcome = SimpleNamespace(skipped=False)
+            yield outcome
+            state = "SKIPPED" if outcome.skipped else "PASSED"
         except KeyboardInterrupt:
             state = "CANCELLED"
             raise

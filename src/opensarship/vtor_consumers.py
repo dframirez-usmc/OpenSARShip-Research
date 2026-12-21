@@ -194,17 +194,19 @@ def readiness(root, snapshot, stages):
         metrics.update(vqa_samples=projection["samples"], vqa_skipped=projection["skipped"],
                        singleton_omissions=projection["singleton_omissions"])
         print(f"Verified {projection['samples']:,} samples and {projection['skipped']:,} skipped pairs")
-    with stages("Frozen split membership and leakage"):
+    with stages("Frozen split membership and leakage") as outcome:
         frozen = frozen_splits(root, catalog, targets, images)
         metrics.update(frozen_locks=frozen["locks"], split_exports=frozen["exports"],
                        frozen_populations=len(frozen["memberships"]))
-        if not frozen["locks"]:
+        outcome.skipped = not frozen["locks"]
+        frozen["membership_status"] = "SKIPPED" if outcome.skipped else "PASSED"
+        frozen["partition_vqa_status"] = "PASSED" if frozen["exports"] else "SKIPPED"
+        if outcome.skipped:
             summary = "SKIPPED | No frozen split found. Only unsplit checks apply."
         elif not frozen["exports"]:
             summary = f"Checked {frozen['locks']} locks. SKIPPED | No TRAIN/TEST exports to compare."
         else:
             summary = f"Checked {frozen['locks']} locks and matched VQA for {frozen['exports']} exports."
-        print(summary)
     return dict(metrics=metrics, frozen=frozen, summary=summary, vqa_version=vqa.VERSION,
                 digests=dict(vqa_rows=projection["payload"], vqa_accounting=projection["accounting"],
                              frozen_memberships=digest(frozen["memberships"]), frozen_vqa=digest(frozen["vqa"])))

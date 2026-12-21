@@ -26,7 +26,7 @@ from validation_profiles import VTOR_PROFILES, ENHANCEMENT_CHECKS, LOCAL_ONLY, P
 
 
 STATUS_COLORS = {"PASSED": "1;32", "FAILED": "1;31", "RUNNING": "36",
-                 "BLOCKED": "1;33", "CANCELLED": "33", "PENDING": "90"}
+                 "SKIPPED": "33", "BLOCKED": "1;33", "CANCELLED": "33", "PENDING": "90"}
 
 
 def color_enabled(mode="auto", stream=None):
@@ -279,7 +279,7 @@ def run_command(argv, log, *, root=ROOT, silence_seconds=30, color="auto", progr
                         display.close()
                     if vtor and not heartbeat:
                         data = data.replace(b"\r\n", b"\n")
-                        match = re.fullmatch(r"(\[VTOR \d+\]) (RUNNING|PASSED|FAILED|CANCELLED) \| (.*)",
+                        match = re.fullmatch(r"(\[VTOR \d+\]) (RUNNING|PASSED|FAILED|CANCELLED|SKIPPED) \| (.*)",
                                              data.decode(errors="replace").rstrip())
                         if match:
                             state = match[2]
@@ -332,6 +332,16 @@ def markdown(report):
         for item in report["steps"]:
             lines.append(f"| {item['name']} | {item['state']} | {item.get('seconds', '—')} |")
         if local.get("stage_seconds"):
+            metrics = report["steps"][-1].get("metrics", {})
+            lines += ["", "## Scientific coverage", ""]
+            for key, title in (("canonical_files_verified", "Canonical files"), ("observations", "Source targets"),
+                               ("processing_targets", "Processing targets"), ("processing_images", "Processing images"),
+                               ("relations_verified", "Verified relations"), ("measurement_fields", "Measurement fields"),
+                               ("reproduced_relations", "Reproduced relations"),
+                               ("reproduced_measurement_fields", "Reproduced measurement fields"),
+                               ("vqa_samples", "Unsplit VQA samples"), ("vqa_skipped", "Skipped image-question pairs")):
+                if key in metrics:
+                    lines.append(f"- {title} · {metrics[key]:,}")
             if local.get("rebuild_snapshot"):
                 lines += ["", "## Verified snapshot", "", f"`{local['rebuild_snapshot']}`",
                           "", f"Prepared ETL · {local['preparation']}"]
@@ -343,16 +353,24 @@ def markdown(report):
                 lines += [f"Peak process memory · {local['peak_process_bytes']/2**30:.2f} GiB"]
             if local.get("release"):
                 lines += ["", "## Downstream checks", "", local["release"]["summary"]]
-            lines += ["", "## Stage timings", "", "| Stage | Seconds |", "|---|---:|"]
+                frozen = local["release"].get("frozen", {})
+                if "membership_status" in frozen:
+                    lines += ["", f"- Frozen membership and leakage · {frozen['membership_status']}",
+                              f"- Partitioned VQA · {frozen['partition_vqa_status']}"]
+            slowest = max(local["stage_seconds"], key=local["stage_seconds"].get)
+            lines += ["", f"Longest stage · {slowest} · {local['stage_seconds'][slowest]:,.1f} s",
+                      "", "<details>", "<summary>Stage timings, throughput and counters</summary>", "",
+                      "| Stage | Seconds |", "|---|---:|"]
             lines += [f"| {name} | {seconds:.1f} |" for name, seconds in local["stage_seconds"].items()]
             if local.get("stage_throughput"):
                 lines += ["", "## Throughput", "", "| Stage | Operation | Items | Items/s |", "|---|---|---:|---:|"]
                 for stage, loops in local["stage_throughput"].items():
                     for op in loops:
                         lines.append(f"| {stage} | {op['operation']} | {op['items']:,} | {op['items_per_second']:,.1f} |")
-            lines += ["", "## Comparison", "", "| Measure | Result |", "|---|---:|"]
+            lines += ["", "### All counters", "", "| Measure | Result |", "|---|---:|"]
             for item in report["steps"]:
                 lines += [f"| {k.replace('_', ' ')} | {v:,} |" for k,v in item.get("metrics", {}).items()]
+            lines += ["", "</details>"]
         lines += ["", "See `validation_report.json` for commands, fingerprints and detailed results."]
         for item in report["steps"]:
             if item.get("error"):

@@ -304,27 +304,24 @@ def _prepare_etl(root, output, audit_dir):
 
 
 @contextmanager
-def isolated_preparation(source, workspace, *, fingerprints=None):
-    """Use pinned checkpoints for migration parity or rebuild from golden files for repeatability."""
+def isolated_preparation(source, workspace, *, fingerprints):
+    """Rebuild from golden files with no access to a retained preparation pointer."""
     source, workspace = Path(source).resolve(), Path(workspace).resolve()
     if source == workspace or any(workspace.iterdir()) or _reconstruction.get() is not None:
         raise ValueError("Expected a fresh, empty reconstruction workspace")
-    if fingerprints is None:
-        cfg, observed = require_finalized_dataset(source, return_scientific_audit=True)
-        owner = source
-    else:
-        diff, manifest, pending = inspect_width_dataset(source/"dataset", load_preparation_manifest(source))
-        if not diff["exact_matches"] or manifest is None or pending:
-            raise ValueError("Expected the exact golden dataset for independent reconstruction")
-        output = workspace/"prepared"
-        output.mkdir()
-        cfg, audit, _ = _prepare_etl(source, output, workspace/"audit")
-        observed = validate_scientific_audit(cfg, audit, manifest, source)
-        if observed["approved_reference_status"] != "PASSED" or any(
-                observed[k]["sha256"] != v for k,v in fingerprints.items()):
-            raise ValueError("Independent preparation differs from the verified source")
-        owner = None  # No published pointer exists for this temporary ETL.
-    token = _reconstruction.set((workspace, owner, cfg, observed))
+    if not fingerprints:
+        raise ValueError("Independent preparation requires source fingerprints")
+    diff, manifest, pending = inspect_width_dataset(source/"dataset", load_preparation_manifest(source))
+    if not diff["exact_matches"] or manifest is None or pending:
+        raise ValueError("Expected the exact golden dataset for independent reconstruction")
+    output = workspace/"prepared"
+    output.mkdir()
+    cfg, audit, _ = _prepare_etl(source, output, workspace/"audit")
+    observed = validate_scientific_audit(cfg, audit, manifest, source)
+    if observed["approved_reference_status"] != "PASSED" or any(
+            observed[k]["sha256"] != v for k,v in fingerprints.items()):
+        raise ValueError("Independent preparation differs from the verified source")
+    token = _reconstruction.set((workspace, None, cfg, observed))
     try:
         yield cfg, observed
     finally:

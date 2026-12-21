@@ -1,3 +1,10 @@
+# v0.19.14 — Finalization and release preparation
+
+- Record the [v0.19.13 workstation baseline](docs/v0.19_scientific_decision_register.md#verified-unsplit-baseline) and warm reuse results. Frozen benchmark validation remains outstanding.
+- Report missing frozen splits as skipped. Distinguish membership checks from partitioned VQA in the local receipt and Markdown summary.
+- Show scientific coverage and the longest stage before detailed performance counters.
+- Remove the obsolete migration fallback from independent preparation. Reproduction requires verified source fingerprints.
+
 # v0.19.13 — Native VTOR access and release checks
 
 - Open verified rebuilds with `Catalog.from_rebuild()` and [Explore_VTOR.ipynb](notebooks/Explore_VTOR.ipynb). Export unsplit VQA directly with `python scripts/create_vqa_samples.py --vtor`.

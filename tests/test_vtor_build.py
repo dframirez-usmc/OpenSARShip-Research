@@ -66,7 +66,7 @@ def imagery(root, source, payload):
     return vb.Imagery(hashes, source, payload)
 
 
-def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
+def test_independent_snapshot_and_reuse(tmp_path, monkeypatch, capsys):
     f = example()
     f[0][0]["product_type"] = f[3][0]["product_type"] = "SLC"
     names = ("df_compiled", "df_compiled_images", "df_ship_raw", "df_scenes", "df_data_take_groups",
@@ -253,6 +253,10 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
         assert consumer["metrics"]["canonical_targets"] == 2 and consumer["metrics"]["accepted_paths"] == 0
         assert consumer["metrics"]["vqa_samples"] == 1 and consumer["metrics"]["induced_edges"] > 0
         assert consumer["metrics"]["frozen_locks"] == 0 and "SKIPPED" in consumer["summary"]
+        assert consumer["frozen"]["membership_status"] == consumer["frozen"]["partition_vqa_status"] == "SKIPPED"
+        output = capsys.readouterr().out
+        assert "SKIPPED | Frozen split membership and leakage" in output
+        assert "PASSED | Frozen split membership and leakage" not in output
         assert not (root/"outputs").exists()
     step["digests"]["graph"] = "b"*64
     write_json(run/"validation_report.json", receipt)

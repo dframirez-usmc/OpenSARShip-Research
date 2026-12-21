@@ -12,23 +12,22 @@ from test_vtor_build import RUN, publisher, runner, sample_report, vb
 def test_isolation_is_scoped_even_on_error(tmp_path, monkeypatch):
     work = tmp_path/"scratch"
     work.mkdir()
-    calls = []
-    def verify(root, **kwargs):
-        calls.append(root)
-        if root != tmp_path.resolve():
-            raise RuntimeError("unbound")
-        return "cfg", {"audit": True}
-    monkeypatch.setattr(preparation, "require_finalized_dataset", verify)
-    from opensarship.vtor_build import require_finalized_dataset as bound
+    monkeypatch.setattr(preparation, "load_preparation_manifest", lambda *_: {})
+    monkeypatch.setattr(preparation, "inspect_width_dataset", lambda *_: ({"exact_matches": True}, {}, []))
+    monkeypatch.setattr(preparation, "_prepare_etl", lambda *_: ("cfg", {}, None))
+    monkeypatch.setattr(preparation, "validate_scientific_audit", lambda *_: dict(
+        approved_reference_status="PASSED", inventory={"sha256":"same"}))
+    with pytest.raises(ValueError, match="fingerprints"):
+        with preparation.isolated_preparation(tmp_path, work, fingerprints={}):
+            pytest.fail("empty fingerprint set admitted")
     with pytest.raises(RuntimeError, match="stop"):
-        with preparation.isolated_preparation(tmp_path, work):
-            assert bound(work) == "cfg"
-            assert bound(work, return_scientific_audit=True)[1]["audit"]
+        with preparation.isolated_preparation(tmp_path, work, fingerprints={"inventory":"same"}):
+            assert vb.require_finalized_dataset(work) == "cfg"
+            assert preparation.latest_prepared(work) == ("cfg", None, None)
             raise RuntimeError("stop")
-    assert preparation._reconstruction.get() is None and calls == [tmp_path.resolve()]
-    (work/"file").touch()
+    assert preparation._reconstruction.get() is None
     with pytest.raises(ValueError, match="empty"):
-        with preparation.isolated_preparation(tmp_path, work):
+        with preparation.isolated_preparation(tmp_path, work, fingerprints={"inventory":"same"}):
             pytest.fail("nonempty workspace admitted")
 
 
