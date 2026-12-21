@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "opensarship-research"
-version = "0.20.0"
+version = "0.20.1"
 description = "Reproducible OpenSARShip canonical VTOR, scientific enhancements, VQA and stratified benchmarks"
 readme = "README.md"
 requires-python = ">=3.10"

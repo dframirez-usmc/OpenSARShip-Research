@@ -1,3 +1,8 @@
+# v0.20.1 — Windows VTOR catalog path compatibility
+
+- Normalize ordinary and extended-length Windows path namespaces after filesystem resolution before canonical/model containment checks; retain extended paths for artifact I/O.
+- Cover local-drive and UNC paths, ordinary/extended catalog reopening, and rejection of sibling, external and escaping link targets. No changes to scientific policy, canonical source bytes or split allocation.
+
 # v0.20.0 — Canonical VTOR and Stratified VQA Benchmark
 
 - Establish the five-stage workflow: canonical source verification, canonical ETL into VTOR, scientific enhancements, unsplit VQA, and group-stratified experimental split.

@@ -244,8 +244,8 @@ def verify(directory):
 class Catalog:
     """Read immutable canonical relations, source assets and the source graph."""
     def __init__(self,root,directory,*,expected_sha256=None):
-        self.root=Path(root).resolve();self.directory=Path(directory)
-        require(self.directory.resolve().is_relative_to((self.root/"enhancements/vtor/canonical").resolve()),
+        self.root=Path(root).resolve();self.directory=acq.filesystem_path(directory)
+        require(acq.resolved_within(self.directory,self.root/"enhancements/vtor/canonical"),
                 "Canonical directory outside workspace")
         if expected_sha256 is not None:
             require(sha256_file(self.directory/"manifest.json")==expected_sha256,"Canonical manifest differs")

@@ -1,12 +1,12 @@
 """Synthetic canonical source coverage and new VQA-first split regression."""
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from types import SimpleNamespace
 from contextlib import contextmanager
 import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
-from opensarship import vtor_canonical as vc, dataset_model as dm, vtor_build as vb, stratified_split as ss, vqa
+from opensarship import acquisition as acq, vtor_canonical as vc, dataset_model as dm, vtor_build as vb, stratified_split as ss, vqa
 from opensarship.pipeline import sha256_file
 from opensarship.split_exports import digest, write_json, verify_manifest
 from test_vtor import fixture
@@ -51,6 +51,13 @@ def test_canonical_conserves_files_and_has_no_enhancements(tmp_path,monkeypatch)
     m=vc.verify(path)
     assert m["counts"]["source_files"]==5 and m["counts"]["xml_documents"]==2
     catalog=vc.Catalog(tmp_path,path)
+    # The builders use the extended Windows namespace; receipt paths and
+    # workspace roots use ordinary spelling. Both must open the same catalog.
+    assert vc.Catalog(tmp_path,Path(acq.ordinary_path(path))).manifest==m
+    assert vc.Catalog(acq.filesystem_path(tmp_path),path).manifest==m
+    outside=tmp_path/"not_canonical";outside.mkdir()
+    with pytest.raises(ValueError,match="Canonical directory outside workspace"):
+        vc.Catalog(tmp_path,outside)
     assert catalog.read("observations")["omitted"].null_count==2
     assert catalog.read("rasters")["eligible"].null_count==2
     assert b"<unmapped" in catalog.read("xml_documents")["xml_bytes"][0].as_py()
@@ -60,6 +67,10 @@ def test_canonical_conserves_files_and_has_no_enhancements(tmp_path,monkeypatch)
     assert vc.build(tmp_path,None,src)==path
     model=dm.publish(tmp_path,path)
     c=dm.Catalog(tmp_path,model)
+    assert dm.Catalog(tmp_path,Path(acq.ordinary_path(model))).canonical.manifest==m
+    assert dm.Catalog(acq.filesystem_path(tmp_path),model).canonical.manifest==m
+    with pytest.raises(ValueError,match="Model outside workspace"):
+        dm.open_model(tmp_path,outside)
     assert c.mode=="canonical" and c.read("canonical.source_files").num_rows==5
     with pytest.raises(ValueError,match="Enhanced data"):
         c.read("enhanced.metadata.target_features")
@@ -69,6 +80,35 @@ def test_canonical_conserves_files_and_has_no_enhancements(tmp_path,monkeypatch)
     source.write_bytes(b"tampered")
     with pytest.raises(ValueError,match="bytes differ"):
         catalog.source_path(files[0]["file_id"])
+
+
+@pytest.mark.parametrize("parent,child,expected",[
+    (r"D:\workspace\canonical", r"\\?\D:\workspace\canonical\snapshot", True),
+    (r"\\?\D:\workspace\canonical", r"d:\workspace\canonical\snapshot", True),
+    (r"\\server\share\canonical", r"\\?\UNC\server\share\canonical\snapshot", True),
+    (r"\\?\UNC\server\share\canonical", r"\\server\share\canonical\snapshot", True),
+    (r"D:\workspace\canonical", r"\\?\D:\workspace\canonical_elsewhere\snapshot", False),
+    (r"D:\workspace\canonical", r"\\?\E:\workspace\canonical\snapshot", False),
+    (r"\\server\share\canonical", r"\\?\UNC\server\other\canonical\snapshot", False),
+])
+def test_resolved_windows_containment_namespaces(parent,child,expected):
+    # PureWindowsPath simulates resolve() results on any host, including the
+    # ordinary/extended namespace mismatch that Windows exposed in v0.20.0.
+    root=SimpleNamespace(resolve=lambda:PureWindowsPath(parent))
+    path=SimpleNamespace(resolve=lambda:PureWindowsPath(child))
+    assert acq.resolved_within(path,root) is expected
+
+
+def test_resolved_containment_rejects_link_outside_workspace(tmp_path):
+    family=tmp_path/"canonical";family.mkdir()
+    outside=tmp_path/"outside";outside.mkdir()
+    link=family/"escape"
+    try:
+        link.symlink_to(outside,target_is_directory=True)
+    except (OSError,NotImplementedError):
+        pytest.skip("Directory symbolic links unavailable on this host")
+    assert not acq.resolved_within(link,family)
+
 
 def test_partition_existing_samples_without_regeneration(tmp_path):
     source=tmp_path/"vqa"; source.mkdir()

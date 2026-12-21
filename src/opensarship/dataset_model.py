@@ -66,7 +66,7 @@ def open_model(root,directory):
         path=root/vb.vtor.safe_relative(row["path"])
         # Relative paths point only to the expected artifact family.
         family=root/"enhancements/vtor"/("canonical" if name=="canonical" else "snapshots")
-        require(path.resolve().is_relative_to(family.resolve()) and not path.is_symlink() and
+        require(acq.resolved_within(path,family) and not path.is_symlink() and
                 manifest_hash(path)==row["sha256"],"Model component differs: "+name)
         paths[name]=path
     vc.verify(paths["canonical"])
