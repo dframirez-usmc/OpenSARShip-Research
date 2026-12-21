@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "opensarship-research"
-version = "0.19.14"
-description = "Reproducible OpenSARShip ETL, static benchmark assembly and EDA"
+version = "0.20.3"
+description = "Reproducible OpenSARShip canonical VTOR, scientific enhancements, VQA and stratified benchmarks"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [

@@ -68,14 +68,13 @@
       "problemMatcher": []
     },
     {
-      "label": "OpenSARShip: Build enhancements",
+      "label": "OpenSARShip: Build canonical and enhanced VTOR (local)",
       "type": "process",
       "command": "${command:python.interpreterPath}",
       "args": [
         "-u",
         "tools/validate_release.py",
-        "--profile",
-        "enhancements"
+        "--catalog-only"
       ],
       "options": {
         "cwd": "${workspaceFolder}"
@@ -90,14 +89,14 @@
       "problemMatcher": []
     },
     {
-      "label": "OpenSARShip: Validate Experimental Split",
+      "label": "OpenSARShip: Build canonical VTOR (local)",
       "type": "process",
       "command": "${command:python.interpreterPath}",
       "args": [
         "-u",
         "tools/validate_release.py",
-        "--profile",
-        "split-data"
+        "--mode",
+        "canonical"
       ],
       "options": {
         "cwd": "${workspaceFolder}"
@@ -112,14 +111,14 @@
       "problemMatcher": []
     },
     {
-      "label": "OpenSARShip: Full release validation (may repair)",
+      "label": "OpenSARShip: Complete enhanced validation and audit (local)",
       "type": "process",
       "command": "${command:python.interpreterPath}",
       "args": [
         "-u",
         "tools/validate_release.py",
-        "--profile",
-        "full"
+        "--mode",
+        "enhanced"
       ],
       "options": {
         "cwd": "${workspaceFolder}"
@@ -140,29 +139,6 @@
       "args": [
         "-u",
         "tools/publish_validation.py"
-      ],
-      "options": {
-        "cwd": "${workspaceFolder}"
-      },
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated",
-        "focus": true,
-        "clear": true,
-        "showReuseMessage": true
-      },
-      "problemMatcher": []
-    },
-    {
-      "label": "OpenSARShip: Validate experimental split and publish (public GitHub)",
-      "type": "process",
-      "command": "${command:python.interpreterPath}",
-      "args": [
-        "-u",
-        "tools/validate_release.py",
-        "--profile",
-        "split-data",
-        "--publish"
       ],
       "options": {
         "cwd": "${workspaceFolder}"
@@ -200,14 +176,13 @@
       "problemMatcher": []
     },
     {
-      "label": "OpenSARShip: Generate and validate VQA",
+      "label": "OpenSARShip: Generate unsplit VQA (local)",
       "type": "process",
       "command": "${command:python.interpreterPath}",
       "args": [
         "-u",
         "tools/validate_release.py",
-        "--profile",
-        "vqa"
+        "--skip-split"
       ],
       "options": {
         "cwd": "${workspaceFolder}"
@@ -226,15 +201,12 @@
     {
       "id": "opensarshipValidationProfile",
       "type": "pickString",
-      "description": "Choose the validation profile (setup/full may repair canonical data)",
+      "description": "Choose an eligible explicitly public validation profile (setup may repair canonical data)",
       "options": [
         "unit-tests",
         "integrity",
         "setup",
-        "enhancements",
-        "split-data",
-        "vqa",
-        "full"
+        "enhancements"
       ],
       "default": "unit-tests"
     }

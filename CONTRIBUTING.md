@@ -2,6 +2,8 @@
 
 This repository extends the published OpenSARShip datasets into a reproducible research corpus and task-specific machine-learning benchmarks. Scientific correctness, traceable data transformations, and explicit researcher acceptance take precedence over preserving historical developmental implementations. This document records the operating protocol for human contributors and AI-assisted development, including future ChatGPT sessions. Read it before making changes. Detailed commands and technical methods live in [docs/](docs/README.md); see the [development strategy](docs/development_strategy.md) and [validation guide](docs/validation.md).
 
+The current v0.20 entry point is `python tools/validate_release.py`. Use `--mode canonical` for the canonical VTOR baseline, `--catalog-only` for an enhanced model without downstream outputs, or `--skip-split` for unsplit VQA. See [v0.20 architecture](docs/v0.20_canonical_vtor.md). Older numbered ETL identifiers are internal checkpoint compatibility keys only.
+
 ## 1. Human-directed development loop
 
 1. At the beginning of each development session, inspect GitHub issues and new validation comments, open PRs, main, relevant feature branches and recent commits. The researcher may have committed, merged or changed branches outside the conversation. Do not assume the prior session's head is current.
@@ -66,17 +68,15 @@ Read [current scientific policy](docs/current_scientific_policy.md) before chang
 
 ## 6. Validation and publication
 
-Run from a clean checkout with the correct editable environment. All profiles check dependencies, run pytest and compile the Python sources. The default is the offline, local-only `vtor-rebuild` with `unsplit_v1`. It starts without a prompt. Use `--dry-run` to preview or `--no-yes` to require confirmation. See the [rebuild guide](docs/v0.19_vtor_consolidation.md) and [acceptance checklist](docs/validation.md).
+Run from a clean checkout with the correct editable environment. All profiles check dependencies, run pytest and compile the Python sources. The default is the offline, local-only `dataset-pipeline` with `unsplit_v1`. It starts without a prompt. Use `--dry-run` to preview or `--no-yes` to require confirmation. See the [current workflow](docs/v0.20_canonical_vtor.md) and [acceptance checklist](docs/validation.md).
 
 ```bash
 python tools/validate_release.py
 ```
 
-Use `--repeat` to add independent reconstruction from the golden dataset. Neither mode creates a split, exports VQA or publishes evidence. Keep local paths, per-record data, logs and detailed receipts private. Review the exact commit, input version, step results and evidence scope before accepting changes.
+The default `dataset-pipeline` workflow (also `--profile full`) verifies the approved source, canonical VTOR, enhancements, unsplit VQA, final split and independent audit. Canonical mode or early-stop options run only the requested prefix. It does not repair source data by default or publish evidence. Use the explicit `--profile vtor-rebuild --repeat` command only for the historical independent snapshot diagnostic. Keep local paths, per-record data, logs and detailed receipts private. Review the exact commit, input version, step results and evidence scope before accepting changes.
 
-The explicit `--profile full` workflow includes offline archive-backed setup, integrity, enhancements, unsplit VQA, an experimental split and partitioned VQA. It can repair sources. Use `--allow-new-split` only for an approved new optimization when no lock exists. Preserve existing membership when testing reuse. [Analytical reports](reports/README.md) are separate. Routine rebuilds require no cleanup.
-
-For publication-capable profiles, preview and authorize only the intended aggregate evidence. See [publication and retry](docs/development_strategy.md#github-evidence-publication-optional). If validation fails, inspect the step log, correct the cause and retest the changed revision. CI and unit tests do not establish full-corpus behavior.
+The old fresh split optimization and split-first VQA profiles are retired. Preserve existing membership and use exact manifests and prior receipts when testing reuse. [Analytical reports](reports/README.md) are separate; routine rebuilds require no cleanup. The [v0.20.3 baseline](docs/v0.20.3_scientific_baseline.md) records the current aggregate evidence. Documentation-only changes do not require regeneration of unchanged scientific products.
 
 ## 7. Pull request and release acceptance
 
@@ -84,7 +84,7 @@ Before requesting merge, confirm that the PR documents its intent and scientific
 
 Before tagging a major golden release, obtain explicit researcher approval of canonical data, split and task-specific datasets in scope, their scientific methodology, portable and physical fingerprints, reproducibility instructions, applicable source rights, and release metadata. See [dataset publication](docs/dataset_publication.md), [reference snapshot](docs/reference_snapshot.md), and [VQA](docs/visual_question_answering.md). Never infer golden acceptance from GitHub issue status, tests or counts alone.
 
-See [composable validation profiles](docs/development_strategy.md#composable-validation-profiles) for ordered workflows, mode-specific evidence and compact authorized publication output.
+See [current validation profiles](docs/development_strategy.md#routine-operation) for ordered workflows, mode-specific evidence and compact authorized publication output.
 
 ## 8. Geometry and derived imagery development
 

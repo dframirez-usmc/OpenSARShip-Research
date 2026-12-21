@@ -11,7 +11,7 @@ from tqdm.auto import tqdm
 SHOW_TABLES=ContextVar('opensarship_show_tables',default=False)
 PROGRESS=ContextVar('opensarship_progress',default=True)
 COLOR=ContextVar('opensarship_color',default=True)
-STAGE_NAMES={2:'Inventory and product identification',3:'XML audit',4:'Metadata normalization',5:'Image and metadata association',6:'Redundancy and vessel identity',7:'Compiled dataset construction',8:'Image characterization',9:'Population and taxonomy analysis',10:'Static benchmark construction',11:'Research visualization'}
+STAGE_NAMES={2:'Inventory and product identification',3:'XML audit',4:'Metadata normalization',5:'Image and metadata association',6:'Redundancy and vessel identity',7:'Compiled dataset construction',8:'Image characterization',9:'Population and taxonomy analysis',10:'Historical benchmark replay',11:'Research visualization'}
 
 STAGE = ContextVar("opensarship_stage", default=None)
 

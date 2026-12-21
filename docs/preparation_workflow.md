@@ -2,8 +2,8 @@
 
 | Starting state | Command | Effect |
 | --- | --- | --- |
-| Existing exact golden tree, with or without derived products | `python tools/validate_release.py` | [Offline VTOR rebuild](v0.19_vtor_consolidation.md#rebuild-from-the-golden-dataset) with canonical-only preparation |
-| Existing golden tree, preparation only | `python scripts/setup_dataset.py --canonical-only --offline` | Build or verify phases 2–9 without archive access |
+| Existing exact golden tree, with or without derived products | `python tools/validate_release.py` | [Five-stage pipeline](v0.20_canonical_vtor.md); use `--mode canonical` to stop at canonical VTOR |
+| Existing golden tree, preparation only | `python scripts/setup_dataset.py --canonical-only --offline` | Build or verify internal canonical ETL checkpoints without archive access |
 | Existing finalized preparation, verification only | `python tools/validate_release.py --profile integrity` | Check current source and prepared state, leaving both intact |
 | First setup or authorized source recovery | `python scripts/setup_dataset.py` | Verify three ZIPs, create or repair the canonical corpus as needed and prepare the ETL |
 
@@ -19,18 +19,18 @@ The following steps describe **archive-backed setup** via the script or `opensar
 
 ## ETL responsibilities
 
-| Console step | Stored phase | Scientific purpose |
-| --- | ---: | --- |
-| Inventory | 2 | Product, representation, target coordinates and file identity |
-| XML audit | 3 | Strict parsing, roles, schema/coordinate correspondence |
-| Metadata normalization | 4 | Raw fields, normalized values, provenance, invalid/missing flags |
-| Association | 5 | Observation-to-XML and standalone-JPEG links |
-| Redundancy | 6 | Content comparisons, candidate vessel and canonical groups |
-| Compiled tables | 7 | Final observation and image catalogs |
-| Characterization | 8 | Native decode, dimensions, sampling, content and eligibility |
-| Population | 9 | Source-label summaries and original exploratory taxonomy |
+| ETL operation | Scientific purpose |
+| --- | --- |
+| Inventory | Product, representation, target coordinates and file identity |
+| XML audit | Strict parsing, roles, schema/coordinate correspondence |
+| Metadata normalization | Raw fields, normalized values, provenance, invalid/missing flags |
+| Association | Observation-to-XML and standalone-JPEG links |
+| Redundancy | Content comparisons, candidate vessel and canonical groups |
+| Compiled tables | Final observation and image catalogs |
+| Characterization | Native decode, dimensions, sampling, content and eligibility |
+| Population | Source-label summaries and original exploratory taxonomy |
 
-These eight stages run only after canonical filenames are known. Pre-rename requirements are physical verification, repair, and pinned mapping replay. The optional standards-based taxonomy uses verified compiled tables; it does not rerun image characterization if the ETL is reusable. See [vessel taxonomy](vessel_taxonomy.md). New enrichment/task views should join via stable keys rather than replace canonical tables or write inside `dataset/`.
+These eight internal ETL operations run only after canonical filenames are known and feed the canonical VTOR catalog during the same pipeline operation. Historical numeric checkpoint identifiers remain internal cache keys, not processing-stage names. Pre-rename requirements are physical verification, repair, and pinned mapping replay. The optional standards-based taxonomy uses verified compiled tables; it does not rerun image characterization if the ETL is reusable. See [vessel taxonomy](vessel_taxonomy.md). New enrichment/task views should join via stable keys rather than replace canonical tables or write inside `dataset/`.
 
 ## Reports, diagnostics and reuse
 
@@ -52,4 +52,4 @@ assert result['exact_matches']
 
 A missing preparation pointer or checkpoint can be recovered directly from a complete golden dataset. The default validator uses canonical-only preparation, which rejects missing, changed or extra entries and pending XML migration. It skips legacy layout migration and source repair. It can create a new preparation run and audit while retaining the original source files. The validator requires passing scientific reference checks before proceeding to VTOR.
 
-Keep the approved references in the checkout. Existing preparation receipts bind local paths and checkpoint identities. For older workspaces see [layout migration](layout_migration.md) and [width migration](width_migration.md). The validator creates no experimental split. Retain the relevant frozen lock if you need to reproduce earlier membership.
+Keep the approved references in the checkout. Existing preparation receipts bind local paths and checkpoint identities. For older workspaces see [layout migration](layout_migration.md) and [width migration](width_migration.md). Canonical mode creates no experimental split; Enhanced mode creates the benchmark only after unsplit VQA. Retain the relevant frozen lock if you need to reproduce earlier membership.

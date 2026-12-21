@@ -5,11 +5,13 @@ Tracked entry point: `generate_reports.py`. Generated report-family directories 
 
 ## VTOR validation reports
 
-Run `python tools/validate_release.py` from the root to create a local receipt under `reports/validation/<run-id>/`. The [rebuild guide](../docs/v0.19_vtor_consolidation.md#interpret-the-receipt) explains the JSON and Markdown results. Add `--repeat` to that command for an independent reconstruction. Neither command runs this directory's analytical report generator.
+Run `python tools/validate_release.py` from the root for the complete enhanced pipeline and independent benchmark audit. Use `--mode canonical` to verify only the canonical VTOR model. Inspect `reports/validation/<run-id>/validation_report.json`, `validation_report.md`, `dataset-pipeline.json` and, for complete enhanced mode, the benchmark audit report directory. The standalone command reuses exact products:
 
-The optional `--release` checks add `local.release` to the same evidence step. Check the number of frozen locks and exports before claiming split coverage. `--repeat` adds independent reconstruction results. Worker settings, peak process memory when available and loop throughput remain local.
+```bash
+python scripts/audit_benchmark.py --receipt "reports/validation/<run-id>/dataset-pipeline.json"
+```
 
-The standalone `vtor`, `vtor-identity`, `vtor-graph` and `vtor-vessel` diagnostics below use their original v0.18 product selection. To inspect the current snapshot directly, [open it by receipt](../docs/v0.19_vtor_consolidation.md#read-a-snapshot). The historical version numbers below are examples. Select inputs that exist locally.
+Standalone reports are stored under `reports/benchmark_audit/<run-id>/`. Review `audit_summary.json`, `class_group_diagnostic.json`, `reproducibility_receipt.json`, statistics/provenance/skip tables and SVG/PNG figures. See the [audit guide](../docs/v0.20.2_benchmark_audit.md) and [validated scientific baseline](../docs/v0.20.3_scientific_baseline.md). The older `--profile vtor-rebuild --release --repeat` is a distinct snapshot diagnostic. Keep detailed reports private; neither local workflow invokes the historical analytical report generator below.
 
 ## Run every analytical report family
 

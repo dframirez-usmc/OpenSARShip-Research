@@ -79,6 +79,24 @@ def filesystem_path(path):
     return Path(windows_extended_path(path)) if os.name=="nt" else path
 
 
+
+def resolved_within(path, parent):
+    """Compare resolved filesystem locations in the same path namespace.
+
+    Windows resolve() can preserve the extended-length prefix on one operand
+    but omit it on another. Normalize both resolved Windows paths before
+    comparing components; do not resolve by string prefix or bypass symlinks.
+    The original paths remain available for extended-length filesystem I/O.
+    """
+    def comparable(value):
+        resolved = value.resolve()
+        if isinstance(resolved, PureWindowsPath):
+            return PureWindowsPath(windows_extended_path(resolved))
+        return resolved
+
+    return comparable(path).is_relative_to(comparable(parent))
+
+
 def ordinary_path(path):
     """Strip the Windows API namespace from display-only paths."""
     value = str(path)

@@ -1,50 +1,29 @@
 # Metadata-derived visual question answering
 
-## Workflow
+## Current workflow
 
-VQA generation is separate from the [VTOR rebuild](v0.19_vtor_consolidation.md). A successful rebuild prepares the unsplit measurement view. It leaves the VQA output directory untouched.
-
-### Unsplit VQA from current enhancements
-
-After a successful rebuild, export directly from its verified measurement component.
+In v0.20, VQA always runs on the enhanced **unsplit** model after scientific curation and before experimental splitting. The default five-stage validation performs both operations in order. Stop after VQA with:
 
 ```bash
-python scripts/create_vqa_samples.py --vtor
+python tools/validate_release.py --mode enhanced --skip-split
 ```
 
-Use `--rebuild-run <run-id>` in place of `--vtor` to pin a particular `unsplit_v1` run. [Create_VQA_Samples.ipynb](../notebooks/Create_VQA_Samples.ipynb) defaults to the same native input. Set `USE_VTOR = False` for the existing split workflow. The native input has its own identity, so sample IDs can differ from a compatibility export.
-
-To check sample and skip accounting without writing VQA, run `python tools/validate_release.py --release`. For the compatibility workflow, run
+For exact-artifact reuse, use the enhanced model path recorded in `dataset-pipeline.json`:
 
 ```bash
-python tools/validate_release.py --profile vqa-unsplit --enhancement-version unsplit_v1
+python scripts/create_vqa_samples.py --model "<enhanced model directory>"
+python scripts/experimental_split.py --model "<enhanced model directory>" --vqa "<unsplit VQA directory>"
 ```
 
-The `vqa-unsplit` profile otherwise defaults to `v1`. The compatibility exporter verifies the native measurement view, then resolves or writes `enhancements/vqa_inputs/unsplit_v1/<identity>/all.parquet`. It preserves compatible earlier namespaces. The generator reads that input and writes `outputs/vqa/v0.8.3/<identity>/all.parquet` with `split="all"`. No Phase 10 split is needed. An enhancement version selects a versioned input, not a specific snapshot receipt.
+The first script produces `outputs/vqa/v0.8.3/<identity>/all.parquet` from the model's verified measurements. The second partitions those rows, preserving their sample IDs, questions, answers and provenance. A canonical-only model cannot generate VQA because its omission decisions are unevaluated. The default representation and scientific label policies are unchanged; the experimental partitioning policy is new. Previously generated partitioned VQA artifacts remain available for historical research comparison, not as inputs to the new pipeline.
 
-### Partitioned VQA
+See the [v0.20 architecture and validation guide](v0.20_canonical_vtor.md) and [current benchmark protocol](research_benchmarks.md).
 
-For an existing `v1` split lock and matching prepared inputs, run
-
-```bash
-python tools/validate_release.py --profile split-data --split-version v1 --verify-reuse
-python tools/validate_release.py --profile vqa --split-version v1
-```
-
-The first command verifies and exports frozen membership, then checks reuse. The second reads the serialized partitions. Use the same named version for both. Creating a new split is a [separate decision](research_benchmarks.md#current-executable-protocol).
-
-For generation alone, `python scripts/create_vqa_samples.py --enhancement-version unsplit_v1` selects the unsplit view. Without an input option, the script looks for the `v1` split. Use `--input-dir` for an exact existing export if selection is ambiguous. The default representation is `Patch_Uint8`. Completed labels are enabled in both partitions and `--include-recovered-train` is a deprecated compatibility flag.
 
 ## Storage and lineage
 
-    outputs/experimental_split/v0.4.0/<split-version>/<identity-sha256>/
-        static_split_lock.json
-        train.parquet
-        test.parquet
-        manifest.json
     outputs/vqa/v0.8.3/<identity-sha256>/
-        train.parquet
-        test.parquet
+        all.parquet
         question_registry.json
         coverage.json
         metadata_coverage.json
@@ -53,8 +32,15 @@ For generation alone, `python scripts/create_vqa_samples.py --enhancement-versio
         singleton_image_accounting.json
         tonnage_availability.json
         manifest.json
+    outputs/experimental_split/v0.20.0/<identity-sha256>/
+        train.parquet
+        test.parquet
+        assignments.parquet
+        coverage.json
+        split_lock.json
+        manifest.json
 
-Parquet with Zstandard compression preserves typed scalar columns and supports efficient column projection, row groups, Pandas, Arrow and Hugging Face datasets. No pickle and no duplicated image bytes. Input rows contain all Phase 10 observation columns, source taxonomy columns, full reconstruction, complete per-observation physical image catalog (compiled, characterization, geometry, channel statistics and benchmark records) and dual-view records. Nested/heterogeneous values are canonical JSON columns documented by manifest; nulls are standardized and tuples become arrays. Image paths relative to dataset/ are authoritative for opening pixels; historical absolute paths are audit only. Both partitions share a schema and can be loaded separately; a single partition file plus its manifest is sufficient for an independent split-specific VQA run. The manifest includes artifact bytes hashes, separate membership fingerprints, phase-10, source reference and enhancement manifest identities, version and generator hashes. Version directories are immutable and content-addressed by lineage/configuration; existing artifacts are verified rather than overwritten. Same logical inputs with a different serialization environment may produce a new identity. These are integrity fingerprints, not signatures.
+Parquet with Zstandard compression preserves typed scalar and nested columns and supports efficient column projection. Source images are referenced by verified dataset paths, not duplicated. The unsplit VQA inputs refer to an exact enhanced VTOR measurement manifest. The final benchmark binds the exact canonical, enhanced and unsplit VQA manifests and preserves all sample fields except the split designation. Version directories are content-addressed by lineage/configuration and hashed artifacts; existing products are verified rather than overwritten.
 
 ## VQA record contract
 
@@ -69,7 +55,7 @@ One sample per eligible selected image and nonmissing eligible source field. Def
 
 The source field registry is versioned in the code and exported as question_registry.json. Observed dimensions (AIS, MarineTraffic, manual SAR), source-specific broad vessel category/specific vessel type, AIS speed, derived manual bow direction and exploratory gross tonnage/deadweight are supported. Image-relative AIS course/heading templates are registered but intentionally skipped pending verification of North_Direction sign, raster handedness and projection. Their geographic originals remain in the split inputs. The bow direction uses atan2(head_x-tail_x, tail_y-head_y) modulo 360 degrees, clockwise from raster up; not true geographic heading, and not used for standalone JPEGs whose raster frame is unverified. Velocity, absolute heading, course, tonnage and deadweight can be poorly identifiable from a static chip; exploratory flags distinguish those tasks. No draught/ROT unit guess, identity, names, positions, flag or ship year targets. Non-vessel and ambiguous objects are excluded from ship questions.
 
-Default labels are observed only. All three directional questions are withheld pending geometry approval. Taxonomy normalization is useful without filling missing observations. Optional recovered TRAIN questions explicitly identify inferred same-vessel donor evidence, never masquerade as source-reported facts. Require all donor IDs in the same TRAIN partition. Do not use cross-standard translations or inferred TEST labels. Full enhancement provenance is retained locally. Annotation agreement is not independent ground truth. Target-centered crop size itself can encode geometry; report a crop-size prior baseline and avoid conflating geometry priors with visual inference.
+Default labels are observed only. All three directional questions are withheld pending geometry approval. Taxonomy normalization is useful without filling missing observations. Historical optional recovered TRAIN questions were explicitly marked. The v0.20 exporter uses the existing unsplit observed-answer policy; any recorded donor links are protected at final partitioning. Do not use cross-standard translations as observed truth. Full enhancement provenance is retained locally. Annotation agreement is not independent ground truth. Target-centered crop size itself can encode geometry; report a crop-size prior baseline and avoid conflating geometry priors with visual inference.
 
 ## Loading for model experiments
 
@@ -111,9 +97,9 @@ The [earlier architecture review](architecture_review.md) describes the v0.6.0 V
 
 ## Output layout (v0.14 onward)
 
-Final products now live under `outputs/experimental_split/` and `outputs/vqa/`. The split export includes the original frozen lock. Historical products remain unchanged; rebuild explicitly from verified inputs. Product schema versions are independent of software release versions.
+Final products now live under `outputs/experimental_split/` and `outputs/vqa/`. The current split export includes an independent frozen membership lock. Historical products remain unchanged; rebuild explicitly from verified inputs. Product schema versions are independent of software release versions.
 
 
 ## Current operating instructions
 
-Use the [unsplit workflow](#unsplit-vqa-from-current-enhancements) or [partitioned workflow](#partitioned-vqa) above. Earlier experiments describe specific releases. See [scientific policy](current_scientific_policy.md) for donor support and label eligibility. VTOR recovery candidates and debug crops are separate from this VQA product.
+Use the [current workflow](#current-workflow) above. The old partitioned VQA workflow is retired; earlier experiments describe historical releases. See [scientific policy](current_scientific_policy.md) for donor support and label eligibility. VTOR recovery candidates and debug crops are separate from this VQA product.

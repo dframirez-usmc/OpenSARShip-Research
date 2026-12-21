@@ -539,12 +539,14 @@ def require_finalized_dataset(root, *, offline=True, assume_yes=False, sevenzip=
 
 def split_dataset(root, *, import_lock=None, split_version='v1', allow_new_split=False,
                   solver_time_limit_sec=None, export=True):
-    """Verify an existing split or explicitly create a named, immutable variant.
+    """Verify an existing split or import a named historical membership.
 
-    v1 denotes the historical Phase 10 location. A new version uses the same
-    verified ETL and a separate checkpoint/lock/figure directory. No existing
-    assignment is overwritten, even when a new solver budget is requested.
+    v1 denotes the historical benchmark location. A different version
+    uses a separate checkpoint/lock directory. Fresh selection is retired;
+    existing artifacts and explicitly imported prior membership are read-only.
     """
+    if allow_new_split:
+        raise ValueError("Fresh legacy optimization is retired; use the v0.20 unsplit VQA benchmark")
     from dataclasses import replace
     from .layout import read_split_lock
     from .pipeline import _verify_checkpoint, load_benchmark
@@ -596,8 +598,8 @@ def split_dataset(root, *, import_lock=None, split_version='v1', allow_new_split
             else:
                 with staged.open('xb') as stream:
                     stream.write(Path(import_lock).read_bytes())
-        if not lock.exists() and not staged.exists() and not allow_new_split:
-            raise ValueError('No frozen split in this version; explicitly use --allow-new-split')
+        if not lock.exists() and not staged.exists():
+            raise ValueError('No frozen historical split; import an approved lock or use the v0.20 unsplit VQA benchmark')
         prior=read_split_lock(lock if lock.exists() else staged) if lock.exists() or staged.exists() else None
         budget=float(solver_time_limit_sec if solver_time_limit_sec is not None else
                      (prior['config']['solver_time_limit_sec'] if prior and lock.exists() else 100.))

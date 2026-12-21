@@ -32,6 +32,8 @@ The design preserves source bytes where possible, differentiates observed from d
 | Candidate vessel groups | 8,734 |
 | Image-level eligible files | 119,479 |
 
+The validated v0.20 scientific baseline contains **411,953** unsplit VQA samples across **17** tasks, partitioned into 329,811 TRAIN and 82,142 TEST samples, with zero violations of the implemented leakage constraints. See the [scientific baseline dossier](docs/v0.20.3_scientific_baseline.md) for evidence, counts, provenance, rare-class coverage, numerical limitations and reproducibility fingerprints. This is not an official golden release.
+
 The canonical catalog retains omitted observations. Eligibility depends on the research task. See the [reference snapshot](docs/reference_snapshot.md) for definitions and the [scientific policy](docs/current_scientific_policy.md) for production boundaries.
 
 ## Quick start
@@ -42,66 +44,83 @@ Run commands from the repository root in a clean checkout with the project's Pyt
 python -m pip install -r requirements.txt
 ```
 
-### Rebuild from an existing golden dataset
+### v0.20.3 — Documentation Consolidation and Scientific Baseline Finalization
 
-If `dataset/` contains the approved files, run
+The current workflow runs the following five stages in order. Canonical mode stops after stage 2; Enhanced mode runs the entire pipeline unless a stop option is selected.
+
+| Stage | Responsibility |
+| --- | --- |
+| 1. Canonical dataset preparation | Verify canonical file paths, bytes, and approved source reference; no automatic source repair |
+| 2. Canonical ETL into VTOR graph data model | Parse, normalize and associate all original source records and rasters; publish a content-addressed canonical catalog with the complete file inventory and original XML |
+| 3. Scientific data curation and enhancements | Join independent enhanced layers; preserve source evidence and apply omission flags without deleting canonical records |
+| 4. Multitask VQA dataset generation | Generate the complete unsplit question–answer population from verified enhanced measurements |
+| 5. Experimental split and benchmark construction | Assign protected vessel/content/donor components to TRAIN and TEST using seeded randomized multilabel stratification; partition the existing VQA rows |
+
+If the exact approved `dataset/` tree exists, build and validate without archive access:
 
 ```bash
-python tools/validate_release.py
+python tools/validate_release.py --mode canonical
+python tools/validate_release.py --mode enhanced --seed 42 --test-fraction 0.2
 ```
 
-This starts the local `vtor-rebuild` workflow immediately using `unsplit_v1`. It checks dependencies, tests and compilation, verifies the source, builds or verifies the prepared ETL and VTOR snapshot, then checks source integrity again. No ZIP files, prior reports, backups, split, VQA export or GitHub publication are required. Keep other writers closed.
+The second command is the default. Every stage verifies its hashed inputs. Repeated invocations reuse compatible verified artifacts; previous snapshots and benchmark locks are not overwritten. Canonical VTOR is a golden **candidate** until explicitly approved. See the [v0.20 architecture, invariants and validation guide](docs/v0.20_canonical_vtor.md).
 
 | Goal | Command |
 | --- | --- |
 | Preview without execution | `python tools/validate_release.py --dry-run` |
-| Ask before starting | `python tools/validate_release.py --no-yes` |
-| Include a [fresh independent reconstruction](docs/v0.19_vtor_consolidation.md#reproducibility) | `python tools/validate_release.py --repeat` |
-| Check graph, VQA and available frozen splits locally | `python tools/validate_release.py --release` |
-| Run both release and reproducibility checks | `python tools/validate_release.py --release --repeat` |
-| Use one worker for constrained storage or memory | `python tools/validate_release.py --workers 1` |
-| Verify existing source and preparation without rebuilding | `python tools/validate_release.py --profile integrity` |
+| Verify/build only canonical VTOR | `python tools/validate_release.py --mode canonical` |
+| Build canonical and enhanced VTOR only | `python tools/validate_release.py --catalog-only` |
+| Stop after unsplit VQA | `python tools/validate_release.py --skip-split` |
+| Reduce resource usage | `python tools/validate_release.py --workers 1` |
 | Check software only | `python tools/validate_release.py --profile unit-tests` |
+| Check existing source and preparation | `python tools/validate_release.py --profile integrity` |
 
-Open `reports/validation/<run-id>/validation_report.md` for the result, snapshot location and timings. Use the matching JSON file to [open that snapshot in Python](docs/v0.19_vtor_consolidation.md#read-a-snapshot). The catalog includes omitted observations. The narrower measurement cohort carries no TRAIN/TEST assignment.
+Complete enhanced validation also performs an independent, read-only benchmark audit and emits publication figures, statistical tables, reproducibility receipts and a targeted class/group diagnostic. Audit existing products without rebuilding: `python scripts/audit_benchmark.py --receipt reports/validation/<run-id>/dataset-pipeline.json`. See the [v0.20.2 benchmark audit guide](docs/v0.20.2_benchmark_audit.md).
+
+Open `reports/validation/<run-id>/validation_report.md` and `dataset-pipeline.json` for the exact catalog/output locations, counts, fingerprints, timings and class-coverage results. This validation profile is local only. TRAIN retains all emitted classes; TEST coverage is best effort when leakage groups are indivisible. The benchmark does not claim acquisition disjointness or perfect physical-vessel identification.
 
 ### First setup or archive-backed recovery
 
-Only use this path to create or repair the source tree. Install a RAR-capable [7-Zip CLI](https://www.7-zip.org/) for extraction. Setup verifies the three original archives and can download missing archives with approval. Add `--offline` if all three are available locally. See [preparation and recovery](docs/preparation_workflow.md) and the [width migration guide](docs/width_migration.md) for older workspaces.
+Only use this path to create or repair the source tree. Install a RAR-capable [7-Zip CLI](https://www.7-zip.org/) for extraction. Setup verifies the three original archives and can download missing archives with approval. Add `--offline` if all three are available locally. See [preparation and recovery](docs/preparation_workflow.md).
 
 ```bash
 python scripts/setup_dataset.py
 python tools/validate_release.py
 ```
 
-### Other workflows
+### Exact-product interfaces
 
-`scripts/build_enhancements.py --offline` runs the supporting metadata stages. `scripts/build_vtor_snapshot.py` builds from a finalized preparation. The validation command above coordinates preparation, snapshot construction and evidence collection.
+```bash
+python scripts/build_vtor_snapshot.py --mode canonical
+python scripts/build_vtor_snapshot.py --mode enhanced
+python scripts/create_vqa_samples.py --model "<enhanced model directory>"
+python scripts/experimental_split.py --model "<enhanced model directory>" --vqa "<unsplit VQA directory>" --seed 42 --test-fraction 0.2
+```
 
-The separate `--profile full` workflow includes archive-backed setup, [benchmark splitting](docs/research_benchmarks.md) and [VQA generation](docs/visual_question_answering.md). It may repair the source tree and requires an existing split lock or explicit authorization for a new split. See the [development strategy](docs/development_strategy.md) for workflow selection.
+The standalone scripts use the same implementation as the end-to-end pipeline. Historical checkpoint readers remain available for research comparison; generating partitioned VQA directly or optimizing a fresh historical benchmark is retired.
 
 ### Notebooks and library
 
-Open [Explore_VTOR.ipynb](notebooks/Explore_VTOR.ipynb) or use the same read-only API from the repository root.
+Use the exact model directory in the local validation receipt.
 
 ```python
-from opensarship.vtor_queries import Catalog
+from pathlib import Path
+from opensarship.dataset_model import Catalog
 
-catalog = Catalog.from_rebuild()
-print(catalog.run_id, catalog.commit)
-target = catalog.targets(scope="candidate").iloc[0].target_id
-evidence = catalog.target(target)
+root = Path.cwd()
+catalog = Catalog(root, root / "enhancements/vtor/models/enhanced/<identity>")
+files = catalog.read("canonical.source_files").to_pandas()
+observations = catalog.read("canonical.observations").to_pandas()
+curated = catalog.read("enhanced.structural.observations")
 ```
-
-Use `Catalog.from_rebuild(run="...")` to pin a [specific rebuild](docs/v0.19_vtor_consolidation.md#read-a-snapshot). For a separate unsplit VQA export run `python scripts/create_vqa_samples.py --vtor`.
 
 | Notebook | Purpose |
 | --- | --- |
-| `Setup_Dataset.ipynb` | Prepare and inspect the canonical catalog |
-| `Explore_VTOR.ipynb` | Inspect the relation inventory, metadata, vessel histories, events, raster ancestry, masks and induced graph |
-| `Experimental_Split.ipynb` | Construct or reuse the frozen benchmark |
-| `Create_VQA_Samples.ipynb` | Export and inspect unsplit VTOR samples or existing TRAIN/TEST partitions |
-| `Exploratory_Data_Analysis.ipynb` | Inspect benchmark results and render publication figures |
+| `Setup_Dataset.ipynb` | Canonical source preparation/recovery and canonical model |
+| `Explore_VTOR.ipynb` | Inspect explicit canonical/enhanced relations, source file evidence and graph |
+| `Create_VQA_Samples.ipynb` | Export and inspect unsplit VQA |
+| `Experimental_Split.ipynb` | Partition an exact completed unsplit VQA artifact |
+| `Exploratory_Data_Analysis.ipynb` | Inspect the v0.20 benchmark and class coverage |
 
 ## Data architecture
 
@@ -110,11 +129,13 @@ Use `Catalog.from_rebuild(run="...")` to pin a [specific rebuild](docs/v0.19_vto
 | `downloads/` | Three pinned source ZIPs and checksum receipts |
 | `dataset/` | Canonical source imagery, XML and documentation |
 | `enhancements/metadata/` | Verified metadata and content-addressed VTOR components |
-| `enhancements/vtor/` | Measurements, structural, metadata, raster and recovery tables, and snapshot indexes |
+| `enhancements/vtor/canonical/` | Complete immutable canonical VTOR catalog, source file inventory and raw XML |
+| `enhancements/vtor/models/` | Exact canonical-only or enhanced model manifests |
+| `enhancements/vtor/` | Independent enhanced measurement, structural, metadata, raster and recovery layers |
 | `enhancements/imagery/` | Full and compact SLC rasters, masks and debug crops |
 | `archived/` | Preserved prior dataset trees |
-| `enhancements/outputs/` | Intermediate ETL checkpoints and benchmark working state |
-| `outputs/experimental_split/` | Final typed TRAIN/TEST exports, manifest and frozen lock |
+| `enhancements/outputs/` | Internal canonical ETL caches and historical benchmark state |
+| `outputs/experimental_split/` | Final typed TRAIN/TEST VQA exports, manifest, assignments, coverage and frozen lock |
 | `outputs/vqa/` | Final versioned VQA datasets and coverage manifests |
 | `reports/` | Audits and validation evidence |
 | `src/opensarship/`, `scripts/`, `notebooks/` | Shared library and interfaces |
@@ -125,7 +146,7 @@ A finalized dataset must match the exact canonical file tree and hashes. Extras 
 ## Research and reporting
 
 - Start with the [documentation index](docs/README.md) and [VTOR schema inventory](docs/vtor_schema.md).
-- For split-independent summaries run `python reports/generate_reports.py --diagnostic population`. Use the [eligibility review](docs/eligibility_review.md) and [geometry review](docs/image_geometry.md) for existing split diagnostics.
+- For historical split-independent diagnostics run `python reports/generate_reports.py --diagnostic population`. Use the [eligibility review](docs/eligibility_review.md) and [geometry review](docs/image_geometry.md) for existing split diagnostics.
 - See [VQA provenance](docs/vqa_answer_provenance.md) and [classification support](docs/visual_question_answering.md#classification-support-v0135post3-vqa-v040) for label policy.
 
 ## Citation and data rights

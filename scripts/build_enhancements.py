@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build all supplementary products after setup_dataset.py succeeds."""
+"""Build the enhanced VTOR model on top of the canonical catalog; optional legacy diagnostics."""
 import argparse
 from pathlib import Path
 from opensarship import build_enhancements
@@ -18,6 +18,13 @@ if __name__ == '__main__':
         path,summary=build_orientation(Path(__file__).resolve().parents[1])
         print(path,summary)
         raise SystemExit(0)
+    if not (args.ground_plane or args.directional_recovery):
+        from opensarship.dataset_model import run
+        result=run(Path(__file__).resolve().parents[1],mode="enhanced",catalog_only=True,
+                   enhancement_version=args.enhancement_version)
+        print(result["local"]["model"])
+        raise SystemExit(0)
+    # Explicit historical diagnostics; not the v0.20 dataset pipeline.
     for name,(path,summary) in build_enhancements(Path(__file__).resolve().parents[1],offline=True,ground_plane=args.ground_plane,directional_recovery=args.directional_recovery,enhancement_version=args.enhancement_version).items():
         print(name, path)
         if 'observations' in summary and 'images' in summary:print(f"Observations: {summary['observations']:,}; images: {summary['images']:,}")

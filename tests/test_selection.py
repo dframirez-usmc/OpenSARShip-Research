@@ -1,20 +1,34 @@
-import numpy as np
-from scipy.optimize import milp
-from opensarship.selection import build_selection_problem
+"""Regression tests for v0.20 randomized multilabel leakage-group splitting."""
+from collections import defaultdict
+import pytest
+from opensarship.stratified_split import Groups, assign_groups
 
-def test_milp_exact_size_and_training_reservation():
-    # Five groups. The last has a rare class that must remain in training.
-    sizes=np.array([2,1,1,1,1]); allowed=np.array([True,True,True,True,False])
-    a=np.array([2,1,0,0,0]); b=np.array([0,0,1,1,0]); rare=np.array([0,0,0,0,1])
-    classes=[(a,2),(b,1),(rare,0)]
-    coverage=[dict(task='mt_subtype',counts=v) for v in (a,b,rare)]
-    strata=[('all',sizes,2)]
-    p=build_selection_problem(sizes,allowed,classes,coverage,strata,np.array([2.,.9,.2,.8,1.]),2,42)
-    result=milp(**p,options={'time_limit':5.,'mip_rel_gap':0.})
-    assert result.success
-    x=np.rint(result.x[:len(sizes)]).astype(int)
-    assert sizes@x==2 and x[4]==0
-    assert all(counts@x<=limit for counts,limit in classes)
-    # Coverage beats the high-quality two-member single-class component.
-    assert a@x==1 and b@x==1
-    assert x[1]==1 and x[3]==1
+def test_group_stratified_reproducible_class_reservation():
+    component={"a":"g1","aa":"g1","b":"g2","c":"g3","d":"g4","rare":"g5"}
+    labels={k:{("ais_taxonomy_type","cargo")} for k in ("a","aa","b")}
+    labels.update({k:{("marinetraffic_taxonomy_type","tanker")} for k in ("c","d")})
+    labels["rare"]={("ais_taxonomy_type","rare")}
+    a,report=assign_groups(component,labels,seed=42,test_fraction=.33)
+    b,_=assign_groups(dict(reversed(list(component.items()))),labels,seed=42,test_fraction=.33)
+    assert a==b and a["a"]==a["aa"] and a["rare"]=="train"
+    assert {r["status"] for r in report["classes"]}=={"both","single_protected_group"}
+    assert all(r["train"] for r in report["classes"])
+    assert len({a[k] for k in ("a","aa","b")})==2
+    assert len({a[k] for k in ("c","d")})==2
+
+def test_transitive_donor_and_content_links_including_omitted_intermediary():
+    g=Groups(["a","omitted","b","c","d"])
+    g.union("a","omitted");g.union("omitted","b")
+    g.witnesses([("sha","b"),("sha","c")],lambda x:x[0],lambda x:x[1])
+    assert g.find("a")==g.find("c")!=g.find("d")
+    mapping={k:g.find(k) for k in ("a","b","c","d")}
+    a,_=assign_groups(mapping,{},seed=3,test_fraction=.25)
+    assert a["a"]==a["b"]==a["c"]!=a["d"]
+    with pytest.raises(ValueError,match="Unknown leakage endpoint"):
+        g.union("a","unknown")
+
+def test_impossible_nonempty_split_rejected():
+    with pytest.raises(ValueError,match="Fewer than two"):
+        assign_groups({"a":"g","b":"g"},{})
+    with pytest.raises(ValueError,match="No valid nonempty"):
+        assign_groups({"a":"g1","b":"g2"},{"a":{("class","x")},"b":{("class","y")}})

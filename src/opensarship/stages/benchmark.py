@@ -12,8 +12,6 @@ import hashlib, json, gc
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-from scipy.optimize import milp, Bounds, LinearConstraint
-from scipy.sparse import coo_matrix
 import scipy
 from opensarship.runtime import display, log as print, progress, timed_operation
 
@@ -225,7 +223,7 @@ D['flag_test_length_agreement']=length_diff.le(CONFIG['quality_length_agreement_
 D['flag_test_width_agreement']=width_diff.le(CONFIG['quality_width_agreement_m'])
 D['flag_test_known_interference']=numeric(D['noise_interference']).gt(0) if 'noise_interference' in D else False
 D['flag_test_high_quality_metadata']=(D.eligible_ais_geometry&D.eligible_mt_geometry&D.eligible_ais_class&D.eligible_mt_original&D.flag_test_length_agreement&D.flag_test_width_agreement&~D.flag_review_mt_geometry&~D.flag_test_known_interference&D.flag_test_identity_accepted)
-# Display score is bounded 0–10; retain legacy signed score for identical MILP preferences.
+# Display score is bounded 0–10; retain legacy signed score for historical comparison only.
 from opensarship.quality import metadata_quality
 D = D.join(metadata_quality(D))
 # A group can only enter test if ALL members are test candidates.
@@ -252,24 +250,11 @@ for counts,limit in class_constraints:
 for c in coverage:
     c['eligible_test_components']=int(np.count_nonzero((c['counts']>0)&allowed))
 assert sizes.to_numpy()[allowed].sum()>=N, 'Too few eligible test observations under current constraints.'
-# MILP variables: x_g (binary test group), y_c (binary represented test class),
-# plus nonnegative absolute deviations from dataset/product and subtype proportional targets.
-# Objective: primary subtype coverage > other class coverage > metadata quality and soft balance.
-strata=[]
-for (ds,pt),g in D.groupby(['dataset','product_type'],sort=True,observed=True):
-    strata.append((str(ds)+' | '+str(pt),np.bincount(gi[g.index],minlength=ng),N*len(g)/len(D)))
-# Mild class-distribution preference, without forcing rare categories to disappear from test.
-for c in coverage:
-    if c['task']=='mt_subtype': strata.append(('subtype | '+c['label'],c['counts'],N*c['counts'].sum()/len(D)))
-from opensarship.selection import build_selection_problem
-quality=np.bincount(gi,D.test_metadata_quality_score_legacy.to_numpy(float),minlength=ng)/20.
-print(f'Candidate components: {ng:,}')
+# Historical membership replay only. No new optimization is supported.
+print(f'Protected components: {ng:,}')
 print(f'Eligible TEST components: {int(allowed.sum()):,}')
-print(f'Target TEST observations: {N:,}')
-print('Constructing the mixed-integer optimization problem.')
-selection_problem=build_selection_problem(sizes.to_numpy(),allowed,class_constraints,coverage,strata,quality,N,CONFIG['seed'])
 print('Benchmark step 2 of 4 complete')
-print('Benchmark step 3 of 4: solve or reuse the frozen TEST assignment')
+print('Benchmark step 3 of 4: verify the frozen historical TEST assignment')
 # Freeze assignments to disk. Re-running uses the exact same test IDs, not a new optimizer result.
 # Any change to checkpoint lineage or split-affecting policy requires a conscious removal of the lock.
 lock_path=PHASE10_OUTPUT_ROOT/'static_split_lock.json'
@@ -292,16 +277,8 @@ if lock_path.exists() or import_path.exists():
     assert set(D.loc[np.isin(gi,np.flatnonzero(x)),'observation_id'])==test_ids, 'Locked split breaks component membership'
     solver_status=lock['solver_status']; solver_message=lock['solver_message']; solver_gap=lock.get('solver_gap'); reused=True
 else:
-    print('Optimizing TEST coverage, annotation quality and TRAIN class reservation.')
-    print(f"Solver time limit: {CONFIG['solver_time_limit_sec']:g} seconds (excluding model preparation).")
-    from opensarship.solver_progress import solver_budget
-    with timed_operation('Mixed-integer TEST optimization'), solver_budget(CONFIG['solver_time_limit_sec'], enabled=_run_config.progress_bars):
-        result=milp(**selection_problem,options={'time_limit':CONFIG['solver_time_limit_sec'],'mip_rel_gap':0.0})
-    if result.x is None: raise RuntimeError(f'No feasible exact-size split found: {result.message}. Increase solver time or review test policies; no constraints were relaxed.')
-    raw=result.x[:ng]; x=np.rint(raw).astype(int)
-    assert np.max(np.abs(raw-x))<1e-5, 'Nonintegral solver solution'
-    solver_status=int(result.status);solver_message=str(result.message);gap=getattr(result,'mip_gap',None);solver_gap=float(gap) if gap is not None and np.isfinite(gap) else None;reused=False
-print('Frozen TEST assignment reused.' if reused else 'Solver returned a candidate assignment.')
+    raise RuntimeError("Historical benchmark creation is retired. Build unsplit VQA and use the v0.20 group-stratified split.")
+print('Frozen TEST assignment reused.' if reused else 'Imported historical TEST assignment.')
 print(f'Solver status: {solver_status} (0 = optimal; 1 = limit reached)')
 print(f'Optimality gap: {solver_gap:.3%} (0% means optimal)' if solver_gap is not None else 'Optimality gap: unavailable')
 print('Checking exact TEST size, group integrity and TRAIN class support.')

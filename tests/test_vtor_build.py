@@ -228,21 +228,16 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch, capsys):
         catalog.read("metadata.../unsafe")
     with pytest.raises(ValueError, match="fingerprint"):
         Catalog.from_snapshot(dest, expected_sha256="f"*64)
-    # Exercise the consolidated notebook with real verified tables and no legacy discovery.
+    # Check notebook code remains executable Python. Actual model/receipt and
+    # VQA-first split integration are tested in test_dataset_model.py; this
+    # historical snapshot fixture does not have a complete canonical file roster.
     import json
-    with monkeypatch.context() as ctx:
-        ctx.chdir(root)
-        for name in ("Explore_VTOR", "Create_VQA_Samples"):
-            notebook = Path(__file__).resolve().parents[1]/"notebooks"/(name+".ipynb")
-            scope = dict(display=lambda *a: None)
-            for cell in json.loads(notebook.read_text(encoding="utf-8"))["cells"]:
-                if name == "Create_VQA_Samples" and cell["id"] != "config":
-                    continue
-                if cell["cell_type"] == "code":
-                    assert not cell["outputs"] and cell["execution_count"] is None
-                    exec("".join(cell["source"]), scope)
-            if name == "Create_VQA_Samples":
-                assert scope["SPLITS"] == ("all",) and scope["INPUT_DIR"].samefile(inputs)
+    for name in ("Explore_VTOR", "Create_VQA_Samples", "Experimental_Split"):
+        notebook = Path(__file__).resolve().parents[1]/"notebooks"/(name+".ipynb")
+        for cell in json.loads(notebook.read_text(encoding="utf-8"))["cells"]:
+            if cell["cell_type"] == "code":
+                assert not cell["outputs"] and cell["execution_count"] is None
+                compile("".join(cell["source"]),str(notebook),"exec")
     # The synthetic scene ID "s0" has no Sentinel metadata. Use a valid SLC
     # collection for that parser only, then exercise the actual generator.
     with monkeypatch.context() as ctx:

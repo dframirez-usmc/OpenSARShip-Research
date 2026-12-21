@@ -162,9 +162,10 @@ def test_split_uses_shared_api(tmp_path,monkeypatch):
         assert kw['solver_time_limit_sec']==100.
         return {'benchmark':True}
     monkeypatch.setattr(prep,'build_benchmark',build)
-    with pytest.raises(ValueError,match='No frozen split'):
+    with pytest.raises(ValueError,match='No frozen historical split'):
         prep.split_dataset(tmp_path,export=False)
-    assert prep.split_dataset(tmp_path,allow_new_split=True,export=False)==(cfg,{'benchmark':True})
+    with pytest.raises(ValueError,match='Fresh legacy optimization is retired'):
+        prep.split_dataset(tmp_path,allow_new_split=True,export=False)
 
 
 def test_committed_reference_matches_pinned_manifest():

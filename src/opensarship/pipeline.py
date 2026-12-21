@@ -37,7 +37,7 @@ def _fingerprint(phase):
     if phase in (2,5,7): files.append(PACKAGE_ROOT/'filenames.py')
     if phase in (3,4) and (PACKAGE_ROOT/'xml.py').is_file(): files.append(PACKAGE_ROOT/'xml.py')
     if phase in (8,10): files.append(PACKAGE_ROOT/'image_eligibility.py')
-    if phase==10: files.extend([PACKAGE_ROOT/'quality.py',PACKAGE_ROOT/'selection.py',PACKAGE_ROOT/'research_catalog.py'])
+    if phase==10: files.extend([PACKAGE_ROOT/'quality.py',PACKAGE_ROOT/'research_catalog.py'])
     return {p.name:sha256_file(p) for p in files}
 
 @dataclass(frozen=True)

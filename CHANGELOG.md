@@ -1,3 +1,30 @@
+# v0.20.3 — Documentation Consolidation and Scientific Baseline Finalization
+
+- Record the complete v0.20.2 workstation validation, independent audit, exact stable fingerprints, task distributions, provenance, omission accounting, numerical review priorities and verified Cargo Barge grouping in the [scientific baseline dossier](docs/v0.20.3_scientific_baseline.md).
+- Consolidate workflow, validation, reporting, research and publication guidance around the canonical/enhanced VTOR model, ALL-first VQA and leakage-first final split. Clearly mark historical profiles and golden promotion limitations.
+- Align VS Code validation tasks with supported current local modes; remove retired split and VQA profile shortcuts. No scientific algorithms, artifact schema versions, source bytes, identities or benchmark membership are changed.
+
+# v0.20.2 — Independent Benchmark Audit and Scientific Characterization
+
+- Add a read-only benchmark audit after complete enhanced validation; independently reconstruct leakage components, inspect exact class coverage and compare all serialized TRAIN/TEST VQA rows to ALL in bounded batches.
+- Generate quantitative/circular summaries, categorical support, provenance, acquisition overlap, editable SVG and 300-DPI figures, and hash-bound local reproducibility receipts. Add an explicit Cargo Barge graph diagnostic with source and pair-review evidence.
+- Support fast independent audit of existing exact pipeline receipts without scientific rebuild, and optional prior receipt fingerprint comparison. Preserve v0.20.1 generator identities and existing artifacts.
+- Fix terminal detection for the new dataset pipeline, enable live tqdm rendering and status colors, normalize display paths and suppress redundant blank lines.
+- Document the repeated v0.20.1 workstation baseline and new validation instructions in [the benchmark audit guide](docs/v0.20.2_benchmark_audit.md).
+
+# v0.20.1 — Windows VTOR catalog path compatibility
+
+- Normalize ordinary and extended-length Windows path namespaces after filesystem resolution before canonical/model containment checks; retain extended paths for artifact I/O.
+- Cover local-drive and UNC paths, ordinary/extended catalog reopening, and rejection of sibling, external and escaping link targets. No changes to scientific policy, canonical source bytes or split allocation.
+
+# v0.20.0 — Canonical VTOR and Stratified VQA Benchmark
+
+- Establish the five-stage workflow: canonical source verification, canonical ETL into VTOR, scientific enhancements, unsplit VQA, and group-stratified experimental split.
+- Publish a content-addressed canonical VTOR catalog including every source file, raw XML bytes, native rasters, observations, original source evidence and graph relationships. Canonical omission/eligibility is unevaluated; enhanced decisions are separate.
+- Add canonical/enhanced model manifests, verification, explicit model readers, new CLI and notebook interfaces, and local validation receipts.
+- Replace fresh MILP benchmark selection with a deterministic seeded randomized multilabel group allocation; protect source identity/content and emitted image/donor links. Preserve all existing VQA sample rows and report achieved class coverage and partition size.
+- Preserve old scientific references and historical research outputs; full-corpus workstation validation and formal golden-catalog approval remain required.
+
 # v0.19.14 — Finalization and release preparation
 
 - Record the [v0.19.13 workstation baseline](docs/v0.19_scientific_decision_register.md#verified-unsplit-baseline) and warm reuse results. Frozen benchmark validation remains outstanding.

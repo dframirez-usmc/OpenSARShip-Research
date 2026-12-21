@@ -1,13 +1,15 @@
 # Verification and local acceptance
 
-## Current VTOR workflow
+## Current end-to-end workflow (v0.20)
 
-From the repository root, run `python tools/validate_release.py` to prepare or verify the existing golden dataset, construct the snapshot and independently check the source again. Use `python tools/validate_release.py --repeat` for the same checks plus a fresh temporary reconstruction. See the [runbook](v0.19_vtor_consolidation.md#rebuild-from-the-golden-dataset) for commands and the [preparation guide](preparation_workflow.md) for missing source files.
+Run `python tools/validate_release.py --mode canonical` to verify and construct the canonical model. Run `python tools/validate_release.py --mode enhanced --seed 42 --test-fraction 0.2` to run all five stages. Repeat identical enhanced settings to verify warm reuse. Use `--catalog-only` or `--skip-split` to stop earlier. See [v0.20 architecture and acceptance](v0.20_canonical_vtor.md) for the current invariants.
 
-1. Open `reports/validation/<run-id>/validation_report.json`. Check `profile`, `commit`, `commit_verified`, `enhancement_version` and `state`. The default input is `unsplit_v1`. A completed successful run has four passing steps, including `vtor-rebuild-evidence`.
-2. Check `metrics` in the last step. Verify source and scientific reference status and reconcile the complete roster with the processing cohort. An omitted target remains in the source roster.
-3. Inspect `local.relations` and the component digests. Open the [retained snapshot](v0.19_vtor_consolidation.md#read-a-snapshot) using `local.rebuild_snapshot`. If `--repeat` ran, check the reproduction metrics and `local.independent_rebuild.imagery_crosswalk`.
-4. Use the Markdown report for timings and the corresponding step log for failures. Confirm the tested commit and input before using a report. Never infer success from the latest pointer alone.
+1. Open `reports/validation/<run-id>/validation_report.json`. Check exact commit, state, commit_verified and profile (`dataset-pipeline`). All requested steps must pass: four for canonical or early-stop enhanced mode, five for complete enhanced mode (including independent benchmark audit).
+2. Open `dataset-pipeline.json` in the same run directory: inspect source counts, separate canonical/enhanced model paths, artifact hashes, stage timings, VQA counts, and final split coverage where applicable.
+3. Verify that the canonical source/model digest is unchanged between canonical and enhanced runs, that train + test counts equal the unsplit VQA count, and that no protected component crosses partitions. Review classes that could not occur in both and the achieved TEST fraction.
+4. Inspect the independent audit summary, full row reconciliation, acquisition overlap and class coverage. Repeat with the same options; compare all stable manifest digests using `--compare-receipt` in complete enhanced validation or the standalone audit with `--compare`. A comparison difference must be investigated even if the execution passed. Independent cold reconstruction is a separate acceptance check. The historical v0.19 `--profile vtor-rebuild --repeat` remains an explicit enhanced-snapshot diagnostic, not a new end-to-end split.
+
+The default profile is local only. Keep detailed source-derived receipts local unless you explicitly choose to share them with the researcher.
 
 ## Interpreting the checks
 
@@ -17,16 +19,20 @@ From the repository root, run `python tools/validate_release.py` to prepare or v
 | Canonical source | Exact approved inventory, file hashes, scientific accounting and preparation lineage. The default rebuild rejects a reference under review. |
 | Coverage | The full roster includes 15,697 observations and 119,485 images from 119,660 files. Processing counts depend on the omission policy. |
 | Snapshot | The [seven layers](vtor_schema.md) and the separate measurement component are verified against their manifests and parent relationships. |
-| Repeat | Independent ETL, measurements, imagery and ordered relation values agree under the current software and environment. The two manifest hashes may differ. |
-| Release | [Downstream checks](v0.19_vtor_consolidation.md#downstream-release-checks) against the verified snapshot. Inspect `local.release` to distinguish lock-only coverage from complete export checks. |
+| Repeat | Identical v0.20 settings verify compatible, unchanged content-addressed products. An independent cold reconstruction remains separate. |
+| Historical release diagnostic | [Downstream checks](v0.19_vtor_consolidation.md#downstream-release-checks) against the verified snapshot. Inspect `local.release` to distinguish lock-only coverage from complete export checks. |
 
 ## Limits and downstream checks
 
-A repeat pass does not establish label accuracy, cross-platform equivalence, adjudicated identities or frozen benchmark membership. Current candidate recovery stays separate from [production label policy](current_scientific_policy.md). The earlier v0.16 VQA and v0.17 geometry validations concern different products.
+A repeat pass verifies recorded frozen membership when the exact split and row-level audit match; it does not establish label accuracy, cross-platform equivalence or independently adjudicated physical identities. Current candidate recovery stays separate from [production label policy](current_scientific_policy.md). The earlier v0.16 VQA and v0.17 geometry validations concern different products.
 
-Run `python tools/validate_release.py --release --repeat` to include both checks. If no frozen split exists, only unsplit results are available. Use `--profile integrity` for read-only checks of an existing preparation. Use [benchmark validation](research_benchmarks.md) separately to check the frozen lock, membership, support and leakage. Use [VQA validation](visual_question_answering.md) to inspect sample and skip accounting. The [development strategy](development_strategy.md) explains when archive access, split authorization or publication applies.
+For the separate historical snapshot diagnostic, run `python tools/validate_release.py --profile vtor-rebuild --release --repeat`. If no frozen split exists, only unsplit results are available. Use `--profile integrity` for read-only checks of an existing preparation. Use [benchmark validation](research_benchmarks.md) separately to check the frozen lock, membership, support and leakage. Use [VQA validation](visual_question_answering.md) to inspect sample and skip accounting. The [development strategy](development_strategy.md) explains when archive access, split authorization or publication applies.
 
 A changed environment or relocated checkout can invalidate prepared checkpoints. Investigate discrepancies against the [approved references](reference_snapshot.md). Never regenerate a reference to hide a failed check. Follow [CONTRIBUTING](../CONTRIBUTING.md) and the [release gate](dataset_publication.md) before any promotion or distribution.
+
+## Current validated scientific baseline
+
+See the [v0.20.3 dossier](v0.20.3_scientific_baseline.md) for the v0.20.2 workstation acceptance evidence, exact digests and independent benchmark characterization. A software-only maintenance patch does not imply a new corpus run or golden approval.
 
 ## Final v0.17 validation baseline
 

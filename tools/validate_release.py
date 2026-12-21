@@ -26,7 +26,7 @@ from validation_profiles import VTOR_PROFILES, ENHANCEMENT_CHECKS, LOCAL_ONLY, P
 
 
 STATUS_COLORS = {"PASSED": "1;32", "FAILED": "1;31", "RUNNING": "36",
-                 "SKIPPED": "33", "BLOCKED": "1;33", "CANCELLED": "33", "PENDING": "90"}
+                 "SKIPPED": "33", "BLOCKED": "1;33", "CANCELLED": "33", "PENDING": "90", "REVIEW": "33", "PROGRESS": "36"}
 
 
 def color_enabled(mode="auto", stream=None):
@@ -75,12 +75,15 @@ def command_text(argv):
 
 
 def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1",
-              enhancement_version="v1", canonical_only=False, repeat=False, release=False, workers=None):
+              enhancement_version="v1", canonical_only=False, repeat=False, release=False, workers=None,
+              mode="enhanced", catalog_only=False, skip_split=False, seed=42, test_fraction=.2, compare_receipt=None):
     """No command is read from remote metadata or evaluated as a shell string."""
     profile = canonical_profile(profile)
     ops = operations(profile)
-    if (repeat or release or workers is not None) and profile != "vtor-rebuild":
-        raise ValueError("--repeat, --release and --workers require vtor-rebuild")
+    if (repeat or release) and profile != "vtor-rebuild":
+        raise ValueError("--repeat and --release require vtor-rebuild")
+    if workers is not None and profile not in ("vtor-rebuild","dataset-pipeline"):
+        raise ValueError("--workers requires a dataset rebuild")
     if workers is not None and workers not in range(1, 9):
         raise ValueError("Expected 1 to 8 workers")
     if canonical_only and "setup" not in ops:
@@ -97,6 +100,23 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
     plan += [step("pip-check", ["-m", "pip", "check"]),
                  step("pytest", ["-m", "pytest", "-q", "--junitxml", str(run / "pytest.xml")]),
                  step("compile", ["-m", "compileall", "-q", "src", "scripts", "tools", "reports/generate_reports.py"])]
+    if profile == "dataset-pipeline":
+        if mode not in ("canonical","enhanced") or type(seed) is not int or not 0<test_fraction<1:
+            raise ValueError("Invalid dataset pipeline options")
+        dest=run/"dataset-pipeline.json"
+        args=["scripts/build_dataset.py","--mode",mode,"--seed",str(seed),"--test-fraction",str(test_fraction),
+              "--workers",str(workers or 4),"--enhancement-version",enhancement_version,"--output",str(dest)]
+        if catalog_only:args.append("--catalog-only")
+        if skip_split:args.append("--skip-split")
+        plan.append(step("dataset-pipeline",args,dest))
+        if mode == "enhanced" and not catalog_only and not skip_split:
+            audit = run/"benchmark-audit.json"
+            audit_args = ["scripts/audit_benchmark.py", "--receipt", str(dest),
+                          "--artifacts", str(run/"benchmark-audit"), "--output", str(audit)]
+            if compare_receipt is not None:
+                audit_args += ["--compare", str(compare_receipt)]
+            plan.append(step("benchmark-audit", audit_args, audit))
+        return plan
     if "setup" in ops:
         plan += [step("setup", ["scripts/setup_dataset.py", "--offline"] + (["--canonical-only"] if canonical_only else [])),
                  collect("setup-evidence", "integrity")]
@@ -167,13 +187,16 @@ def display_path(path):
 def stage_line(data, tag):
     """Keep path lines clickable, including UNC shares and paths with spaces."""
     line = data.decode("utf-8", errors="replace").rstrip("\r\n")
-    if not line or line.startswith("[VTOR"):
+    if not line.strip():
+        return b""
+    if line.startswith("[VTOR"):
         return data
     label, sep, value = line.partition(": ")
-    if os.path.isabs(value if sep else line):
-        prefix = f"{tag} INFO | {label}:\n" if sep else ""
+    path = value if sep else line
+    if os.path.isabs(path) or re.match(r"^(?:[A-Za-z]:[\\/]|\\\\)", path):
+        prefix = ((f"{tag} INFO | " if tag else "") + label + ":\n") if sep else ""
         return (prefix + display_path(value if sep else line) + "\n").encode()
-    return f"{tag} INFO | ".encode() + data
+    return (f"{tag} INFO | " if tag else "").encode() + data
 
 
 def concise_stage(data, tag, label):
@@ -226,12 +249,12 @@ class LiveProgress:
         if done:
             self.close()
             suffix = f"/{total:,}" if total is not None else ""
-            return f"{tag} INFO | {label} | {count:,}{suffix}{details} | {elapsed:.1f} s\n".encode()
+            return f"{tag} PROGRESS | {label} | {count:,}{suffix}{details} | {elapsed:.1f} s\n".encode()
 
 
 def run_command(argv, log, *, root=ROOT, silence_seconds=30, color="auto", progress="auto"):
     """Tee child output, tracking complete stage labels even across pipe chunks."""
-    vtor = any(arg in VTOR_PROFILES for arg in argv)
+    vtor = any(arg in VTOR_PROFILES or Path(arg).name in ("build_dataset.py", "audit_benchmark.py") for arg in argv)
     env = child_environment()
     live = vtor and (progress == "always" or (progress == "auto" and sys.stdout.isatty()
                                              and os.environ.get("TERM") != "dumb"))
@@ -267,7 +290,7 @@ def run_command(argv, log, *, root=ROOT, silence_seconds=30, color="auto", progr
                             tag, label = activity
                             data = f"{tag} RUNNING | {label} | {now-stage_start:.1f} s elapsed\n".encode()
                         else:
-                            data = f"\n[RUNNING | waiting for output | {now-started:.1f} s total]\n".encode()
+                            data = f"[RUNNING | waiting for output | {now-started:.1f} s total]\n".encode()
                     if data is None:
                         break
                     state = "RUNNING" if heartbeat else None
@@ -277,6 +300,8 @@ def run_command(argv, log, *, root=ROOT, silence_seconds=30, color="auto", progr
                             continue
                     else:
                         display.close()
+                    # Child ANSI codes are never written into durable logs.
+                    data = re.sub(rb"\x1b\[[0-9;]*m", b"", data)
                     if vtor and not heartbeat:
                         data = data.replace(b"\r\n", b"\n")
                         match = re.fullmatch(r"(\[VTOR \d+\]) (RUNNING|PASSED|FAILED|CANCELLED|SKIPPED) \| (.*)",
@@ -287,13 +312,17 @@ def run_command(argv, log, *, root=ROOT, silence_seconds=30, color="auto", progr
                             if activity:
                                 data = b"\n" + data
                             stage_start = time.monotonic()
-                        elif activity:
-                            data = stage_line(data, activity[0])
+                        else:
+                            data = stage_line(data, activity[0] if activity else "")
                     sink.write(data)
                     sink.flush()
                     if activity and not state:
                         data = concise_stage(data, *activity)
-                    emit(data.replace(state.encode(), status_text(state, color).encode(), 1) if state else data)
+                    if vtor or state:
+                        # Color every recognized status in terminal output only.
+                        data = re.sub(rb"\b(?:"+b"|".join(k.encode() for k in STATUS_COLORS)+rb")\b",
+                                      lambda m: status_text(m[0].decode(), color).encode(), data)
+                    emit(data)
                 return child.wait()
             except BaseException:
                 if child.poll() is None:
@@ -381,6 +410,12 @@ def markdown(report):
                   f"Exit code: {s.get('exit_code')}; seconds: {s.get('seconds')}", f"Log: {s.get('log', 'not run')}", ""]
         for key, value in {**s.get("metrics", {}), **s.get("digests", {})}.items():
             lines.append(f"- {key}: {value}")
+        if s["name"] == "benchmark-audit" and s.get("local"):
+            lines += ["", "Audit report directory:", f"`{s['local']['report_directory']}`", "", "Class grouping diagnostic:", f"`{s['local']['diagnostic']}`"]
+            comparison = s["local"].get("comparison")
+            if comparison is not None:
+                outcome = "IDENTICAL" if comparison["identical_digests"] and comparison["identical_metrics"] else "REVIEW DIFFERENCES"
+                lines += ["", f"Prior receipt comparison: **{outcome}** ({comparison['compared_digests']} digests)."]
         if s.get("error"):
             lines += ["", "Local diagnostic:", "", "~~~text", s["error"], "~~~"]
     lines += ["", "Researcher acceptance: pending. This is execution evidence, not a release approval."]
@@ -397,8 +432,14 @@ def save(run, report):
 
 def parse_options():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--profile", type=canonical_profile, default="vtor-rebuild",
-                   help="Default: vtor-rebuild. Profiles: " + ", ".join(PROFILES))
+    p.add_argument("--profile", type=canonical_profile, default=None,
+                   help="Default: dataset-pipeline. Profiles: " + ", ".join(PROFILES))
+    p.add_argument("--mode",choices=("canonical","enhanced"),help="v0.20 canonical or enhanced model")
+    p.add_argument("--catalog-only",action="store_true",help="Stop after verified VTOR model")
+    p.add_argument("--skip-split",action="store_true",help="Stop after unsplit VQA")
+    p.add_argument("--seed",type=int,help="Group-stratified split seed (default 42)")
+    p.add_argument("--test-fraction",type=float,help="Approximate TEST fraction (default 0.2)")
+    p.add_argument("--compare-receipt", type=Path, help="Compare the complete enhanced benchmark against an earlier dataset-pipeline.json")
     p.add_argument("--repeat", action="store_true", help="Compare with an independent temporary rebuild from the golden dataset")
     p.add_argument("--canonical-only", action="store_true", help="With setup, rebuild ETL from exact existing golden data without archive access or source writes")
     p.add_argument("--workers", type=int, choices=range(1, 9), help="Rebuild worker limit (default 4, serial 1)")
@@ -409,23 +450,45 @@ def parse_options():
     p.add_argument("--publish", action="store_true", help="Publish only allowlisted aggregate evidence to release-series GitHub issue and commit status")
     p.add_argument("--show-public-payload",action="store_true",help="Print the complete sanitized GitHub tables even with --yes")
     p.add_argument("--import-lock", type=Path, help="Explicit previously approved frozen lock")
-    p.add_argument("--allow-new-split", action="store_true", help="Explicitly authorize new optimization only if no lock exists")
+    p.add_argument("--allow-new-split", action="store_true", help="Retired historical option")
     p.add_argument("--enhancement-version",default=None,help="Named unsplit enhancement input")
     p.add_argument("--split-version", default="v1", help="Named experimental split version (v1 historical, v2 etc. isolated)")
     p.add_argument("--verify-reuse", action="store_true", help="Run split-data twice and compare checkpoint and lock hashes")
     for option in ("progress", "color"):
         p.add_argument("--"+option, choices=("auto", "always", "never"))
     a = p.parse_args()
-    rebuild = a.profile == "vtor-rebuild"
-    if (a.repeat or a.release or a.workers) and not rebuild:
-        p.error("--repeat, --release and --workers require vtor-rebuild")
+    # Historical --repeat/--release invocations remain readable and explicit.
+    if a.profile is None:
+        a.profile="vtor-rebuild" if a.repeat or a.release else "dataset-pipeline"
+    if a.profile=="full":
+        a.profile="dataset-pipeline"
+    pipeline=a.profile=="dataset-pipeline"
+    if (a.mode is not None or a.catalog_only or a.skip_split or a.seed is not None or a.test_fraction is not None) and not pipeline:
+        p.error("Dataset mode and stratification options require dataset-pipeline")
+    a.mode=a.mode or "enhanced";a.seed=42 if a.seed is None else a.seed
+    a.test_fraction=.2 if a.test_fraction is None else a.test_fraction
+    if not 0<a.test_fraction<1:
+        p.error("TEST fraction must be between 0 and 1")
+    if a.compare_receipt is not None:
+        if not pipeline or a.mode != "enhanced" or a.catalog_only or a.skip_split:
+            p.error("--compare-receipt requires complete enhanced validation")
+        a.compare_receipt = a.compare_receipt.resolve()
+        if not a.compare_receipt.is_file():
+            p.error("Prior pipeline receipt does not exist")
+    rebuild=a.profile in ("vtor-rebuild","dataset-pipeline")
+    if (a.repeat or a.release) and a.profile!="vtor-rebuild":
+        p.error("--repeat and --release require vtor-rebuild")
+    if a.workers and not rebuild:
+        p.error("--workers requires a dataset rebuild")
     if a.yes is None:
-        a.yes = rebuild
+        a.yes=rebuild
     # MSYS terminals can appear as pipes to Windows Python.
     live = rebuild and "MSYSTEM" in os.environ and os.environ.get("TERM") != "dumb"
     a.progress = a.progress or ("always" if live else "auto")
     a.color = a.color or ("always" if live and "NO_COLOR" not in os.environ else "auto")
     ops = operations(a.profile)
+    if set(ops).intersection({"split-data","vqa","vqa-unsplit"}):
+        p.error("Historical split/VQA execution is retired. Use dataset-pipeline (optionally --skip-split) or the exact-model scripts.")
     if a.enhancement_version is None:
         a.enhancement_version = "unsplit_v1" if LOCAL_ONLY.intersection(ops) else "v1"
     if LOCAL_ONLY.intersection(ops) and a.publish:
@@ -434,7 +497,7 @@ def parse_options():
         p.error("--canonical-only requires a setup operation")
     if not re.fullmatch(r"(?:unsplit_)?v[1-9][0-9]*", a.enhancement_version):
         p.error("Invalid enhancement version")
-    if a.enhancement_version!="v1" and not set(ops).intersection({"vqa-unsplit", *ENHANCEMENT_CHECKS}):
+    if a.enhancement_version!="v1" and not set(ops).intersection({"dataset-pipeline", "vqa-unsplit", *ENHANCEMENT_CHECKS}):
         p.error("Enhancement version requires an enhancement-based profile")
     if not re.fullmatch(r"(?:split_)?v[1-9][0-9]*", a.split_version):
         p.error("Invalid split version")
@@ -469,11 +532,15 @@ def main():
     run = base / run_id
     plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split,
                      verify_reuse=a.verify_reuse, split_version=a.split_version, enhancement_version=a.enhancement_version,
-                     canonical_only=a.canonical_only, repeat=a.repeat, release=a.release, workers=a.workers)
+                     canonical_only=a.canonical_only, repeat=a.repeat, release=a.release, workers=a.workers,
+                     mode=a.mode,catalog_only=a.catalog_only,skip_split=a.skip_split,seed=a.seed,test_fraction=a.test_fraction,
+                     compare_receipt=a.compare_receipt)
     print(f"OpenSARShip Local Validation\nBranch: {branch}\nCommit: {sha}\nPython\n{display_path(sys.executable)}\nWorking directory\n{display_path(ROOT)}\nProfile: {a.profile}\n")
     for i, step in enumerate(plan, 1):
         detail = "" if a.yes and not a.dry_run else ": " + command_text(step["argv"])
         print(f"{i}. {step['name']}{detail}")
+    if a.profile == "dataset-pipeline":
+        print(f"Dataset model | {a.mode} | seed {a.seed} | TEST fraction {a.test_fraction:g} | workers {a.workers or 4}")
     if a.profile == "vtor-rebuild":
         print(f"Offline rebuild | Golden dataset only | Worker limit {a.workers or 4}")
         if a.repeat:
@@ -484,7 +551,7 @@ def main():
     print("Canonical writes:", "not requested (canonical-only setup)" if a.canonical_only else ("setup may perform verified staged recovery" if "setup" in ops else "not requested"))
     if "split-data" in ops:
         print("New split:", "explicitly authorized if no lock exists" if a.allow_new_split else "prohibited")
-        print("New MILP budget: 100 seconds (existing locks retain original settings)")
+        print("Historical membership replay only")
     print("Software:", software_version, "| Enhancement input:", a.enhancement_version)
     if set(ops).intersection({"split-data", "geometry", "angular", "vqa"}):
         print("Experimental split:", a.split_version)
