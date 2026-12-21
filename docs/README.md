@@ -26,7 +26,8 @@ Start with the [quick start](../README.md#quick-start). If the golden `dataset/`
 | Researcher/developer | [VTOR identity diagnostics](vtor_identity.md) | Multi-attribute candidate discovery and geographic consistency |
 | Researcher/developer | [VTOR graph modeling](vtor_graph.md) | Parquet-backed NetworkX and conflict-aware entity review |
 | Researcher/developer | [Vessel-centered review](vtor_vessel.md) and [schema inventory](vtor_schema.md) | Target, event, encounter and vessel hypotheses, source tracing and local validation |
-| Developer/reviewer | [VTOR consolidation](v0.19_vtor_consolidation.md) | [One-command rebuild](v0.19_vtor_consolidation.md#rebuild-from-the-golden-dataset), migration matrix and D32–D43 |
+| Developer/reviewer | [VTOR consolidation](v0.19_vtor_consolidation.md) | [One-command rebuild](v0.19_vtor_consolidation.md#rebuild-from-the-golden-dataset), runtime settings and D32–D43 |
+| Researcher/developer | [v0.19 decision register](v0.19_scientific_decision_register.md) | Evidence boundaries and release checks |
 | Researcher | [Future kinematic validation](vtor_kinematic_validation.md) | COG/SOG projection validation plan |
 
 ## Machine-readable inputs (do not consolidate into prose)

@@ -11,27 +11,10 @@ import pyarrow.parquet as pq
 from . import acquisition as acq, preparation, vtor_build as vb, vtor_comparison as vc
 from . import source_taxonomies, taxonomy
 from .enhancements import build_enhancements
-from .pipeline import sha256_file, _verify_checkpoint
-from .runtime import progress
+from .pipeline import sha256_file
+from .runtime import ordered_map, progress
 from .split_exports import SCHEMA, digest, read_json, require, verify_manifest
 from .vqa import resolve_image_path
-from .vtor_vessel_review import peak_memory_bytes
-
-
-def candidate(root, version, run):
-    """Use receipt digests, never paths supplied in a receipt or a latest pointer."""
-    report, step = vb.receipt(root, version, run, "vtor-build")
-    audit_run = step["local"]["audit_run"]
-    anchor, commit, _ = vc.audit(root, version, audit_run)
-    hashes = step["digests"]
-    require(commit == step["local"]["audit_commit"] and digest(anchor) == hashes["baseline"]
-            and all(hashes[k] == v for k,v in anchor["ground"].items()), "Candidate audit binding differs")
-    path = vb.select(root/"enhancements/vtor/snapshots", hashes["snapshot"])
-    index, paths = vb.components(root, path)
-    require(index["roster"] == anchor["roster"] and all(index["components"][k]["sha256"] == hashes[k]
-            for k in ("measurements", *vb.PROJECTIONS)), "Candidate snapshot binding differs")
-    return anchor, index, paths, dict(candidate_run=run, candidate_commit=report["commit"], audit_run=audit_run,
-                                     candidate_snapshot=hashes["snapshot"])
 
 
 def compare_snapshot(expected, original, rebuilt, fresh):
@@ -57,11 +40,13 @@ def stage_slc(root, work, inputs):
             for row in batch.to_pylist():
                 if row["product_type"] == "SLC":
                     paths.update(im["path"] for im in json.loads(row["image_records"]))
-    for name in progress(sorted(paths), desc="Stage native SLC files"):
+    def stage(name):
         src = resolve_image_path(name, root/"dataset")
         dest = acq.filesystem_path(work/"dataset"/vb.vtor.safe_relative(name))
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, dest)
+    for _ in progress(ordered_map(stage, sorted(paths)), total=len(paths), desc="Stage native SLC files"):
+        pass
     return len(paths)
 
 
@@ -104,35 +89,20 @@ def reconcile_imagery(work, products, references, crosswalk):
     return output
 
 
-def verify_prepared(root, cfg, source, anchor):
-    require(anchor["source"] == {k:source[k]["sha256"] for k in anchor["source"]}
-            and anchor["preparation"] == preparation.latest_prepared(root)[2]
-            and anchor["checkpoints"] == {str(i):_verify_checkpoint(cfg,i)["checkpoint_sha256"] for i in range(2,10)}
-            and anchor["references"] == {k:sha256_file(root/k) for k in
-                 (preparation.MANIFEST, preparation.REFERENCE, preparation.LEGACY_REFERENCE)},
-            "Prepared inputs no longer match the audit")
-
-
-def validate(root, version, run=None, *, stages=None, current=None):
+def validate(root, version, *, stages, current):
+    """Rebuild in isolation and compare against the verified primary snapshot."""
     root = Path(root).resolve()
-    stages = stages or vb.Stages()
     with stages("Pinned comparison inputs"):
-        if current is None:
-            anchor, expected, original, local = candidate(root, version, run)
-        else:
-            expected, original, fingerprints = current
-            anchor = {"ground": read_json(original["structural"]/"manifest.json")["identity"]["ground_manifests"]}
-        references = {k:(vb.select(root/"enhancements/imagery"/family, anchor["ground"][k]), anchor["ground"][k])
+        expected, original, fingerprints = current
+        ground = read_json(original["structural"]/"manifest.json")["identity"]["ground_manifests"]
+        references = {k:(vb.select(root/"enhancements/imagery"/family, ground[k]), ground[k])
                       for k,family in vb.GROUND.items()}
         print(f"Free workspace storage | {shutil.disk_usage(root).free/2**30:.1f} GiB", flush=True)
     with ExitStack() as stack:
         temp = stack.enter_context(tempfile.TemporaryDirectory(prefix=".parity-", dir=acq.filesystem_path(root/"reports/validation")))
         work = Path(temp).resolve()
-        with stages("Canonical hashes and prepared checkpoints" if current is None else "Independent golden dataset ETL"):
-            cfg, source = stack.enter_context(preparation.isolated_preparation(
-                root, work, fingerprints=None if current is None else fingerprints))
-            if current is None:
-                verify_prepared(root, cfg, source, anchor)
+        with stages("Independent golden dataset ETL"):
+            cfg, _ = stack.enter_context(preparation.isolated_preparation(root, work, fingerprints=fingerprints))
             for rel in (preparation.REFERENCE, taxonomy.POLICY_PATH, source_taxonomies.POLICY_PATH):
                 (work/rel).parent.mkdir(exist_ok=True, parents=True)
                 shutil.copyfile(root/rel, work/rel)
@@ -147,47 +117,16 @@ def validate(root, version, run=None, *, stages=None, current=None):
             copied = stage_slc(root, work, inputs)
         crosswalk = {}
 
-        def rebuild(label, reuse):
-            stages.prefix = label+" / "
-            try:
-                return vb._assemble(work, cfg, inputs, reuse, stages, reconcile=lambda p:
-                                    reconcile_imagery(work, p, references, crosswalk))
-            finally:
-                stages.prefix = ""
-
-        cold = rebuild("Cold", None)
+        stages.prefix = "Cold / "
+        try:
+            cold = vb._assemble(work, cfg, inputs, None, stages, reconcile=lambda p:
+                                reconcile_imagery(work, p, references, crosswalk))
+        finally:
+            stages.prefix = ""
         with stages("Compare all reconstructed relations"):
             index, paths = vb.components(work, cold)
             checked = compare_snapshot(expected, original, index, paths)
             cold_hash = vb.fingerprint(cold)
             print(f"Verified {len(checked)} relations and {len(right['columns'])} measurement fields", flush=True)
-        if current is not None:
-            # The decoded comparison includes graph nodes and keyed edges.
-            return dict(relations_equal=len(checked), measurement_fields=len(right["columns"]),
-                        native_slc_files=copied, imagery_crosswalk=crosswalk, snapshot=cold_hash)
-        with stages("Reload and verify keyed graph"):
-            parents = vb.vv.Parents(**{k:paths[k] for k in ("structural","identity","graph")})
-            graph = vb.vv.load_graph(paths["vessel"], parents, check=True)
-            nodes, edges = graph.number_of_nodes(), graph.number_of_edges()
-            del graph
-            print(f"Verified {nodes:,} nodes and {edges:,} keyed edges", flush=True)
-        reuse = vb.Imagery({k:v["rebuilt"] for k,v in crosswalk.items()}, vb.fingerprint(inputs), right["files"]["all.parquet"])
-        warm = rebuild("Warm", reuse)
-        with stages("Repeat snapshot comparison"):
-            require(warm == cold and vb.fingerprint(warm) == cold_hash, "Repeat snapshot differs")
-            require(not (work/"outputs").exists() and not (work/"enhancements/vqa_inputs").exists(), "Unexpected downstream products")
-        with stages("Release temporary reconstruction"):
-            stack.close()
-    assembly = {k:round(sum(t for label,t in stages.seconds.items() if label.startswith(k+" / ")), 3)
-                for k in ("Cold", "Warm")}
-    print(f"[VTOR] SUMMARY | Assembly | Cold {assembly['Cold']:.1f} s | Warm {assembly['Warm']:.1f} s", flush=True)
-    peak = peak_memory_bytes()
-    if peak is not None:
-        print(f"[VTOR] SUMMARY | Peak process memory | {peak/2**30:.2f} GiB", flush=True)
-    local.update(assembly_seconds=assembly, stage_seconds=stages.seconds, peak_process_bytes=peak,
-                 imagery="independently rebuilt", imagery_crosswalk=crosswalk,
-                 relations=checked, cleanup_authorized=False)
-    return dict(metrics=dict(relations_equal=len(checked), measurement_fields=len(right["columns"]), native_slc_files=copied,
-                             graph_nodes=nodes, graph_edges=edges, repeat_snapshot_equal=1),
-                digests=dict(baseline=digest(anchor), snapshot=cold_hash, candidate=local["candidate_snapshot"]),
-                local=local)
+        return dict(relations_equal=len(checked), measurement_fields=len(right["columns"]),
+                    native_slc_files=copied, imagery_crosswalk=crosswalk, snapshot=cold_hash)

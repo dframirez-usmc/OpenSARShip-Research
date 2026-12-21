@@ -4,12 +4,18 @@ from pathlib import Path
 from . import acquisition as acq
 from .pipeline import sha256_file
 from .split_exports import digest, read_json, require
-from .runtime import progress
+from .runtime import ordered_map, progress
 
 SCHEMA="opensarship-ground-plane-candidate-v1"
 ROOT_FILES={"records.json","summary.json","review_index.csv"}
 RASTER=re.compile(r"rasters/[0-9a-f]{64}(?:_mask)?\.tif")
 DEBUG_RASTER=re.compile(r"rasters/[0-9a-f]{64}_debug(?:_mask)?\.tif")
+
+def fingerprint_files(directory, label):
+    paths = sorted(p for p in directory.rglob("*") if p.is_file())
+    hashes = progress(ordered_map(sha256_file, paths), total=len(paths), desc=label)
+    return {p.relative_to(directory).as_posix():h for p,h in zip(paths, hashes, strict=True)}
+
 
 def verify_ground_manifest(directory):
     directory=acq.filesystem_path(directory)
@@ -34,10 +40,13 @@ def verify_ground_manifest(directory):
         require(p.is_file(),"Unexpected raster directory or special entry")
         actual.add("rasters/"+p.name)
     require(actual==set(files)-ROOT_FILES,"Unexpected/missing raster files")
-    for name,expected in progress(files.items(),total=len(files),desc='Verify ground-plane file hashes'):
+    def check(item):
+        name, expected = item
         p=directory/name
         acq.check_plain(p)
         require(p.is_file() and sha256_file(p)==expected,f"Artifact hash mismatch: {name}")
+    for _ in progress(ordered_map(check,files.items()),total=len(files),desc='Verify ground-plane file hashes'):
+        pass
     records=read_json(directory/"records.json")
     require(isinstance(records,list),"Invalid ground-plane records")
     ids=set(); used=set()

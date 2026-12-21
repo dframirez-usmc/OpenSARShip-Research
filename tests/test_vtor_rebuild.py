@@ -10,17 +10,11 @@ import validation_evidence as evidence
 from test_vtor_build import RUN, publisher, runner, sample_report
 
 
-@pytest.mark.parametrize("profile", ["vtor-replay"])
-def test_private_profiles(tmp_path, monkeypatch, profile):
-    plan = runner.make_plan(profile, tmp_path, consumer_run=RUN)
-    assert plan[-1]["argv"][-2:] == ["--consumer-run", RUN]
-    with pytest.raises(ValueError, match="publication"):
-        publisher.public_payloads(dict(sample_report(), profile=profile))
-    for extra in ([], ["--consumer-run", "../"+RUN], ["--consumer-run", RUN, "--publish"],
-                  ["--consumer-run", RUN, "--allow-new-split"]):
-        monkeypatch.setattr(sys, "argv", ["runner", "--profile", profile, "--yes", *extra])
-        with pytest.raises(SystemExit, match="2"):
-            runner.main()
+@pytest.mark.parametrize("profile", ["vtor-audit","vtor-build","vtor-parity","vtor-consumers","vtor-replay"])
+def test_migration_profiles_retired(monkeypatch, profile):
+    monkeypatch.setattr(sys, "argv", ["runner", "--profile", profile])
+    with pytest.raises(SystemExit, match="2"):
+        runner.main()
 
 
 def test_compatibility_export_and_prior_namespace(tmp_path, monkeypatch):

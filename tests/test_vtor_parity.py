@@ -9,24 +9,6 @@ from opensarship.split_exports import write_json
 from test_vtor_build import RUN, publisher, runner, sample_report, vb
 
 
-def test_local_parity_plan(tmp_path, monkeypatch):
-    plan = runner.make_plan("vtor-parity", tmp_path, candidate_run=RUN)
-    assert plan[-1]["argv"][-2:] == ["--candidate-run", RUN]
-    assert Path(plan[-1]["evidence"]).name == ".vtor-parity.pending"
-    with pytest.raises(ValueError, match="publication"):
-        publisher.public_payloads(dict(sample_report(), profile="vtor-parity"))
-    monkeypatch.setattr(sys, "argv", ["validate_release.py", "--profile", "vtor-parity", "--yes"])
-    with pytest.raises(SystemExit, match="2"):
-        runner.main()
-    with pytest.raises(ValueError, match="Invalid candidate"):
-        vp.candidate(tmp_path, "unsplit_v1", "../"+RUN)
-    directory = tmp_path/"reports/validation"/RUN
-    directory.mkdir(parents=True)
-    write_json(directory/"validation_report.json", dict(run_id=RUN, profile="vtor-build", state="FAILED"))
-    with pytest.raises(ValueError, match="Unverified"):
-        vp.candidate(tmp_path, "unsplit_v1", RUN)
-
-
 def test_isolation_is_scoped_even_on_error(tmp_path, monkeypatch):
     work = tmp_path/"scratch"
     work.mkdir()
@@ -108,7 +90,7 @@ def test_heartbeat_uses_current_stage_and_complete_lines(tmp_path):
     code = ("import time; print('[VTOR 01] RUN', end=''); time.sleep(.02); print('NING | Verify'); "
             "print('Detail'); time.sleep(.3); print('[VTOR 01] PASSED | Verify | 0.3 s')")
     log = tmp_path/"stage.log"
-    assert runner.run_command([sys.executable, "-u", "-c", code, "vtor-parity"], log,
+    assert runner.run_command([sys.executable, "-u", "-c", code, "vtor-rebuild"], log,
                               root=tmp_path, silence_seconds=.05, color="always") == 0
     data = log.read_bytes()
     assert b"[VTOR 01] INFO | Detail\n" in data and b" s elapsed\n" in data

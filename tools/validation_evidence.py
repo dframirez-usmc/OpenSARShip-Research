@@ -542,49 +542,7 @@ def vtor_graph_evidence(root, enhancement_version):
             "local":{"directory":str(path),"report_directory":str(review),"summary":s,"graph_reload_seconds":elapsed}}
 
 
-def build_evidence(root, version, run_id):
-    from opensarship.preparation import require_finalized_dataset
-    from opensarship.vtor_build import Stages
-    from opensarship.vtor_comparison import validate
-
-    stages = Stages()
-    with stages("Canonical file hashes and scientific audit"):
-        cfg, ref = require_finalized_dataset(root, return_scientific_audit=True)
-    with stages("Enhancement metadata"):
-        frames = {}
-        enhanced = enhancements(root, cfg, frames=frames)
-    return validate(root, version, run_id, cfg, {k: ref[k]["sha256"] for k in FINGERPRINTS},
-                    enhanced["digests"], stages, frames)
-
-
-def audit_evidence(root, version, run):
-    """Keep detailed file paths and nested evidence out of the harness summary."""
-    from opensarship.pipeline import sha256_file
-    from opensarship.vtor_audit import capture
-
-    dest = run / "vtor-baseline.json"
-    require(not dest.exists(), "Audit output already exists. Use a new validation run.")
-    source = integrity(root)
-    enhanced = enhancements(root)
-    data = capture(root, version, run, source, enhanced)
-    data["integrity"] = source
-    data["enhancement_metrics"] = enhanced["metrics"]
-    write_json(dest, data)
-    metrics = dict(source["metrics"], relations=len(data["relations"]),
-                   checkpoint_tables=sum(len(p["tables"]) for p in data["checkpoints"].values()),
-                   nested_fields=len(data["nested_fields"]), frozen_locks=len(data["locks"]),
-                   generated_files=len(data["generated_files"]),
-                   generated_bytes=sum(r["bytes"] for r in data["generated_files"]),
-                   warnings=len(data["warnings"]))
-    for warning in data["warnings"]:
-        print("REVIEW", warning, flush=True)
-    print(f"Private VTOR baseline\n\n{dest.resolve()}\n", flush=True)
-    return {"metrics": metrics,
-            "digests": {"baseline": data["baseline_sha256"], "audit_file": sha256_file(dest)},
-            "local": {"baseline": str(dest), "warnings": data["warnings"], "cleanup_authorized": False}}
-
-
-def rebuild(root, version, *, repeat=False):
+def rebuild(root, version, *, repeat=False, release=False):
     """One offline preparation, snapshot build and independent source check."""
     from opensarship import preparation, vtor_build as vb
     stages = vb.Stages()
@@ -600,6 +558,9 @@ def rebuild(root, version, *, repeat=False):
     if repeat:
         from opensarship import vtor_parity
         comparison = vtor_parity.validate(root, version, stages=stages, current=(index, paths, before))
+    if release:
+        from opensarship.vtor_consumers import readiness
+        release_checks = readiness(root, snapshot, stages)
     with stages("Independent canonical integrity"):
         result = integrity(root)
         metrics = result["metrics"]
@@ -614,33 +575,41 @@ def rebuild(root, version, *, repeat=False):
             result["local"]["independent_rebuild"] = comparison
             metrics["reproduced_relations"] = comparison["relations_equal"]
             metrics["reproduced_measurement_fields"] = comparison["measurement_fields"]
+        if release:
+            metrics.update(release_checks.pop("metrics"))
+            result["digests"].update(release_checks.pop("digests"))
+            result["local"]["release"] = release_checks
         result["local"].update(rebuild_snapshot=vb.acq.ordinary_path(snapshot), stage_seconds=stages.seconds,
                                preparation=mode, relations={k:v["rows"] for k,v in index["relations"].items()})
         print(f"Verified {roster['targets']:,} targets | {cohort['targets']:,} processing targets | "
               f"{cohort['images']:,} processing images", flush=True)
+    from opensarship.runtime import WORKERS
+    from opensarship.vtor_vessel_review import peak_memory_bytes
+    result["local"].update(workers=WORKERS.get(), stage_throughput=stages.throughput,
+                           peak_process_bytes=peak_memory_bytes())
     return result
 
 
 def main():
-    from validation_profiles import VTOR_PROFILES, VTOR_INPUTS
+    from validation_profiles import VTOR_PROFILES
     parser = argparse.ArgumentParser(description=__doc__)
     checks = {"ground-plane": ground_plane_evidence, "ground-plane-quality": ground_plane_quality_evidence,
               "directional-recovery": directional_recovery_evidence, "vtor": vtor_evidence,
               "vtor-identity": vtor_identity_evidence, "vtor-graph": vtor_graph_evidence}
     parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark",
-                        "geometry", "angular", "vqa", *checks, "vtor-vessel", "vtor-audit", *VTOR_PROFILES])
+                        "geometry", "angular", "vqa", *checks, "vtor-vessel", *VTOR_PROFILES])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--import-lock", type=Path)
     parser.add_argument("--allow-new-split", action="store_true")
     parser.add_argument("--split-version",default="v1")
     parser.add_argument("--enhancement-version")
-    for key in sorted(set(VTOR_INPUTS.values())):
-        parser.add_argument("--"+key+"-run")
+    parser.add_argument("--workers", type=int, choices=range(1,9))
+    parser.add_argument("--release", action="store_true")
     parser.add_argument("--repeat", action="store_true")
     args = parser.parse_args()
-    if args.repeat and args.kind != "vtor-rebuild":
-        parser.error("--repeat requires vtor-rebuild")
+    if (args.repeat or args.release or args.workers) and args.kind != "vtor-rebuild":
+        parser.error("--repeat, --release and --workers require vtor-rebuild")
     # Evidence outputs are confined to the local validation reports workspace.
     dest = args.output.resolve()
     require(dest.is_relative_to((ROOT / "reports/validation").resolve()), "Evidence output outside reports/validation")
@@ -655,21 +624,9 @@ def main():
     elif args.kind=="angular":
         result=angular_evidence(ROOT,args.split_version)
     elif args.kind == "vtor-rebuild":
-        result = rebuild(ROOT, version, repeat=args.repeat)
-    elif args.kind == "vtor-replay":
-        from opensarship.vtor_build import Stages
-        from opensarship.vtor_consumers import replay
-        result = replay(ROOT, version, args.consumer_run, Stages())
-    elif args.kind == "vtor-consumers":
-        from opensarship.vtor_consumers import validate
-        result = validate(ROOT, version, args.parity_run)
-    elif args.kind == "vtor-parity":
-        from opensarship.vtor_parity import validate
-        result = validate(ROOT, version, args.candidate_run)
-    elif args.kind == "vtor-build":
-        result = build_evidence(ROOT, version, args.baseline_run)
-    elif args.kind == "vtor-audit":
-        result = audit_evidence(ROOT, version, dest.parent)
+        from opensarship.runtime import execution
+        with execution(args.workers or 4):
+            result = rebuild(ROOT, version, repeat=args.repeat, release=args.release)
     elif args.kind=="vtor-vessel":
         from opensarship.vtor_vessel_review import validate
         result=validate(ROOT, version)

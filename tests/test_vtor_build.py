@@ -1,4 +1,4 @@
-"""Regression tests for the offline snapshot and private audit gate."""
+"""Regression tests for the offline snapshot and native consumers."""
 from pathlib import Path
 import sys
 import shutil
@@ -21,42 +21,6 @@ import publish_validation as publisher
 from test_local_validation import sample_report
 
 RUN = "20260101T000000Z-01234567"
-
-
-def test_build_is_local_and_pinned(tmp_path):
-    plan = runner.make_plan("vtor-build", tmp_path, enhancement_version="unsplit_v1", baseline_run=RUN)
-    assert [s["name"] for s in plan] == ["pip-check", "pytest", "compile", "vtor-build-evidence"]
-    assert plan[-1]["argv"][-4:] == ["--enhancement-version", "unsplit_v1", "--baseline-run", RUN]
-    assert not list(tmp_path.iterdir())
-    with pytest.raises(ValueError, match="publication"):
-        publisher.public_payloads(dict(sample_report(), profile="vtor-build"))
-
-
-def test_pinned_audit_requires_receipts(tmp_path):
-    run = tmp_path/"reports/validation"/RUN
-    run.mkdir(parents=True)
-    path = run/"vtor-baseline.json"
-    anchor = {"synthetic": True}
-    write_json(path, dict(schema="opensarship-vtor-audit-v1", baseline=anchor, baseline_sha256=digest(anchor)))
-    hashes = dict(baseline=digest(anchor), audit_file=sha256_file(path))
-    write_json(run/"vtor-audit-evidence.json", dict(digests=hashes))
-    report = dict(profile="vtor-audit", state="PASSED", run_id=RUN, enhancement_version="unsplit_v1",
-                  commit_verified=True, commit="c"*40,
-                  steps=[dict(name="vtor-audit-evidence", state="PASSED", digests=hashes)])
-    write_json(run/"validation_report.json", report)
-    assert vc.audit(tmp_path, "unsplit_v1") == (anchor, report["commit"], RUN)
-    with pytest.raises(ValueError, match="incompatible"):
-        vc.audit(tmp_path, "v2", RUN)
-    with pytest.raises(ValueError, match="Invalid audit"):
-        vc.audit(tmp_path, "unsplit_v1", "../"+RUN)
-    other = run.parent/"other"
-    other.mkdir()
-    (other/path.name).write_bytes(path.read_bytes())
-    with pytest.raises(ValueError, match="Expected one"):
-        vc.audit(tmp_path, "unsplit_v1")
-    path.write_text("{}")
-    with pytest.raises(ValueError, match="receipt"):
-        vc.audit(tmp_path, "unsplit_v1", RUN)
 
 
 def test_decoded_comparison(tmp_path):
@@ -109,7 +73,7 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
              "df_vessel_identity_edges", "df_cross_product_candidates", "df_image_characteristics")
     tables = {k: pd.DataFrame(v) for k, v in zip(names, f)}
     root = tmp_path
-    reference = root/vc.REFERENCE
+    reference = root/mi.REFERENCE
     reference.parent.mkdir(parents=True)
     reference.write_text("synthetic")
     metadata = root/"enhancements/metadata"
@@ -195,53 +159,14 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
     assert vb.build(root, reuse=reuse).samefile(dest)
     assert len(replays) == 3  # warm reuse still replays once
     assert not (root/"enhancements/vqa_inputs").exists() and not (root/"outputs").exists()
-    # Introduce the old products only now. Exercise the comparison adapter with
-    # independently located copies and the original snapshot as reference.
-    historical = vb.acq.filesystem_path(metadata/"vtor"/vb.vtor.VERSION)
-    historical.mkdir(parents=True)
-    component = result["components"]["structural"]
-    structural = vb.acq.filesystem_path(root/component["path"])
-    shutil.copytree(structural, historical/structural.name)
-    anchor = dict(parents={k: result["components"][k]["sha256"] for k in ("structural", "identity", "graph")},
-                  vessel=result["components"]["vessel"]["sha256"])
-    assert len(vc.compare_layers(root, anchor, result)) == 50
-    # Model the audited legacy partition for the integrated comparison gate.
-    old = vb.acq.filesystem_path(root/"enhancements/vqa_inputs/unsplit_v1"/inputs.name)
-    shutil.copytree(inputs, old)
-    for name in (vc.MANIFEST, vc.LEGACY_REFERENCE):
-        (root/name).write_text("reference")
-    anchor.update(source={}, preparation={}, unsplit=vb.fingerprint(inputs), ground=reuse.manifests,
-                  roster=result["roster"], references={p:sha256_file(root/p) for p in (vc.MANIFEST,vc.LEGACY_REFERENCE,vc.REFERENCE)},
-                  checkpoints={str(i):str(i) for i in range(2,10)},
-                  enhancements={k+"_manifest":vb.fingerprint(metadata) for k in ("taxonomy","reconstruction","omissions","orientation")})
-    monkeypatch.setattr(vc, "latest_prepared", lambda root: (None,None,{}))
-    monkeypatch.setattr(vc, "_verify_checkpoint", vb.vm._verify_checkpoint)
-    monkeypatch.setattr(vc, "audit", lambda *args, **kwargs:(anchor, "a"*40, RUN))
-    # The historical experiment needs a matched pair. Its complete gate is
-    # exercised separately with both representations and a withheld length.
-    monkeypatch.setattr(vc, "recovery_reference", lambda *args: metadata)
-    monkeypatch.setattr(vc, "compare_recovery", lambda *args: {})
-    report = vc.validate(root, "unsplit_v1", RUN, None, {}, anchor["enhancements"], vb.Stages(), data.copy())
-    assert report["metrics"]["relations_equal"] == 50
-    assert report["metrics"]["metadata_relations_verified"] == len(vb.vm.SPECS)
-    assert report["metrics"]["raster_relations_verified"] == len(vb.vr.SPECS)
-    assert report["metrics"]["recovery_relations_verified"] == len(vb.recovery.SPECS)
-    assert report["digests"]["snapshot"] == vb.fingerprint(dest)
-    # Run the same tiny corpus through isolated reconstruction and warm replay.
     # Stand in for the large prepared dataset and pixel kernels only.
     from opensarship import vtor_parity as vp
     run = root/"reports/validation"/RUN
     run.mkdir(parents=True)
-    write_json(run/"validation_report.json", dict(profile="vtor-build", state="PASSED", run_id=RUN,
-        commit_verified=True, commit="c"*40, enhancement_version="unsplit_v1",
-        steps=[dict(name="vtor-build-evidence", state="PASSED", **report)]))
     (root/"dataset").mkdir()
     (root/"dataset/sample.tif").write_bytes(b"synthetic")
-    monkeypatch.setattr(vp, "_verify_checkpoint", vb.vm._verify_checkpoint)
-    monkeypatch.setattr(vp.preparation, "latest_prepared", vc.latest_prepared)
-    monkeypatch.setattr(vp.preparation, "require_finalized_dataset", lambda *a, **kw: (None, {}))
     for policy in (vp.taxonomy, vp.source_taxonomies):
-        monkeypatch.setattr(policy, "POLICY_PATH", vc.REFERENCE)
+        monkeypatch.setattr(policy, "POLICY_PATH", mi.REFERENCE)
 
     def metadata_fixture(work, offline):
         assert offline and not (work/"enhancements").exists()
@@ -259,37 +184,42 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
 
     monkeypatch.setattr(vp, "build_enhancements", metadata_fixture)
     monkeypatch.setattr(vb, "ground", pixels)
-    parity = vp.validate(root, "unsplit_v1", RUN)
-    assert parity["metrics"]["relations_equal"] == 79
-    assert parity["metrics"]["graph_edges"] > 0 and parity["metrics"]["repeat_snapshot_equal"] == 1
-    assert set(parity["local"]["assembly_seconds"]) == {"Cold", "Warm"}
-    assert not list(run.parent.glob(".parity-*"))
-    assert vb.fingerprint(dest) == report["digests"]["snapshot"]
     # The current-run comparison must work with no migration receipt.
     with monkeypatch.context() as ctx:
-        ctx.setattr(vp, "candidate", lambda *_: pytest.fail("Unexpected migration dependency"))
         ctx.setattr(vp.preparation, "inspect_width_dataset", lambda *_: ({"exact_matches": True}, {}, []))
         ctx.setattr(vp.preparation, "load_preparation_manifest", lambda *_: {})
         ctx.setattr(vp.preparation, "_prepare_etl", lambda *_: (None, None, None))
         ctx.setattr(vp.preparation, "validate_scientific_audit", lambda *_: dict(
             approved_reference_status="PASSED", inventory={"sha256":"same"}))
         current = vb.components(root, dest)
-        repeated = vp.validate(root, "unsplit_v1", current=(*current, {"inventory":"same"}))
+        repeated = vp.validate(root, "unsplit_v1", stages=vb.Stages(), current=(*current, {"inventory":"same"}))
         assert repeated["relations_equal"] == 79 and repeated["native_slc_files"] == 1
         with pytest.raises(ValueError, match="Independent preparation differs"):
-            vp.validate(root, "unsplit_v1", current=(*current, {"inventory":"changed"}))
+            vp.validate(root, "unsplit_v1", stages=vb.Stages(), current=(*current, {"inventory":"changed"}))
         assert not list(run.parent.glob(".parity-*")) and vp.preparation._reconstruction.get() is None
     from opensarship import vtor_consumers as consumers
     from opensarship.vtor_queries import Catalog
-    parity_id = "20260101T000001Z-12345678"
-    folder = run.parent/parity_id
-    folder.mkdir()
-    receipt = dict(profile="vtor-parity", state="PASSED", run_id=parity_id,
-                   commit_verified=True, commit="d"*40, enhancement_version="unsplit_v1",
-                   steps=[dict(name="vtor-parity-evidence", state="PASSED", **parity)])
-    write_json(folder/"validation_report.json", receipt)
-    catalog = Catalog.from_parity(root, parity_id)
+    step = dict(name="vtor-rebuild-evidence", state="PASSED",
+                digests=dict(snapshot=vb.fingerprint(dest), **{k:v["sha256"] for k,v in result["components"].items()}),
+                local=dict(relations={k:v["rows"] for k,v in result["relations"].items()}),
+                metrics=dict(relations_verified=79))
+    receipt = dict(profile="vtor-rebuild", state="PASSED", run_id=RUN, commit_verified=True,
+                   commit="c"*40, enhancement_version="unsplit_v1", steps=[step])
+    write_json(run/"validation_report.json", receipt)
+    newer = run.parent/"20260201T000000Z-12345678"
+    newer.mkdir()
+    write_json(newer/"validation_report.json", dict(receipt, run_id=newer.name, state="FAILED"))
+    catalog = Catalog.from_rebuild(root, RUN)
+    assert Catalog.from_rebuild(root).run_id == RUN
+    with pytest.raises(ValueError):
+        Catalog.from_rebuild(root, "../"+RUN)
+    with pytest.raises(ValueError):
+        Catalog.from_rebuild(root, newer.name)
     assert len(catalog.index["relations"]) == 79
+    selected = catalog.measurements(columns=["observation_id", "image_records"],
+                                    filters=[("observation_id", "=", "0")])
+    assert selected.iloc[0].image_records[0]["image_id"] == "r0"
+    assert catalog.measurements(columns=["observation_id"], filters=[("observation_id", "=", "1")]).empty
     assert catalog.read("metadata.target_features", ["observation_id"],
                         [("in_measurement_view", "=", False)]).observation_id.tolist() == ["1"]
     assert catalog.enhancement_evidence("1")["recovery.directional_observations"].empty
@@ -298,46 +228,36 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
         catalog.read("metadata.../unsafe")
     with pytest.raises(ValueError, match="fingerprint"):
         Catalog.from_snapshot(dest, expected_sha256="f"*64)
-    # Exercise both notebook workflows with real verified tables and no legacy discovery.
+    # Exercise the consolidated notebook with real verified tables and no legacy discovery.
     import json
     with monkeypatch.context() as ctx:
         ctx.chdir(root)
-        for name in ("Build_Enhancements", "VTOR_Vessel_Review"):
+        for name in ("Explore_VTOR", "Create_VQA_Samples"):
             notebook = Path(__file__).resolve().parents[1]/"notebooks"/(name+".ipynb")
-            scope = dict(input=lambda _: parity_id, display=lambda *a: None)
+            scope = dict(display=lambda *a: None)
             for cell in json.loads(notebook.read_text(encoding="utf-8"))["cells"]:
+                if name == "Create_VQA_Samples" and cell["id"] != "config":
+                    continue
                 if cell["cell_type"] == "code":
                     assert not cell["outputs"] and cell["execution_count"] is None
                     exec("".join(cell["source"]), scope)
+            if name == "Create_VQA_Samples":
+                assert scope["SPLITS"] == ("all",) and scope["INPUT_DIR"].samefile(inputs)
     # The synthetic scene ID "s0" has no Sentinel metadata. Use a valid SLC
-    # collection for that parser only, then exercise both actual generators.
+    # collection for that parser only, then exercise the actual generator.
     with monkeypatch.context() as ctx:
         parsed = vqa.parse_sentinel1_product("S1A_IW_SLC__1SDV_20151008T102506_20151008T102535_008060_00B4A7_A1F1")
         ctx.setattr(vqa, "parse_sentinel1_product", lambda scene: parsed)
-        consumer = consumers.validate(root, "unsplit_v1", parity_id)
+        ctx.setattr(vqa, "sha256_file", lambda path: "a"*64)
+        consumer = consumers.readiness(root, dest, vb.Stages())
         assert consumer["metrics"]["canonical_targets"] == 2 and consumer["metrics"]["accepted_paths"] == 0
-        assert consumer["metrics"]["vqa_samples_equal"] == 1
-        assert consumer["digests"]["snapshot"] == vb.fingerprint(dest)
-        consumer_id = "20260101T000002Z-12345678"
-        path = run.parent/consumer_id/"validation_report.json"
-        path.parent.mkdir()
-        reviewed = dict(receipt, profile="vtor-consumers", run_id=consumer_id,
-                        steps=[dict(name="vtor-consumers-evidence", state="PASSED", **consumer)])
-        write_json(path, reviewed)
-        ctx.setattr(consumers, "read_partition", lambda *_: pytest.fail("Legacy read during replay"))
-        replay = consumers.replay(root, "unsplit_v1", consumer_id, vb.Stages())
-        assert replay["digests"] == consumer["digests"]
-        assert replay["metrics"]["vqa_samples_equal"] == 1
-        assert replay["local"]["cleanup_authorized"] is False
-        consumer["digests"]["vqa_rows"] = "0"*64
-        write_json(path, reviewed)
-        with pytest.raises(ValueError, match="replay differs"):
-            consumers.replay(root, "unsplit_v1", consumer_id, vb.Stages())
+        assert consumer["metrics"]["vqa_samples"] == 1 and consumer["metrics"]["induced_edges"] > 0
+        assert consumer["metrics"]["frozen_locks"] == 0 and "SKIPPED" in consumer["summary"]
         assert not (root/"outputs").exists()
-    receipt["steps"][0]["local"]["candidate_commit"] = "b"*40
-    write_json(folder/"validation_report.json", receipt)
-    with pytest.raises(ValueError, match="binding"):
-        Catalog.from_parity(root, parity_id)
+    step["digests"]["graph"] = "b"*64
+    write_json(run/"validation_report.json", receipt)
+    with pytest.raises(ValueError, match="receipt differs"):
+        Catalog.from_rebuild(root)
     metadata_path = vb.acq.filesystem_path(root/result["components"]["metadata"]["path"])
     bad = metadata_path/"group_members.parquet"
     original = bad.read_bytes()
@@ -384,8 +304,7 @@ def test_single_receipt_with_timings(tmp_path, monkeypatch, capsys, profile):
     monkeypatch.setattr(runner, "version_at_commit", lambda *args: "0.19.2")
     monkeypatch.setattr(runner.importlib.util, "find_spec",
                         lambda name: SimpleNamespace(origin=tmp_path/"src/opensarship/__init__.py"))
-    extra = ["--"+runner.VTOR_INPUTS[profile]+"-run", RUN] if profile in runner.VTOR_INPUTS else []
-    monkeypatch.setattr(sys, "argv", ["validate_release.py", "--profile", profile, "--yes", *extra])
+    monkeypatch.setattr(sys, "argv", ["validate_release.py", "--profile", profile, "--yes"])
 
     def execute(argv, log, **kwargs):
         if "--junitxml" in argv:

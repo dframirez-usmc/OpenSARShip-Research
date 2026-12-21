@@ -57,6 +57,9 @@ This starts the local `vtor-rebuild` workflow immediately using `unsplit_v1`. It
 | Preview without execution | `python tools/validate_release.py --dry-run` |
 | Ask before starting | `python tools/validate_release.py --no-yes` |
 | Include a [fresh independent reconstruction](docs/v0.19_vtor_consolidation.md#reproducibility) | `python tools/validate_release.py --repeat` |
+| Check graph, VQA and available frozen splits locally | `python tools/validate_release.py --release` |
+| Run both release and reproducibility checks | `python tools/validate_release.py --release --repeat` |
+| Use one worker for constrained storage or memory | `python tools/validate_release.py --workers 1` |
 | Verify existing source and preparation without rebuilding | `python tools/validate_release.py --profile integrity` |
 | Check software only | `python tools/validate_release.py --profile unit-tests` |
 
@@ -79,27 +82,25 @@ The separate `--profile full` workflow includes archive-backed setup, [benchmark
 
 ### Notebooks and library
 
-To read prepared tables without invoking archive-backed setup, use
+Open [Explore_VTOR.ipynb](notebooks/Explore_VTOR.ipynb) or use the same read-only API from the repository root.
 
 ```python
-from pathlib import Path
-from opensarship import require_finalized_dataset, load_compiled, load_research_images
+from opensarship.vtor_queries import Catalog
 
-root = Path.cwd().parent if Path.cwd().name == "notebooks" else Path.cwd()
-config = require_finalized_dataset(root)
-df_observations = load_compiled(config)["df_compiled"]
-df_images = load_research_images(config)
+catalog = Catalog.from_rebuild()
+print(catalog.run_id, catalog.commit)
+target = catalog.targets(scope="candidate").iloc[0].target_id
+evidence = catalog.target(target)
 ```
 
-The two VTOR review notebooks still prompt for a historical `vtor-parity` run. For a new `vtor-rebuild` report, use the [snapshot example](docs/v0.19_vtor_consolidation.md#read-a-snapshot).
+Use `Catalog.from_rebuild(run="...")` to pin a [specific rebuild](docs/v0.19_vtor_consolidation.md#read-a-snapshot). For a separate unsplit VQA export run `python scripts/create_vqa_samples.py --vtor`.
 
 | Notebook | Purpose |
 | --- | --- |
 | `Setup_Dataset.ipynb` | Prepare and inspect the canonical catalog |
-| `Build_Enhancements.ipynb` | Inspect verified VTOR classifications, donor evidence, task decisions and image records |
-| `VTOR_Vessel_Review.ipynb` | Query vessel histories, events, raster ancestry and the induced graph from the same snapshot |
+| `Explore_VTOR.ipynb` | Inspect the relation inventory, metadata, vessel histories, events, raster ancestry, masks and induced graph |
 | `Experimental_Split.ipynb` | Construct or reuse the frozen benchmark |
-| `Create_VQA_Samples.ipynb` | Generate and inspect versioned VQA samples |
+| `Create_VQA_Samples.ipynb` | Export and inspect unsplit VTOR samples or existing TRAIN/TEST partitions |
 | `Exploratory_Data_Analysis.ipynb` | Inspect benchmark results and render publication figures |
 
 ## Data architecture

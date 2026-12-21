@@ -89,7 +89,7 @@ The inclusive 1,200 s gate applies to the entire event SAR span. It prevents cha
 
 ## D. Python use
 
-Follow [Read a snapshot](v0.19_vtor_consolidation.md#read-a-snapshot) to create `catalog` from the passing rebuild receipt. The [review notebook](../notebooks/VTOR_Vessel_Review.ipynb) still expects the historical parity run ID. For the current snapshot continue in the same Python session.
+Follow [Read a snapshot](v0.19_vtor_consolidation.md#read-a-snapshot) or open [Explore_VTOR.ipynb](../notebooks/Explore_VTOR.ipynb) to create `catalog` from a passing rebuild receipt.
 
 ```python
 c = catalog

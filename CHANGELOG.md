@@ -1,3 +1,10 @@
+# v0.19.13 — Native VTOR access and release checks
+
+- Open verified rebuilds with `Catalog.from_rebuild()` and [Explore_VTOR.ipynb](notebooks/Explore_VTOR.ipynb). Export unsplit VQA directly with `python scripts/create_vqa_samples.py --vtor`.
+- Use ordered, bounded workers for ETL file audits, image decoding, SLC transforms, crops and verification. Record throughput and peak process memory where available. Expect new prepared and imagery products on upgrade.
+- Retire the migration audit, build, parity, consumer and replay profiles and their run-ID arguments. Replace `Catalog.from_parity` with `Catalog.from_rebuild` using a current rebuild report.
+- Add [local release checks](docs/v0.19_vtor_consolidation.md#downstream-release-checks) for snapshot readers, raster ancestry, the induced graph, unsplit VQA and available frozen benchmark products.
+
 # v0.19.12.post1 — VTOR documentation
 
 - Align setup, validation, publication and downstream examples with the local rebuild defaults.

@@ -18,12 +18,13 @@ From the repository root, run `python tools/validate_release.py` to prepare or v
 | Coverage | The full roster includes 15,697 observations and 119,485 images from 119,660 files. Processing counts depend on the omission policy. |
 | Snapshot | The [seven layers](vtor_schema.md) and the separate measurement component are verified against their manifests and parent relationships. |
 | Repeat | Independent ETL, measurements, imagery and ordered relation values agree under the current software and environment. The two manifest hashes may differ. |
+| Release | [Downstream checks](v0.19_vtor_consolidation.md#downstream-release-checks) against the verified snapshot. Inspect `local.release` to distinguish lock-only coverage from complete export checks. |
 
 ## Limits and downstream checks
 
 A repeat pass does not establish label accuracy, cross-platform equivalence, adjudicated identities or frozen benchmark membership. Current candidate recovery stays separate from [production label policy](current_scientific_policy.md). The earlier v0.16 VQA and v0.17 geometry validations concern different products.
 
-Use `--profile integrity` for read-only checks of an existing preparation. Use [benchmark validation](research_benchmarks.md) separately to check the frozen lock, membership, support and leakage. Use [VQA validation](visual_question_answering.md) to inspect sample and skip accounting. The [development strategy](development_strategy.md) explains when archive access, split authorization or publication applies.
+Run `python tools/validate_release.py --release --repeat` to include both checks. If no frozen split exists, only unsplit results are available. Use `--profile integrity` for read-only checks of an existing preparation. Use [benchmark validation](research_benchmarks.md) separately to check the frozen lock, membership, support and leakage. Use [VQA validation](visual_question_answering.md) to inspect sample and skip accounting. The [development strategy](development_strategy.md) explains when archive access, split authorization or publication applies.
 
 A changed environment or relocated checkout can invalidate prepared checkpoints. Investigate discrepancies against the [approved references](reference_snapshot.md). Never regenerate a reference to hide a failed check. Follow [CONTRIBUTING](../CONTRIBUTING.md) and the [release gate](dataset_publication.md) before any promotion or distribution.
 

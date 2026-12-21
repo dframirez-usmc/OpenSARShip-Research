@@ -7,6 +7,8 @@ Tracked entry point: `generate_reports.py`. Generated report-family directories 
 
 Run `python tools/validate_release.py` from the root to create a local receipt under `reports/validation/<run-id>/`. The [rebuild guide](../docs/v0.19_vtor_consolidation.md#interpret-the-receipt) explains the JSON and Markdown results. Add `--repeat` to that command for an independent reconstruction. Neither command runs this directory's analytical report generator.
 
+The optional `--release` checks add `local.release` to the same evidence step. Check the number of frozen locks and exports before claiming split coverage. `--repeat` adds independent reconstruction results. Worker settings, peak process memory when available and loop throughput remain local.
+
 The standalone `vtor`, `vtor-identity`, `vtor-graph` and `vtor-vessel` diagnostics below use their original v0.18 product selection. To inspect the current snapshot directly, [open it by receipt](../docs/v0.19_vtor_consolidation.md#read-a-snapshot). The historical version numbers below are examples. Select inputs that exist locally.
 
 ## Run every analytical report family

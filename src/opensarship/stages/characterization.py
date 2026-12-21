@@ -10,7 +10,7 @@ from pathlib import Path, PurePosixPath
 from datetime import datetime, timezone
 import hashlib, json
 import pandas as pd
-from opensarship.runtime import display, log as print, progress, timed_operation
+from opensarship.runtime import ordered_map, display, log as print, progress, timed_operation
 
 PHASE2_CHECKPOINT_FILE = _run_config.checkpoint(2)
 
@@ -21,7 +21,7 @@ def sha256_file(path):
             digest.update(chunk)
     return digest.hexdigest()
 
-phase2 = read_checkpoint(PHASE2_CHECKPOINT_FILE, compression='gzip')
+phase2 = read_checkpoint(PHASE2_CHECKPOINT_FILE, names=[])
 assert phase2['phase'] == 2
 configuration = phase2['configuration']
 CODE_ROOT = Path(configuration['code_root'])
@@ -30,8 +30,8 @@ OUTPUT_ROOT = Path(configuration['output_root'])
 DATASET_PATHS = {k: Path(v) for k,v in configuration['dataset_paths'].items()}
 PHASE3_CHECKPOINT_FILE = OUTPUT_ROOT / 'xml_audit' / 'opensarship_xml_audit.json.gz'
 PHASE4_CHECKPOINT_FILE = OUTPUT_ROOT / 'metadata' / 'opensarship_metadata.json.gz'
-phase3 = read_checkpoint(PHASE3_CHECKPOINT_FILE, compression='gzip')
-phase4 = read_checkpoint(PHASE4_CHECKPOINT_FILE, compression='gzip')
+phase3 = read_checkpoint(PHASE3_CHECKPOINT_FILE, names=['df_phase3_readiness'])
+phase4 = read_checkpoint(PHASE4_CHECKPOINT_FILE, names=['df_phase4_readiness'])
 parent_hashes = {f'phase{i}_sha256': sha256_file(path) for i,path in [(2,PHASE2_CHECKPOINT_FILE),(3,PHASE3_CHECKPOINT_FILE),(4,PHASE4_CHECKPOINT_FILE)]}
 assert phase3['phase'] == 3 and phase3['checkpoint_version'] == '1.1'
 assert phase4['phase'] == 4 and phase4['checkpoint_version'] == '1.0'
@@ -48,7 +48,10 @@ for checkpoint in (phase2,phase3,phase4):
 import numpy as np
 for phase_number in (5,6,7):
     path=_run_config.checkpoint(phase_number)
-    checkpoint=read_checkpoint(path,compression='gzip')
+    needed = [f'df_phase{phase_number}_readiness']
+    if phase_number == 7:
+        needed.extend(['df_compiled', 'df_compiled_images'])
+    checkpoint=read_checkpoint(path, names=needed)
     assert checkpoint['phase']==phase_number and checkpoint['checkpoint_version']=='1.0'
     assert all(checkpoint[k]==v for k,v in parent_hashes.items()), f'Phase {phase_number} lineage mismatch'
     assert checkpoint['structural_ready'] and checkpoint['dataframes'][f'df_phase{phase_number}_readiness']['flag_matches_target'].all()
@@ -189,8 +192,8 @@ print('Native decoder helper tests passed (including mislabeled PNG and TIFF).')
 
 # Original notebook cell 6
 expected_pol=O.set_index('observation_id')['expected_polarization_count'].to_dict()
-records=[]; channel_records=[]
-for n,row in enumerate(progress(M.itertuples(index=False), total=len(M), desc="Decoding and characterizing images"),1):
+def characterize(row):
+    channels = []
     rec=dict(image_id=row.image_id,observation_id=row.observation_id,dataset=row.dataset,source_dataset=row.source_dataset,product_type=row.product_type,image_representation=row.image_representation,resolved_polarization=row.resolved_polarization,filepath=row.filepath,source_image_id=row.source_image_id,content_status=row.content_status,
              source_hash_status='not_verified',decode_status='not_decoded',layout_status='not_evaluated',error=None,gray_replay_status='not_requested',band_count_status='not_applicable',expected_native_channels=None)
     try:
@@ -198,7 +201,7 @@ for n,row in enumerate(progress(M.itertuples(index=False), total=len(M), desc="D
         a,info=decode_native(raw,Path(row.filepath).suffix); rec.update(info); rec['decode_status']='ok'
         if a is not None:
             h,w,c=a.shape; st=native_stats(a)
-            for v in st: channel_records.append(dict(image_id=row.image_id,**v))
+            for v in st: channels.append(dict(image_id=row.image_id,**v))
             main=[v for v in st if v['statistic_component'] in ('stored_scalar','complex_magnitude')]
             finite=sum(v['finite_count'] for v in main); total=sum(v['value_count'] for v in main)
             rec.update(image_width_px=w,image_height_px=h,image_channel_count=c,image_area_px=w*h,image_aspect_ratio=w/h,
@@ -224,7 +227,14 @@ for n,row in enumerate(progress(M.itertuples(index=False), total=len(M), desc="D
         if rec['source_hash_status']!='match': rec['source_hash_status']='failed'
         if rec['decode_status']!='ok': rec['decode_status']='failed'
         if row.image_representation in ('Patch_Uint8','Standalone_Uint8') and rec['gray_replay_status']=='not_requested': rec['gray_replay_status']='failed'
+    return rec, channels
+
+
+records=[]; channel_records=[]
+for rec,channels in progress(ordered_map(characterize, M.itertuples(index=False)),
+                             total=len(M), desc="Decoding and characterizing images"):
     records.append(rec)
+    channel_records.extend(channels)
 # Stable columns even if every decode fails.
 char_cols=['image_id','observation_id','dataset','source_dataset','product_type','image_representation','resolved_polarization','filepath','source_image_id','content_status','source_hash_status','decode_status','layout_status','error','gray_replay_status','band_count_status','numerical_dtype_status','expected_native_channels','image_format','native_series_count','native_page_count','native_axes','native_shape_json','native_dtype','native_photometric','native_compression','native_mode','image_width_px','image_height_px','image_channel_count','image_area_px','image_aspect_ratio','array_dtype','flag_complex_array','finite_value_count','native_value_count','zero_value_count','nonfinite_value_count','flag_all_channels_constant','flag_all_zero','mean_channel_p99_minus_p01','flag_single_pixel','flag_single_pixel_axis','flag_non_square','flag_tiny_image','native_gray_mean','native_gray_std','native_gray_unique','flag_gray_low_information']
 df_image_characteristics=pd.DataFrame(records).reindex(columns=char_cols)

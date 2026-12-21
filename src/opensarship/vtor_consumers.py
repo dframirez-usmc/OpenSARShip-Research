@@ -1,64 +1,43 @@
-"""Private comparison of read-only Catalog and unsplit VQA consumers."""
+"""Local downstream checks. Never solve, stage, import or rewrite a split."""
 from collections import Counter
 import hashlib
 from itertools import islice
-from pathlib import Path
-import re
 
-import pandas as pd
 import pyarrow as pa
 
-from . import vqa, vtor_build as vb, vtor_comparison as vc
+from . import vqa
+from .layout import read_split_lock
+from .pipeline import sha256_file
 from .split_exports import digest, membership_digest, plain, read_partition, require, verify_manifest, SCHEMA
 from .vtor_queries import Catalog
 
 
-def compare_queries(current, legacy):
-    roster = current.all_targets()
-    features = current.read("metadata.target_features", ["observation_id", "in_measurement_view"])
-    require(roster.target_id.is_unique and features.observation_id.is_unique
-            and set(roster.target_id) == set(features.observation_id)
-            and membership_digest(roster.target_id) == current.index["roster"]["target_ids_sha256"]
-            and membership_digest(features.loc[features.in_measurement_view, "observation_id"])
-            == current.index["cohort"]["target_ids"], "Catalog coverage differs")
-    candidate = current.targets(scope="candidate")
-    accepted = current.targets(scope="accepted")
-    pd.testing.assert_frame_equal(accepted, legacy.targets(scope="accepted"), check_exact=True)
-    pd.testing.assert_frame_equal(candidate, legacy.targets(scope="candidate"), check_exact=True)
-    require(accepted.empty and candidate.target_id.is_unique and set(candidate.target_id) == set(roster.target_id),
-            "Candidate coverage or accepted membership changed")
-    event = candidate.groupby("event_id").product_type.nunique().idxmax()
-    vessel = candidate.groupby("vessel_id").event_id.nunique().idxmax()
-    for method, args, kwargs in (("vessel_history", (vessel,), dict(scope="candidate")),
-                                 ("event_comparison", (event,), dict(scope="candidate")),
-                                 ("identity_conflicts", (), {}), ("unresolved_associations", (), {})):
-        pd.testing.assert_frame_equal(getattr(current, method)(*args, **kwargs),
-                                      getattr(legacy, method)(*args, **kwargs), check_exact=True)
-    target = candidate.loc[candidate.event_id.eq(event), "target_id"].iloc[0]
-    tables = current.source_evidence(target)
-    prior = legacy.source_evidence(target)
-    require(tables.keys() == prior.keys(), "Source trace table set differs")
-    for name in tables:
-        pd.testing.assert_frame_equal(tables[name], prior[name], check_exact=True)
-    evidence = current.enhancement_evidence(target)
-    require(set(evidence["metadata.image_eligibility"].image_id) ==
-            set(tables["rasters"].loc[tables["rasters"].kind.eq("native"), "raster_id"]), "Image ownership differs")
-    raster = tables["rasters"].sort_values("kind").iloc[0].raster_id
-    pd.testing.assert_frame_equal(current.raster_ancestry(raster), legacy.raster_ancestry(raster), check_exact=True)
-    return dict(canonical_targets=len(roster), omitted_targets=int(roster.omitted.sum()), candidate_paths=len(candidate),
-                accepted_paths=len(accepted), source_tables_equal=len(tables), enhancement_tables_read=len(evidence))
+def vqa_projection(frame, input_id, *, dataset_root=None):
+    """Replay the current registry in bounded output batches. Optionally check selected source bytes."""
+    return project({"all":frame}, input_id, dataset_root=dataset_root)["all"]
 
 
-def vqa_projection(frame, input_id):
-    """Replay the current registry in bounded output batches. No output directory or pixel reads."""
+def project(frames, input_id, *, dataset_root=None):
     selection = (vqa.DEFAULT_REPRESENTATIONS, vqa.POLARIZATIONS)
-    support, classes, omissions = vqa.classification_support({"all": frame}, *selection)
+    support, classes, omissions = vqa.classification_support(frames, *selection)
+    members = {s:set(f.observation_id) for s,f in frames.items()}
+    population = set().union(*members.values())
+    return {split:project_partition(frame, split, input_id, selection, support, classes,
+                                   [r for r in omissions if r["split"] == split], dataset_root,
+                                   population - members[split])
+            for split,frame in frames.items()}
+
+
+def project_partition(frame, split, input_id, selection, support, classes, omissions, dataset_root, opposite):
     stats = dict(physical_images=0, selected_images=0, samples=0, image_skips=Counter(),
                  fields={}, evidence=Counter(), observations_with_samples=set(), images_with_samples=set())
-    rows = vqa.generate_rows(frame, "all", input_id, *selection, False, stats, support=support)
+    rows = vqa.generate_rows(frame, split, input_id, *selection, False, stats, support=support, dataset_root=dataset_root)
     payload = hashlib.sha256()
     schema = vqa._schema()
     while batch := list(islice(rows, 4096)):
+        if split != "all":
+            require(all(donor not in opposite for row in batch for donor in row["donor_observation_ids"]),
+                    "VQA donor crosses frozen partitions")
         payload.update(pa.RecordBatch.from_pylist(batch, schema=schema).serialize())
     skipped = sum(sum(x["skipped"].values()) for x in stats["fields"].values())
     require(stats["samples"] > 0 and stats["samples"] + skipped == stats["selected_images"]*len(vqa.OBSERVED_FIELDS)
@@ -69,84 +48,163 @@ def vqa_projection(frame, input_id):
                 accounting=digest(plain([stats, classes, omissions])))
 
 
-def validate(root, version, run):
-    root = Path(root).resolve()
-    stages = vb.Stages()
-    with stages("Reviewed VTOR snapshot"):
-        current = Catalog.from_parity(root, run, version)
-        _, parity = vb.receipt(root, version, run, "vtor-parity")
-        local = parity["local"]
-        anchor, _, _ = vc.audit(root, version, local["audit_run"])
-        require(digest(anchor) == parity["digests"]["baseline"] and anchor["roster"] == current.index["roster"],
-                "Original audit binding differs")
-        hashes = dict(anchor["parents"], vessel=anchor["vessel"])
-        paths = {k:vb.select(root/"enhancements/metadata"/module.__name__.split(".")[-1]/module.VERSION, hashes[k])
-                 for k,module in vb.AUDITED.items()}
-        directory = paths.pop("vessel")
-        legacy = Catalog(directory, vb.vv.Parents(**paths))
-        print("Reviewed snapshot:", current.snapshot, flush=True)
-    with stages("Catalog coverage, membership and source traces"):
-        metrics = compare_queries(current, legacy)
-        print(f"Verified {metrics['canonical_targets']:,} targets and {metrics['candidate_paths']:,} candidate paths", flush=True)
+def coverage(current):
+    roster = current.all_targets()
+    features = current.read("metadata.target_features", ["observation_id", "in_measurement_view"])
+    require(roster.target_id.is_unique and features.observation_id.is_unique
+            and set(roster.target_id) == set(features.observation_id)
+            and membership_digest(roster.target_id) == current.index["roster"]["target_ids_sha256"]
+            and membership_digest(features.loc[features.in_measurement_view, "observation_id"])
+            == current.index["cohort"]["target_ids"], "Catalog coverage differs")
+    candidate = current.targets(scope="candidate")
+    accepted = current.targets(scope="accepted")
+    require(accepted.empty and candidate.target_id.is_unique and set(candidate.target_id) == set(roster.target_id),
+            "Candidate coverage or accepted membership changed")
+    return dict(canonical_targets=len(roster), candidate_paths=len(candidate), accepted_paths=len(accepted))
+
+
+def raster_index(catalog):
+    """Check source ownership and both steps of each SLC transformation."""
+    rows = catalog.read("structural.rasters", ["raster_id", "observation_id", "native_image_id", "kind", "sha256"])
+    assets = {r.raster_id:r for r in rows.itertuples(index=False)}
+    require(len(assets) == len(rows), "Duplicate raster")
+    linked = set()
+    for row in catalog.read("structural.raster_lineage").itertuples(index=False):
+        child, parent = assets[row.child_raster_id], assets[row.parent_raster_id]
+        require(child.observation_id == parent.observation_id and child.raster_id != parent.raster_id,
+                "Raster lineage crosses targets")
+        if child.kind == "native":
+            require(parent.kind == "native" and row.relation == "source_image_association", "Invalid native parent")
+            continue
+        expected = {"ground_plane_full":"native", "ground_plane_compact":"ground_plane_full"}
+        require(child.raster_id not in linked and row.relation == "derived_from"
+                and child.native_image_id == parent.native_image_id
+                and expected.get(child.kind.removesuffix("_debug")) == parent.kind, "Invalid derived raster ancestry")
+        linked.add(child.raster_id)
+    native = {k:(v.observation_id, v.sha256) for k,v in assets.items() if v.kind == "native"}
+    require(len(native) + len(linked) == len(assets) and all(assets[k].native_image_id == k for k in native),
+            "Incomplete raster ancestry")
+    return native, len(linked)
+
+
+def check_isolation(groups, edges, test, train):
+    """Apply the static vessel protocol, including repeated exact-content witnesses."""
+    require(train and test and not train.intersection(test), "Empty or overlapping partition")
+    sides = {}
+    def track(key, target):
+        if target in test or target in train:
+            require(sides.setdefault(key, target in test) == (target in test),
+                    "Frozen split leakage through "+key[0])
+    for row in groups.itertuples(index=False):
+        if row.group_kind in {"canonical_observation_id", "vessel_candidate_group_id", "split_group_vessel_id"}:
+            track((row.group_kind, row.group_id), row.observation_id)
+    for row in edges.itertuples(index=False):
+        if row.constraint_type == "exact_content":
+            for target in (row.observation_id_a, row.observation_id_b):
+                track(("exact_content", row.evidence_id), target)
+
+
+def check_export(directory, test, train, images):
+    """Compare the lock and both physical partitions with the processing cohort."""
+    manifest = verify_manifest(directory, SCHEMA)
+    identity = manifest["identity"]
+    require(identity["split_lock_sha256"] == sha256_file(directory/"static_split_lock.json")
+            and identity["test_membership_sha256"] == membership_digest(test), "Split lock binding differs")
+    seen, frames = set(), {}
+    for split, expected in (("train", train), ("test", test)):
+        frame, _ = read_partition(directory, split)
+        require(set(frame.observation_id) == expected, "Partition membership differs")
+        before = len(seen)
+        for oid, records in zip(frame.observation_id, frame.image_records):
+            require(records, "Empty partition target")
+            for im in records:
+                key = im["image_id"]
+                require(key not in seen and images.get(key) == (oid, im["benchmark"]["file_sha256"])
+                        and im["compiled"]["observation_id"] == oid, "Partition image binding differs")
+                seen.add(key)
+        require(len(seen)-before == manifest["counts"][split]["images"], "Partition counts differ")
+        frames[split] = frame.sort_values("observation_id")
+    require(seen == images.keys(), "Split image coverage differs")
+    return project(frames, directory.name)
+
+
+def compare_frozen_vqa(catalog, directory, test, train, images):
+    # Keep only one complete decoded cohort resident at a time. Fix both the
+    # sample ID namespace and target order to compare scientific content.
+    reference = check_export(directory, test, train, images)
+    data = catalog.measurements()
+    partitions = {split:data.loc[data.observation_id.isin(ids)].assign(split=split).sort_values("observation_id")
+                  for split,ids in (("train",train), ("test",test))}
+    require(project(partitions, directory.name) == reference, "Frozen VQA rows or accounting differ")
+    return reference
+
+
+def frozen_splits(root, catalog, targets, images):
+    locks = set()
+    for parent in (root/"enhancements/outputs/prepared", root/"outputs/prepared"):
+        for pattern in ("benchmark", "benchmark_versions/*"):
+            locks.update(parent.glob("run-*/"+pattern+"/static_split_lock.json"))
+    exports = root/"outputs/experimental_split"
+    products = {p.parent for pattern in ("manifest.json", "static_split_lock.json", "train.parquet", "test.parquet")
+                for p in exports.glob("*/*/*/"+pattern)}
+    locks.update(d/"static_split_lock.json" for d in products)
+    checked, projections = {}, {}
+    if locks:
+        groups = catalog.read("metadata.group_members")
+        edges = catalog.read("metadata.constraint_edges", filters=[("constraint_type", "=", "exact_content")])
+        for path in sorted(locks):
+            test = set(read_split_lock(path)["test_observation_ids"])
+            require(test <= targets, "Frozen TEST outside VTOR processing cohort")
+            train = targets - test
+            key = membership_digest(test)
+            if key not in checked:
+                check_isolation(groups, edges, test, train)
+                checked[key] = dict(test=len(test), train=len(train))
+            if path.parent in products:
+                projections[path.parent.name] = compare_frozen_vqa(catalog, path.parent, test, train, images)
+                print("Matched TRAIN and TEST VQA rows, provenance and skip accounting", flush=True)
+    return dict(locks=len(locks), exports=len(products), memberships=checked, vqa=projections)
+
+
+def readiness(root, snapshot, stages):
+    with stages("VTOR coverage and raster ancestry"):
+        catalog = Catalog.from_snapshot(snapshot)
+        metrics = coverage(catalog)
+        native, metrics["derived_rasters"] = raster_index(catalog)
+        print(f"Verified {metrics['canonical_targets']:,} targets and {len(native):,} native images")
     with stages("Induced vessel and event graph"):
-        graph = current.graph(node_types={"observations", "vessel_times", "encounters", "vessels"})
+        graph = catalog.graph(node_types={"observations", "vessel_times", "encounters", "vessels"})
         metrics.update(induced_nodes=len(graph), induced_edges=graph.number_of_edges())
-        print(f"Verified {len(graph):,} nodes and {metrics['induced_edges']:,} keyed edges", flush=True)
         del graph
-    with stages("Unsplit measurement and nested image records"):
-        original = vb.select(root/"enhancements/vqa_inputs"/version, anchor["unsplit"])
-        native = current.paths["measurements"]
-        old, new = [verify_manifest(p, SCHEMA) for p in (original, native)]
-        require(old["counts"]["all"] == new["counts"]["all"] and
-                all(old[k] == new[k] for k in ("columns", "json_columns")), "Unsplit decoding differs")
-        n = vc.compare(original/"all.parquet", native/"all.parquet", "unsplit")
-        print(f"Matched {n:,} rows and {len(new['columns'])} fields", flush=True)
-        metrics.update(measurement_fields=len(new["columns"]), processing_targets=n)
-    # Hold the input namespace fixed so sample IDs test image, field and registry identity.
-    with stages("Unsplit VQA from the audited input"):
-        reference = vqa_projection(read_partition(original, "all")[0], old["identity_sha256"])
-    with stages("Unsplit VQA from VTOR"):
-        result = vqa_projection(current.measurements(), old["identity_sha256"])
-        require(result == reference and result["images"] == current.index["cohort"]["images"],
-                "VQA sample values, membership, omissions or provenance differ")
-        metrics.update(vqa_samples_equal=result["samples"], skipped_pairs=result["skipped"],
-                       singleton_omissions=result["singleton_omissions"], processing_images=result["images"])
-        print(f"Matched {n:,} targets and {result['samples']:,} VQA samples", flush=True)
-    return dict(metrics=metrics, digests=dict(snapshot=vb.fingerprint(current.snapshot), baseline=digest(anchor),
-                vqa_rows=result["payload"], vqa_accounting=result["accounting"], input_namespace=old["identity_sha256"]),
-                local=dict(parity_run=run, audit_run=local["audit_run"], candidate_run=local["candidate_run"],
-                           stage_seconds=stages.seconds, snapshot=str(vb.acq.ordinary_path(current.snapshot)),
-                           vqa_version=vqa.VERSION, split_comparison="deferred", cleanup_authorized=False))
-
-
-def replay(root, version, run, stages):
-    """Check one native projection against the prior two-input consumer comparison."""
-    with stages("Consumer receipt and retained VTOR snapshot"):
-        report, step = vb.receipt(root, version, run, "vtor-consumers")
-        local, hashes = step["local"], step["digests"]
-        parity_id = local["parity_run"]
-        _, parity = vb.receipt(root, version, parity_id, "vtor-parity")
-        current = Catalog.from_parity(root, parity_id, version)
-        require(all(local[k] == parity["local"][k] for k in ("audit_run", "candidate_run"))
-                and hashes["baseline"] == parity["digests"]["baseline"]
-                and hashes["snapshot"] == parity["digests"]["candidate"] == vb.fingerprint(current.snapshot)
-                and re.fullmatch("[0-9a-f]{64}", hashes["input_namespace"])
-                and local["vqa_version"] == vqa.VERSION, "Consumer binding differs. Repeat vtor-consumers")
-        print("Reviewed snapshot:", current.snapshot, flush=True)
-    with stages("Replay unsplit VQA from VTOR"):
-        frame = current.measurements()
-        result = vqa_projection(frame, hashes["input_namespace"])
-        metrics = dict(processing_targets=len(frame), processing_images=result["images"],
-                       vqa_samples_equal=result["samples"], skipped_pairs=result["skipped"],
-                       singleton_omissions=result["singleton_omissions"])
-        require(result["payload"] == hashes["vqa_rows"] and result["accounting"] == hashes["vqa_accounting"]
-                and all(step["metrics"][k] == v for k,v in metrics.items())
-                and len(frame) == current.index["cohort"]["targets"]
-                and result["images"] == current.index["cohort"]["images"],
-                "VQA replay differs from consumer receipt")
-        print(f"Matched {result['samples']:,} samples and {result['skipped']:,} skipped pairs", flush=True)
-    return dict(metrics=metrics, digests=dict(hashes),
-                local=dict(consumer_run=run, consumer_commit=report["commit"], parity_run=parity_id,
-                           audit_run=local["audit_run"], candidate_run=local["candidate_run"],
-                           vqa_version=vqa.VERSION, stage_seconds=stages.seconds,
-                           split_comparison="deferred", cleanup_authorized=False))
+    with stages("Unsplit VQA and source image verification"):
+        frame = catalog.measurements()
+        targets = set(frame.observation_id)
+        images = {}
+        for oid, records in zip(frame.observation_id, frame.image_records):
+            for im in records:
+                key = im["image_id"]
+                binding = (oid, im["benchmark"]["file_sha256"])
+                require(key not in images and native.get(key) == binding, "VTOR image binding differs")
+                images[key] = binding
+        cohort = catalog.index["cohort"]
+        require(membership_digest(targets) == cohort["target_ids"]
+                and membership_digest(images) == cohort["image_ids"], "VTOR measurement membership differs")
+        projection = vqa_projection(frame, catalog.paths["measurements"].name, dataset_root=root/"dataset")
+        del frame
+        metrics.update(vqa_samples=projection["samples"], vqa_skipped=projection["skipped"],
+                       singleton_omissions=projection["singleton_omissions"])
+        print(f"Verified {projection['samples']:,} samples and {projection['skipped']:,} skipped pairs")
+    with stages("Frozen split membership and leakage"):
+        frozen = frozen_splits(root, catalog, targets, images)
+        metrics.update(frozen_locks=frozen["locks"], split_exports=frozen["exports"],
+                       frozen_populations=len(frozen["memberships"]))
+        if not frozen["locks"]:
+            summary = "SKIPPED | No frozen split found. Only unsplit checks apply."
+        elif not frozen["exports"]:
+            summary = f"Checked {frozen['locks']} locks. SKIPPED | No TRAIN/TEST exports to compare."
+        else:
+            summary = f"Checked {frozen['locks']} locks and matched VQA for {frozen['exports']} exports."
+        print(summary)
+    return dict(metrics=metrics, frozen=frozen, summary=summary, vqa_version=vqa.VERSION,
+                digests=dict(vqa_rows=projection["payload"], vqa_accounting=projection["accounting"],
+                             frozen_memberships=digest(frozen["memberships"]), frozen_vqa=digest(frozen["vqa"])))

@@ -6,7 +6,15 @@ VQA generation is separate from the [VTOR rebuild](v0.19_vtor_consolidation.md).
 
 ### Unsplit VQA from current enhancements
 
-To generate and validate examples using the default VTOR input version, run
+After a successful rebuild, export directly from its verified measurement component.
+
+```bash
+python scripts/create_vqa_samples.py --vtor
+```
+
+Use `--rebuild-run <run-id>` in place of `--vtor` to pin a particular `unsplit_v1` run. [Create_VQA_Samples.ipynb](../notebooks/Create_VQA_Samples.ipynb) defaults to the same native input. Set `USE_VTOR = False` for the existing split workflow. The native input has its own identity, so sample IDs can differ from a compatibility export.
+
+To check sample and skip accounting without writing VQA, run `python tools/validate_release.py --release`. For the compatibility workflow, run
 
 ```bash
 python tools/validate_release.py --profile vqa-unsplit --enhancement-version unsplit_v1

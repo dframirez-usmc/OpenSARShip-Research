@@ -1,4 +1,5 @@
 """Build candidate SLC ground-plane rasters from verified unsplit inputs."""
+import hashlib
 import json
 import tempfile
 from pathlib import Path
@@ -17,8 +18,8 @@ from . import acquisition as acq
 from . import image_geometry as geo
 from .unsplit_geometry_report import build_unsplit_geometry
 from .angle_math import bow_orientation
-from .ground_plane_manifest import verify_ground_manifest
-from .runtime import progress
+from .ground_plane_manifest import fingerprint_files, verify_ground_manifest
+from .runtime import ordered_map, progress
 
 PRODUCT_SCHEMA="opensarship-ground-plane-candidate-v1"
 
@@ -80,21 +81,22 @@ def build(root, inputs):
         slc=[row for row in rows if row.get('product_type')=='SLC']
         print('SLC source observations:',len(slc),'images:',sum(len(row['image_records']) for row in slc),flush=True)
         jobs=[(row,im) for row in slc for im in row['image_records']]
-        bar=progress(jobs,desc='SLC ground-plane images')
-        for row,im in bar:
+        require(len({im["image_id"] for _,im in jobs}) == len(jobs), "Duplicate SLC output")
+        def transform(job):
+            row,im = job
             mode=parse_sentinel1_product(row["scene_id"]).get("acquisition_mode")
             g=gs[row["observation_id"]]
             b=im["benchmark"]; c=im["characterization"]; reg=im.get("crop_registration") or {}
             record={"observation_id":row["observation_id"],"image_id":im["image_id"],"scene_id":row["scene_id"],"source_path":im["path"],"source_sha256":b["file_sha256"],"representation":b["image_representation"],"geometry_status":g["status"],"target_error_px":g.get("target_error_px"),**eligibility(g)}
-            records.append(record)
             path=resolve_image_path(im["path"],root/"dataset")
-            require(sha256_file(path)==b["file_sha256"],"Source fingerprint mismatch")
+            raw = path.read_bytes()
+            require(hashlib.sha256(raw).hexdigest()==b["file_sha256"],"Source fingerprint mismatch")
             try:
                 if b["image_representation"] not in ("Patch","Patch_Cal","Patch_Uint8"): raise ValueError("Unsupported representation")
                 if not (im.get("geometry") or {}).get("flag_patch_shape_match"): raise ValueError("Source shape unverified")
                 if mode not in refs: raise ValueError("Comparable GRDH spacing unavailable")
                 spacing=ground_spacing(row.get("range_pixel_spacing_m"),row.get("azimuth_pixel_spacing_m"),row.get("sar_incidence_angle_deg"))
-                a=decode(path.read_bytes(),b["image_representation"])
+                a=decode(raw,b["image_representation"])
                 h,w=a.shape[:2]
                 if (w,h)!=(c["image_width_px"],c["image_height_px"]): raise ValueError("Decoded dimensions differ")
                 center=None
@@ -103,7 +105,8 @@ def build(root, inputs):
                 t,side=square_transform((h,w),spacing,gsd,center)
                 out,mask=resample(a,t,side)
             except (ValueError,TypeError,OSError,RuntimeError,NotImplementedError) as exc:
-                record.update(status="withheld",reason=str(exc)); counts["withheld"]+=1; bar.set_postfix(candidate=counts["candidate"],withheld=counts["withheld"],refresh=False); continue
+                record.update(status="withheld",reason=str(exc))
+                return record
             name=digest({"image_id":im["image_id"]})
             raster="rasters/"+name+".tif"; mask_path="rasters/"+name+"_mask.tif"
             tifffile.imwrite(stage/raster,out,metadata={"axes":"YX" if out.ndim==2 else "YXS"},photometric="minisblack" if out.ndim==2 else None)
@@ -124,12 +127,17 @@ def build(root, inputs):
                     xy=[geo.number(row.get("sar_"+k+"_x")),geo.number(row.get("sar_"+k+"_y"))]
                     if all(v is not None for v in xy): points[k]=transform_points(t,np.array(xy)-origin).tolist()
             record.update(status="candidate",raster=raster,mask=mask_path,derived_sha256=sha256_file(stage/raster),mask_sha256=sha256_file(stage/mask_path),native_shape=list(a.shape),output_shape=list(out.shape),native_dtype=str(a.dtype),spacing_m=spacing.tolist(),gsd_m=gsd,incidence_deg=row["sar_incidence_angle_deg"],transform=t.tolist(),inverse=np.linalg.inv(t).tolist(),center_basis="XML conditional" if center is not None else "midpoint fallback",points=points,native_angles=angles,derived_angles={k:transform_angle(t,v) for k,v in angles.items() if v is not None},padding_fraction=float(1-mask.mean()),radiometry="complex magnitude" if np.iscomplexobj(a) else "stored scalar",interpolation="Gaussian prefilter; bilinear; nearest boundary; explicit mask",axis_basis="conditional x-range y-azimuth")
-            counts["candidate"]+=1
+            return record
+
+        bar=progress(ordered_map(transform, jobs),total=len(jobs),desc='SLC ground-plane images')
+        for record in bar:
+            records.append(record)
+            counts[record["status"]] += 1
             bar.set_postfix(candidate=counts["candidate"],withheld=counts["withheld"],refresh=False)
         write_json(stage/"records.json",records)
         pd.DataFrame([{k:v for k,v in r.items() if not isinstance(v,(dict,list))} for r in records]).to_csv(stage/"review_index.csv",index=False)
         write_json(stage/"summary.json",{"counts":dict(counts),"grd_reference":refs,"reasons":dict(Counter(r.get("reason","candidate") for r in records))})
-        write_json(stage/"manifest.json",{"schema":PRODUCT_SCHEMA,"identity":identity,"identity_sha256":dest.name,"files":{p.relative_to(stage).as_posix():sha256_file(p) for p in progress(sorted(p for p in stage.rglob("*") if p.is_file()),desc="Fingerprint ground-plane files")}})
+        write_json(stage/"manifest.json",{"schema":PRODUCT_SCHEMA,"identity":identity,"identity_sha256":dest.name,"files":fingerprint_files(stage,"Fingerprint ground-plane files")})
         verify_ground_manifest(stage)
         acq.publish_directory(stage,dest)
     verify_ground_manifest(dest)

@@ -16,6 +16,43 @@ STAGE_NAMES={2:'Inventory and product identification',3:'XML audit',4:'Metadata 
 STAGE = ContextVar("opensarship_stage", default=None)
 
 
+WORKERS = ContextVar("opensarship_workers", default=1)
+LOOPS = ContextVar("opensarship_loops", default=None)
+
+
+@contextmanager
+def execution(workers):
+    """Only the coordinated rebuild opts in. Keep standalone APIs serial."""
+    if not 1 <= workers <= 8:
+        raise ValueError("Expected 1 to 8 workers")
+    token = WORKERS.set(workers)
+    try:
+        yield
+    finally:
+        WORKERS.reset(token)
+
+
+def ordered_map(function, items):
+    """Bound pending work and consume results in source order, including errors."""
+    from collections import deque
+    from concurrent.futures import ThreadPoolExecutor
+    from itertools import islice
+    workers = WORKERS.get()
+    if workers == 1:
+        yield from map(function, items)
+        return
+    stream = iter(items)
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="oss") as pool:
+        queue = deque(pool.submit(function, item) for item in islice(stream, 2*workers))
+        try:
+            while queue:
+                yield queue.popleft().result()
+                queue.extend(pool.submit(function, item) for item in islice(stream, 1))
+        finally:
+            for future in queue:
+                future.cancel()
+
+
 class _LineProgress:
     """Send updates to the terminal owner. Redirected runs keep one completion per slow loop."""
     def __init__(self, iterable, total, desc):
@@ -39,6 +76,9 @@ class _LineProgress:
                     self.update(count, now-started, False)
                     last = now
         elapsed = monotonic()-started
+        if LOOPS.get() is not None and count and elapsed >= 1:
+            LOOPS.get().append(dict(operation=self.label, items=count, seconds=round(elapsed, 3),
+                                    items_per_second=round(count/elapsed, 2)))
         if live and last != started:
             self.update(count, elapsed, True)
         elif elapsed >= 1:

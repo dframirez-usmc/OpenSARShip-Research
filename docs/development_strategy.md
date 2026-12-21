@@ -20,7 +20,7 @@ Every profile begins with the same software checks. The table covers the primary
 
 | Profile | Fixed operations |
 | --- | --- |
-| `vtor-rebuild` (default) | Offline preparation from the golden dataset, VTOR snapshot and independent source verification. Add `--repeat` for [independent reconstruction](v0.19_vtor_consolidation.md#reproducibility). |
+| `vtor-rebuild` (default) | Offline preparation from the golden dataset, VTOR snapshot and independent source verification. Add `--release` for local [downstream checks](v0.19_vtor_consolidation.md#downstream-release-checks) and `--repeat` for [independent reconstruction](v0.19_vtor_consolidation.md#reproducibility). |
 | `vqa-unsplit` | Generate and verify unsplit VQA. Specify `--enhancement-version unsplit_v1` to use the VTOR input version. |
 | `vqa` | Generate and verify VQA from an existing split export. |
 | unit-tests | pip check, pytest with JUnit XML, compileall |
@@ -54,7 +54,7 @@ PENDING, RUNNING, PASSED, FAILED, BLOCKED and CANCELLED are execution states, no
 
 ## GitHub evidence publication (optional)
 
-`--publish` is rejected for `vtor-vessel`, `vtor-audit`, `vtor-build`, `vtor-parity`, `vtor-consumers`, `vtor-replay` and `vtor-rebuild`. The standalone publisher enforces the same local-only policy. A passing rebuild requires no public status or issue comment.
+`--publish` is rejected for `vtor-vessel` and `vtor-rebuild`. The standalone publisher enforces the same local-only policy. A passing rebuild requires no public status or issue comment.
 
 For eligible profiles, review the destination, tested revision, redistribution rights and sanitized payload. The publisher uses the software release series to select the GitHub issue and posts a commit status. Specify an exact eligible report when retrying. Replace `<run-id>` in the quoted path.
 

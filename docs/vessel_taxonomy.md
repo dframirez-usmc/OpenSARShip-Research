@@ -29,7 +29,7 @@ python -m pytest -q
 python scripts/build_enhancements.py --offline
 ```
 
-The script verifies the finalized dataset and prepared checkpoints. It runs taxonomy, observation reconstruction, orientation and omissions without requesting archives. The [VTOR rebuild](v0.19_vtor_consolidation.md) coordinates those stages with preparation and snapshot assembly. `Build_Enhancements.ipynb` is a reader for a historical parity run. Use [the snapshot reader](v0.19_vtor_consolidation.md#read-a-snapshot) to inspect `metadata.class_claims` and `metadata.class_completions` from a current rebuild.
+The script verifies the finalized dataset and prepared checkpoints. It runs taxonomy, observation reconstruction, orientation and omissions without requesting archives. The [VTOR rebuild](v0.19_vtor_consolidation.md) coordinates those stages with preparation and snapshot assembly. Use [Explore_VTOR.ipynb](../notebooks/Explore_VTOR.ipynb) or [the snapshot reader](v0.19_vtor_consolidation.md#read-a-snapshot) to inspect `metadata.class_claims` and `metadata.class_completions` from a current rebuild.
 
 ```text
 enhancements/metadata/vessel_taxonomy/v0.2.3/

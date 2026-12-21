@@ -12,9 +12,8 @@ from . import vtor_recovery as recovery
 from .ground_plane_manifest import verify_ground_manifest
 from .pipeline import load_tables, sha256_file
 from .preparation import require_finalized_dataset
-from .split_exports import digest, read_json, require, verify_manifest, write_json
-from .vtor_audit import check_roster
-from .runtime import STAGE
+from .split_exports import digest, membership_digest, read_json, require, verify_manifest, write_json
+from .runtime import STAGE, LOOPS
 
 SCHEMA = "opensarship-vtor-snapshot-v4"
 AUDITED = dict(structural=vtor, identity=vi, graph=vg, vessel=vv)
@@ -30,6 +29,34 @@ class Imagery:
     manifests: dict
     source_manifest: str
     measurement_payload: str
+
+
+def check_roster(root, structural, cfg):
+    """Compare scientific keys, including omitted records, before any filtering."""
+    import pyarrow.parquet as pq
+    from .pipeline import load_tables
+    from .omitted_observations import load_omissions
+
+    tables = load_tables(cfg, 7, ["df_compiled", "df_compiled_images"])
+    _, obs, images = load_omissions(root, cfg)
+    targets = pq.read_table(structural/"observations.parquet",
+                            columns=["observation_id", "xml_record_id", "scene_id", "omitted"]).to_pylist()
+    native = pq.read_table(structural/"rasters.parquet", filters=[("kind", "=", "native")],
+                           columns=["raster_id", "observation_id", "sha256", "eligible"]).to_pylist()
+    omitted = dict(zip(obs.observation_id, obs.flag_observation_omitted))
+    excluded = dict(zip(images.image_id, images.flag_image_omitted))
+    expected = {(r.observation_id, r.xml_record_id, r.scene_id, bool(omitted[r.observation_id]))
+                for r in tables["df_compiled"].itertuples(index=False)}
+    actual = {(r["observation_id"], r["xml_record_id"], r["scene_id"], r["omitted"]) for r in targets}
+    require(len(expected) == len(targets) == len(omitted) == len(tables["df_compiled"]) and
+            actual == expected, "Target, XML or omission mismatch")
+    expected = {(r.image_id, r.observation_id, r.file_sha256, not excluded[r.image_id])
+                for r in tables["df_compiled_images"].itertuples(index=False)}
+    actual = {(r["raster_id"], r["observation_id"], r["sha256"], r["eligible"]) for r in native}
+    require(len(expected) == len(native) == len(excluded) == len(tables["df_compiled_images"]) and
+            actual == expected, "Native image association, checksum or omission mismatch")
+    return dict(targets=len(targets), native_images=len(native),
+                target_ids_sha256=membership_digest(omitted), image_ids_sha256=membership_digest(excluded))
 
 
 def fingerprint(path):
@@ -95,6 +122,7 @@ class Stages:
     """Keep wall times out of immutable product identities."""
     def __init__(self):
         self.seconds = {}
+        self.throughput = {}
         self.prefix = ""
 
     @contextmanager
@@ -102,6 +130,7 @@ class Stages:
         label = self.prefix + label
         tag = f"[VTOR {len(self.seconds)+1:02d}]"
         token = STAGE.set(tag)
+        loop_token = LOOPS.set([])
         start = monotonic()
         state = "FAILED"
         try:
@@ -112,6 +141,9 @@ class Stages:
             state = "CANCELLED"
             raise
         finally:
+            if LOOPS.get():
+                self.throughput[label] = LOOPS.get()
+            LOOPS.reset(loop_token)
             STAGE.reset(token)
             self.seconds[label] = round(monotonic()-start, 3)
             print(f"{tag} {state} | {label} | {self.seconds[label]:.1f} s", flush=True)

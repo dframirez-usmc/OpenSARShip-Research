@@ -1,12 +1,8 @@
 """Reconcile candidate evidence independently from plots, production labels and source pixels."""
 import pandas as pd
-import pyarrow as pa
-import pyarrow.parquet as pq
 import pytest
 
-from opensarship import vtor_recovery as rec, vtor_comparison as vc
-from opensarship.pipeline import sha256_file
-from opensarship.split_exports import digest, write_json
+from opensarship import vtor_recovery as rec
 
 dr = rec.dr
 
@@ -55,75 +51,14 @@ def test_observed_only_and_location_review():
     assert labels["s"]["geographic_H"] is None and labels["s"]["C_donor"] is None
 
 
-def test_replay_and_reference_comparison(tmp_path, monkeypatch):
+def test_native_recovery_and_debug_exclusion(tmp_path, monkeypatch):
     rows, fits, chip = sample()
     monkeypatch.setattr(rec, "population", lambda *a: (rows, fits, {"s1":"s", "g1":"g"}))
     monkeypatch.setattr(rec, "records", lambda *a: [chip])
-    reference = tmp_path/"reference"
-    reference.mkdir()
     tables = dict(rec.relations(None, None, None))
     images = {r["raster_id"]:r for r in tables["directional_image_candidates"].to_pylist()}
     assert set(images) == {"s1","g1","chip"} and images["chip"]["attempt_id"] == "attempt"
     assert images["s1"]["H"] == 0 and images["chip"]["H"] == 90
-    for name, data in tables.items():
-        pq.write_table(data, tmp_path/(name+".parquet"))
-        old = data.to_pandas().iloc[::-1]
-        if name == "directional_image_candidates":
-            old = old.drop(columns=["raster_id","attempt_id"])
-        if name.startswith("directional_"):
-            old.to_parquet(reference/(name+".parquet"), index=False)
-        else:
-            old.to_csv(reference/(name+".csv"), index=False)
-        if name == "measurement_quality":
-            old[old.flag_manual_length_inconsistent].to_csv(reference/"manual_length_withheld.csv",index=False)
-    write_json(reference/"summary.json", dict(candidate_only=True, observations=2, direction_frame_candidates=2, direction_without_position=2,
-        heading_conflicts=0, H_donor_recovered=1, C_donor_recovered=1, manual_star_flipped=0,
-        manual_star_corroborated=2, manual_length_withheld=1, matched_pairs=1, strict_donor_pairs=1,
-        matched_frames_agree=1, location_unconfirmed=0))
-    metrics = vc.compare_recovery(reference, tmp_path)
-    assert metrics["recovery_strict_donor_pairs"] == 1 and metrics["recovery_matched_frames_unavailable"] == 0
-    held = reference/"manual_length_withheld.csv"
-    original = held.read_bytes()
-    pd.read_csv(held).assign(measurement_status="consistent").to_csv(held, index=False)
-    with pytest.raises(ValueError, match="manual_length_withheld"):
-        vc.compare_recovery(reference, tmp_path)
-    held.write_bytes(original)
-    path = reference/"directional_observations.parquet"
-    pd.read_parquet(path).assign(native_H=None).to_parquet(path, index=False)
-    with pytest.raises(ValueError, match="directional_observations"):
-        vc.compare_recovery(reference, tmp_path)
     chip["debug"] = True
     with pytest.raises(ValueError, match="compact frame"):
         dict(rec.relations(None, None, None))
-
-
-def test_reference_is_unique_and_pinned(tmp_path):
-    def artifact(parent, schema, identity):
-        dest = parent/digest(identity)
-        dest.mkdir(parents=True)
-        write_json(dest/"manifest.json", dict(schema=schema, identity=identity, identity_sha256=dest.name,
-                                               candidate_only=True, files={}))
-        return dest, sha256_file(dest/"manifest.json")
-
-    reports = tmp_path/"reports"
-    _, fit = artifact(reports/"geometry_analysis"/("v"+dr.geo.VERSION), dr.geo.SCHEMA, dict(input_manifest_sha256="u"))
-    path, h = artifact(reports/"directional_recovery"/dr.VERSION, dr.SCHEMA,
-                       dict(input_manifest="u", quality_manifest="q", geometry_manifest=fit,
-                            policy=dr.POLICY, length_policy=dr.LENGTH_POLICY))
-    anchor = dict(unsplit="u", ground=dict(ground_plane_compact="q"))
-    entry = dict(path=f"{dr.VERSION}/{path.name}/manifest.json", manifest=h)
-    old = dict(path="v0.2.0/old/manifest.json", manifest="old")
-    assert vc.recovery_reference(tmp_path, anchor, [entry,old]).samefile(path)
-    for wrong in ([old], [entry,entry]):
-        with pytest.raises(ValueError, match="one audited"):
-            vc.recovery_reference(tmp_path, anchor, wrong)
-    with pytest.raises(ValueError, match="lineage"):
-        vc.recovery_reference(tmp_path, dict(anchor,unsplit="other"), [entry])
-
-
-def test_csv_exact_keys_and_values(tmp_path):
-    data = pa.table({"id":["a", "b"], "bearing":[0., None]})
-    for content in ("id,bearing\na,\nb,0.0\n", "id,bearing\na,0.0\na,\n"):
-        (tmp_path/"demo.csv").write_text(content)
-        with pytest.raises(ValueError, match="Recovery mismatch"):
-            vc.compare_candidates(tmp_path, "demo", data, ["id"])

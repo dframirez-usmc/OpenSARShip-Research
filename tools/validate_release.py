@@ -22,7 +22,7 @@ from validation_evidence import read_json, write_json
 from release_series import version_at_commit, series
 
 ROOT = Path(__file__).resolve().parents[1]
-from validation_profiles import VTOR_PROFILES, VTOR_INPUTS, ENHANCEMENT_CHECKS, LOCAL_ONLY, PROFILES, PROFILE_ALIASES, canonical_profile, operations
+from validation_profiles import VTOR_PROFILES, ENHANCEMENT_CHECKS, LOCAL_ONLY, PROFILES, PROFILE_ALIASES, canonical_profile, operations
 
 
 STATUS_COLORS = {"PASSED": "1;32", "FAILED": "1;31", "RUNNING": "36",
@@ -75,14 +75,14 @@ def command_text(argv):
 
 
 def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1",
-              enhancement_version="v1", canonical_only=False, repeat=False, **runs):
+              enhancement_version="v1", canonical_only=False, repeat=False, release=False, workers=None):
     """No command is read from remote metadata or evaluated as a shell string."""
     profile = canonical_profile(profile)
     ops = operations(profile)
-    if runs.keys() - {k+"_run" for k in VTOR_INPUTS.values()}:
-        raise TypeError("Unknown run option")
-    if repeat and profile != "vtor-rebuild":
-        raise ValueError("--repeat requires vtor-rebuild")
+    if (repeat or release or workers is not None) and profile != "vtor-rebuild":
+        raise ValueError("--repeat, --release and --workers require vtor-rebuild")
+    if workers is not None and workers not in range(1, 9):
+        raise ValueError("Expected 1 to 8 workers")
     if canonical_only and "setup" not in ops:
         raise ValueError("Canonical-only mode requires a setup operation")
     py = [sys.executable, "-u"]
@@ -126,11 +126,10 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
             extra = ["--enhancement-version", enhancement_version]
             if repeat:
                 extra.append("--repeat")
-            if kind in VTOR_INPUTS:
-                key = VTOR_INPUTS[kind]
-                value = runs.get(key+"_run")
-                if value:
-                    extra += ["--"+key+"-run", value]
+            if release:
+                extra.append("--release")
+            if workers is not None:
+                extra += ["--workers", str(workers)]
             plan.append(collect(kind+"-evidence", kind, extra))
         elif kind in ("geometry", "angular"):
             plan.append(collect(kind+"-evidence", kind, ["--split-version", split_version]))
@@ -188,7 +187,7 @@ def concise_stage(data, tag, label):
     line = text[len(prefix):]
     if line.startswith(("Processing: ", "Starting: ")):
         return b""
-    if label == "Golden dataset and preparation" and re.match(r"^(?:  |Step \d+ of 8 complete)", line):
+    if label in ("Golden dataset and preparation", "Independent golden dataset ETL") and re.match(r"^(?:  |Step \d+ of 8 complete)", line):
         return b""
     for start, title, fields in (
         ("Orientation candidates: {", "Orientation", ("candidate_count", "reversal_count", "approved_directional_labels")),
@@ -333,28 +332,24 @@ def markdown(report):
         for item in report["steps"]:
             lines.append(f"| {item['name']} | {item['state']} | {item.get('seconds', '—')} |")
         if local.get("stage_seconds"):
-            if local.get("audit_run"):
-                lines += ["", f"Audit run `{local['audit_run']}`"]
             if local.get("rebuild_snapshot"):
                 lines += ["", "## Verified snapshot", "", f"`{local['rebuild_snapshot']}`",
                           "", f"Prepared ETL · {local['preparation']}"]
                 if local.get("independent_rebuild"):
                     lines += ["", "Matched a fresh reconstruction from the golden dataset, including imagery and masks."]
-            if local.get("parity_run"):
-                lines += [f"Parity run `{local['parity_run']}` · Build `{local['candidate_run']}`",
-                          f"Unsplit VQA v{local['vqa_version']} · Frozen split comparison deferred"]
-            elif local.get("imagery"):
-                lines += [f"Imagery {local['imagery']}"]
-            if local.get("consumer_run"):
-                lines += [f"Consumer comparison `{local['consumer_run']}`"]
+            if "workers" in local:
+                lines += ["", f"Workers per parallel operation · {local['workers']}"]
+            if local.get("peak_process_bytes"):
+                lines += [f"Peak process memory · {local['peak_process_bytes']/2**30:.2f} GiB"]
+            if local.get("release"):
+                lines += ["", "## Downstream checks", "", local["release"]["summary"]]
             lines += ["", "## Stage timings", "", "| Stage | Seconds |", "|---|---:|"]
             lines += [f"| {name} | {seconds:.1f} |" for name, seconds in local["stage_seconds"].items()]
-            if local.get("assembly_seconds"):
-                times = local["assembly_seconds"]
-                lines += ["", f"Assembly times · Cold {times['Cold']:.1f} s · Warm {times['Warm']:.1f} s"]
-                if local.get("peak_process_bytes"):
-                    lines += ["", f"Peak process memory {local['peak_process_bytes']/2**30:.2f} GiB"]
-                lines += ["", f"Compared with build `{local['candidate_run']}`. Temporary rebuild only."]
+            if local.get("stage_throughput"):
+                lines += ["", "## Throughput", "", "| Stage | Operation | Items | Items/s |", "|---|---|---:|---:|"]
+                for stage, loops in local["stage_throughput"].items():
+                    for op in loops:
+                        lines.append(f"| {stage} | {op['operation']} | {op['items']:,} | {op['items_per_second']:,.1f} |")
             lines += ["", "## Comparison", "", "| Measure | Result |", "|---|---:|"]
             for item in report["steps"]:
                 lines += [f"| {k.replace('_', ' ')} | {v:,} |" for k,v in item.get("metrics", {}).items()]
@@ -388,8 +383,8 @@ def parse_options():
                    help="Default: vtor-rebuild. Profiles: " + ", ".join(PROFILES))
     p.add_argument("--repeat", action="store_true", help="Compare with an independent temporary rebuild from the golden dataset")
     p.add_argument("--canonical-only", action="store_true", help="With setup, rebuild ETL from exact existing golden data without archive access or source writes")
-    for key in sorted(set(VTOR_INPUTS.values())):
-        p.add_argument("--"+key+"-run", help="Exact local migration run ID")
+    p.add_argument("--workers", type=int, choices=range(1, 9), help="Rebuild worker limit (default 4, serial 1)")
+    p.add_argument("--release", action="store_true", help="Check VTOR, VQA and any frozen splits locally")
     p.add_argument("--expect-commit", help="Require this exact 40-character Git SHA")
     p.add_argument("--dry-run", action="store_true", help="Show commands and exit without creating reports or executing pipeline")
     p.add_argument("--yes", action=argparse.BooleanOptionalAction, help="Run without prompting (default for vtor-rebuild only)")
@@ -404,8 +399,8 @@ def parse_options():
         p.add_argument("--"+option, choices=("auto", "always", "never"))
     a = p.parse_args()
     rebuild = a.profile == "vtor-rebuild"
-    if a.repeat and not rebuild:
-        p.error("--repeat requires vtor-rebuild")
+    if (a.repeat or a.release or a.workers) and not rebuild:
+        p.error("--repeat, --release and --workers require vtor-rebuild")
     if a.yes is None:
         a.yes = rebuild
     # MSYS terminals can appear as pipes to Windows Python.
@@ -413,16 +408,6 @@ def parse_options():
     a.progress = a.progress or ("always" if live else "auto")
     a.color = a.color or ("always" if live and "NO_COLOR" not in os.environ else "auto")
     ops = operations(a.profile)
-    for key in sorted(set(VTOR_INPUTS.values())):
-        option = "--"+key+"-run"
-        value = getattr(a, key+"_run")
-        if VTOR_INPUTS.get(a.profile) == key:
-            if key == "baseline" and value is None:
-                continue
-            if not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}", value or ""):
-                p.error(f"{a.profile} requires {option} with an exact run ID")
-        elif value is not None:
-            p.error(f"{option} is incompatible with {a.profile}")
     if a.enhancement_version is None:
         a.enhancement_version = "unsplit_v1" if LOCAL_ONLY.intersection(ops) else "v1"
     if LOCAL_ONLY.intersection(ops) and a.publish:
@@ -466,24 +451,17 @@ def main():
     run = base / run_id
     plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split,
                      verify_reuse=a.verify_reuse, split_version=a.split_version, enhancement_version=a.enhancement_version,
-                     canonical_only=a.canonical_only, repeat=a.repeat,
-                     **{k+"_run":getattr(a, k+"_run") for k in VTOR_INPUTS.values()})
+                     canonical_only=a.canonical_only, repeat=a.repeat, release=a.release, workers=a.workers)
     print(f"OpenSARShip Local Validation\nBranch: {branch}\nCommit: {sha}\nPython\n{display_path(sys.executable)}\nWorking directory\n{display_path(ROOT)}\nProfile: {a.profile}\n")
     for i, step in enumerate(plan, 1):
         detail = "" if a.yes and not a.dry_run else ": " + command_text(step["argv"])
         print(f"{i}. {step['name']}{detail}")
-    if a.profile == "vtor-parity":
-        print("Comparison build:", a.candidate_run, "| Temporary rebuild including SLC imagery and full graph")
-    elif a.profile == "vtor-rebuild":
-        print("Offline rebuild | Golden dataset only | Reuse verified products")
+    if a.profile == "vtor-rebuild":
+        print(f"Offline rebuild | Golden dataset only | Worker limit {a.workers or 4}")
         if a.repeat:
             print("Independent comparison | Fresh ETL and imagery in temporary storage")
-    elif a.consumer_run:
-        print("Consumer run:", a.consumer_run, "| Single VTOR replay")
-    elif a.parity_run:
-        print("Comparison parity run:", a.parity_run, "| Read-only Catalog and unsplit VQA")
-    elif a.baseline_run:
-        print("Comparison audit:", a.baseline_run)
+        if a.release:
+            print("Local release checks | Catalog, graph, VQA and available frozen splits")
     print("\nNo automatic fetch, pull, install, commit, push or merge.")
     print("Canonical writes:", "not requested (canonical-only setup)" if a.canonical_only else ("setup may perform verified staged recovery" if "setup" in ops else "not requested"))
     if "split-data" in ops:
@@ -580,6 +558,8 @@ def main():
             report["ended_utc"] = utc()
             save(run, report)
             print(f"\nVALIDATION {status_text(report['state'], a.color)}", flush=True)
+            if report["state"] == "PASSED" and a.release:
+                print(report["steps"][-1]["local"]["release"]["summary"])
             for label, name in (("Local report", "validation_report.json"), ("Markdown", "validation_report.md")):
                 print(label, display_path((run / name).resolve()), sep="\n", flush=True)
         if a.publish and report["commit_verified"]:

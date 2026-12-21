@@ -1,5 +1,7 @@
 """Notebook queries with explicit scope and source identifiers."""
+import json
 from pathlib import Path
+import re
 import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -35,25 +37,58 @@ class Catalog:
         return cls(directory, expected_sha256=expected_sha256)
 
     @classmethod
-    def from_parity(cls, root, run, version="unsplit_v1"):
-        """Follow a successful comparison to its durable build, never the temporary rebuild."""
-        root = Path(root).resolve()
-        _, parity = vb.receipt(root, version, run, "vtor-parity")
-        local = parity["local"]
-        build, step = vb.receipt(root, version, local["candidate_run"], "vtor-build")
-        expected = step["digests"]["snapshot"]
-        require(local["candidate_commit"] == build["commit"]
-                and local["audit_run"] == step["local"]["audit_run"]
-                and parity["digests"]["baseline"] == step["digests"]["baseline"]
-                and expected == local["candidate_snapshot"] == parity["digests"]["candidate"]
-                and parity["metrics"]["repeat_snapshot_equal"] == 1, "Parity receipt binding differs")
-        path = vb.select(root/"enhancements/vtor/snapshots", expected)
-        catalog = cls.from_snapshot(path, expected_sha256=expected)
-        counts = {k:v["rows"] for k,v in catalog.index["relations"].items()}
-        require(counts == local["relations"] and parity["metrics"]["relations_equal"] == len(counts)
-                and all(catalog.index["components"][k]["sha256"] == step["digests"][k]
-                        for k in ("measurements", *vb.PROJECTIONS)), "Reviewed relations differ")
+    def from_rebuild(cls, root=None, run=None, version="unsplit_v1"):
+        """Pin an exact successful rebuild, or the newest successful report for this version."""
+        root = Path(root or Path.cwd()).resolve()
+        if root.name == "notebooks":
+            root = root.parent
+        if run is None:
+            reports = root/"reports/validation"
+            for path in sorted(reports.glob("*/validation_report.json"), reverse=True):
+                if not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}", path.parent.name):
+                    continue
+                vb.acq.check_plain(path.parent)
+                vb.acq.check_plain(path)
+                report = vb.read_json(path)
+                if (report.get("profile"), report.get("state"), report.get("enhancement_version")) == (
+                        "vtor-rebuild", "PASSED", version):
+                    run = path.parent.name
+                    break
+            require(run, "No successful VTOR rebuild found. Run python tools/validate_release.py")
+        report, step = vb.receipt(root, version, run, "vtor-rebuild")
+        hashes = step["digests"]
+        path = vb.select(root/"enhancements/vtor/snapshots", hashes["snapshot"])
+        catalog = cls.from_snapshot(path, expected_sha256=hashes["snapshot"])
+        relations = catalog.index["relations"]
+        require(step["local"]["relations"] == {k:v["rows"] for k,v in relations.items()}
+                and step["metrics"]["relations_verified"] == len(relations)
+                and all(hashes.get(k) == v["sha256"] for k,v in catalog.index["components"].items())
+                and vb.read_json(catalog.paths["measurements"]/"manifest.json")["identity"]["enhancement_version"] == version,
+                "Rebuild receipt differs from the verified snapshot")
+        catalog.run_id, catalog.commit = run, report["commit"]
         return catalog
+
+    def target(self, target_id):
+        """Collect evidence without multiplying rows across distinct grains."""
+        require(len(self._one("structural.observations", "observation_id", target_id)) == 1, "Unknown target")
+        return dict(source=self.source_evidence(target_id), enhancements=self.enhancement_evidence(target_id),
+                    rasters=self._one("structural.rasters", "observation_id", target_id))
+
+    def raster_path(self, raster_id, *, mask=False):
+        """Resolve a native image, derived raster or mask and verify its bytes on demand."""
+        require(self.snapshot is not None, "Raster paths require a snapshot")
+        rows = self._one("structural.rasters", "raster_id", raster_id)
+        require(len(rows) == 1, "Unknown raster")
+        row = rows.iloc[0]
+        relative, expected = (row.mask_path, row.mask_sha256) if mask else (row.relative_path, row.sha256)
+        require(isinstance(relative, str) and bool(relative), "No associated mask")
+        base = self.snapshot.parents[3]
+        path = base/vtor.safe_relative(relative)
+        family = base/("dataset" if row.kind == "native" else "enhancements/imagery")
+        require(path.resolve().is_relative_to(family.resolve()), "Raster outside its source directory")
+        vb.acq.check_plain(path)
+        require(vb.sha256_file(path) == expected, "Raster checksum differs")
+        return Path(vb.acq.ordinary_path(path))
 
     def read(self, table, columns=None, filters=None):
         if "." in table:
@@ -80,13 +115,20 @@ class Catalog:
         """Materialize only on explicit request. Verify the induced keyed topology."""
         return vessel.load_graph(self.directory, self.parents, node_types=node_types, check=True)
 
-    def measurements(self):
-        """Decode the unsplit processing cohort, including nested image and donor records."""
+    def measurements(self, *, columns=None, filters=None):
+        """Project the processing cohort and decode only requested nested records."""
         require(self.snapshot is not None, "Measurements require a snapshot")
         directory = self.paths["measurements"]
         require(vb.fingerprint(directory) == self.index["components"]["measurements"]["sha256"],
                 "Measurement parent changed")
-        return read_partition(directory, "all")[0]
+        if columns is None and filters is None:
+            return read_partition(directory, "all")[0]
+        manifest = vb.verify_manifest(directory, vb.measurements.SCHEMA, only=["all.parquet"])
+        data = pq.read_table(directory/"all.parquet", columns=columns, filters=filters).to_pandas(types_mapper=pd.ArrowDtype)
+        for column in manifest["json_columns"]:
+            if column in data:
+                data[column] = [json.loads(v) if isinstance(v, str) else None for v in data[column]]
+        return data
 
     def enhancement_evidence(self, target_id):
         """Trace target, native images, exclusions and provisional directions at their own grains."""

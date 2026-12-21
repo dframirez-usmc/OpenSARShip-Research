@@ -153,9 +153,12 @@ def scan_dataset(dataset, expected, *, allow_extras=False):
     if len(files)!=len(expected):
         log('Count differs — checking canonical membership and bytes independently.')
     common=sorted(expected.keys()&files.keys())
-    for rel in progress(common,desc='Verify canonical file SHA-256'):
+    from .runtime import ordered_map
+    def differs(rel):
         p=files[rel]; size,digest=expected[rel]; before=acq.fingerprint(p)
-        if before['size_bytes']!=size or acq.hash_file(p)!=digest or acq.fingerprint(p)!=before: changed.append(rel)
+        return before['size_bytes']!=size or acq.hash_file(p)!=digest or acq.fingerprint(p)!=before
+    checks = progress(ordered_map(differs, common), total=len(common), desc='Verify canonical file SHA-256')
+    changed = [rel for rel, mismatch in zip(common, checks, strict=True) if mismatch]
     missing_dirs=sorted(expected_dirs-dirs); extra_dirs=sorted(dirs-expected_dirs)
     complete=not (missing or changed or missing_dirs)
     exact=complete and not (unexpected or extra_dirs)

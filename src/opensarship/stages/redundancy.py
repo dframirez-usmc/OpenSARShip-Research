@@ -98,8 +98,9 @@ jpg=J[['dataset','relative_path','filepath','size_bytes','linked_observation_id'
 jpg['image_representation']='Standalone_Uint8'
 files=pd.concat([src,jpg],ignore_index=True)
 assert files.filepath.is_unique and not files.duplicated(['dataset','relative_path']).any()
-file_records=[]
-for n,r in enumerate(progress(files.itertuples(index=False), total=len(files), desc="Hashing and auditing source files"),1):
+from opensarship.runtime import ordered_map
+
+def audit_file(r):
     d=r._asdict(); d.update(file_sha256=None,actual_size_bytes=None,file_status='unreadable',file_error=None,
                            gray_sha256=None,gray_status='not_requested',gray_error=None,gray_mode=None,
                            gray_width_px=None,gray_height_px=None,gray_std=None,gray_informative=None)
@@ -117,7 +118,11 @@ for n,r in enumerate(progress(files.itertuples(index=False), total=len(files), d
             d.update(gray_sha256=gray_digest(a),gray_status='ok',gray_mode=mode,
                      gray_width_px=a.shape[1],gray_height_px=a.shape[0],gray_std=float(a.std()),gray_informative=informative(a))
         except Exception as exc: d.update(gray_status='unreadable',gray_error=str(exc))
-    file_records.append(d)
+    return d
+
+
+file_records = list(progress(ordered_map(audit_file, files.itertuples(index=False)),
+                             total=len(files), desc="Hashing and auditing source files"))
 df_file_hash_audit=pd.DataFrame(file_records)
 assert len(df_file_hash_audit)==len(I)+len(J)
 df_file_audit_summary=df_file_hash_audit.groupby(['dataset','image_representation','file_status','gray_status'],dropna=False).size().rename('file_count').reset_index()

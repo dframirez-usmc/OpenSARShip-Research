@@ -1,8 +1,8 @@
 """Upstream measurement view from prepared checkpoints and verified metadata.
 
 The all partition is a physical adapter for the existing geometry kernels.
-Its membership never defines the VTOR population. Keep the old unsplit producer
-frozen as an independent comparator until the consumer migration.
+Its membership never defines the VTOR population. The compatibility exporter
+reads this same view without repeating scientific assembly.
 """
 import json
 from pathlib import Path

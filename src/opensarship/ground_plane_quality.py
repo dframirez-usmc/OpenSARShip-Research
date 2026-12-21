@@ -9,14 +9,14 @@ import tifffile
 from scipy.spatial import cKDTree
 from . import acquisition as acq, image_geometry as geo
 from .ground_plane_chips import chip_plan
-from .ground_plane_manifest import verify_ground_manifest, SCHEMA as RASTER_SCHEMA
+from .ground_plane_manifest import fingerprint_files, verify_ground_manifest, SCHEMA as RASTER_SCHEMA
 from .ground_plane_review import (read_full, display, figure, finish, conditional_angles,
     pairing, take_key, valid_identity, time_delta, native_stats)
 from .ground_plane_product import build as build_full, decode
 from .ground_plane import transform_points, transform_angle
 from .pipeline import sha256_file
 from .products import parse_sentinel1_product
-from .runtime import progress
+from .runtime import ordered_map, progress
 from .split_exports import digest, read_json, write_json, verify_manifest, read_partition, plain, require, SCHEMA as INPUT_SCHEMA
 from .vqa import resolve_image_path
 
@@ -131,15 +131,13 @@ def verify_quality_pixels(directory):
     """Verify accepted pixels, endpoint margins, full width and debug isolation."""
     directory=acq.filesystem_path(directory);manifest=verify_ground_manifest(directory)
     require(manifest["identity"]["policy"]==POLICY,"Unexpected strict crop policy")
-    count=debug=0
-    for z in progress(read_json(directory/"records.json"),desc="Verify full-width valid-pixel crops"):
+    def check(z):
         if z["status"]!="candidate":
             require(z["flag_compact_vqa_geometry_eligible"] is False,"Withheld crop marked eligible")
             if z.get("debug_raster"):
                 a=tifffile.imread(directory/z["debug_raster"]);m=tifffile.imread(directory/z["debug_mask"])
                 require(list(a.shape)==z["debug_output_shape"] and m.shape==a.shape[:2] and np.all(m==1) and np.isfinite(a).all(),"Invalid debug crop")
-                debug+=1
-            continue
+            return "debug" if z.get("debug_raster") else "withheld"
         a,m=read_full(directory,z);h,w=m.shape
         require(z["flag_compact_vqa_geometry_eligible"] is True and np.all(m==1) and z["padding_fraction"]==0.0,"Invalid/artificial pixel in compact chip")
         require(w==z["crop_plan"]["source_valid_width_px"] and w<=h<=2*w,"Compact full-width/height ratio violated")
@@ -148,7 +146,11 @@ def verify_quality_pixels(directory):
         length=float(np.linalg.norm(np.asarray(z["points"]["head"])-z["points"]["tail"]))
         require(length>0 and math.isclose(length,z["target_length_px"],rel_tol=1e-12,abs_tol=1e-9) and math.isclose(length*z["gsd_m"],z["target_length_m"],rel_tol=1e-12,abs_tol=1e-9),"Compact target measurement mismatch")
         require(np.isfinite(a).all(),"Nonfinite compact raster")
-        count+=1
+        return "candidate"
+
+    records = read_json(directory/"records.json")
+    totals = Counter(progress(ordered_map(check, records), total=len(records), desc="Verify full-width valid-pixel crops"))
+    count, debug = totals["candidate"], totals["debug"]
     s=read_json(directory/"summary.json")
     require(count==s["counts"].get("candidate",0) and debug==s["debug_saved_images"],"Strict crop verification population mismatch")
     return count
@@ -187,8 +189,7 @@ def build_quality(root,inputs,source):
     with tempfile.TemporaryDirectory(dir=parent,prefix=".stage-") as tmp:
         stage=Path(tmp)/dest.name;stage.mkdir();(stage/"rasters").mkdir()
         out=[];counts=Counter();reasons=Counter();shapes=Counter();obs=set();visual_obs=set();debug_count=0
-        bar=progress(records,desc="Mask-aware SLC chip candidates")
-        for rec in bar:
+        def crop(rec):
             z=dict(rec);z["quality_candidate_only"]=True
             z["native_fallback_retained"]=True
             z["flag_compact_vqa_geometry_eligible"]=False
@@ -209,7 +210,6 @@ def build_quality(root,inputs,source):
                         tifffile.imwrite(stage/dr,d,metadata={"axes":"YX" if d.ndim==2 else "YXS"},photometric="minisblack" if d.ndim==2 else None)
                         tifffile.imwrite(stage/mp,dm.astype(np.uint8),photometric="minisblack")
                         z.update(debug_raster=dr,debug_mask=mp,debug_sha256=sha256_file(stage/dr),debug_mask_sha256=sha256_file(stage/mp),debug_output_shape=list(d.shape),debug_crop_plan=dp)
-                        debug_count+=1
                 else:
                     c,mask=crop_rectangle(a,plan),crop_rectangle(m,plan)
                     require(mask.all() and plan["padding_fraction"]==0.0,"Invalid/artificial pixel in compact chip")
@@ -224,9 +224,16 @@ def build_quality(root,inputs,source):
                              quality_width_px=plan["shape"][1],quality_height_px=plan["shape"][0],quality_aspect_ratio=plan["aspect_ratio"],quality_height_width_ratio=plan["height_width_ratio"],
                              target_length_px=plan["target_length_px"],target_length_m=plan["target_length_m"],
                              flag_compact_vqa_geometry_eligible=True,conditional_orientation=angles,derived_sha256=sha256_file(stage/z["raster"]),mask_sha256=sha256_file(stage/z["mask"]))
-                    shapes[plan["kind"]]+=1;obs.add(z["observation_id"])
-                    if z["representation"]=="Patch_Uint8":visual_obs.add(z["observation_id"])
             else:z["reason"]="source_withheld: "+str(rec.get("reason","unknown"))
+            return z
+
+        bar=progress(ordered_map(crop,records),total=len(records),desc="Mask-aware SLC chip candidates")
+        for z in bar:
+            if z["status"]=="candidate":
+                shapes[z["crop_kind"]]+=1;obs.add(z["observation_id"])
+                if z["representation"]=="Patch_Uint8":visual_obs.add(z["observation_id"])
+            if z.get("debug_raster"):
+                debug_count+=1
             out.append(z);counts[z["status"]]+=1
             if z["status"]=="withheld":reasons[z["reason"]]+=1
             bar.set_postfix(candidate=counts["candidate"],withheld=counts["withheld"],refresh=False)
@@ -238,7 +245,7 @@ def build_quality(root,inputs,source):
                  "native_fallback_retained":True,"candidate_only":True,"debug_saved_images":debug_count,"vqa_geometry_eligible_images":counts["candidate"]}
         write_json(stage/"summary.json",summary)
         write_json(stage/"manifest.json",{"schema":RASTER_SCHEMA,"identity":identity,"identity_sha256":dest.name,
-            "files":{p.relative_to(stage).as_posix():sha256_file(p) for p in progress(sorted(p for p in stage.rglob("*") if p.is_file()),desc="Fingerprint quality chips")}})
+            "files":fingerprint_files(stage,"Fingerprint quality chips")})
         verify_quality_pixels(stage);acq.publish_directory(stage,dest)
     verify_ground_manifest(dest);return dest,summary
 
