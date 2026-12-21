@@ -1,6 +1,6 @@
-# Independent AIS and MarineTraffic vessel taxonomies (v0.10.0)
+# Independent AIS and MarineTraffic vessel taxonomies
 
-The default supplementary product is taxonomy **0.2.2**, schema `opensarship-source-vessel-labels-v2`. It supersedes the provisional hybrid-first product without changing classification semantics, observation IDs, eligibility or frozen benchmark. Version 0.2.2 uses the width-standardized source reference; the prior 0.2.0 artifact is historical. The earlier v0.1.0 product and policy are historical; use the matching release to read historical artifacts; see [historical hybrid proposal](taxonomy/legacy_hybrid_v1.md). Do not treat a derived classification as an original transmitted code or independently verified ground truth.
+The default supplementary product is taxonomy **0.2.3**, schema `opensarship-source-vessel-labels-v2`. It supersedes the provisional hybrid-first product without changing classification semantics, observation IDs, eligibility or frozen benchmark. Version 0.2.2 uses the width-standardized source reference; the prior 0.2.0 artifact is historical. The earlier v0.1.0 product and policy are historical; use the matching release to read historical artifacts; see [historical hybrid proposal](taxonomy/legacy_hybrid_v1.md). Do not treat a derived classification as an original transmitted code or independently verified ground truth.
 
 ## Standards
 
@@ -29,10 +29,10 @@ python -m pytest -q
 python scripts/build_enhancements.py --offline
 ```
 
-The script and `notebooks/Build_Enhancements.ipynb` call the same public API. It invokes canonical preparation, full archive and file verification, and approved scientific-reference validation. Compatible ETL checkpoints are reused. Enrichment itself uses compiled observation and image tables; no image decoding, source repair or filename changes are required. The expected product is 15,697 observations, 119,485 image associations, 87 product JSONs.
+The script verifies the finalized dataset and prepared checkpoints. It runs taxonomy, observation reconstruction, orientation and omissions without requesting archives. The [VTOR rebuild](v0.19_vtor_consolidation.md) coordinates those stages with preparation and snapshot assembly. `Build_Enhancements.ipynb` is a reader for a historical parity run. Use [the snapshot reader](v0.19_vtor_consolidation.md#read-a-snapshot) to inspect `metadata.class_claims` and `metadata.class_completions` from a current rebuild.
 
 ```text
-enhancements/metadata/vessel_taxonomy/v0.2.2/
+enhancements/metadata/vessel_taxonomy/v0.2.3/
     taxonomy.json
     manifest.json
     summary.json

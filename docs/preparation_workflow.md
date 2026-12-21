@@ -1,8 +1,15 @@
 # Canonical preparation workflow
 
-**Implemented.** Use `python scripts/setup_dataset.py` or `opensarship.prepare_dataset(root)` from a notebook. See [README](../README.md) for installation and flags. Normal preparation requires exactly the three original ZIPs and converges to the approved canonical corpus without manual rename approval, source selection or a pre-rename scientific ETL.
+| Starting state | Command | Effect |
+| --- | --- | --- |
+| Existing exact golden tree, with or without derived products | `python tools/validate_release.py` | [Offline VTOR rebuild](v0.19_vtor_consolidation.md#rebuild-from-the-golden-dataset) with canonical-only preparation |
+| Existing golden tree, preparation only | `python scripts/setup_dataset.py --canonical-only --offline` | Build or verify phases 2–9 without archive access |
+| Existing finalized preparation, verification only | `python tools/validate_release.py --profile integrity` | Check current source and prepared state, leaving both intact |
+| First setup or authorized source recovery | `python scripts/setup_dataset.py` | Verify three ZIPs, create or repair the canonical corpus as needed and prepare the ETL |
 
 ## Data flow and safety
+
+The following steps describe **archive-backed setup** via the script or `opensarship.prepare_dataset(root)`. See the [installation instructions](../README.md#quick-start).
 
 1. Verify the three ZIPs against pinned empirical SHA-256 hashes. Ask permission before downloading missing/corrupt archives; quarantine invalid existing ZIPs. Write `downloads/download_checksums.csv` and `.sha256`. The original archives remain available for reproducibility.
 2. Count all regular files, then verify each canonical expected path, size and SHA-256. Counts are not a substitute for individual validation. Extra regular files/directories are reported separately and excluded from source ETL. The exact reversible width migration is recognized separately; other missing/altered canonical entries require a private rebuild. Refuse symbolic links, junctions and special entries rather than follow or delete them.
@@ -28,7 +35,7 @@ These eight stages run only after canonical filenames are known. Pre-rename requ
 ## Reports, diagnostics and reuse
 
 - `initial_dataset_validation.json` distinguishes `canonical_complete` from `exact_matches`, listing missing/changed/unexpected paths and directories.
-- `scientific_validation.json` records the portable reference counts and fingerprint comparison (`approved_reference_status: PASSED` on a successful fresh run).
+- `scientific_validation.json` records reference counts and fingerprints. Check `approved_reference_status` because ordinary preparation can report a deviation for review. The VTOR rebuild requires `PASSED`.
 - `final_audit/filename_audit.csv.gz` is the complete canonical audit; zero filename candidates are expected. The 1,264 retained class-variation flags are not missing renames.
 - `enhancements/outputs/latest_prepared.json` points to verified final ETL lineage; use the shared preparation and loading APIs, not an arbitrary old checkpoint.
 
@@ -38,21 +45,11 @@ A read-only physical check without archive downloads or ETL:
 from pathlib import Path
 from opensarship import audit_dataset
 result = audit_dataset(Path.cwd())
-assert result['canonical_complete']
+assert result['exact_matches']
 ```
 
-## Safe reset
+## Rebuild after cleanup
 
-Retain `downloads/`, `dataset/`, `enhancements/`, and the committed reference files. Archive historic extraction, repair and rename receipts (including XML originals), final approved audit/checkpoints, and exact frozen split membership before clearing generated `reports/` or `enhancements/outputs/`. The ordinary workflow reconstructs reports and ETL without re-extracting an intact canonical dataset. Re-solving a benchmark is not guaranteed to reproduce the same membership; preserve its lock and parent artifacts. See [validation](validation.md). Do not clear transaction workspaces (`prepare_work/`, `setup_work/`, `fix_work/`, `rename_work/`) during an active or unresolved transaction.
+A missing preparation pointer or checkpoint can be recovered directly from a complete golden dataset. The default validator uses canonical-only preparation, which rejects missing, changed or extra entries and pending XML migration. It skips legacy layout migration and source repair. It can create a new preparation run and audit while retaining the original source files. The validator requires passing scientific reference checks before proceeding to VTOR.
 
-
-v0.12.0 requires an exact source tree. Downstream workflows use `require_finalized_dataset`, not `prepare_dataset`. See [layout migration](layout_migration.md) for old workspaces and split locks.
-
-
-## Recover after cleanup: canonical-only setup (v0.17.1)
-
-When only the approved current dataset remains, a missing inventory checkpoint or stale latest_prepared.json is a derived-state failure, not proof of damaged sources. Run:
-
-    python tools/validate_release.py --profile setup --canonical-only --publish --yes
-
-Or directly: `python scripts/setup_dataset.py --canonical-only --offline`. This mode requires the committed scientific reference and exact current canonical paths and hashes, rejects missing/changed/extra files or pending XML migration, skips archive verification/download/extraction and legacy workspace migration, and creates a new Phase 2–9 ETL and final audit if the previous receipt is unavailable or incompatible. It publishes a new preparation pointer only after strict scientific validation. The existing run and pointer remain untouched on ETL failure; inspect the new preparation report. No source repair or golden promotion is authorized. Ordinary setup remains the separate archive-backed repair path. The integrity profile remains strictly read-only and never regenerates missing state.
+Keep the approved references in the checkout. Existing preparation receipts bind local paths and checkpoint identities. For older workspaces see [layout migration](layout_migration.md) and [width migration](width_migration.md). The validator creates no experimental split. Retain the relevant frozen lock if you need to reproduce earlier membership.

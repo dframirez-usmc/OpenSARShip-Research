@@ -1,10 +1,10 @@
-# VTOR v0.18.3 proposal — vessel-centered evidence and association review
+# VTOR vessel-centered evidence and association review
 
-**Recommendation.** Extend the existing graph with typed evidence and three independently reviewable membership links. Keep the legacy catalogs authoritative for the facts they already contain. A reviewer should be able to start from a vessel hypothesis, examine each candidate event, and explain why two chips at that event carry different measurements.
+The vessel layer adds 18 relations to the structural, identity and graph products. A reviewer can start from a vessel hypothesis, examine candidate events and trace conflicting measurements to source records. The [current snapshot](vtor_schema.md) also includes metadata, raster and recovery layers.
 
 ## A. Baseline and gap analysis
 
-The [issue #14 validation](https://github.com/dframirez-usmc/OpenSARShip-Research/issues/14#issuecomment-7862701798) tested v0.18.2 at `32df489db56cb0377c6f0443157ee383305206b8` on `v0.18-Vessel-Time-Observation-Raster`. Run `20261219T063810Z-1be8c19a` passed 472 tests. The [draft PR](https://github.com/dframirez-usmc/OpenSARShip-Research/pull/15) remains subject to scientific review. The 17 structural, seven identity and eight graph relations provide most of the model. The [schema inventory](vtor_schema.md) records their keys, fields, nullability and edge directions alongside 18 supplemental relations.
+The [issue #14 validation](https://github.com/dframirez-usmc/OpenSARShip-Research/issues/14#issuecomment-7862701798) tested v0.18.2 at `32df489db56cb0377c6f0443157ee383305206b8` on `v0.18-Vessel-Time-Observation-Raster`. Run `20261219T063810Z-1be8c19a` passed 472 tests. The [v0.18 PR](https://github.com/dframirez-usmc/OpenSARShip-Research/pull/15) records the original implementation. The 17 structural, seven identity and eight graph relations provide most of the model. The [schema inventory](vtor_schema.md) records their keys, fields, nullability and edge directions alongside 18 supplemental relations.
 
 | Baseline population | Consequence for the patch |
 |---|---|
@@ -89,14 +89,10 @@ The inclusive 1,200 s gate applies to the entire event SAR span. It prevents cha
 
 ## D. Python use
 
-The [notebook](../notebooks/VTOR_Vessel_Review.ipynb) demonstrates both directions of traversal. Run in an editable environment at the repository root.
+Follow [Read a snapshot](v0.19_vtor_consolidation.md#read-a-snapshot) to create `catalog` from the passing rebuild receipt. The [review notebook](../notebooks/VTOR_Vessel_Review.ipynb) still expects the historical parity run ID. For the current snapshot continue in the same Python session.
 
 ```python
-from pathlib import Path
-from opensarship.vtor_queries import Catalog
-
-root = Path.cwd()
-c = Catalog.from_parity(root, input("Successful vtor-parity run ID ").strip())
+c = catalog
 all_targets = c.all_targets()
 targets = c.targets(scope="candidate")
 row = targets.iloc[0]

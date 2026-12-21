@@ -1,4 +1,27 @@
-# VTOR relation inventory for v0.18.3
+# VTOR snapshot v4 relation inventory
+
+The current [snapshot](v0.19_vtor_consolidation.md#read-a-snapshot) indexes **79 Parquet relations across seven layers**. Use `layer.relation` in `Catalog.read`, particularly for `blocking_audit`, `nodes` and `edges`, which occur in multiple layers. The separate measurement component holds the nested unsplit view returned by `Catalog.measurements()`. Its columns do not add to the relation count.
+
+| Layer | Tables | Contents |
+| --- | ---: | --- |
+| `structural` | 17 | Full source roster, evidence, native and derived rasters |
+| `identity` | 7 | Identity diagnostics, supporting evidence and candidate pairs |
+| `graph` | 8 | Pair decisions, components, donors and graph topology |
+| `vessel` | 18 | Product, encounter, association and supplemental graph evidence |
+| `metadata` | 13 | Source projections, constraints, omissions and task decisions |
+| `raster` | 11 | Native measurements, geometry and raster transforms |
+| `recovery` | 5 | Candidate directions, measurements and cross-product checks |
+
+The first four sections list the original 50 relations. The [additional 29 relations](#snapshot-projections) appear below. Some projections inherit their source columns and Arrow types. To inspect the exact schema without loading all data, use `catalog` from the snapshot example.
+
+```python
+import pyarrow.parquet as pq
+
+for name, entry in sorted(catalog.index["relations"].items()):
+    layer, table = name.split(".")
+    schema = pq.read_schema(catalog.paths[layer] / (table + ".parquet"))
+    print(name, entry["rows"], schema.names)
+```
 
 See the [model and review procedure](vtor_vessel.md). Each table below is a file in the indicated product. Names are scoped to the product. Keys are row identifiers or composite grains. Arrow types use s for UTF-8 strings, i for int64, f for float64 and b for boolean. The suffix ! means required. The three parent products use nullable Arrow fields and enforce logical keys during validation. The extension requires its primary keys even for empty typed relations. UTC values are ISO strings where normalized. Raw source time strings retain their original format.
 
@@ -71,6 +94,27 @@ See the [model and review procedure](vtor_vessel.md). Each table below is a file
 | `review_history` | `decision_id` | `decision_id:s!` `association_id:s!` `curation_version:s!` `relation:s!` `child_type:s!` `child_id:s!` `parent_type:s!` `parent_id:s!` `evidence_table:s!` `evidence_key:s!` `status:s!` `reason:s!` `method:s!` `policy_version:s!` `score:f` `reviewer:s` `decided_utc:s` `supersedes:s` |
 | `nodes` | `node_id` | `node_id:s!` `node_type:s!` `source_table:s!` `source_key:s!` |
 | `edges` | `edge_id` | `source_id:s!` `target_id:s!` `edge_id:s!` `relation:s!` `source_table:s!` `source_key:s!` `status:s!` |
+
+## Snapshot projections
+
+The following names use the layer prefix in the heading. The linked review sections describe how to interpret the values.
+
+### [Metadata](v0.19_vtor_consolidation.md#metadata-review) · `metadata`
+
+- Source attributes and grouping include `target_features`, `mt_taxonomy`, `group_members` and `constraint_edges`.
+- Class and measurement evidence include `class_claims`, `class_completions`, `static_completions` and `completion_donors`.
+- Eligibility and task policy include `identity_screening`, `image_eligibility`, `task_decisions`, `decision_reasons` and `label_omissions`.
+
+### [Raster](v0.19_vtor_consolidation.md#raster-review) · `raster`
+
+- Measurements include `raster_quality`, `channel_statistics`, `raster_geometry`, `sampling_geometry`, `target_image_summary` and `jpeg_review`.
+- Geometry and orientation include `geometry_candidates`, `orientation_labels`, `image_orientation_eligibility` and `scene_diagnostics`.
+- `raster_transforms` joins to `structural.raster_attempts` by `attempt_id`. A withheld attempt can lack an output raster.
+
+### [Recovery](v0.19_vtor_consolidation.md#directional-recovery-reconciliation) · `recovery`
+
+- Target and image evidence include `directional_observations`, `directional_image_candidates` and `measurement_quality`.
+- Pair and donor evidence include `matched_frame_validation` and `location_donor_candidates`.
 
 ## Directed topology
 

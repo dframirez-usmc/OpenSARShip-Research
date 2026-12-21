@@ -1,6 +1,6 @@
 # Documentation guide
 
-Use the root [README](../README.md) for motivation, quick start and roadmap. Each guide below owns a distinct responsibility; historical release details belong in the [changelog](../CHANGELOG.md) rather than the current operating instructions.
+Start with the [quick start](../README.md#quick-start). If the golden `dataset/` already exists, run `python tools/validate_release.py`. Use [rebuild and repeatability](v0.19_vtor_consolidation.md#rebuild-from-the-golden-dataset), [validation results](validation.md) and the [79-relation inventory](vtor_schema.md) for the current workflow. The v0.18 guides describe the original four layers and their standalone diagnostic commands.
 
 | Audience | Guide | Purpose |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ Use the root [README](../README.md) for motivation, quick start and roadmap. Eac
 | Researcher | [Research benchmarks](research_benchmarks.md) | Current fixed split, quality policy, proposed benchmark extensions |
 | Researcher | [Visual question answering](visual_question_answering.md) | Implemented classification, regression and provisional directional VQA |
 | Researcher | [VQA provenance](vqa_answer_provenance.md) and [directional curation](vqa_curation.md) | Field lineage and review |
-| All | [Current scientific policy](current_scientific_policy.md) | Active production policy, historical VQA baseline and v0.17 candidate boundary |
+| All | [Current scientific policy](current_scientific_policy.md) | VTOR verification scope, historical VQA baseline and candidate label policy |
 | Developer | [v0.17 geometry handoff](v017_geometry_handoff.md) | Historical geometry feature specification and handoff |
 | Researcher/developer | [v0.17 final scientific decision register](v0.17_scientific_decision_register.md) | Accepted decisions, validation statistics, limitations and deferred work |
 | Researcher/developer | [Directional recovery](v017_directional_recovery.md) | Report paths, candidate policies and validation workflow |

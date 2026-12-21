@@ -21,7 +21,7 @@ The design preserves source bytes where possible, differentiates observed from d
 
 | Approved canonical population | Count |
 | --- | ---: |
-| Required original ZIP archives | 3 |
+| Source ZIP archives for initial setup | 3 |
 | Sentinel-1 products | 87 |
 | Physical files | 119,660 |
 | Acquisition-centric images | 92,806 |
@@ -34,55 +34,64 @@ The design preserves source bytes where possible, differentiates observed from d
 
 The canonical catalog retains omitted observations. Eligibility depends on the research task. See the [reference snapshot](docs/reference_snapshot.md) for definitions and the [scientific policy](docs/current_scientific_policy.md) for production boundaries.
 
-**Current development** · [Rebuild VTOR from the golden dataset](docs/v0.19_vtor_consolidation.md#rebuild-from-the-golden-dataset) in one offline command. Compatible products are verified and reused.
-
 ## Quick start
 
-Use Python 3.10+ (3.11 recommended) in a fresh environment, and install a RAR-capable [7-Zip CLI](https://www.7-zip.org/). Standard Windows/macOS/Linux locations and PATH are searched automatically.
+Run commands from the repository root in a clean checkout with the project's Python environment active. Install once with Python 3.10 or newer. The requirements file installs this checkout in editable mode with Parquet, test and notebook dependencies.
 
 ```bash
 python -m pip install -r requirements.txt
-python -m pip check
-python -m pytest -q
-python scripts/setup_dataset.py
-python scripts/build_enhancements.py --offline
 ```
 
-Setup is the sole canonical writer. It verifies the three original archives, prepares the golden corpus, and builds or reuses scientific ETL. Subsequent commands require successful setup, validate source hashes and ETL lineage, and never repair or download source archives. The enhancement command builds independent AIS/MT classifications followed by observation reconstruction. Use [benchmark instructions](docs/research_benchmarks.md) and [VQA instructions](docs/visual_question_answering.md) only for downstream experiments.
+### Rebuild from an existing golden dataset
 
-For an existing v0.11.0 dataset, follow the [width schema migration guide](docs/width_migration.md) before resetting reports or outputs. The migration is automatic in `setup_dataset.py` and `Setup_Dataset.ipynb`; original ZIPs are never edited.
+If `dataset/` contains the approved files, run
 
-Setup options: `--offline` prohibits downloads, `--yes` authorizes necessary downloads noninteractively, and `--sevenzip PATH` overrides discovery. There is one supported canonical destination; no source subset selection is required. Original archives remain in `downloads/` and are checked against empirical pinned hashes, not publisher-provided checksums.
+```bash
+python tools/validate_release.py
+```
 
-### Local development validation
+This starts the local `vtor-rebuild` workflow immediately using `unsplit_v1`. It checks dependencies, tests and compilation, verifies the source, builds or verifies the prepared ETL and VTOR snapshot, then checks source integrity again. No ZIP files, prior reports, backups, split, VQA export or GitHub publication are required. Keep other writers closed.
 
-Run from a clean checkout with the existing editable Python environment. To prepare an existing golden dataset, build VTOR and verify integrity, run
+| Goal | Command |
+| --- | --- |
+| Preview without execution | `python tools/validate_release.py --dry-run` |
+| Ask before starting | `python tools/validate_release.py --no-yes` |
+| Include a [fresh independent reconstruction](docs/v0.19_vtor_consolidation.md#reproducibility) | `python tools/validate_release.py --repeat` |
+| Verify existing source and preparation without rebuilding | `python tools/validate_release.py --profile integrity` |
+| Check software only | `python tools/validate_release.py --profile unit-tests` |
 
-    python tools/validate_release.py
+Open `reports/validation/<run-id>/validation_report.md` for the result, snapshot location and timings. Use the matching JSON file to [open that snapshot in Python](docs/v0.19_vtor_consolidation.md#read-a-snapshot). The catalog includes omitted observations. The narrower measurement cohort carries no TRAIN/TEST assignment.
 
-This runs the offline `vtor-rebuild` profile with `unsplit_v1` and no confirmation prompt. Add `--repeat` to [compare against a fresh temporary rebuild](docs/v0.19_vtor_consolidation.md#reproducibility). Use `--profile full` for the separate setup, split and VQA workflow.
+### First setup or archive-backed recovery
 
-For software checks alone, use
+Only use this path to create or repair the source tree. Install a RAR-capable [7-Zip CLI](https://www.7-zip.org/) for extraction. Setup verifies the three original archives and can download missing archives with approval. Add `--offline` if all three are available locally. See [preparation and recovery](docs/preparation_workflow.md) and the [width migration guide](docs/width_migration.md) for older workspaces.
 
-    python tools/validate_release.py --profile unit-tests --dry-run
-    python tools/validate_release.py --profile unit-tests
+```bash
+python scripts/setup_dataset.py
+python tools/validate_release.py
+```
 
-Use `--dry-run` to inspect commands. Logs and receipts stay in `reports/validation/`. VTOR rebuilds are local only. Other profiles that support `--publish` can send approved aggregate evidence to GitHub. See [Development Strategy](docs/development_strategy.md) for VS Code Tasks, authentication, reporting, and recovery.
+### Other workflows
+
+`scripts/build_enhancements.py --offline` runs the supporting metadata stages. `scripts/build_vtor_snapshot.py` builds from a finalized preparation. The validation command above coordinates preparation, snapshot construction and evidence collection.
+
+The separate `--profile full` workflow includes archive-backed setup, [benchmark splitting](docs/research_benchmarks.md) and [VQA generation](docs/visual_question_answering.md). It may repair the source tree and requires an existing split lock or explicit authorization for a new split. See the [development strategy](docs/development_strategy.md) for workflow selection.
 
 ### Notebooks and library
 
-Scripts and notebooks call the same shared APIs:
+To read prepared tables without invoking archive-backed setup, use
 
 ```python
 from pathlib import Path
-from opensarship import prepare_dataset, load_compiled, load_research_images
+from opensarship import require_finalized_dataset, load_compiled, load_research_images
 
-root = Path.cwd().parent if Path.cwd().name == 'notebooks' else Path.cwd()
-config = prepare_dataset(root)
-compiled = load_compiled(config)
-df_observations = compiled['df_compiled']
+root = Path.cwd().parent if Path.cwd().name == "notebooks" else Path.cwd()
+config = require_finalized_dataset(root)
+df_observations = load_compiled(config)["df_compiled"]
 df_images = load_research_images(config)
 ```
+
+The two VTOR review notebooks still prompt for a historical `vtor-parity` run. For a new `vtor-rebuild` report, use the [snapshot example](docs/v0.19_vtor_consolidation.md#read-a-snapshot).
 
 | Notebook | Purpose |
 | --- | --- |
@@ -100,7 +109,8 @@ df_images = load_research_images(config)
 | `downloads/` | Three pinned source ZIPs and checksum receipts |
 | `dataset/` | Canonical source imagery, XML and documentation |
 | `enhancements/metadata/` | Verified metadata and content-addressed VTOR components |
-| `enhancements/vtor/` | Measurement inputs, structural relations and candidate snapshot indexes |
+| `enhancements/vtor/` | Measurements, structural, metadata, raster and recovery tables, and snapshot indexes |
+| `enhancements/imagery/` | Full and compact SLC rasters, masks and debug crops |
 | `archived/` | Preserved prior dataset trees |
 | `enhancements/outputs/` | Intermediate ETL checkpoints and benchmark working state |
 | `outputs/experimental_split/` | Final typed TRAIN/TEST exports, manifest and frozen lock |

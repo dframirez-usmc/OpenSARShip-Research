@@ -1,3 +1,9 @@
+# v0.19.12.post1 — VTOR documentation
+
+- Align setup, validation, publication and downstream examples with the local rebuild defaults.
+- Document all 79 relations, loading a snapshot from a passing rebuild report and interpreting independent reconstruction results.
+- Clarify the separate migration notebook requirements. No runtime, data, schema or scientific policy changes.
+
 # v0.19.12 — Runtime optimization and reproducibility
 
 - Default to the local offline VTOR rebuild. Run `python tools/validate_release.py` in the existing environment.

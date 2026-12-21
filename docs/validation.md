@@ -1,36 +1,31 @@
 # Verification and local acceptance
 
-**Current operating checklist.** The historical canonical reference is approved; v0.11.1 establishes the new width reference once through the verified migration. Routine maintenance does not regenerate an existing reference. See [reference snapshot](reference_snapshot.md) for reference identity and [preparation](preparation_workflow.md) for reset/recovery.
+## Current VTOR workflow
 
-| Check | Procedure and expected outcome |
+From the repository root, run `python tools/validate_release.py` to prepare or verify the existing golden dataset, construct the snapshot and independently check the source again. Use `python tools/validate_release.py --repeat` for the same checks plus a fresh temporary reconstruction. See the [runbook](v0.19_vtor_consolidation.md#rebuild-from-the-golden-dataset) for commands and the [preparation guide](preparation_workflow.md) for missing source files.
+
+1. Open `reports/validation/<run-id>/validation_report.json`. Check `profile`, `commit`, `commit_verified`, `enhancement_version` and `state`. The default input is `unsplit_v1`. A completed successful run has four passing steps, including `vtor-rebuild-evidence`.
+2. Check `metrics` in the last step. Verify source and scientific reference status and reconcile the complete roster with the processing cohort. An omitted target remains in the source roster.
+3. Inspect `local.relations` and the component digests. Open the [retained snapshot](v0.19_vtor_consolidation.md#read-a-snapshot) using `local.rebuild_snapshot`. If `--repeat` ran, check the reproduction metrics and `local.independent_rebuild.imagery_crosswalk`.
+4. Use the Markdown report for timings and the corresponding step log for failures. Confirm the tested commit and input before using a report. Never infer success from the latest pointer alone.
+
+## Interpreting the checks
+
+| Check | What it establishes |
 | --- | --- |
-| Environment | `python -m pip check`; `python -m pytest -q`. CI is configured for Windows/macOS/Linux. Local unit tests do not establish full-corpus behavior or native RAR compatibility. |
-| Physical corpus | `python scripts/setup_dataset.py --offline` when all three ZIPs are present. Three pinned hashes, 119,660 verified canonical files, no missing/changed entries. Extras in a verified tree are refused without deletion. |
-| Scientific ETL | All eight readiness checks pass; compare counts and four portable fingerprint blocks with the approved reference. Inspect `scientific_validation.json`, `initial_dataset_validation.json`, `final_dataset_validation.json`, `xml_width_migration.json` and final audit. |
-| Reuse | Run setup again: verify archive/source bytes, reuse compatible verified checkpoints. No re-extraction or rename needed. |
-| Taxonomy | `python scripts/build_enhancements.py --offline`. Review summary, raw numeric distribution, crosswalk, completion, group index and review files. Verify 15,697 observation records, 87 products and 119,485 image associations. Repeat output must be identical. Full-corpus v0.10 generation and report consistency were confirmed (15,115 available AIS, 15,160 available MT). Do not interpret these as ground-truth accuracy. |
-| Observation reconstruction | `python scripts/build_enhancements.py --offline` after taxonomy. Verify 15,697 observations, 119,485 images, 87 products, 57 data-takes, 12,731 canonical and 8,734 vessel groups; inspect `summary.json`, `completion_audit.json`, and `rough_ais_review.json`. Verify no split changes and distinguish original from recovered measurements. Full-corpus v0.11.0 reconstruction report validation succeeded; v0.11.1 was accepted; the v0.12.0 layout and regenerated products require local acceptance. |
-| Benchmark | `python scripts/experimental_split.py`. Verify target count (1,212 TEST, 14,485 TRAIN for the current corpus), required group/content overlap zero, eligible TEST membership, solver status/gap, and class support. Compare static split lock and membership hash on repeat. See [benchmark methods](research_benchmarks.md). |
-| EDA / exports | Open `notebooks/Exploratory_Data_Analysis.ipynb`; verify figure manifest, readiness, expected layouts and no raw-image failures. Inspect optional Parquet schemas and IDs against authoritative typed checkpoints. |
+| Software | `pip check`, pytest with JUnit output and compilation. CI covers Windows, macOS and Linux. |
+| Canonical source | Exact approved inventory, file hashes, scientific accounting and preparation lineage. The default rebuild rejects a reference under review. |
+| Coverage | The full roster includes 15,697 observations and 119,485 images from 119,660 files. Processing counts depend on the omission policy. |
+| Snapshot | The [seven layers](vtor_schema.md) and the separate measurement component are verified against their manifests and parent relationships. |
+| Repeat | Independent ETL, measurements, imagery and ordered relation values agree under the current software and environment. The two manifest hashes may differ. |
 
-## Distinguish test scope
+## Limits and downstream checks
 
-The software regression suite checks synthetic examples, typed checkpoint round-trip, exact hash/lineage validation, structural repairs, preparation rollback, extra-file preservation, mapping and completion policies, and split constraints. It is not model performance evaluation. The supplied v0.8 execution verified all canonical scientific fingerprints and reused the ETL on the second run. New label/enrichment products require their own acceptance and versioned reference; source fingerprint agreement alone does not validate new annotations.
+A repeat pass does not establish label accuracy, cross-platform equivalence, adjudicated identities or frozen benchmark membership. Current candidate recovery stays separate from [production label policy](current_scientific_policy.md). The earlier v0.16 VQA and v0.17 geometry validations concern different products.
 
-Portable reference fingerprints intentionally exclude volatile paths/timestamps from scientific comparison. Serialized checkpoint bytes and execution paths can vary. Current checkpoint receipts include local paths and dependency identities: after relocation or scientific changes, rebuild rather than reuse incompatible outputs. If a reference discrepancy occurs, inspect source/code/versions and exact affected records. Never alter the approved baseline to silence warnings. Use `warn`/`off` only for explicitly labeled exploratory diagnostics, not canonical acceptance.
+Use `--profile integrity` for read-only checks of an existing preparation. Use [benchmark validation](research_benchmarks.md) separately to check the frozen lock, membership, support and leakage. Use [VQA validation](visual_question_answering.md) to inspect sample and skip accounting. The [development strategy](development_strategy.md) explains when archive access, split authorization or publication applies.
 
-Before clearing work products preserve the split lock and exact memberships, taxonomy outputs, repair/rename provenance and approved references. A fixed seed alone is not sufficient to reproduce an interrupted or differently optimized solver run. Publication additionally requires the [rights/release gate](dataset_publication.md).
-
-
-## v0.15 comprehensive workflow
-
-See [development strategy](development_strategy.md) for full validation and [VQA](visual_question_answering.md) for unsplit versus partitioned VQA. Every validation profile includes software checks. A complete successful run is evidence for review, not automatic golden acceptance. Reference fixtures live under `tests/reference_snapshots/`.
-
-The local evidence contract is implemented by the Python validation and publication tools. See [CONTRIBUTING.md](../CONTRIBUTING.md) for the development and release acceptance protocol.
-
-## Current v0.16.5 acceptance
-
-The verified v0.16.4 unsplit v4 and split v6 reports are documented in [current scientific policy](current_scientific_policy.md). Earlier fixed counts above refer to canonical or full assigned source populations, not effective exported research subsets. Use current record accounting, manifest verification, recovery donor support, and required leakage checks; historical enhancement completion counts are comparison evidence only. The proposed one-take recovery changes reconstruction lineage and needs a new v5 enhancement and v7 split. Keep v6 intact. See the current guide for exact commands.
+A changed environment or relocated checkout can invalidate prepared checkpoints. Investigate discrepancies against the [approved references](reference_snapshot.md). Never regenerate a reference to hide a failed check. Follow [CONTRIBUTING](../CONTRIBUTING.md) and the [release gate](dataset_publication.md) before any promotion or distribution.
 
 ## Final v0.17 validation baseline
 
