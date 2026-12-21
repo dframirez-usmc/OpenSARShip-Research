@@ -46,7 +46,7 @@ def raster_counts(data):
     return counts
 
 
-def audit(root, version, run_id=None, *, expected=None, raster_expected=None, recovery=None, generated=None):
+def audit(root, version, run_id=None, *, expected=None, raster_expected=None, recovery=None):
     parent = root/"reports/validation"
     if run_id is None:
         paths = list(parent.glob("*/vtor-baseline.json"))
@@ -74,8 +74,6 @@ def audit(root, version, run_id=None, *, expected=None, raster_expected=None, re
         raster_expected.update(raster_counts(data))
     if recovery is not None:
         recovery.extend(data["directional_reports"])
-    if generated is not None:
-        generated.extend(data["generated_files"])
     return anchor, report["commit"], run_id
 
 

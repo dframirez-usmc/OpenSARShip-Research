@@ -307,6 +307,24 @@ def isolated_preparation(source, workspace):
         _reconstruction.reset(token)
 
 
+@contextmanager
+def canonical_preparation(root, stages):
+    """Share only this invocation's verified source with nested enhancement generators."""
+    root = Path(root).resolve()
+    if _reconstruction.get() is not None:
+        raise ValueError("Nested preparation is prohibited")
+    with stages("Golden dataset and preparation"):
+        cfg, observed, mode = prepare_dataset(root, canonical_only=True, offline=True, _details=True)
+        if observed["approved_reference_status"] != "PASSED":
+            raise ValueError("Scientific reference requires review")
+        print("Preparation | "+mode, flush=True)
+    token = _reconstruction.set((root, root, cfg, observed))
+    try:
+        yield cfg, observed, mode
+    finally:
+        _reconstruction.reset(token)
+
+
 def latest_prepared(root):
     """Read a committed prepared output pointer, validating checkpoint lineage."""
     binding = _reconstruction.get()
@@ -330,7 +348,7 @@ def latest_prepared(root):
     return cfg,audit,record
 
 
-def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None, canonical_only=False):
+def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None, canonical_only=False, _details=False):
     """Converge on the canonical corpus, then create/reuse one final ETL.
 
     No source selection or apply flags. Never overwrite a previous dataset until
@@ -373,7 +391,7 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None, can
             log('Existing dataset matches every approved path and content hash. No extraction or renaming needed.')
             try: cfg,audit,receipt=latest_prepared(root)
             except (FileNotFoundError,ValueError,KeyError,RuntimeError) as exc:
-                log(f'Existing preparation unavailable or incompatible: {exc}. Rebuilding derived ETL.')
+                log('Rebuilding derived ETL | '+type(exc).__name__ if _details else f'Existing preparation unavailable or incompatible: {exc}. Rebuilding derived ETL.')
                 cfg=None
             if cfg is not None:
                 log('\nStep 3 of 4: Verify existing scientific ETL')
@@ -384,7 +402,7 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None, can
                 log('Scientific accounting verified. Historical comparison: '+observed.get('approved_reference_status','PASSED')+'. Canonical dataset ready.')
                 if not canonical_only: migrate_historical_products(root)
                 print(f'Preparation report:\n\n{report.resolve()}\n',flush=True)
-                return cfg
+                return (cfg, observed, "verified reuse") if _details else cfg
         else:
             if manifest is not None:
                 log(f'Verified prior dataset; migrating {len(pending):,} XML documents in a private copy. No archive extraction required.')
@@ -449,7 +467,7 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None, can
         log('Canonical dataset ready.')
         if not canonical_only: migrate_historical_products(root)
         print(f'Preparation report:\n\n{report.resolve()}\n\nPrepared ETL:\n\n{output.resolve()}\n',flush=True)
-        return cfg
+        return (cfg, observed, "rebuilt") if _details else cfg
     except BaseException as exc:
         # Report failures best-effort; an unavailable report directory must not
         # prevent rollback. Infer rename state from surviving filesystem paths.

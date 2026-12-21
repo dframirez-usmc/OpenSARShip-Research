@@ -185,9 +185,9 @@ def publish(root, inputs, layers, roster, cohort):
     return dest
 
 
-def build(root, version="unsplit_v1", *, reuse=None):
+def build(root, version="unsplit_v1", *, reuse=None, stages=None):
     root = Path(root).resolve()
-    stages = Stages()
+    stages = stages or Stages()
     with stages("Canonical source and metadata"):
         cfg = require_finalized_dataset(root)
         if reuse is None:

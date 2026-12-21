@@ -304,7 +304,6 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
         assert consumer["metrics"]["canonical_targets"] == 2 and consumer["metrics"]["accepted_paths"] == 0
         assert consumer["metrics"]["vqa_samples_equal"] == 1
         assert consumer["digests"]["snapshot"] == vb.fingerprint(dest)
-        from opensarship import vtor_retirement as retirement
         consumer_id = "20260101T000002Z-12345678"
         path = run.parent/consumer_id/"validation_report.json"
         path.parent.mkdir()
@@ -312,14 +311,14 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
                         steps=[dict(name="vtor-consumers-evidence", state="PASSED", **consumer)])
         write_json(path, reviewed)
         ctx.setattr(consumers, "read_partition", lambda *_: pytest.fail("Legacy read during replay"))
-        replay = retirement.validate(root, "unsplit_v1", consumer_id)
+        replay = consumers.replay(root, "unsplit_v1", consumer_id, vb.Stages())
         assert replay["digests"] == consumer["digests"]
         assert replay["metrics"]["vqa_samples_equal"] == 1
         assert replay["local"]["cleanup_authorized"] is False
         consumer["digests"]["vqa_rows"] = "0"*64
         write_json(path, reviewed)
         with pytest.raises(ValueError, match="replay differs"):
-            retirement.validate(root, "unsplit_v1", consumer_id)
+            consumers.replay(root, "unsplit_v1", consumer_id, vb.Stages())
         assert not (root/"outputs").exists()
     receipt["steps"][0]["local"]["candidate_commit"] = "b"*40
     write_json(folder/"validation_report.json", receipt)
@@ -363,7 +362,7 @@ def test_measurement_assembly_uses_checkpoints_only(monkeypatch, tmp_path):
         mi.assemble(tmp_path, None, None, None, targets.iloc[:2], physical)
 
 
-@pytest.mark.parametrize("profile", list(runner.VTOR_INPUTS))
+@pytest.mark.parametrize("profile", list(runner.VTOR_PROFILES))
 def test_single_receipt_with_timings(tmp_path, monkeypatch, capsys, profile):
     from types import SimpleNamespace
     monkeypatch.setattr(runner, "ROOT", tmp_path)
@@ -371,7 +370,7 @@ def test_single_receipt_with_timings(tmp_path, monkeypatch, capsys, profile):
     monkeypatch.setattr(runner, "version_at_commit", lambda *args: "0.19.2")
     monkeypatch.setattr(runner.importlib.util, "find_spec",
                         lambda name: SimpleNamespace(origin=tmp_path/"src/opensarship/__init__.py"))
-    extra = ["--"+runner.VTOR_INPUTS[profile]+"-run", RUN]
+    extra = ["--"+runner.VTOR_INPUTS[profile]+"-run", RUN] if profile in runner.VTOR_INPUTS else []
     monkeypatch.setattr(sys, "argv", ["validate_release.py", "--profile", profile, "--yes", *extra])
 
     def execute(argv, log, **kwargs):

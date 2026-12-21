@@ -34,7 +34,7 @@ The design preserves source bytes where possible, differentiates observed from d
 
 The canonical catalog retains omitted observations. Eligibility depends on the research task. See the [reference snapshot](docs/reference_snapshot.md) for definitions and the [scientific policy](docs/current_scientific_policy.md) for production boundaries.
 
-**Current development** · [VTOR consolidation](docs/v0.19_vtor_consolidation.md) connects the Vessel–Time–Observation–Raster snapshot to the Catalog and unsplit VQA readers. Follow the [validation sequence](docs/v0.19_vtor_consolidation.md#review-retirement-readiness) for a full comparison, single-pass replay or read-only inventory. Keep historical products and split locks intact.
+**Current development** · [Rebuild VTOR from the golden dataset](docs/v0.19_vtor_consolidation.md#rebuild-from-the-golden-dataset) in one offline command. Compatible products are verified and reused.
 
 ## Quick start
 
@@ -56,7 +56,11 @@ Setup options: `--offline` prohibits downloads, `--yes` authorizes necessary dow
 
 ### Local development validation
 
-Run from a clean checkout with the existing editable Python environment. For the VTOR comparison, follow the [audit and build procedure](docs/v0.19_vtor_consolidation.md). For software checks alone, use
+Run from a clean checkout with the existing editable Python environment. To prepare an existing golden dataset, build VTOR and verify integrity, run
+
+    python tools/validate_release.py --profile vtor-rebuild --color always --progress always --yes
+
+For software checks alone, use
 
     python tools/validate_release.py --profile unit-tests --dry-run
     python tools/validate_release.py --profile unit-tests

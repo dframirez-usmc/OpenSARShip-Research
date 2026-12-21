@@ -22,7 +22,7 @@ from validation_evidence import read_json, write_json
 from release_series import version_at_commit, series
 
 ROOT = Path(__file__).resolve().parents[1]
-from validation_profiles import VTOR_INPUTS, ENHANCEMENT_CHECKS, LOCAL_ONLY, PROFILES, PROFILE_ALIASES, canonical_profile, operations
+from validation_profiles import VTOR_PROFILES, VTOR_INPUTS, ENHANCEMENT_CHECKS, LOCAL_ONLY, PROFILES, PROFILE_ALIASES, canonical_profile, operations
 
 
 STATUS_COLORS = {"PASSED": "1;32", "FAILED": "1;31", "RUNNING": "36",
@@ -74,7 +74,7 @@ def command_text(argv):
     return subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
 
 
-def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1", enhancement_version="v1", canonical_only=False, baseline_run=None, candidate_run=None, parity_run=None, consumer_run=None, retirement_run=None, rehearsal_run=None):
+def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1", enhancement_version="v1", canonical_only=False, baseline_run=None, candidate_run=None, parity_run=None, consumer_run=None):
     """No command is read from remote metadata or evaluated as a shell string."""
     profile = canonical_profile(profile)
     ops = operations(profile)
@@ -85,7 +85,7 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
         return {"name": name, "argv": py + args, "evidence": str(evidence) if evidence else None}
     def collect(name, kind, extra=()):
         # The builder passes evidence to the runner for a single durable JSON receipt.
-        dest = run / (f".{kind}.pending" if kind in VTOR_INPUTS else name + ".json")
+        dest = run / (f".{kind}.pending" if kind in VTOR_PROFILES else name + ".json")
         return step(name, ["tools/validation_evidence.py", kind, "--output", str(dest), *extra], dest)
     plan = []
     # Every validation profile starts with software checks.
@@ -121,8 +121,7 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
             extra = ["--enhancement-version", enhancement_version]
             if kind in VTOR_INPUTS:
                 key = VTOR_INPUTS[kind]
-                value = dict(baseline=baseline_run, candidate=candidate_run, parity=parity_run, consumer=consumer_run,
-                             retirement=retirement_run, rehearsal=rehearsal_run)[key]
+                value = dict(baseline=baseline_run, candidate=candidate_run, parity=parity_run, consumer=consumer_run)[key]
                 if value:
                     extra += ["--"+key+"-run", value]
             plan.append(collect(kind+"-evidence", kind, extra))
@@ -171,6 +170,32 @@ def stage_line(data, tag):
     return f"{tag} INFO | ".encode() + data
 
 
+def concise_stage(data, tag, label):
+    """Keep detailed diagnostics in the log, including the original per-field summaries."""
+    prefix = f"{tag} INFO | "
+    text = data.decode("utf-8", errors="replace")
+    if not text.strip():
+        return b""
+    if not text.startswith(prefix):
+        return data
+    line = text[len(prefix):]
+    if line.startswith(("Processing: ", "Starting: ")):
+        return b""
+    if label == "Golden dataset and preparation" and re.match(r"^(?:  |Step \d+ of 8 complete)", line):
+        return b""
+    for start, title, fields in (
+        ("Orientation candidates: {", "Orientation", ("candidate_count", "reversal_count", "approved_directional_labels")),
+        ("Omission summary: {", "Retained", ("retained_observations", "retained_images")),
+        ("all {", "Geometry", ("valid_controls", "candidate_geometry", "compatible_images")),
+    ):
+        if line.startswith(start):
+            counts = dict(re.findall(r"'([a-z_]+)': (\d+)(?=[,}])", line))
+            if all(k in counts for k in fields):
+                items = [f"{int(counts[k]):,} {k.removeprefix('retained_').replace('_', ' ')}" for k in fields]
+                return (prefix+title+" | "+" | ".join(items)+"\n").encode()
+    return data
+
+
 class LiveProgress:
     """One transient tqdm bar for the child process, even for nested loops."""
     bar = None
@@ -200,7 +225,7 @@ class LiveProgress:
 
 def run_command(argv, log, *, root=ROOT, silence_seconds=30, color="auto", progress="auto"):
     """Tee child output, tracking complete stage labels even across pipe chunks."""
-    vtor = any(arg in VTOR_INPUTS for arg in argv)
+    vtor = any(arg in VTOR_PROFILES for arg in argv)
     env = child_environment()
     live = vtor and (progress == "always" or (progress == "auto" and sys.stdout.isatty()
                                              and os.environ.get("TERM") != "dumb"))
@@ -260,6 +285,8 @@ def run_command(argv, log, *, root=ROOT, silence_seconds=30, color="auto", progr
                             data = stage_line(data, activity[0])
                     sink.write(data)
                     sink.flush()
+                    if activity and not state:
+                        data = concise_stage(data, *activity)
                     emit(data.replace(state.encode(), status_text(state, color).encode(), 1) if state else data)
                 return child.wait()
             except BaseException:
@@ -291,7 +318,7 @@ def markdown(report):
              f"Software: {report.get('software_version', 'legacy')}", f"Experimental split: {report.get('split_version', 'v1')}",
              f"Enhancement input: {report.get('enhancement_version', 'v1')}",
              f"Python: {report['python']}", f"OS: {report['platform']}", ""]
-    if report["profile"] in VTOR_INPUTS:
+    if report["profile"] in VTOR_PROFILES:
         lines = [line for line in lines if not line.startswith("Experimental split:")]
         local = report["steps"][-1].get("local", {})
         total = sum(s.get("seconds", 0) for s in report["steps"])
@@ -299,7 +326,11 @@ def markdown(report):
         for item in report["steps"]:
             lines.append(f"| {item['name']} | {item['state']} | {item.get('seconds', '—')} |")
         if local.get("stage_seconds"):
-            lines += ["", f"Audit run `{local['audit_run']}`"]
+            if local.get("audit_run"):
+                lines += ["", f"Audit run `{local['audit_run']}`"]
+            if local.get("rebuild_snapshot"):
+                lines += ["", "## Verified snapshot", "", f"`{local['rebuild_snapshot']}`",
+                          "", f"Prepared ETL · {local['preparation']}"]
             if local.get("parity_run"):
                 lines += [f"Parity run `{local['parity_run']}` · Build `{local['candidate_run']}`",
                           f"Unsplit VQA v{local['vqa_version']} · Frozen split comparison deferred"]
@@ -307,22 +338,6 @@ def markdown(report):
                 lines += [f"Imagery {local['imagery']}"]
             if local.get("consumer_run"):
                 lines += [f"Consumer comparison `{local['consumer_run']}`"]
-            if local.get("rehearsal_run"):
-                lines += [f"Post-cleanup verification for rehearsal `{local['rehearsal_run']}`"]
-            if local.get("retirement_run"):
-                lines += ["", "## Recovery rehearsal", "", f"Retirement run `{local['retirement_run']}`",
-                          "", "Preserve `recovery.zip` and `proposed_files.json.gz` locally. No deletion authorized.",
-                          "", "| Proposed product | Retained counterpart |", "|---|---|"]
-                lines += [f"| `{p}` | `{r}` |" for p,r in local["proposed_products"].items()]
-            if "products" in local:
-                lines += ["", "## Historical imagery review", "",
-                          "Preview only. Preserve controls and dependencies. No removal authorized.", "",
-                          "| Historical product | Matched TIFFs | Logical GiB | References | Decision |",
-                          "|---|---:|---:|---:|---|"]
-                for row in local["products"]:
-                    lines.append(f"| `{row['path']}` | {row['matched_tiffs']:,} | {row['matched_bytes']/2**30:.3f} "
-                                 f"| {len(row['references'])} | {row['disposition']} |")
-                lines += ["", "Keep `inventory.json.gz` private. The ledger is not a backup."]
             lines += ["", "## Stage timings", "", "| Stage | Seconds |", "|---|---:|"]
             lines += [f"| {name} | {seconds:.1f} |" for name, seconds in local["stage_seconds"].items()]
             if local.get("assembly_seconds"):
@@ -361,13 +376,11 @@ def save(run, report):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--profile", type=canonical_profile, default="full",
-                   help="Fixed profile (full, unit-tests, setup, enhancements, experimental-split, vqa, vqa-unsplit, integrity, geometry, angular, ground-plane, vtor-audit, vtor-build, vtor-parity, vtor-consumers, vtor-replay, vtor-retirement, vtor-rehearsal, vtor-post-cleanup) or ordered workflow, e.g. enhancements-VQA-split-VQA; case-insensitive")
+                   help="Fixed profile (full, unit-tests, setup, enhancements, experimental-split, vqa, vqa-unsplit, integrity, geometry, angular, ground-plane, vtor-audit, vtor-build, vtor-parity, vtor-consumers, vtor-replay, vtor-rebuild) or ordered workflow, e.g. enhancements-VQA-split-VQA; case-insensitive")
     p.add_argument("--canonical-only", action="store_true", help="With setup, rebuild ETL from exact existing golden data without archive access or source writes")
     p.add_argument("--baseline-run", help="Exact local vtor-audit run ID for vtor-build")
     p.add_argument("--parity-run", help="Exact successful vtor-parity run ID for vtor-consumers")
-    p.add_argument("--rehearsal-run", help="Exact rehearsal run ID with a successful cleanup receipt")
-    p.add_argument("--retirement-run", help="Successful local vtor-retirement run ID for isolated restore")
-    p.add_argument("--consumer-run", help="Exact successful vtor-consumers run ID for replay or retirement review")
+    p.add_argument("--consumer-run", help="Exact successful vtor-consumers run ID for replay")
     p.add_argument("--candidate-run", help="Exact successful vtor-build run ID for vtor-parity")
     p.add_argument("--expect-commit", help="Require this exact 40-character Git SHA")
     p.add_argument("--dry-run", action="store_true", help="Show commands and exit without creating reports or executing pipeline")
@@ -431,20 +444,17 @@ def main():
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     base = ROOT / "reports/validation"
     run = base / run_id
-    plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split, verify_reuse=a.verify_reuse, split_version=a.split_version, enhancement_version=a.enhancement_version, canonical_only=a.canonical_only, baseline_run=a.baseline_run, candidate_run=a.candidate_run, parity_run=a.parity_run, consumer_run=a.consumer_run, retirement_run=a.retirement_run, rehearsal_run=a.rehearsal_run)
+    plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split, verify_reuse=a.verify_reuse, split_version=a.split_version, enhancement_version=a.enhancement_version, canonical_only=a.canonical_only, baseline_run=a.baseline_run, candidate_run=a.candidate_run, parity_run=a.parity_run, consumer_run=a.consumer_run)
     print(f"OpenSARShip Local Validation\nBranch: {branch}\nCommit: {sha}\nPython\n{display_path(sys.executable)}\nWorking directory\n{display_path(ROOT)}\nProfile: {a.profile}\n")
     for i, step in enumerate(plan, 1):
-        detail = "" if a.profile in VTOR_INPUTS and a.yes and not a.dry_run else ": " + command_text(step["argv"])
+        detail = "" if a.yes and not a.dry_run else ": " + command_text(step["argv"])
         print(f"{i}. {step['name']}{detail}")
     if a.profile == "vtor-parity":
         print("Comparison build:", a.candidate_run, "| Temporary rebuild including SLC imagery and full graph")
-    elif a.rehearsal_run:
-        print("Rehearsal run:", a.rehearsal_run, "| Verify completed cleanup, rebuild and replay | No deletion")
-    elif a.retirement_run:
-        print("Retirement run:", a.retirement_run, "| Private archive and isolated restore | No deletion")
+    elif a.profile == "vtor-rebuild":
+        print("Offline rebuild | Golden dataset only | Reuse verified products")
     elif a.consumer_run:
-        scope = "Replay and read-only inventory" if a.profile == "vtor-retirement" else "Single VTOR replay"
-        print("Consumer run:", a.consumer_run, "|", scope)
+        print("Consumer run:", a.consumer_run, "| Single VTOR replay")
     elif a.parity_run:
         print("Comparison parity run:", a.parity_run, "| Read-only Catalog and unsplit VQA")
     elif a.baseline_run:
@@ -509,7 +519,7 @@ def main():
                         prior = next(s for s in report["steps"] if s["name"] == "benchmark-evidence")
                         if step["digests"] != prior["digests"]:
                             raise RuntimeError("Repeated benchmark changed checkpoint or lock hashes")
-                    if a.profile in VTOR_INPUTS and step["name"] == a.profile+"-evidence":
+                    if a.profile in VTOR_PROFILES and step["name"] == a.profile+"-evidence":
                         step["evidence"] = str(run / "validation_report.json")
                     step["state"] = "PASSED"
                 except KeyboardInterrupt:
@@ -523,7 +533,7 @@ def main():
                     step.update(seconds=round(time.monotonic() - t, 3), ended_utc=utc())
                     save(run, report)
                     # Retire only this fresh run's transient handoff after the atomic save.
-                    if a.profile in VTOR_INPUTS and step["name"] == a.profile+"-evidence" and step["state"] == "PASSED":
+                    if a.profile in VTOR_PROFILES and step["name"] == a.profile+"-evidence" and step["state"] == "PASSED":
                         (run / f".{a.profile}.pending").unlink()
                     print(f"[{i}/{len(plan)}] {status_text(step['state'], a.color)} | {step['name']} | {step['seconds']:.1f} s", flush=True)
             report["state"] = "PASSED"

@@ -584,14 +584,44 @@ def audit_evidence(root, version, run):
             "local": {"baseline": str(dest), "warnings": data["warnings"], "cleanup_authorized": False}}
 
 
+def rebuild(root, version):
+    """One offline preparation, snapshot build and independent source check."""
+    from opensarship import preparation, vtor_build as vb
+    stages = vb.Stages()
+    with preparation.canonical_preparation(root, stages) as (cfg, source, mode):
+        before = {k:source[k]["sha256"] for k in FINGERPRINTS}
+        snapshot = vb.build(root, version, stages=stages)
+    with stages("Snapshot components and relation index"):
+        index, paths = vb.components(root, snapshot)
+        measurements = read_json(paths["measurements"]/"manifest.json")
+        roster, cohort = index["roster"], index["cohort"]
+        print("Verified snapshot:", snapshot, flush=True)
+        print(f"Verified {len(index['relations'])} relations and {len(measurements['columns'])} measurement fields")
+    with stages("Independent canonical integrity"):
+        result = integrity(root)
+        metrics = result["metrics"]
+        require(result["digests"] == before and metrics["scientific_reference_verified"]
+                and Path(result["local"]["etl_output"]) == cfg.output_root
+                and metrics["observations"] == roster["targets"] and metrics["physical_images"] == roster["native_images"],
+                "Source, scientific reference, preparation or roster changed during rebuild")
+        metrics.update(processing_targets=cohort["targets"], processing_images=cohort["images"],
+                       relations_verified=len(index["relations"]), measurement_fields=len(measurements["columns"]))
+        result["digests"].update(snapshot=vb.fingerprint(snapshot), **{k:v["sha256"] for k,v in index["components"].items()})
+        result["local"].update(rebuild_snapshot=vb.acq.ordinary_path(snapshot), stage_seconds=stages.seconds,
+                               preparation=mode, relations={k:v["rows"] for k,v in index["relations"].items()})
+        print(f"Verified {roster['targets']:,} targets | {cohort['targets']:,} processing targets | "
+              f"{cohort['images']:,} processing images", flush=True)
+    return result
+
+
 def main():
-    from validation_profiles import VTOR_INPUTS
+    from validation_profiles import VTOR_PROFILES
     parser = argparse.ArgumentParser(description=__doc__)
     checks = {"ground-plane": ground_plane_evidence, "ground-plane-quality": ground_plane_quality_evidence,
               "directional-recovery": directional_recovery_evidence, "vtor": vtor_evidence,
               "vtor-identity": vtor_identity_evidence, "vtor-graph": vtor_graph_evidence}
     parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark",
-                        "geometry", "angular", "vqa", *checks, "vtor-vessel", "vtor-audit", *VTOR_INPUTS])
+                        "geometry", "angular", "vqa", *checks, "vtor-vessel", "vtor-audit", *VTOR_PROFILES])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--import-lock", type=Path)
@@ -602,8 +632,6 @@ def main():
     parser.add_argument("--candidate-run")
     parser.add_argument("--parity-run")
     parser.add_argument("--consumer-run")
-    parser.add_argument("--retirement-run")
-    parser.add_argument("--rehearsal-run")
     args = parser.parse_args()
     # Evidence outputs are confined to the local validation reports workspace.
     dest = args.output.resolve()
@@ -617,16 +645,12 @@ def main():
         result=geometry_evidence(ROOT,args.split_version)
     elif args.kind=="angular":
         result=angular_evidence(ROOT,args.split_version)
-    elif args.kind == "vtor-post-cleanup":
-        from opensarship.vtor_rehearsal import verify_cleanup
-        result = verify_cleanup(ROOT, args.enhancement_version or "unsplit_v1", args.rehearsal_run)
-    elif args.kind == "vtor-rehearsal":
-        from opensarship.vtor_rehearsal import validate
-        result = validate(ROOT, args.enhancement_version or "unsplit_v1", args.retirement_run, dest.parent)
-    elif args.kind in ("vtor-replay", "vtor-retirement"):
-        from opensarship.vtor_retirement import validate
-        result = validate(ROOT, args.enhancement_version or "unsplit_v1", args.consumer_run,
-                          dest.parent if args.kind == "vtor-retirement" else None)
+    elif args.kind == "vtor-rebuild":
+        result = rebuild(ROOT, args.enhancement_version or "unsplit_v1")
+    elif args.kind == "vtor-replay":
+        from opensarship.vtor_build import Stages
+        from opensarship.vtor_consumers import replay
+        result = replay(ROOT, args.enhancement_version or "unsplit_v1", args.consumer_run, Stages())
     elif args.kind == "vtor-consumers":
         from opensarship.vtor_consumers import validate
         result = validate(ROOT, args.enhancement_version or "unsplit_v1", args.parity_run)
@@ -647,7 +671,7 @@ def main():
     else:
         result = {"integrity": integrity, "enhancements": enhancements}[args.kind](ROOT)
     write_json(dest, result)
-    if args.kind in VTOR_INPUTS:
+    if args.kind in VTOR_PROFILES:
         return
     print(f"Evidence collected: {args.kind}\n\n{dest.resolve()}\n", flush=True)
 

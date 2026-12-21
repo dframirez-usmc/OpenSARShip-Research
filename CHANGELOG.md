@@ -1,18 +1,24 @@
+# v0.19.11 — One-command VTOR rebuild
+
+- Add local [vtor-rebuild](docs/v0.19_vtor_consolidation.md#rebuild-from-the-golden-dataset) for offline preparation, snapshot construction and independent integrity verification.
+- Share verified source inputs within a build. Keep detailed diagnostics in plain logs and summarize long dictionaries in the terminal.
+- Retire the migration-specific inventory, rehearsal, deletion and post-cleanup commands. Existing data remains untouched.
+
 # v0.19.10 — Controlled retirement of historical imagery
 
-- Add a [preview-first command](docs/v0.19_vtor_consolidation.md#controlled-cleanup) for one rehearsed v0.1.0 full imagery product. Require the reviewed file-list digest, a verified off-volume backup and exact typed confirmation.
+- Add a [preview-first command](docs/v0.19_vtor_consolidation.md#historical-migration-profiles) for one rehearsed v0.1.0 full imagery product. Require the reviewed file-list digest, a verified off-volume backup and exact typed confirmation.
 - Add local `vtor-post-cleanup` verification of the receipt, recovery files, isolated reconstruction, graph and unsplit VQA replay.
 - Document the separate goal of reproducibility between fresh builds starting from the golden dataset.
 
 # v0.19.9 — Isolated recovery rehearsal
 
-- Add [vtor-rehearsal](docs/v0.19_vtor_consolidation.md#rehearse-recovery) to verify a private historical imagery archive and generate an exact file proposal.
+- Add [vtor-rehearsal](docs/v0.19_vtor_consolidation.md#historical-migration-profiles) to verify a private historical imagery archive and generate an exact file proposal.
 - Scan for new references and split locks. Check selected products and retained counterparts without repeating the complete canonical hash pass. Keep all original files intact.
 
 # v0.19.8 — Native unsplit replay and retirement review
 
 - Use one measurement builder for VTOR and legacy unsplit requests. Verify previously generated inputs before reusing their sample IDs.
-- Add local `vtor-replay` and [vtor-retirement](docs/v0.19_vtor_consolidation.md#review-retirement-readiness) checks. Compare one projection with a successful two-input receipt.
+- Add local `vtor-replay` and [vtor-retirement](docs/v0.19_vtor_consolidation.md#historical-migration-profiles) checks. Compare one projection with a successful two-input receipt.
 - Inventory generated files, archive availability, split locks, historical imagery and manifest references without moving or removing products.
 
 # v0.19.7 — VTOR snapshot consumers and terminal output

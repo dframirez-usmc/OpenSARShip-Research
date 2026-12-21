@@ -3,13 +3,13 @@
 No profile text is evaluated or passed as a shell command.
 """
 VTOR_INPUTS = {"vtor-build": "baseline", "vtor-parity": "candidate", "vtor-consumers": "parity",
-               "vtor-replay": "consumer", "vtor-retirement": "consumer", "vtor-rehearsal": "retirement",
-               "vtor-post-cleanup": "rehearsal"}
+               "vtor-replay": "consumer"}
+VTOR_PROFILES = (*VTOR_INPUTS, "vtor-rebuild")
 ENHANCEMENT_CHECKS = ("ground-plane", "ground-plane-quality", "directional-recovery",
-                      "vtor", "vtor-identity", "vtor-graph", "vtor-vessel", "vtor-audit", *VTOR_INPUTS)
+                      "vtor", "vtor-identity", "vtor-graph", "vtor-vessel", "vtor-audit", *VTOR_PROFILES)
 PROFILES = ("unit-tests", "integrity", "setup", "enhancements", "split-data", "geometry",
             "angular", "vqa", "vqa-unsplit", *ENHANCEMENT_CHECKS, "full")
-LOCAL_ONLY = frozenset({"vtor-vessel", "vtor-audit", *VTOR_INPUTS})
+LOCAL_ONLY = frozenset({"vtor-vessel", "vtor-audit", *VTOR_PROFILES})
 PROFILE_ALIASES = {"unit": "unit-tests", "benchmark": "split-data", "split": "split-data", "experimental-split": "split-data"}
 FIXED = {p:(p,) for p in PROFILES}
 FIXED["unit-tests"]=()
