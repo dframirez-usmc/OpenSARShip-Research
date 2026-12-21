@@ -1,3 +1,9 @@
+# v0.20.3 — Documentation Consolidation and Scientific Baseline Finalization
+
+- Record the complete v0.20.2 workstation validation, independent audit, exact stable fingerprints, task distributions, provenance, omission accounting, numerical review priorities and verified Cargo Barge grouping in the [scientific baseline dossier](docs/v0.20.3_scientific_baseline.md).
+- Consolidate workflow, validation, reporting, research and publication guidance around the canonical/enhanced VTOR model, ALL-first VQA and leakage-first final split. Clearly mark historical profiles and golden promotion limitations.
+- Align VS Code validation tasks with supported current local modes; remove retired split and VQA profile shortcuts. No scientific algorithms, artifact schema versions, source bytes, identities or benchmark membership are changed.
+
 # v0.20.2 — Independent Benchmark Audit and Scientific Characterization
 
 - Add a read-only benchmark audit after complete enhanced validation; independently reconstruct leakage components, inspect exact class coverage and compare all serialized TRAIN/TEST VQA rows to ALL in bounded batches.

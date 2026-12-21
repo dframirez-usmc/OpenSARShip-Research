@@ -32,6 +32,8 @@ The design preserves source bytes where possible, differentiates observed from d
 | Candidate vessel groups | 8,734 |
 | Image-level eligible files | 119,479 |
 
+The validated v0.20 scientific baseline contains **411,953** unsplit VQA samples across **17** tasks, partitioned into 329,811 TRAIN and 82,142 TEST samples, with zero violations of the implemented leakage constraints. See the [scientific baseline dossier](docs/v0.20.3_scientific_baseline.md) for evidence, counts, provenance, rare-class coverage, numerical limitations and reproducibility fingerprints. This is not an official golden release.
+
 The canonical catalog retains omitted observations. Eligibility depends on the research task. See the [reference snapshot](docs/reference_snapshot.md) for definitions and the [scientific policy](docs/current_scientific_policy.md) for production boundaries.
 
 ## Quick start
@@ -42,7 +44,7 @@ Run commands from the repository root in a clean checkout with the project's Pyt
 python -m pip install -r requirements.txt
 ```
 
-### v0.20 — Canonical VTOR and Stratified VQA Benchmark
+### v0.20.3 — Documentation Consolidation and Scientific Baseline Finalization
 
 The current workflow runs the following five stages in order. Canonical mode stops after stage 2; Enhanced mode runs the entire pipeline unless a stop option is selected.
 

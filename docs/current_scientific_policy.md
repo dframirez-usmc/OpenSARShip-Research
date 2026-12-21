@@ -2,6 +2,10 @@
 
 This guide distinguishes the existing production-label policy from the accepted v0.17 research-candidate policy. Dated sections describe historical experiments; the [v0.17 decision register](v0.17_scientific_decision_register.md) governs the closed geometry feature. See [CONTRIBUTING](../CONTRIBUTING.md), [curation](vqa_curation.md), [reconstruction](observation_reconstruction.md), and [geometry](image_geometry.md). No approved golden release or major tag is implied.
 
+## Current v0.20 scientific baseline
+
+The [v0.20.3 baseline dossier](v0.20.3_scientific_baseline.md) records the accepted developmental v0.20.2 workstation products: 411,953 VQA rows and 8,721 protected groups, with independent row and leakage verification. Canonical evidence is immutable and the enhanced layer applies task-specific omissions; no thresholds or labels are changed by the documentation release. Provisional direction evidence, retained numerical extremes, and shared acquisitions remain limitations. The earlier figures below are historical, not current populations.
+
 ## VTOR verification scope
 
 The [v0.20 architecture](v0.20_canonical_vtor.md) preserves canonical records independently from the enhancement overlay, generates unsplit VQA and partitions it last with leakage-first seeded stratification. Scientific label-policy thresholds are unchanged. The historical [v0.19 rebuild](v0.19_vtor_consolidation.md) verifies the golden source and the seven-layer candidate snapshot. The repeat comparison checks scientific reproducibility in the same environment. It does not adjudicate candidate associations, promote directional labels, establish a split or export VQA. Use the [v0.18 decision register](v0.18_scientific_decision_register.md) for evidence semantics and the [current VQA workflow](visual_question_answering.md#current-workflow) for task generation.

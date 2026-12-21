@@ -6,6 +6,10 @@ Protect canonical observation groups, vessel candidate groups, legacy vessel spl
 
 The output contains `train.parquet`, `test.parquet`, `assignments.parquet`, `coverage.json`, `split_lock.json` and a hashed manifest. Only the split field changes; questions, answers, sample identifiers, source evidence and image references are conserved exactly. Train/test class coverage counts observations per source field. The model does not guarantee acquisition disjointness or true vessel identity disjointness beyond available evidence.
 
+## Verified v0.20 scientific baseline
+
+See the [baseline dossier](v0.20.3_scientific_baseline.md) for all 17 tasks, exact fingerprints and the independent audit: 15,668 observations, 411,953 emitted rows, 8,721 protected groups, 123 field-specific classes, 117 in both partitions, zero implemented leakage violations. The six TRAIN-only classes have only one group each. All 87 products and 57 data takes are shared across partitions, so this is not an acquisition-disjoint evaluation. Use group-aware model selection inside TRAIN, report TEST support and provenance separately, and keep the seed-42 lock frozen for comparisons.
+
 ## Historical v1 benchmark (read-only comparison)
 
 The former static benchmark selected 1,212 TEST observations via MILP; its quality score and lock evidence are retained below for interpreting prior experiments. Fresh optimization is retired. Existing frozen products are not modified by the v0.20 pipeline.

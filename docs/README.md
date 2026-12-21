@@ -4,6 +4,8 @@ Start with the [v0.20 workflow](v0.20_canonical_vtor.md) and the [quick start](.
 
 | Audience | Guide | Purpose |
 | --- | --- | --- |
+| All | [v0.20.3 scientific baseline](v0.20.3_scientific_baseline.md) | Verified counts, exact fingerprints, scientific limitations and release boundaries |
+| All | [v0.20.2 independent benchmark audit](v0.20.2_benchmark_audit.md) | Standalone audit, statistics, figures and group diagnostics |
 | All | [v0.20 canonical VTOR and stratified VQA benchmark](v0.20_canonical_vtor.md) | Current five-stage pipeline, exact model interfaces, test and acceptance plan |
 | User | [Preparation workflow](preparation_workflow.md) | Installation-independent setup, reuse, recovery, data preservation |
 | Developer | [Structural harmonization](structural_harmonization.md) | Repairs, filename normalization, controlled diagnostic transactions |

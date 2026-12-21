@@ -4,10 +4,10 @@
 
 Run `python tools/validate_release.py --mode canonical` to verify and construct the canonical model. Run `python tools/validate_release.py --mode enhanced --seed 42 --test-fraction 0.2` to run all five stages. Repeat identical enhanced settings to verify warm reuse. Use `--catalog-only` or `--skip-split` to stop earlier. See [v0.20 architecture and acceptance](v0.20_canonical_vtor.md) for the current invariants.
 
-1. Open `reports/validation/<run-id>/validation_report.json`. Check exact commit, state, commit_verified and profile (`dataset-pipeline`). All four software/pipeline steps must pass.
+1. Open `reports/validation/<run-id>/validation_report.json`. Check exact commit, state, commit_verified and profile (`dataset-pipeline`). All requested steps must pass: four for canonical or early-stop enhanced mode, five for complete enhanced mode (including independent benchmark audit).
 2. Open `dataset-pipeline.json` in the same run directory: inspect source counts, separate canonical/enhanced model paths, artifact hashes, stage timings, VQA counts, and final split coverage where applicable.
 3. Verify that the canonical source/model digest is unchanged between canonical and enhanced runs, that train + test counts equal the unsplit VQA count, and that no protected component crosses partitions. Review classes that could not occur in both and the achieved TEST fraction.
-4. Repeat with the same options; compare all stable manifest digests. Independent cold reconstruction is a separate acceptance check. The historical v0.19 `--profile vtor-rebuild --repeat` remains an explicit enhanced-snapshot diagnostic, not a new end-to-end split.
+4. Inspect the independent audit summary, full row reconciliation, acquisition overlap and class coverage. Repeat with the same options; compare all stable manifest digests using `--compare-receipt` in complete enhanced validation or the standalone audit with `--compare`. A comparison difference must be investigated even if the execution passed. Independent cold reconstruction is a separate acceptance check. The historical v0.19 `--profile vtor-rebuild --repeat` remains an explicit enhanced-snapshot diagnostic, not a new end-to-end split.
 
 The default profile is local only. Keep detailed source-derived receipts local unless you explicitly choose to share them with the researcher.
 
@@ -24,11 +24,15 @@ The default profile is local only. Keep detailed source-derived receipts local u
 
 ## Limits and downstream checks
 
-A repeat pass does not establish label accuracy, cross-platform equivalence, adjudicated identities or frozen benchmark membership. Current candidate recovery stays separate from [production label policy](current_scientific_policy.md). The earlier v0.16 VQA and v0.17 geometry validations concern different products.
+A repeat pass verifies recorded frozen membership when the exact split and row-level audit match; it does not establish label accuracy, cross-platform equivalence or independently adjudicated physical identities. Current candidate recovery stays separate from [production label policy](current_scientific_policy.md). The earlier v0.16 VQA and v0.17 geometry validations concern different products.
 
-Run `python tools/validate_release.py --release --repeat` to include both checks. If no frozen split exists, only unsplit results are available. Use `--profile integrity` for read-only checks of an existing preparation. Use [benchmark validation](research_benchmarks.md) separately to check the frozen lock, membership, support and leakage. Use [VQA validation](visual_question_answering.md) to inspect sample and skip accounting. The [development strategy](development_strategy.md) explains when archive access, split authorization or publication applies.
+For the separate historical snapshot diagnostic, run `python tools/validate_release.py --profile vtor-rebuild --release --repeat`. If no frozen split exists, only unsplit results are available. Use `--profile integrity` for read-only checks of an existing preparation. Use [benchmark validation](research_benchmarks.md) separately to check the frozen lock, membership, support and leakage. Use [VQA validation](visual_question_answering.md) to inspect sample and skip accounting. The [development strategy](development_strategy.md) explains when archive access, split authorization or publication applies.
 
 A changed environment or relocated checkout can invalidate prepared checkpoints. Investigate discrepancies against the [approved references](reference_snapshot.md). Never regenerate a reference to hide a failed check. Follow [CONTRIBUTING](../CONTRIBUTING.md) and the [release gate](dataset_publication.md) before any promotion or distribution.
+
+## Current validated scientific baseline
+
+See the [v0.20.3 dossier](v0.20.3_scientific_baseline.md) for the v0.20.2 workstation acceptance evidence, exact digests and independent benchmark characterization. A software-only maintenance patch does not imply a new corpus run or golden approval.
 
 ## Final v0.17 validation baseline
 

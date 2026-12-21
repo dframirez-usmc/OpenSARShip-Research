@@ -14,33 +14,27 @@ Official documentation: https://cli.github.com/manual/gh_auth_login and https://
 
 ## Routine operation
 
-Run `python tools/validate_release.py` from a clean checkout in the activated environment. The default runs immediately. Use `--dry-run` to inspect the complete commands or `--no-yes` to confirm interactively. Other profiles ask for approval unless `--yes` is supplied. The VS Code tasks select explicit profiles, including an archive-backed full run. Use the terminal for the default rebuild.
+Run `python tools/validate_release.py` from a clean checkout in the activated environment. The default immediately runs local complete enhanced validation, including the benchmark audit. Use `--dry-run` for the plan and `--no-yes` for interactive confirmation. Every profile starts with software checks. The VS Code tasks expose the current canonical, enhanced, catalog-only and unsplit modes.
 
-Every profile begins with the same software checks. The table covers the primary workflows. Use `--help` for the profile list.
-
-| Profile | Fixed operations |
+| Profile or option | Fixed operations |
 | --- | --- |
-| `vtor-rebuild` (default) | Offline preparation from the golden dataset, VTOR snapshot and independent source verification. Add `--release` for local [downstream checks](v0.19_vtor_consolidation.md#downstream-release-checks) and `--repeat` for [independent reconstruction](v0.19_vtor_consolidation.md#reproducibility). |
-| `vqa-unsplit` | Generate and verify unsplit VQA. Specify `--enhancement-version unsplit_v1` to use the VTOR input version. |
-| `vqa` | Generate and verify VQA from an existing split export. |
-| unit-tests | pip check, pytest with JUnit XML, compileall |
-| integrity | Read-only exact golden source and scientific ETL verification |
-| setup | Existing offline setup script, then independent integrity evidence; setup may perform verified staged recovery |
-| enhancements | Offline enhancement script, then verified manifests and current record/count reconciliation |
-| split-data | Frozen-lock preflight, existing split script, then checkpoint/readiness/leakage evidence |
-| full | Unit tests, offline setup and integrity, enhancements, unsplit VQA, split-data, split VQA |
+| `dataset-pipeline` (default, alias `full`) | Five-stage workflow and independent final benchmark audit; no canonical writes by default |
+| `--mode canonical` | Verify source and build complete canonical VTOR only |
+| `--catalog-only` | Build both catalogs without VQA or split |
+| `--skip-split` | Stop after ALL VQA; no partition or independent benchmark audit |
+| `unit-tests` | pip check, pytest with JUnit XML, compileall |
+| `integrity` | Read-only canonical source and preparation verification |
+| `setup` | Explicit setup / staged recovery; may repair canonical data |
+| `enhancements` | Historical enhancement-only diagnostic |
+| `vtor-rebuild` | Historical snapshot diagnostic; explicit `--repeat` / `--release` options |
+| `vtor-vessel` | Historical vessel evidence diagnostic |
 
-Example:
+```bash
+python tools/validate_release.py --mode enhanced --workers 4 --seed 42 --test-fraction 0.2
+python scripts/audit_benchmark.py --receipt "reports/validation/<run-id>/dataset-pipeline.json"
+```
 
-    python tools/validate_release.py --profile split-data --verify-reuse
-
-The optional --verify-reuse adds a second benchmark execution and verifies identical checkpoint and lock digests. The full profile may modify dataset/ through the existing authorized setup workflow; use integrity, enhancements or split-data when source modifications are not desired. None of these profiles automatically downloads original archives, installs packages or modifies tracked code. Running any reviewed code locally is not a sandbox.
-
-The benchmark preflight inspects the active lock and known historical outputs/prepared and enhancements/outputs/prepared paths, plus an active staged import. If no lock exists, stop; explicitly approve a fresh optimization with --allow-new-split. If locks conflict, specify the approved prior lock using --import-lock PATH. This must agree with any active or staged lock; no automatic replacement. Archived locks outside the known directories must be supplied explicitly. Record the prior membership as a digest of sorted IDs and preserve existing active lock bytes. Never treat newly optimized membership as preservation.
-
-    python tools/validate_release.py --profile split-data --import-lock "PATH_TO_APPROVED_LOCK.json"
-
-Use `--expect-commit` with the full 40-character Git SHA to pin the checkout. The runner checks the working tree and commit again at completion. It never fetches incoming changes.
+Repeat identical parameters to verify warm reuse; compare receipts and preserve every prior lock. Do not import or optimize an old split to make a new v0.20 benchmark. No automatic downloads, package installation, Git changes or source repair occur in the default workflow. Use `--expect-commit` with the full Git SHA to pin the checkout. The runner checks the working tree and commit again at completion; it never fetches incoming changes.
 
 ## Visibility and evidence
 
@@ -54,7 +48,7 @@ PENDING, RUNNING, PASSED, FAILED, BLOCKED and CANCELLED are execution states, no
 
 ## GitHub evidence publication (optional)
 
-`--publish` is rejected for `vtor-vessel` and `vtor-rebuild`. The standalone publisher enforces the same local-only policy. A passing rebuild requires no public status or issue comment.
+`--publish` is rejected for `dataset-pipeline` (including the `full` alias), `vtor-vessel` and `vtor-rebuild`. The standalone publisher enforces the same local-only policy. A passing rebuild requires no public status or issue comment.
 
 For eligible profiles, review the destination, tested revision, redistribution rights and sanitized payload. The publisher uses the software release series to select the GitHub issue and posts a commit status. Specify an exact eligible report when retrying. Replace `<run-id>` in the quoted path.
 
@@ -76,15 +70,6 @@ A new major release indicates changes to the official golden data. It does not r
 
 A software version is a development milestone, not a Git commit counter. Multiple preparatory commits may share an unreleased, untested version; after a version is submitted for testing or validated, subsequent code changes normally increment the patch (or minor for new features). Evidence always identifies the full commit SHA.
 
-## Composable validation profiles
+## Retired validation entry points
 
-`--profile full` explicitly selects offline setup, integrity evidence, enhancements, unsplit VQA, split generation or reuse, and split VQA. It can repair source data. It does not include the VTOR snapshot comparison. The standalone `vqa` profile uses split inputs. In an ordered workflow, VQA before the split stage is unsplit and VQA after it is partitioned. The default versions outside local VTOR workflows are `v1` unless specified.
-
-Preview custom sequences before running them. These examples do not run the pipelines.
-
-```bash
-python tools/validate_release.py --profile enhancements-VQA --enhancement-version unsplit_v1 --dry-run
-python tools/validate_release.py --profile enhancements-split-VQA --split-version v1 --dry-run
-```
-
-The shared [profile grammar](../tools/validation_profiles.py) defines valid sequences and aliases. See [CONTRIBUTING](../CONTRIBUTING.md) for the release protocol.
+Legacy `split-data`, `vqa`, `vqa-unsplit` and composed profiles containing them no longer generate the current benchmark. Use the five-stage dataset pipeline or its explicit exact-artifact scripts. `--profile full` is a local alias of the default dataset pipeline, not an archive-backed repair command. See the [scientific baseline](v0.20.3_scientific_baseline.md).
