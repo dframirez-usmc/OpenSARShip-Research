@@ -74,7 +74,7 @@ def command_text(argv):
     return subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
 
 
-def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1", enhancement_version="v1", canonical_only=False, baseline_run=None, candidate_run=None, parity_run=None, consumer_run=None, retirement_run=None):
+def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1", enhancement_version="v1", canonical_only=False, baseline_run=None, candidate_run=None, parity_run=None, consumer_run=None, retirement_run=None, rehearsal_run=None):
     """No command is read from remote metadata or evaluated as a shell string."""
     profile = canonical_profile(profile)
     ops = operations(profile)
@@ -122,7 +122,7 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
             if kind in VTOR_INPUTS:
                 key = VTOR_INPUTS[kind]
                 value = dict(baseline=baseline_run, candidate=candidate_run, parity=parity_run, consumer=consumer_run,
-                             retirement=retirement_run)[key]
+                             retirement=retirement_run, rehearsal=rehearsal_run)[key]
                 if value:
                     extra += ["--"+key+"-run", value]
             plan.append(collect(kind+"-evidence", kind, extra))
@@ -307,6 +307,8 @@ def markdown(report):
                 lines += [f"Imagery {local['imagery']}"]
             if local.get("consumer_run"):
                 lines += [f"Consumer comparison `{local['consumer_run']}`"]
+            if local.get("rehearsal_run"):
+                lines += [f"Post-cleanup verification for rehearsal `{local['rehearsal_run']}`"]
             if local.get("retirement_run"):
                 lines += ["", "## Recovery rehearsal", "", f"Retirement run `{local['retirement_run']}`",
                           "", "Preserve `recovery.zip` and `proposed_files.json.gz` locally. No deletion authorized.",
@@ -359,10 +361,11 @@ def save(run, report):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--profile", type=canonical_profile, default="full",
-                   help="Fixed profile (full, unit-tests, setup, enhancements, experimental-split, vqa, vqa-unsplit, integrity, geometry, angular, ground-plane, vtor-audit, vtor-build, vtor-parity, vtor-consumers, vtor-replay, vtor-retirement, vtor-rehearsal) or ordered workflow, e.g. enhancements-VQA-split-VQA; case-insensitive")
+                   help="Fixed profile (full, unit-tests, setup, enhancements, experimental-split, vqa, vqa-unsplit, integrity, geometry, angular, ground-plane, vtor-audit, vtor-build, vtor-parity, vtor-consumers, vtor-replay, vtor-retirement, vtor-rehearsal, vtor-post-cleanup) or ordered workflow, e.g. enhancements-VQA-split-VQA; case-insensitive")
     p.add_argument("--canonical-only", action="store_true", help="With setup, rebuild ETL from exact existing golden data without archive access or source writes")
     p.add_argument("--baseline-run", help="Exact local vtor-audit run ID for vtor-build")
     p.add_argument("--parity-run", help="Exact successful vtor-parity run ID for vtor-consumers")
+    p.add_argument("--rehearsal-run", help="Exact rehearsal run ID with a successful cleanup receipt")
     p.add_argument("--retirement-run", help="Successful local vtor-retirement run ID for isolated restore")
     p.add_argument("--consumer-run", help="Exact successful vtor-consumers run ID for replay or retirement review")
     p.add_argument("--candidate-run", help="Exact successful vtor-build run ID for vtor-parity")
@@ -428,13 +431,15 @@ def main():
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     base = ROOT / "reports/validation"
     run = base / run_id
-    plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split, verify_reuse=a.verify_reuse, split_version=a.split_version, enhancement_version=a.enhancement_version, canonical_only=a.canonical_only, baseline_run=a.baseline_run, candidate_run=a.candidate_run, parity_run=a.parity_run, consumer_run=a.consumer_run, retirement_run=a.retirement_run)
+    plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split, verify_reuse=a.verify_reuse, split_version=a.split_version, enhancement_version=a.enhancement_version, canonical_only=a.canonical_only, baseline_run=a.baseline_run, candidate_run=a.candidate_run, parity_run=a.parity_run, consumer_run=a.consumer_run, retirement_run=a.retirement_run, rehearsal_run=a.rehearsal_run)
     print(f"OpenSARShip Local Validation\nBranch: {branch}\nCommit: {sha}\nPython\n{display_path(sys.executable)}\nWorking directory\n{display_path(ROOT)}\nProfile: {a.profile}\n")
     for i, step in enumerate(plan, 1):
         detail = "" if a.profile in VTOR_INPUTS and a.yes and not a.dry_run else ": " + command_text(step["argv"])
         print(f"{i}. {step['name']}{detail}")
     if a.profile == "vtor-parity":
         print("Comparison build:", a.candidate_run, "| Temporary rebuild including SLC imagery and full graph")
+    elif a.rehearsal_run:
+        print("Rehearsal run:", a.rehearsal_run, "| Verify completed cleanup, rebuild and replay | No deletion")
     elif a.retirement_run:
         print("Retirement run:", a.retirement_run, "| Private archive and isolated restore | No deletion")
     elif a.consumer_run:

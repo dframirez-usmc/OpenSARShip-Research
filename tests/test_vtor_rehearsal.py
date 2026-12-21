@@ -34,7 +34,7 @@ def historical(tmp_path):
     anchor = dict(ground=imagery(tmp_path, "source", "payload").manifests)
     full = vr.vb.select(tmp_path/"enhancements/imagery"/vr.vb.GROUND["ground_plane_full"],
                         anchor["ground"]["ground_plane_full"])
-    old = full.parent/("2"*64)
+    old = full.parent.parent/"v0.1.0"/("2"*64)
     (old/"rasters").mkdir(parents=True)
     for name in vr.review.CONTROLS:
         (old/name).write_bytes(b"old")

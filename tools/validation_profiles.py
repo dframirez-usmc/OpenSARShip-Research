@@ -3,7 +3,8 @@
 No profile text is evaluated or passed as a shell command.
 """
 VTOR_INPUTS = {"vtor-build": "baseline", "vtor-parity": "candidate", "vtor-consumers": "parity",
-               "vtor-replay": "consumer", "vtor-retirement": "consumer", "vtor-rehearsal": "retirement"}
+               "vtor-replay": "consumer", "vtor-retirement": "consumer", "vtor-rehearsal": "retirement",
+               "vtor-post-cleanup": "rehearsal"}
 ENHANCEMENT_CHECKS = ("ground-plane", "ground-plane-quality", "directional-recovery",
                       "vtor", "vtor-identity", "vtor-graph", "vtor-vessel", "vtor-audit", *VTOR_INPUTS)
 PROFILES = ("unit-tests", "integrity", "setup", "enhancements", "split-data", "geometry",

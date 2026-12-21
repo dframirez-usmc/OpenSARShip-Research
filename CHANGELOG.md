@@ -1,3 +1,9 @@
+# v0.19.10 — Controlled retirement of historical imagery
+
+- Add a [preview-first command](docs/v0.19_vtor_consolidation.md#controlled-cleanup) for one rehearsed v0.1.0 full imagery product. Require the reviewed file-list digest, a verified off-volume backup and exact typed confirmation.
+- Add local `vtor-post-cleanup` verification of the receipt, recovery files, isolated reconstruction, graph and unsplit VQA replay.
+- Document the separate goal of reproducibility between fresh builds starting from the golden dataset.
+
 # v0.19.9 — Isolated recovery rehearsal
 
 - Add [vtor-rehearsal](docs/v0.19_vtor_consolidation.md#rehearse-recovery) to verify a private historical imagery archive and generate an exact file proposal.

@@ -2,7 +2,7 @@
 
 ## VTOR development
 
-Use the [read-only retirement review](v0.19_vtor_consolidation.md#review-retirement-readiness). Preserve the reviewed products and validation history. The legacy cleanup scopes can remove comparator inputs, reports and frozen locks. Do not run them during migration.
+Start with the [retirement review](v0.19_vtor_consolidation.md#review-retirement-readiness). Follow [controlled cleanup](v0.19_vtor_consolidation.md#controlled-cleanup) only for the single rehearsed product. Preserve the reviewed products and validation history. The legacy cleanup scopes can remove comparator inputs, reports and frozen locks. Do not run them during migration.
 
 ## Historical behavior
 

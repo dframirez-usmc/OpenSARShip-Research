@@ -113,9 +113,9 @@ def verify_prepared(root, cfg, source, anchor):
             "Prepared inputs no longer match the audit")
 
 
-def validate(root, version, run):
+def validate(root, version, run, *, stages=None):
     root = Path(root).resolve()
-    stages = vb.Stages()
+    stages = stages or vb.Stages()
     with stages("Pinned comparison inputs"):
         anchor, expected, original, local = candidate(root, version, run)
         references = {k:(vb.select(root/"enhancements/imagery"/family, anchor["ground"][k]), anchor["ground"][k])
