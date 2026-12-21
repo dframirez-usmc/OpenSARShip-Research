@@ -4,7 +4,7 @@ This guide distinguishes the existing production-label policy from the accepted 
 
 ## VTOR verification scope
 
-The [v0.19 rebuild](v0.19_vtor_consolidation.md) verifies the golden source and the seven-layer candidate snapshot. The repeat comparison checks scientific reproducibility in the same environment. It does not adjudicate candidate associations, promote directional labels, establish a split or export VQA. Use the [v0.18 decision register](v0.18_scientific_decision_register.md) for evidence semantics and the [current VQA workflow](visual_question_answering.md#workflow) for task generation.
+The [v0.20 architecture](v0.20_canonical_vtor.md) preserves canonical records independently from the enhancement overlay, generates unsplit VQA and partitions it last with leakage-first seeded stratification. Scientific label-policy thresholds are unchanged. The historical [v0.19 rebuild](v0.19_vtor_consolidation.md) verifies the golden source and the seven-layer candidate snapshot. The repeat comparison checks scientific reproducibility in the same environment. It does not adjudicate candidate associations, promote directional labels, establish a split or export VQA. Use the [v0.18 decision register](v0.18_scientific_decision_register.md) for evidence semantics and the [current VQA workflow](visual_question_answering.md#current-workflow) for task generation.
 
 ## Historical full-corpus VQA baseline
 

@@ -5,9 +5,9 @@ No profile text is evaluated or passed as a shell command.
 VTOR_PROFILES = ("vtor-rebuild",)
 ENHANCEMENT_CHECKS = ("ground-plane", "ground-plane-quality", "directional-recovery",
                       "vtor", "vtor-identity", "vtor-graph", "vtor-vessel", *VTOR_PROFILES)
-PROFILES = ("unit-tests", "integrity", "setup", "enhancements", "split-data", "geometry",
+PROFILES = ("dataset-pipeline", "unit-tests", "integrity", "setup", "enhancements", "split-data", "geometry",
             "angular", "vqa", "vqa-unsplit", *ENHANCEMENT_CHECKS, "full")
-LOCAL_ONLY = frozenset({"vtor-vessel", *VTOR_PROFILES})
+LOCAL_ONLY = frozenset({"dataset-pipeline", "vtor-vessel", *VTOR_PROFILES})
 PROFILE_ALIASES = {"unit": "unit-tests", "benchmark": "split-data", "split": "split-data", "experimental-split": "split-data"}
 FIXED = {p:(p,) for p in PROFILES}
 FIXED["unit-tests"]=()

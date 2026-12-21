@@ -2,6 +2,8 @@
 
 This repository extends the published OpenSARShip datasets into a reproducible research corpus and task-specific machine-learning benchmarks. Scientific correctness, traceable data transformations, and explicit researcher acceptance take precedence over preserving historical developmental implementations. This document records the operating protocol for human contributors and AI-assisted development, including future ChatGPT sessions. Read it before making changes. Detailed commands and technical methods live in [docs/](docs/README.md); see the [development strategy](docs/development_strategy.md) and [validation guide](docs/validation.md).
 
+The current v0.20 entry point is `python tools/validate_release.py`. Use `--mode canonical` for the canonical VTOR baseline, `--catalog-only` for an enhanced model without downstream outputs, or `--skip-split` for unsplit VQA. See [v0.20 architecture](docs/v0.20_canonical_vtor.md). Older numbered ETL identifiers are internal checkpoint compatibility keys only.
+
 ## 1. Human-directed development loop
 
 1. At the beginning of each development session, inspect GitHub issues and new validation comments, open PRs, main, relevant feature branches and recent commits. The researcher may have committed, merged or changed branches outside the conversation. Do not assume the prior session's head is current.

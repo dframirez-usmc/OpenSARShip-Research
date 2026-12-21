@@ -116,7 +116,7 @@ def test_rebuild_defaults_and_repeat(tmp_path, monkeypatch):
     monkeypatch.delenv("NO_COLOR", raising=False)
     monkeypatch.setattr(sys, "argv", ["runner"])
     a, _, _ = runner.parse_options()
-    assert a.profile == "vtor-rebuild" and a.enhancement_version == "unsplit_v1"
+    assert a.profile == "dataset-pipeline" and a.enhancement_version == "unsplit_v1"
     assert a.yes and a.progress == a.color == "always" and not (a.publish or a.repeat or a.allow_new_split)
     monkeypatch.setenv("NO_COLOR", "1")
     sys.argv.extend(["--repeat", "--no-yes", "--progress", "never"])
@@ -127,7 +127,7 @@ def test_rebuild_defaults_and_repeat(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="2"):
         runner.parse_options()
     monkeypatch.setattr(sys, "argv", ["runner", "--profile", "full"])
-    assert not runner.parse_options()[0].yes
+    assert runner.parse_options()[0].yes and runner.parse_options()[0].profile=="dataset-pipeline"
 
 
 def test_two_verified_imagery_products(tmp_path, monkeypatch):

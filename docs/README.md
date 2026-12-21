@@ -1,9 +1,10 @@
 # Documentation guide
 
-Start with the [quick start](../README.md#quick-start). If the golden `dataset/` already exists, run `python tools/validate_release.py`. Use [rebuild and repeatability](v0.19_vtor_consolidation.md#rebuild-from-the-golden-dataset), [validation results](validation.md) and the [79-relation inventory](vtor_schema.md) for the current workflow. The v0.18 guides describe the original four layers and their standalone diagnostic commands.
+Start with the [v0.20 workflow](v0.20_canonical_vtor.md) and the [quick start](../README.md#quick-start). The default validation now builds canonical VTOR, enhanced VTOR, unsplit VQA and finally the group-stratified benchmark. Earlier release guides document historical behavior and artifacts; their commands are not the current end-to-end workflow.
 
 | Audience | Guide | Purpose |
 | --- | --- | --- |
+| All | [v0.20 canonical VTOR and stratified VQA benchmark](v0.20_canonical_vtor.md) | Current five-stage pipeline, exact model interfaces, test and acceptance plan |
 | User | [Preparation workflow](preparation_workflow.md) | Installation-independent setup, reuse, recovery, data preservation |
 | Developer | [Structural harmonization](structural_harmonization.md) | Repairs, filename normalization, controlled diagnostic transactions |
 | Reviewer | [Reference snapshot](reference_snapshot.md) | Approved populations, exact fingerprints and reference capture |
@@ -13,7 +14,7 @@ Start with the [quick start](../README.md#quick-start). If the golden `dataset/`
 | Researcher | [Observation reconstruction](observation_reconstruction.md) | Implemented initial evidence-linked observation and vessel graph; planned extensions |
 | Researcher | [Sentinel-1 enrichment](sentinel1_enrichment.md) | Proposed exact source-product recovery, geometry, calibration and independent imagery |
 | Researcher | [OSSDD integration](ossdd_integration.md) | Proposed detection/segmentation annotations and association |
-| Researcher | [Research benchmarks](research_benchmarks.md) | Current fixed split, quality policy, proposed benchmark extensions |
+| Researcher | [Research benchmarks](research_benchmarks.md) | Current stratified split, historical quality policy, proposed benchmark extensions |
 | Researcher | [Visual question answering](visual_question_answering.md) | Implemented classification, regression and provisional directional VQA |
 | Researcher | [VQA provenance](vqa_answer_provenance.md) and [directional curation](vqa_curation.md) | Field lineage and review |
 | All | [Current scientific policy](current_scientific_policy.md) | VTOR verification scope, historical VQA baseline and candidate label policy |
@@ -26,7 +27,7 @@ Start with the [quick start](../README.md#quick-start). If the golden `dataset/`
 | Researcher/developer | [VTOR identity diagnostics](vtor_identity.md) | Multi-attribute candidate discovery and geographic consistency |
 | Researcher/developer | [VTOR graph modeling](vtor_graph.md) | Parquet-backed NetworkX and conflict-aware entity review |
 | Researcher/developer | [Vessel-centered review](vtor_vessel.md) and [schema inventory](vtor_schema.md) | Target, event, encounter and vessel hypotheses, source tracing and local validation |
-| Developer/reviewer | [VTOR consolidation](v0.19_vtor_consolidation.md) | [One-command rebuild](v0.19_vtor_consolidation.md#rebuild-from-the-golden-dataset), runtime settings and D32–D43 |
+| Developer/reviewer | [VTOR consolidation](v0.19_vtor_consolidation.md) | [Historical rebuild](v0.19_vtor_consolidation.md#rebuild-from-the-golden-dataset), runtime settings and D32–D43 |
 | Researcher/developer | [v0.19 decision register](v0.19_scientific_decision_register.md) | Evidence boundaries and release checks |
 | Researcher | [Future kinematic validation](vtor_kinematic_validation.md) | COG/SOG projection validation plan |
 

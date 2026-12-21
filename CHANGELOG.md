@@ -1,3 +1,11 @@
+# v0.20.0 — Canonical VTOR and Stratified VQA Benchmark
+
+- Establish the five-stage workflow: canonical source verification, canonical ETL into VTOR, scientific enhancements, unsplit VQA, and group-stratified experimental split.
+- Publish a content-addressed canonical VTOR catalog including every source file, raw XML bytes, native rasters, observations, original source evidence and graph relationships. Canonical omission/eligibility is unevaluated; enhanced decisions are separate.
+- Add canonical/enhanced model manifests, verification, explicit model readers, new CLI and notebook interfaces, and local validation receipts.
+- Replace fresh MILP benchmark selection with a deterministic seeded randomized multilabel group allocation; protect source identity/content and emitted image/donor links. Preserve all existing VQA sample rows and report achieved class coverage and partition size.
+- Preserve old scientific references and historical research outputs; full-corpus workstation validation and formal golden-catalog approval remain required.
+
 # v0.19.14 — Finalization and release preparation
 
 - Record the [v0.19.13 workstation baseline](docs/v0.19_scientific_decision_register.md#verified-unsplit-baseline) and warm reuse results. Frozen benchmark validation remains outstanding.
