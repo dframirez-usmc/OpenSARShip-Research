@@ -19,7 +19,7 @@ from . import image_geometry as geo
 from .unsplit_geometry_report import build_unsplit_geometry
 from .angle_math import bow_orientation
 from .ground_plane_manifest import fingerprint_files, verify_ground_manifest
-from .runtime import ordered_map, progress
+from .runtime import image_error, ordered_map, progress
 
 PRODUCT_SCHEMA="opensarship-ground-plane-candidate-v1"
 
@@ -105,7 +105,7 @@ def build(root, inputs):
                 t,side=square_transform((h,w),spacing,gsd,center)
                 out,mask=resample(a,t,side)
             except (ValueError,TypeError,OSError,RuntimeError,NotImplementedError) as exc:
-                record.update(status="withheld",reason=str(exc))
+                record.update(status="withheld",reason=image_error(exc))
                 return record
             name=digest({"image_id":im["image_id"]})
             raster="rasters/"+name+".tif"; mask_path="rasters/"+name+"_mask.tif"

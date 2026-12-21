@@ -15,6 +15,12 @@ from opensarship.pipeline import sha256_file
 from test_vtor_build import runner
 
 
+def test_stable_decoder_diagnostic():
+    error = OSError("cannot identify image file <_io.BytesIO object at 0x7fFFa0123>")
+    assert runtime.image_error(error) == "cannot identify image file <in-memory image>"
+    assert runtime.image_error(OSError("marker 0x0123")) == "marker 0x0123"
+
+
 def test_ordered_map_bounded_and_scoped():
     seen = []
     def source():
@@ -64,9 +70,11 @@ def test_parallel_rasters_and_masks(tmp_path, monkeypatch):
         write_json(inputs/"manifest.json", {})
         pd.DataFrame([dict(observation_id="o", status="unverified")]).to_parquet(inputs/"geometry_candidates.parquet")
         images = []
-        for i in range(5):
+        for i in range(6):
             path = dataset/f"{i}.tif"
             tifffile.imwrite(path, (np.arange(61**2).reshape(61, 61)+i).astype(np.uint16))
+            if i == 5:
+                path.write_bytes(b"invalid image")
             images.append(dict(image_id=str(i), path=path.name,
                                benchmark=dict(image_representation="Patch", file_sha256=sha256_file(path)),
                                geometry=dict(flag_patch_shape_match=i != 4),
@@ -85,7 +93,9 @@ def test_parallel_rasters_and_masks(tmp_path, monkeypatch):
         with runtime.execution(workers):
             source = full.build(root, inputs)
             chips, summary = compact.build_quality(root, inputs, source)
-            assert summary["counts"] == {"candidate":4, "withheld":1}
+            assert summary["counts"] == {"candidate":4, "withheld":2}
+            invalid = json.loads((source/"records.json").read_text())[-1]
+            assert invalid["status"] == "withheld" and "0x" not in invalid["reason"]
             assert compact.verify_quality_pixels(chips) == 4
             return [(d/"manifest.json").read_bytes() for d in (source, chips)], chips
 

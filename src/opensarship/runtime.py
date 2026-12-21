@@ -32,6 +32,11 @@ def execution(workers):
         WORKERS.reset(token)
 
 
+def image_error(exc):
+    """Keep decoder diagnostics stable when Pillow includes the input buffer's address."""
+    return re.sub(r"<_?io\.BytesIO object at 0x[0-9A-Fa-f]+>", "<in-memory image>", str(exc))
+
+
 def ordered_map(function, items):
     """Bound pending work and consume results in source order, including errors."""
     from collections import deque

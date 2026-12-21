@@ -10,7 +10,7 @@ from pathlib import Path, PurePosixPath
 from datetime import datetime, timezone
 import hashlib, json
 import pandas as pd
-from opensarship.runtime import ordered_map, display, log as print, progress, timed_operation
+from opensarship.runtime import image_error, ordered_map, display, log as print, progress, timed_operation
 
 PHASE2_CHECKPOINT_FILE = _run_config.checkpoint(2)
 
@@ -223,7 +223,7 @@ def characterize(row):
                 native_gray_mean=float(g.mean()),native_gray_std=float(g.std()),native_gray_unique=int(np.unique(g).size),
                 flag_gray_low_information=g.size<CONFIG['tiny_area_px'] or g.std()<CONFIG['low_gray_std'])
     except Exception as exc:
-        rec['error']=f'{type(exc).__name__}: {exc}'
+        rec['error']=f'{type(exc).__name__}: {image_error(exc)}'
         if rec['source_hash_status']!='match': rec['source_hash_status']='failed'
         if rec['decode_status']!='ok': rec['decode_status']='failed'
         if row.image_representation in ('Patch_Uint8','Standalone_Uint8') and rec['gray_replay_status']=='not_requested': rec['gray_replay_status']='failed'
@@ -343,7 +343,7 @@ for n,row in enumerate(progress(review.itertuples(index=False), total=len(review
             elif alt and supported_fit(alt[2]): d['diagnostic_status']='alternate_polarization_candidate'
             elif a.shape!=b.shape: d['diagnostic_status']='shape_mismatch_unresolved'
             else: d['diagnostic_status']='native_difference_unresolved'
-    except Exception as exc: d['error']=f'{type(exc).__name__}: {exc}'
+    except Exception as exc: d['error']=f'{type(exc).__name__}: {image_error(exc)}'
     rr.append(d)
 review_cols=['image_id','observation_id','source_image_id','source_dataset','product_type','resolved_polarization','phase6_content_status','diagnostic_status','error','flag_review_native_shape_match','best_orientation','alternate_polarization','alternate_image_id']+[f'{prefix}_{k}' for prefix in ['identity','best_orientation','alternate'] for k in ['pearson_r','gain','offset','affine_nmae','native_nmae']]
 df_jpeg_characterization_review=pd.DataFrame(rr).reindex(columns=review_cols)
