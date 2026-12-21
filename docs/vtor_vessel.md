@@ -1,10 +1,10 @@
-# VTOR v0.18.3 proposal — vessel-centered evidence and association review
+# VTOR vessel-centered evidence and association review
 
-**Recommendation.** Extend the existing graph with typed evidence and three independently reviewable membership links. Keep the legacy catalogs authoritative for the facts they already contain. A reviewer should be able to start from a vessel hypothesis, examine each candidate event, and explain why two chips at that event carry different measurements.
+The vessel layer adds 18 relations to the structural, identity and graph products. A reviewer can start from a vessel hypothesis, examine candidate events and trace conflicting measurements to source records. The [current snapshot](vtor_schema.md) also includes metadata, raster and recovery layers.
 
 ## A. Baseline and gap analysis
 
-The [issue #14 validation](https://github.com/dframirez-usmc/OpenSARShip-Research/issues/14#issuecomment-7862701798) tested v0.18.2 at `32df489db56cb0377c6f0443157ee383305206b8` on `v0.18-Vessel-Time-Observation-Raster`. Run `20261219T063810Z-1be8c19a` passed 472 tests. The [draft PR](https://github.com/dframirez-usmc/OpenSARShip-Research/pull/15) remains subject to scientific review. The 17 structural, seven identity and eight graph relations provide most of the model. The [schema inventory](vtor_schema.md) records their keys, fields, nullability and edge directions alongside 18 supplemental relations.
+The [issue #14 validation](https://github.com/dframirez-usmc/OpenSARShip-Research/issues/14#issuecomment-7862701798) tested v0.18.2 at `32df489db56cb0377c6f0443157ee383305206b8` on `v0.18-Vessel-Time-Observation-Raster`. Run `20261219T063810Z-1be8c19a` passed 472 tests. The [v0.18 PR](https://github.com/dframirez-usmc/OpenSARShip-Research/pull/15) records the original implementation. The 17 structural, seven identity and eight graph relations provide most of the model. The [schema inventory](vtor_schema.md) records their keys, fields, nullability and edge directions alongside 18 supplemental relations.
 
 | Baseline population | Consequence for the patch |
 |---|---|
@@ -89,17 +89,11 @@ The inclusive 1,200 s gate applies to the entire event SAR span. It prevents cha
 
 ## D. Python use
 
-The [notebook](../notebooks/VTOR_Vessel_Review.ipynb) demonstrates both directions of traversal. Run in an editable environment at the repository root.
+Follow [Read a snapshot](v0.19_vtor_consolidation.md#read-a-snapshot) or open [Explore_VTOR.ipynb](../notebooks/Explore_VTOR.ipynb) to create `catalog` from a passing rebuild receipt.
 
 ```python
-from pathlib import Path
-from opensarship import vtor_vessel as vv
-from opensarship.vtor_queries import Catalog
-
-root = Path.cwd()
-parents = vv.resolve(root, "unsplit_v1")
-product = vv.build(root, parents)
-c = Catalog(product, parents)
+c = catalog
+all_targets = c.all_targets()
 targets = c.targets(scope="candidate")
 row = targets.iloc[0]
 history = c.vessel_history(row.vessel_id, scope="candidate")
@@ -110,12 +104,13 @@ if not source["rasters"].empty:
 unresolved = c.unresolved_associations()
 conflicts = c.identity_conflicts()
 assert c.targets(scope="accepted").empty
-small = vv.load_graph(product, parents, node_types={"vessels", "encounters", "vessel_times"}, check=True)
+enhanced = c.enhancement_evidence(row.target_id)
+small = c.graph(node_types={"vessels", "encounters", "vessel_times"})
 ```
 
 Qualified names such as `identity.blocking_audit`, `graph.blocking_audit`, `graph.edges` and `vessel.edges` select the intended product. The combined MultiDiGraph preserves parallel keyed edges and source pointers. Full verification compares each row against its reconstruction and every node and keyed relationship against both persisted layers. A subgraph checks its induced topology only.
 
-## E. Local acceptance procedure
+## E. Historical v0.18 acceptance procedure
 
 Use the validated v0.18.2 parents in a clean working tree. Run the last two commands separately for the individual build and diagnostic, or use the validation profile alone after installation. All commands work in Windows Conda.
 

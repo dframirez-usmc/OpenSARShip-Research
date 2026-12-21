@@ -1,5 +1,7 @@
 # v0.18.1 — Multi-Attribute Vessel Entity Resolution and Spatiotemporal Consistency Analysis
 
+This guide describes a standalone v0.18 component. For the integrated v0.19 workflow, use the [offline rebuild](v0.19_vtor_consolidation.md#rebuild-from-the-golden-dataset) and [current snapshot inventory](vtor_schema.md). The standalone commands below have different input requirements.
+
 The researcher accepted the v0.18.0 structural foundation (455 tests, [full-corpus validation](https://github.com/dframirez-usmc/OpenSARShip-Research/issues/14#issuecomment-7757861312)). This patch adds candidate discovery and diagnostics as a separate verified product of the structural manifest. It preserves all 17 structural tables, existing group membership, golden data, VQA, split and measurement policies. No new identity is accepted or merged.
 
 ## Candidate generation

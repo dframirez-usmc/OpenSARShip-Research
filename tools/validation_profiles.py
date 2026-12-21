@@ -2,7 +2,12 @@
 
 No profile text is evaluated or passed as a shell command.
 """
-PROFILES = ("unit-tests", "integrity", "setup", "enhancements", "split-data", "geometry", "angular", "vqa", "vqa-unsplit", "ground-plane", "ground-plane-quality", "directional-recovery", "vtor", "vtor-identity", "vtor-graph", "vtor-vessel", "full")
+VTOR_PROFILES = ("vtor-rebuild",)
+ENHANCEMENT_CHECKS = ("ground-plane", "ground-plane-quality", "directional-recovery",
+                      "vtor", "vtor-identity", "vtor-graph", "vtor-vessel", *VTOR_PROFILES)
+PROFILES = ("unit-tests", "integrity", "setup", "enhancements", "split-data", "geometry",
+            "angular", "vqa", "vqa-unsplit", *ENHANCEMENT_CHECKS, "full")
+LOCAL_ONLY = frozenset({"vtor-vessel", *VTOR_PROFILES})
 PROFILE_ALIASES = {"unit": "unit-tests", "benchmark": "split-data", "split": "split-data", "experimental-split": "split-data"}
 FIXED = {p:(p,) for p in PROFILES}
 FIXED["unit-tests"]=()
@@ -55,6 +60,6 @@ def operations(profile):
 def public_profile_valid(value):
     """Only canonical names or explicitly recognized historical aliases."""
     try:
-        return value in {"unit","benchmark"} or canonical_profile(value)==value
+        return value in {"unit","benchmark"} or (canonical_profile(value)==value and value not in LOCAL_ONLY)
     except (ValueError,TypeError):
         return False

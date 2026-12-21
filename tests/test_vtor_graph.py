@@ -156,3 +156,14 @@ def test_conditioned_bound_and_identifier_conflict_audit():
     assert a["queries"]==a["truncated_queries"]==1
     assert a["compatible_groups_examined"]==len(selected)+1
     assert vg.conditioned_discovery(dict(reversed(list(r.items()))),known)==(edges,audit)
+
+
+def test_streamed_graph_comparison(tmp_path, monkeypatch):
+    monkeypatch.setattr(vg, "BATCH_SIZE", 2)
+    rows = [vg.node("observations", str(i)) for i in range(5)]
+    for items in ([], rows):
+        assert vg.write_rows(tmp_path, "nodes", iter(items)) == len(items)
+        vg.check_rows(tmp_path, "nodes", iter(items))
+    for changed in (rows[:-1], rows + rows[:1], rows[::-1], [*rows[:-1], dict(rows[-1], source_key=None)]):
+        with pytest.raises(ValueError, match="deterministic relation mismatch"):
+            vg.check_rows(tmp_path, "nodes", iter(changed))

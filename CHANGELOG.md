@@ -1,6 +1,103 @@
+# v0.19.14 — Finalization and release preparation
+
+- Record the [v0.19.13 workstation baseline](docs/v0.19_scientific_decision_register.md#verified-unsplit-baseline) and warm reuse results. Frozen benchmark validation remains outstanding.
+- Report missing frozen splits as skipped. Distinguish membership checks from partitioned VQA in the local receipt and Markdown summary.
+- Show scientific coverage and the longest stage before detailed performance counters.
+- Remove the obsolete migration fallback from independent preparation. Reproduction requires verified source fingerprints.
+
+# v0.19.13 — Native VTOR access and release checks
+
+- Open verified rebuilds with `Catalog.from_rebuild()` and [Explore_VTOR.ipynb](notebooks/Explore_VTOR.ipynb). Export unsplit VQA directly with `python scripts/create_vqa_samples.py --vtor`.
+- Use ordered, bounded workers for ETL file audits, image decoding, SLC transforms, crops and verification. Record throughput and peak process memory where available. Expect new prepared and imagery products on upgrade.
+- Retire the migration audit, build, parity, consumer and replay profiles and their run-ID arguments. Replace `Catalog.from_parity` with `Catalog.from_rebuild` using a current rebuild report.
+- Add [local release checks](docs/v0.19_vtor_consolidation.md#downstream-release-checks) for snapshot readers, raster ancestry, the induced graph, unsplit VQA and available frozen benchmark products.
+
+# v0.19.12.post1 — VTOR documentation
+
+- Align setup, validation, publication and downstream examples with the local rebuild defaults.
+- Document all 79 relations, loading a snapshot from a passing rebuild report and interpreting independent reconstruction results.
+- Clarify the separate migration notebook requirements. No runtime, data, schema or scientific policy changes.
+
+# v0.19.12 — Runtime optimization and reproducibility
+
+- Default to the local offline VTOR rebuild. Run `python tools/validate_release.py` in the existing environment.
+- Verify each reused imagery product once. Compare graph replay in bounded Arrow batches and read only the columns needed for topology.
+- Add [independent reconstruction](docs/v0.19_vtor_consolidation.md#reproducibility) with `--repeat`, including fresh ETL, imagery, masks and decoded scientific relations.
+
+# v0.19.11 — One-command VTOR rebuild
+
+- Add local [vtor-rebuild](docs/v0.19_vtor_consolidation.md#rebuild-from-the-golden-dataset) for offline preparation, snapshot construction and independent integrity verification.
+- Share verified source inputs within a build. Keep detailed diagnostics in plain logs and summarize long dictionaries in the terminal.
+- Retire the migration-specific inventory, rehearsal, deletion and post-cleanup commands. Existing data remains untouched.
+
+# v0.19.10 — Controlled retirement of historical imagery
+
+- Add a [preview-first command](docs/v0.19_vtor_consolidation.md#historical-migration-profiles) for one rehearsed v0.1.0 full imagery product. Require the reviewed file-list digest, a verified off-volume backup and exact typed confirmation.
+- Add local `vtor-post-cleanup` verification of the receipt, recovery files, isolated reconstruction, graph and unsplit VQA replay.
+- Document the separate goal of reproducibility between fresh builds starting from the golden dataset.
+
+# v0.19.9 — Isolated recovery rehearsal
+
+- Add [vtor-rehearsal](docs/v0.19_vtor_consolidation.md#historical-migration-profiles) to verify a private historical imagery archive and generate an exact file proposal.
+- Scan for new references and split locks. Check selected products and retained counterparts without repeating the complete canonical hash pass. Keep all original files intact.
+
+# v0.19.8 — Native unsplit replay and retirement review
+
+- Use one measurement builder for VTOR and legacy unsplit requests. Verify previously generated inputs before reusing their sample IDs.
+- Add local `vtor-replay` and [vtor-retirement](docs/v0.19_vtor_consolidation.md#historical-migration-profiles) checks. Compare one projection with a successful two-input receipt.
+- Inventory generated files, archive availability, split locks, historical imagery and manifest references without moving or removing products.
+
+# v0.19.7 — VTOR snapshot consumers and terminal output
+
+- Open all seven layers through a verified Catalog. Migrate the enhancement and vessel notebooks to read-only queries. Keep metadata generation available through the existing script.
+- Add local [consumer validation](docs/v0.19_vtor_consolidation.md#validate-snapshot-consumers) for historical queries, induced graph traversal, unsplit records and in-memory VQA equivalence. Existing split locks and production outputs remain untouched.
+- Group validation stages, color terminal statuses and render tqdm progress in place. Keep logs plain and print native paths on their own lines.
+
+# v0.19.6 — Isolated VTOR parity and validation logging
+
+- Add the local [vtor-parity rehearsal](docs/v0.19_vtor_consolidation.md#rehearse-scientific-parity) from retained preparation checkpoints. Verify regenerated imagery, compare all 79 relations, reload the graph and check warm reuse.
+- Use numbered VTOR stages, periodic line-based progress and elapsed seconds. Record separate assembly times and peak memory in the consolidated local report.
+- Retain the reviewed candidate, audit, historical products and split locks. Consumer migration and cleanup remain pending.
+
+# v0.19.5 — Directional recovery reconciliation
+
+- Confirm the v0.19.4 raster comparison. Add five [candidate relations](docs/v0.19_vtor_consolidation.md#directional-recovery-reconciliation) to a version 4 VTOR snapshot.
+- Share the v0.3.0 calculation with the legacy diagnostics. Rebuild from selected columns, resolve each candidate image to its raster and compare six historical artifacts without regenerating plots.
+- Retain the original audit, reports and all imagery. Use the same local `vtor-build` command and single receipt. No split, identity or production label changes.
+
+# v0.19.4 — Raster geometry and orientation evidence
+
+- Extend the candidate snapshot with 11 [raster relations](docs/v0.19_vtor_consolidation.md#raster-review). Preserve withheld attempts, debug geometry and separate native and ground bearings.
+- Verify channel components, scene coverage, parent and mask associations, inverse transforms and compact crop offsets. Keep all directional decisions provisional.
+- Share the Phase 8 read and projection writer. Use the existing local `vtor-build` profile, original audit and single receipt. No cleanup or consumer migration.
+
+# v0.19.3 — VTOR metadata and eligibility
+
+- Record researcher acceptance of the v0.19.2 comparison. Extend the candidate index with 13 [metadata relations](docs/v0.19_vtor_consolidation.md#metadata-review) and a verified reader.
+- Check original and completed claims, static donors, constraints, grouping, screening, omission causes and processing membership. Retain separate task candidates and all omitted records.
+- Keep the same local `vtor-build` profile and baseline. Existing scientific rules, graph topology, split, VQA and historical files remain unchanged. Workstation comparison passed.
+
+# v0.19.2 — VTOR runtime and validation reporting
+
+- Reuse the verified preparation and measurement view in the same run. Share the structural writer. Recheck file hashes when reusing successful component checks. Keep one independent graph replay.
+- Rank identical dimension vectors once per block. Preserve distinct-group limits, exclusions and lexical ties. Simplify the identifier conflict check for partial records.
+- Add stage timings and a single local build receipt with a Markdown summary. See the [comparison procedure](docs/v0.19_vtor_consolidation.md). Full-corpus comparison subsequently accepted.
+
+# v0.19.1 — Unified VTOR builder and upstream measurement inputs
+
+- Build a separate measurement view from verified checkpoints and metadata. Preserve the complete structural population and the existing scientific kernels.
+- Index immutable components in a candidate snapshot. Support offline construction without an unsplit export and verified imagery reuse for the comparison run.
+- Add the private [vtor-build validation profile](docs/v0.19_vtor_consolidation.md) for audited input and relation comparisons. No migration of readers, split, VQA or cleanup.
+
+# v0.19.0 — VTOR baseline and migration audit
+
+- Record acceptance of the v0.18 candidate model and [D32–D43](docs/v0.19_vtor_consolidation.md).
+- Add the local-only vtor-audit profile, field and artifact inventory, parent and roster verification, private review notebook and migration matrix.
+- Preserve existing algorithms, products, locks and receipts. No dataset regeneration, cleanup or promotion. Workstation audit subsequently reviewed for the v0.19.1 comparison.
+
 # v0.18.4 — Windows VTOR parent-resolution test compatibility
 
-- Verify parent directory identity and manifest fingerprints independently of Windows extended-length path spelling. Preserve the production resolver, scientific policy, artifact schemas and fingerprints. Full-corpus validation remains pending.
+- Verify parent directory identity and manifest fingerprints independently of Windows extended-length path spelling. Preserve the production resolver, scientific policy, artifact schemas and fingerprints. Researcher subsequently accepted the candidate evidence model.
 
 # v0.18.3 — Proposed vessel-centered VTOR evidence and association review
 

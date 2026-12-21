@@ -12,6 +12,8 @@ import hashlib
 import json
 import tempfile
 import shutil
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
@@ -151,9 +153,12 @@ def scan_dataset(dataset, expected, *, allow_extras=False):
     if len(files)!=len(expected):
         log('Count differs — checking canonical membership and bytes independently.')
     common=sorted(expected.keys()&files.keys())
-    for rel in progress(common,desc='Verify canonical file SHA-256'):
+    from .runtime import ordered_map
+    def differs(rel):
         p=files[rel]; size,digest=expected[rel]; before=acq.fingerprint(p)
-        if before['size_bytes']!=size or acq.hash_file(p)!=digest or acq.fingerprint(p)!=before: changed.append(rel)
+        return before['size_bytes']!=size or acq.hash_file(p)!=digest or acq.fingerprint(p)!=before
+    checks = progress(ordered_map(differs, common), total=len(common), desc='Verify canonical file SHA-256')
+    changed = [rel for rel, mismatch in zip(common, checks, strict=True) if mismatch]
     missing_dirs=sorted(expected_dirs-dirs); extra_dirs=sorted(dirs-expected_dirs)
     complete=not (missing or changed or missing_dirs)
     exact=complete and not (unexpected or extra_dirs)
@@ -284,8 +289,70 @@ def validate_scientific_audit(cfg,audit,manifest,root):
     return observed
 
 
+_reconstruction = ContextVar("opensarship_isolated_preparation", default=None)
+
+
+def _prepare_etl(root, output, audit_dir):
+    """Run the same scientific ETL for publication and isolated comparison."""
+    cfg=RunConfig(root/"dataset",output,code_root=root,reference_policy='warn',reference_profile='standardized_consolidated',canonical_inventory=True)
+    initial,dirs=snapshot(cfg,check_xml=True)
+    audit,details=make_audit(cfg,initial,dirs)
+    audit_dir.mkdir()
+    save_reports(audit,audit_dir,details)
+    audit,_,sha=read_audit(audit_dir)
+    return cfg, audit, sha
+
+
+@contextmanager
+def isolated_preparation(source, workspace, *, fingerprints):
+    """Rebuild from golden files with no access to a retained preparation pointer."""
+    source, workspace = Path(source).resolve(), Path(workspace).resolve()
+    if source == workspace or any(workspace.iterdir()) or _reconstruction.get() is not None:
+        raise ValueError("Expected a fresh, empty reconstruction workspace")
+    if not fingerprints:
+        raise ValueError("Independent preparation requires source fingerprints")
+    diff, manifest, pending = inspect_width_dataset(source/"dataset", load_preparation_manifest(source))
+    if not diff["exact_matches"] or manifest is None or pending:
+        raise ValueError("Expected the exact golden dataset for independent reconstruction")
+    output = workspace/"prepared"
+    output.mkdir()
+    cfg, audit, _ = _prepare_etl(source, output, workspace/"audit")
+    observed = validate_scientific_audit(cfg, audit, manifest, source)
+    if observed["approved_reference_status"] != "PASSED" or any(
+            observed[k]["sha256"] != v for k,v in fingerprints.items()):
+        raise ValueError("Independent preparation differs from the verified source")
+    token = _reconstruction.set((workspace, None, cfg, observed))
+    try:
+        yield cfg, observed
+    finally:
+        _reconstruction.reset(token)
+
+
+@contextmanager
+def canonical_preparation(root, stages):
+    """Share only this invocation's verified source with nested enhancement generators."""
+    root = Path(root).resolve()
+    if _reconstruction.get() is not None:
+        raise ValueError("Nested preparation is prohibited")
+    with stages("Golden dataset and preparation"):
+        cfg, observed, mode = prepare_dataset(root, canonical_only=True, offline=True, _details=True)
+        if observed["approved_reference_status"] != "PASSED":
+            raise ValueError("Scientific reference requires review")
+        print("Preparation | "+mode, flush=True)
+    token = _reconstruction.set((root, root, cfg, observed))
+    try:
+        yield cfg, observed, mode
+    finally:
+        _reconstruction.reset(token)
+
+
 def latest_prepared(root):
     """Read a committed prepared output pointer, validating checkpoint lineage."""
+    binding = _reconstruction.get()
+    if binding and Path(root).resolve() == binding[0]:
+        if binding[1] is None:
+            return binding[2], None, None
+        root = binding[1]
     root=Path(root).resolve(); pointer=root/'enhancements/outputs/latest_prepared.json'
     record=json.loads(pointer.read_text(encoding='utf-8'))
     if not record.get('complete') or record['manifest_sha256']!=MANIFEST_SHA256 or record.get('width_schema')!=WIDTH_SCHEMA or not (root/REFERENCE).is_file(): raise ValueError('Prepared dataset receipt is not current')
@@ -304,7 +371,7 @@ def latest_prepared(root):
     return cfg,audit,record
 
 
-def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None, canonical_only=False):
+def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None, canonical_only=False, _details=False):
     """Converge on the canonical corpus, then create/reuse one final ETL.
 
     No source selection or apply flags. Never overwrite a previous dataset until
@@ -347,7 +414,7 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None, can
             log('Existing dataset matches every approved path and content hash. No extraction or renaming needed.')
             try: cfg,audit,receipt=latest_prepared(root)
             except (FileNotFoundError,ValueError,KeyError,RuntimeError) as exc:
-                log(f'Existing preparation unavailable or incompatible: {exc}. Rebuilding derived ETL.')
+                log('Rebuilding derived ETL | '+type(exc).__name__ if _details else f'Existing preparation unavailable or incompatible: {exc}. Rebuilding derived ETL.')
                 cfg=None
             if cfg is not None:
                 log('\nStep 3 of 4: Verify existing scientific ETL')
@@ -358,7 +425,7 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None, can
                 log('Scientific accounting verified. Historical comparison: '+observed.get('approved_reference_status','PASSED')+'. Canonical dataset ready.')
                 if not canonical_only: migrate_historical_products(root)
                 print(f'Preparation report:\n\n{report.resolve()}\n',flush=True)
-                return cfg
+                return (cfg, observed, "verified reuse") if _details else cfg
         else:
             if manifest is not None:
                 log(f'Verified prior dataset; migrating {len(pending):,} XML documents in a private copy. No archive extraction required.')
@@ -396,12 +463,8 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None, can
         log('\nStep 3 of 4: Run the final scientific ETL on canonical paths')
         out_parent=root/'enhancements/outputs/prepared'; out_parent.mkdir(exist_ok=True); acq.check_plain(out_parent)
         output=Path(tempfile.mkdtemp(prefix='run-',dir=out_parent))
-        cfg=RunConfig(dataset,output,code_root=root,reference_policy='warn',reference_profile='standardized_consolidated',canonical_inventory=True)
-        initial,dirs=snapshot(cfg,check_xml=True)
-        audit,details=make_audit(cfg,initial,dirs)
-        audit_dir=report/'final_audit'; audit_dir.mkdir()
-        save_reports(audit,audit_dir,details)
-        audit,info,sha=read_audit(audit_dir)
+        audit_dir=report/'final_audit'
+        cfg,audit,sha=_prepare_etl(root,output,audit_dir)
         log('\nStep 4 of 4: Validate final scientific reference')
         observed=validate_scientific_audit(cfg,audit,manifest,root)
         acq.atomic_json(report/'scientific_validation.json',observed)
@@ -423,7 +486,7 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None, can
         log('Canonical dataset ready.')
         if not canonical_only: migrate_historical_products(root)
         print(f'Preparation report:\n\n{report.resolve()}\n\nPrepared ETL:\n\n{output.resolve()}\n',flush=True)
-        return cfg
+        return (cfg, observed, "rebuilt") if _details else cfg
     except BaseException as exc:
         # Report failures best-effort; an unavailable report directory must not
         # prevent rollback. Infer rename state from surviving filesystem paths.
@@ -455,6 +518,9 @@ def require_finalized_dataset(root, *, offline=True, assume_yes=False, sevenzip=
     never downloads, repairs, migrates or creates source data.
     """
     root=Path(root).expanduser().resolve()
+    binding = _reconstruction.get()
+    if binding and root == binding[0]:
+        return binding[2:] if return_scientific_audit else binding[2]
     for name in ('setup_work','fix_work','rename_work','prepare_work'):
         if (root/name).exists() or (root/name).is_symlink():
             raise RuntimeError(f'Unfinished or concurrent setup: {root/name}')

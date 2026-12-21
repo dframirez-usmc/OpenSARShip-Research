@@ -181,22 +181,26 @@ def discover(records,legacy_pairs):
         values=np.log(np.array([[positive(records[k][f]) for f in fields] for k in valid]))
         tree=cKDTree(values)
         radius=math.log(POLICY["tonnage_ratio"] if block=="mt_tonnage" else POLICY["dimension_ratio"])
+        # Identical dimension vectors have the same ranked witnesses. Keep one
+        # extra group for the query's own vessel and one for truncation evidence.
+        groups=[records[k]["vessel_candidate_id"] for k in valid]
+        limit=POLICY["max_intrinsic_groups_per_record_per_block"]
+        witnesses={}
         for i,k in progress(enumerate(valid),total=len(valid),desc="VTOR "+block+" candidate block"):
             audit[block]["queries"]+=1
-            hits=tree.query_ball_point(values[i],radius,p=np.inf)
-            # Deterministic best witness per different candidate group. No
-            # class/identifier equality required. Cap is audited, not a veto.
-            best={}
-            own=records[k]["vessel_candidate_id"]
-            for j in hits:
-                other=valid[j];g=records[other]["vessel_candidate_id"]
-                if g==own:continue
-                score=float(np.max(np.abs(values[i]-values[j])))
-                candidate=(score,other)
-                if g not in best or candidate<best[g]:best[g]=candidate
-            ranked=sorted(best.values());limit=POLICY["max_intrinsic_groups_per_record_per_block"]
+            point=tuple(values[i])
+            if point not in witnesses:
+                hits=tree.query_ball_point(values[i],radius,p=np.inf)
+                scores=np.max(np.abs(values[hits]-values[i]),axis=1).tolist()
+                # IDs in valid are lexical, so the integer index breaks ties identically.
+                nearest={}
+                for _,j in sorted(zip(scores,hits)):
+                    nearest.setdefault(groups[j],j)
+                    if len(nearest)==limit+2:break
+                witnesses[point]=tuple(nearest.values())
+            ranked=[j for j in witnesses[point] if groups[j]!=groups[i]]
             if len(ranked)>limit:audit[block]["truncated_queries"]+=1
-            for _,other in ranked[:limit]:add(k,other,block)
+            for j in ranked[:limit]:add(k,valid[j],block)
     # Same acquisition context and SAR time bound; geographically close
     # observations with conflicting or missing identity remain candidates.
     by_take=defaultdict(list)
@@ -382,6 +386,7 @@ def source_tables(product):
     return [pq.read_table(product/(name+".parquet")).to_pylist() for name in ("observations","source_records","vessels","temporal_candidates")]
 
 
+@vtor.verified_once(SCHEMA)
 def verify(directory,product):
     import pyarrow.parquet as pq
     m=verify_manifest(directory,SCHEMA)

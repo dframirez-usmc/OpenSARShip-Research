@@ -1,5 +1,7 @@
 # v0.18.2 — VTOR graph modeling and evidence-based vessel entity resolution
 
+This guide describes a standalone v0.18 component. For the integrated v0.19 workflow, use the [offline rebuild](v0.19_vtor_consolidation.md#rebuild-from-the-golden-dataset) and [current snapshot inventory](vtor_schema.md). The standalone commands below have different input requirements.
+
 ## Architecture
 
 D24/D25 (researcher-approved revision): retain the typed, manifest-verified Parquet data model as the authoritative scientific catalog; use a transient Python NetworkX MultiDiGraph. No Neo4j, Docker, separate database, raster duplication, or pickle. Graph topology is serialized as typed nodes and relationships referencing source table/key; source attributes remain in the verified structural and identity catalogs. The full graph is reconstructed for validation; analysts can load induced node-type subgraphs. All 17 structural relations are represented as nodes or relationships. Identity pair reviews keep original v0.18.1 blocks and add separately traceable evidence. Other v0.18.1 aggregate tables remain accessible through their parent product, not redundantly represented as graph nodes.

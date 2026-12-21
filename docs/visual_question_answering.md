@@ -1,38 +1,57 @@
-# Metadata-derived Visual Question Answering — v0.13.0
-
-**Status: implemented, local acceptance pending.** Sentinel-1 full product recovery and OSSDD detection boxes are deferred. This release builds metadata-derived questions for existing target-centered ship chips; no model training or download is performed.
+# Metadata-derived visual question answering
 
 ## Workflow
 
-    python scripts/experimental_split.py
-    python scripts/create_vqa_samples.py
+VQA generation is separate from the [VTOR rebuild](v0.19_vtor_consolidation.md). A successful rebuild prepares the unsplit measurement view. It leaves the VQA output directory untouched.
 
-The first command verifies the accepted v1 Phase 10 benchmark and produces two independent observation-level Parquet files. The second builds a VQA Parquet product from those serialized inputs, without consulting the original Pandas checkpoint or other split for labels. A new named benchmark is optional:
+### Unsplit VQA from current enhancements
 
-    python scripts/experimental_split.py --split-version v2 --allow-new-split
-    python scripts/create_vqa_samples.py --split-version v2
+After a successful rebuild, export directly from its verified measurement component.
 
-This creates a distinct benchmark directory under the active prepared ETL. Default fresh-solve budget: 100 seconds. The time bar measures elapsed wall-clock budget, not solver convergence. It completes at the actual elapsed time if the solver returns early. Existing v1 membership and completed artifacts are not overwritten. Run subsequent v2 commands without --allow-new-split. To choose another budget, use --solver-time-limit-sec before the first solve. No implicit reoptimization of a completed version. The MILP retains the same objective, component constraints and 1,212 TEST target; time-limited feasible solutions are validated before publication.
+```bash
+python scripts/create_vqa_samples.py --vtor
+```
 
-    python scripts/create_vqa_samples.py --split train
-    python scripts/create_vqa_samples.py --split test
-    python scripts/create_vqa_samples.py --representations Patch_Uint8 Patch_Cal
-    python scripts/create_vqa_samples.py --split train --include-recovered-train
+Use `--rebuild-run <run-id>` in place of `--vtor` to pin a particular `unsplit_v1` run. [Create_VQA_Samples.ipynb](../notebooks/Create_VQA_Samples.ipynb) defaults to the same native input. Set `USE_VTOR = False` for the existing split workflow. The native input has its own identity, so sample IDs can differ from a compatibility export.
 
-Specify --input-dir PATH to select the exact input product if more than one versioned export exists. No most-recent heuristic. The CLI and Create_VQA_Samples.ipynb call the same library functions.
+To check sample and skip accounting without writing VQA, run `python tools/validate_release.py --release`. For the compatibility workflow, run
+
+```bash
+python tools/validate_release.py --profile vqa-unsplit --enhancement-version unsplit_v1
+```
+
+The `vqa-unsplit` profile otherwise defaults to `v1`. The compatibility exporter verifies the native measurement view, then resolves or writes `enhancements/vqa_inputs/unsplit_v1/<identity>/all.parquet`. It preserves compatible earlier namespaces. The generator reads that input and writes `outputs/vqa/v0.8.3/<identity>/all.parquet` with `split="all"`. No Phase 10 split is needed. An enhancement version selects a versioned input, not a specific snapshot receipt.
+
+### Partitioned VQA
+
+For an existing `v1` split lock and matching prepared inputs, run
+
+```bash
+python tools/validate_release.py --profile split-data --split-version v1 --verify-reuse
+python tools/validate_release.py --profile vqa --split-version v1
+```
+
+The first command verifies and exports frozen membership, then checks reuse. The second reads the serialized partitions. Use the same named version for both. Creating a new split is a [separate decision](research_benchmarks.md#current-executable-protocol).
+
+For generation alone, `python scripts/create_vqa_samples.py --enhancement-version unsplit_v1` selects the unsplit view. Without an input option, the script looks for the `v1` split. Use `--input-dir` for an exact existing export if selection is ambiguous. The default representation is `Patch_Uint8`. Completed labels are enabled in both partitions and `--include-recovered-train` is a deprecated compatibility flag.
 
 ## Storage and lineage
 
-    outputs/experimental_split/v0.1.0/v1/<identity-sha256>/
+    outputs/experimental_split/v0.4.0/<split-version>/<identity-sha256>/
+        static_split_lock.json
         train.parquet
         test.parquet
         manifest.json
-    outputs/vqa/v0.2.0/<identity-sha256>/
+    outputs/vqa/v0.8.3/<identity-sha256>/
         train.parquet
         test.parquet
         question_registry.json
         coverage.json
         metadata_coverage.json
+        classification_support.json
+        classification_label_omissions.json
+        singleton_image_accounting.json
+        tonnage_availability.json
         manifest.json
 
 Parquet with Zstandard compression preserves typed scalar columns and supports efficient column projection, row groups, Pandas, Arrow and Hugging Face datasets. No pickle and no duplicated image bytes. Input rows contain all Phase 10 observation columns, source taxonomy columns, full reconstruction, complete per-observation physical image catalog (compiled, characterization, geometry, channel statistics and benchmark records) and dual-view records. Nested/heterogeneous values are canonical JSON columns documented by manifest; nulls are standardized and tuples become arrays. Image paths relative to dataset/ are authoritative for opening pixels; historical absolute paths are audit only. Both partitions share a schema and can be loaded separately; a single partition file plus its manifest is sufficient for an independent split-specific VQA run. The manifest includes artifact bytes hashes, separate membership fingerprints, phase-10, source reference and enhancement manifest identities, version and generator hashes. Version directories are immutable and content-addressed by lineage/configuration; existing artifacts are verified rather than overwritten. Same logical inputs with a different serialization environment may produce a new identity. These are integrity fingerprints, not signatures.
@@ -64,9 +83,6 @@ Hugging Face datasets is optional for the consumer, not required for generation.
 
 Before generation, the preflight counts selected-image/task pairs and predicted valid records. Fresh generation verifies every selected image's bytes against the frozen input hash. Coverage tracks the physical image population, selection exclusions, number of selected images and unique observations, per-field theoretical selected-image pairs, actual samples and skip reason counts. Every selected-image task pair is accounted for: possible = created + skipped. Total physical-image task pairs are recorded separately. Every output file is read back to validate row count, unique sample IDs, exact question template, split membership and TEST evidence tier; artifact hashes are verified on reuse. The local report includes all per-field skip reasons and the actual sample-level null count for each image and collection metadata field. Optional globally all-null nested fields are omitted from both output files; required image-loading/identity fields and partially populated fields remain. A single-partition generation may have a narrower schema. Short_label_numeric is intentionally null for categorical targets. GitHub only receives allowlisted aggregate sample and per-field coverage counts, selected skip-reason counts and hashes.
 
-    python tools/validate_release.py --profile split-data --split-version v1 --verify-reuse --publish
-    python tools/validate_release.py --profile vqa --split-version v1 --publish
-
 The full profile additionally includes VQA. Existing research results remain private/local, with no redistribution implied. The exact counts are established by your first local full-corpus run, not guessed here.
 
 Evaluation: report class-normalized accuracy and macro metrics, numeric MAE/RMSE and relative errors on valid targets, source-specific tasks separately, coverage/failure rates, independent observations and protected component counts. Compare image-only and image+collection context, and crop-size-only baselines. Do not treat duplicated question/image views as independent examples. Review source definitions and rights before publication.
@@ -91,25 +107,13 @@ VQA v0.5.0 supersedes the earlier observed-only and recovered-TRAIN-only policy.
 
 ## v0.13.7 reporting and effective-label omissions
 
-See [architecture and review](architecture_review.md) for the new pre-split reporting entry point and v4 split instructions. The prior v3 and VQA v0.5.0 instructions describe historical products; the new split export version is v0.4.0 and VQA version is v0.6.0. Identity-dependent labels are explicitly omitted by the upstream null ledger; general dimension review is now a report, not a VQA output.
+The [earlier architecture review](architecture_review.md) describes the v0.6.0 VQA product. See the [current storage layout](#storage-and-lineage) for the active versions. The omission ledger records excluded labels separately from the original evidence.
 
 ## Output layout (v0.14 onward)
 
 Final products now live under `outputs/experimental_split/` and `outputs/vqa/`. The split export includes the original frozen lock. Historical products remain unchanged; rebuild explicitly from verified inputs. Product schema versions are independent of software release versions.
 
 
-## Unsplit VQA from Enhancements (v0.15)
-
-    python scripts/create_vqa_samples.py --enhancement-version v1
-
-This reads current verified Phase 7–9 and enhancement products, uses the same physical image eligibility rules as experimental splitting, and writes an intermediate input in enhancements/vqa_inputs/v1/<identity>/all.parquet. It neither invokes Phase 10 nor assigns TRAIN/TEST membership. Final outputs/vqa/v0.6.0/<identity>/all.parquet contains the complete eligible VQA population; split is explicitly "all" (not train). The manifest records input mode and enhancement version; split lock and TEST membership hashes are null. Class rarity remains a VQA-level policy. No VQA artifact is golden by default.
-
-    python tools/validate_release.py --profile vqa-unsplit --enhancement-version v1 --publish --yes
-
-## Current v0.16 policy
-
-See [directional curation and review](vqa_curation.md), which supersedes historical thresholds and identity omission descriptions above.
-
 ## Current operating instructions
 
-See [current scientific policy](current_scientific_policy.md) for verified v0.16.4 v4/v6 and next v5/v7 commands, effective directional labels and one-take recovery. Historical commands and observed-only rules above describe earlier products. Single-take static answers remain inferred and flagged. No resampled SLC training product exists yet.
+Use the [unsplit workflow](#unsplit-vqa-from-current-enhancements) or [partitioned workflow](#partitioned-vqa) above. Earlier experiments describe specific releases. See [scientific policy](current_scientific_policy.md) for donor support and label eligibility. VTOR recovery candidates and debug crops are separate from this VQA product.

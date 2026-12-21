@@ -1,6 +1,6 @@
 # Improvement 5 — Observation-centric dataset reconstruction
 
-**Status: v0.11.1 accepted; v0.12.0 layout and regenerated products pending local acceptance.** The canonical ETL already builds stable product-specific observation IDs, image links, candidate canonical/vessel groups and a provisional vessel-group index in the v0.10 taxonomy product. This plan formalizes them without treating uncertain identity or equivalent acquisition candidates as established truth. It is a prerequisite for coherent multi-image learning, metadata recovery, detection integration and leakage-controlled evaluation.
+The [VTOR rebuild](v0.19_vtor_consolidation.md) runs this stage after source taxonomy generation. The canonical ETL already builds stable product-specific observation IDs, image links, candidate canonical/vessel groups and a provisional vessel-group index in the v0.10 taxonomy product. This plan formalizes them without treating uncertain identity or equivalent acquisition candidates as established truth. It is a prerequisite for coherent multi-image learning, metadata recovery, detection integration and leakage-controlled evaluation.
 
 ## Why reconstruct?
 
@@ -30,7 +30,7 @@ The approved reference has 87 products, 57 data-take groups, 15,697 product obse
 
 ## Planned output design
 
-`enhancements/metadata/observation_reconstruction/v0.1.2/`: manifest, schema, product observations, image links, canonical-event memberships, candidate-vessel memberships, edge evidence, static/dynamic attribute tables, review and summary. Use sorted deterministic JSON or Parquet for larger relations; include canonical reference fingerprint, source policy and generator versions, exact hashes and rights lineage. Files are supplemental, not inserted into `dataset/`. Avoid absolute paths. A future reconstructed chip gets a distinct derived-image ID with explicit parent links; never replace the original ID.
+`enhancements/metadata/observation_reconstruction/v0.1.4/`: manifest, schema, product observations, image links, canonical-event memberships, candidate-vessel memberships, edge evidence, static/dynamic attribute tables, review and summary. Use sorted deterministic JSON or Parquet for larger relations; include canonical reference fingerprint, source policy and generator versions, exact hashes and rights lineage. Files are supplemental, not inserted into `dataset/`. Avoid absolute paths. A future reconstructed chip gets a distinct derived-image ID with explicit parent links; never replace the original ID.
 
 ## Acceptance gates
 
@@ -40,9 +40,9 @@ The approved reference has 87 products, 57 data-take groups, 15,697 product obse
 - Review repeated-vessel metadata recovery results before extending inference to new attributes. Preserve donor provenance; research tasks select whether imputed labels are allowed.
 - Rights review applies to original coordinates, identity data, source-derived indices and labels as well as imagery. See [publication plan](dataset_publication.md).
 
-## Implemented in software v0.11.0; current product 0.1.1
+## Reconstruction product 0.1.4
 
-The current implementation consumes the approved canonical ETL and the already generated taxonomy v0.2.2. It does not modify either. Run `python scripts/build_enhancements.py --offline` after setup; the command revalidates the archives and canonical file checksums, reuses compatible ETL checkpoints, and publishes under `enhancements/metadata/observation_reconstruction/v0.1.2/`. The same API is used in `notebooks/Build_Enhancements.ipynb`. If the taxonomy artifact is absent, generate it first. No deletion of reports, outputs or labels is required. Repeated publication verifies the same version byte-for-byte or refuses to overwrite it; a changed policy needs a new product version.
+The reconstruction stage consumes the finalized ETL and taxonomy v0.2.3. The [offline VTOR rebuild](v0.19_vtor_consolidation.md) includes both stages. For metadata alone, `python scripts/build_enhancements.py --offline` runs taxonomy first, then reconstruction, orientation and omissions. It requires finalized preparation and skips ZIP verification. Reconstruction publishes under `enhancements/metadata/observation_reconstruction/v0.1.4/`. Repeated publication verifies existing content and refuses incompatible changes. The review notebook reads previously generated data.
 
 ### Generated relations and research views
 

@@ -22,11 +22,11 @@ from validation_evidence import read_json, write_json
 from release_series import version_at_commit, series
 
 ROOT = Path(__file__).resolve().parents[1]
-from validation_profiles import PROFILES, PROFILE_ALIASES, canonical_profile, operations
+from validation_profiles import VTOR_PROFILES, ENHANCEMENT_CHECKS, LOCAL_ONLY, PROFILES, PROFILE_ALIASES, canonical_profile, operations
 
 
 STATUS_COLORS = {"PASSED": "1;32", "FAILED": "1;31", "RUNNING": "36",
-                 "BLOCKED": "1;33", "CANCELLED": "33", "PENDING": "90"}
+                 "SKIPPED": "33", "BLOCKED": "1;33", "CANCELLED": "33", "PENDING": "90"}
 
 
 def color_enabled(mode="auto", stream=None):
@@ -74,17 +74,23 @@ def command_text(argv):
     return subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
 
 
-def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1", enhancement_version="v1", canonical_only=False):
+def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1",
+              enhancement_version="v1", canonical_only=False, repeat=False, release=False, workers=None):
     """No command is read from remote metadata or evaluated as a shell string."""
     profile = canonical_profile(profile)
     ops = operations(profile)
+    if (repeat or release or workers is not None) and profile != "vtor-rebuild":
+        raise ValueError("--repeat, --release and --workers require vtor-rebuild")
+    if workers is not None and workers not in range(1, 9):
+        raise ValueError("Expected 1 to 8 workers")
     if canonical_only and "setup" not in ops:
         raise ValueError("Canonical-only mode requires a setup operation")
     py = [sys.executable, "-u"]
     def step(name, args, evidence=None):
         return {"name": name, "argv": py + args, "evidence": str(evidence) if evidence else None}
     def collect(name, kind, extra=()):
-        dest = run / (name + ".json")
+        # The builder passes evidence to the runner for a single durable JSON receipt.
+        dest = run / (f".{kind}.pending" if kind in VTOR_PROFILES else name + ".json")
         return step(name, ["tools/validation_evidence.py", kind, "--output", str(dest), *extra], dest)
     plan = []
     # Every validation profile starts with software checks.
@@ -115,24 +121,18 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
             # Verify completed receipt reuse against the same frozen membership.
             plan += [step("benchmark-repeat", ["scripts/experimental_split.py", *args]),
                      collect("benchmark-repeat-evidence", "benchmark", ["--plan", str(run / "benchmark-plan.json")])]
-    if "vtor-vessel" in ops:
-        plan += [collect("vtor-vessel-evidence","vtor-vessel",["--enhancement-version",enhancement_version])]
-    if "vtor-graph" in ops:
-        plan += [collect("vtor-graph-evidence","vtor-graph",["--enhancement-version",enhancement_version])]
-    if "vtor-identity" in ops:
-        plan += [collect("vtor-identity-evidence","vtor-identity",["--enhancement-version",enhancement_version])]
-    if "vtor" in ops:
-        plan += [collect("vtor-evidence","vtor",["--enhancement-version",enhancement_version])]
-    if "directional-recovery" in ops:
-        plan += [collect("directional-recovery-evidence","directional-recovery",["--enhancement-version",enhancement_version])]
-    if "ground-plane-quality" in ops:
-        plan += [collect("ground-plane-quality-evidence","ground-plane-quality",["--enhancement-version",enhancement_version])]
-    if "ground-plane" in ops:
-        plan += [collect("ground-plane-evidence","ground-plane",["--enhancement-version",enhancement_version])]
-    if "geometry" in ops:
-        plan += [collect("geometry-evidence", "geometry", ["--split-version", split_version])]
-    if "angular" in ops:
-        plan += [collect("angular-evidence", "angular", ["--split-version", split_version])]
+    for kind in ops:
+        if kind in ENHANCEMENT_CHECKS:
+            extra = ["--enhancement-version", enhancement_version]
+            if repeat:
+                extra.append("--repeat")
+            if release:
+                extra.append("--release")
+            if workers is not None:
+                extra += ["--workers", str(workers)]
+            plan.append(collect(kind+"-evidence", kind, extra))
+        elif kind in ("geometry", "angular"):
+            plan.append(collect(kind+"-evidence", kind, ["--split-version", split_version]))
     if "vqa" in ops:
         plan += [step("vqa", ["scripts/create_vqa_samples.py", "--split-version", split_version]),
                  collect("vqa-evidence", "vqa", ["--split-version", split_version])]
@@ -158,17 +158,94 @@ def emit(data):
         sys.stdout.flush()
 
 
-def run_command(argv, log, *, root=ROOT, silence_seconds=30, color="auto"):
-    """Tee child output immediately, retaining carriage returns and stderr."""
+def display_path(path):
+    """Normalize only display strings. Keep Windows extended paths for file operations."""
+    from opensarship.acquisition import ordinary_path
+    return os.path.normpath(ordinary_path(path))
+
+
+def stage_line(data, tag):
+    """Keep path lines clickable, including UNC shares and paths with spaces."""
+    line = data.decode("utf-8", errors="replace").rstrip("\r\n")
+    if not line or line.startswith("[VTOR"):
+        return data
+    label, sep, value = line.partition(": ")
+    if os.path.isabs(value if sep else line):
+        prefix = f"{tag} INFO | {label}:\n" if sep else ""
+        return (prefix + display_path(value if sep else line) + "\n").encode()
+    return f"{tag} INFO | ".encode() + data
+
+
+def concise_stage(data, tag, label):
+    """Keep detailed diagnostics in the log, including the original per-field summaries."""
+    prefix = f"{tag} INFO | "
+    text = data.decode("utf-8", errors="replace")
+    if not text.strip():
+        return b""
+    if not text.startswith(prefix):
+        return data
+    line = text[len(prefix):]
+    if line.startswith(("Processing: ", "Starting: ")):
+        return b""
+    if label in ("Golden dataset and preparation", "Independent golden dataset ETL") and re.match(r"^(?:  |Step \d+ of 8 complete)", line):
+        return b""
+    for start, title, fields in (
+        ("Orientation candidates: {", "Orientation", ("candidate_count", "reversal_count", "approved_directional_labels")),
+        ("Omission summary: {", "Retained", ("retained_observations", "retained_images")),
+        ("all {", "Geometry", ("valid_controls", "candidate_geometry", "compatible_images")),
+    ):
+        if line.startswith(start):
+            counts = dict(re.findall(r"'([a-z_]+)': (\d+)(?=[,}])", line))
+            if all(k in counts for k in fields):
+                items = [f"{int(counts[k]):,} {k.removeprefix('retained_').replace('_', ' ')}" for k in fields]
+                return (prefix+title+" | "+" | ".join(items)+"\n").encode()
+    return data
+
+
+class LiveProgress:
+    """One transient tqdm bar for the child process, even for nested loops."""
+    bar = None
+
+    def close(self):
+        if self.bar is not None:
+            self.bar.close()
+            sys.stdout.flush()  # tqdm writes text, the child tee writes bytes.
+            self.bar = None
+
+    def update(self, data, tag):
+        from tqdm import tqdm
+        label, count, total, details, elapsed, done = json.loads(data.split(b" ", 1)[1])
+        if self.bar is None or self.bar.desc != label:
+            self.close()
+            self.bar = tqdm(desc=label, total=total, file=sys.stdout, leave=False, dynamic_ncols=True,
+                            unit="item", mininterval=0, delay=0.1)
+            self.bar.start_t -= elapsed
+            self.bar.last_print_t = self.bar.start_t
+        self.bar.postfix = details.removeprefix(" | ")
+        self.bar.update(count - self.bar.n)
+        if done:
+            self.close()
+            suffix = f"/{total:,}" if total is not None else ""
+            return f"{tag} INFO | {label} | {count:,}{suffix}{details} | {elapsed:.1f} s\n".encode()
+
+
+def run_command(argv, log, *, root=ROOT, silence_seconds=30, color="auto", progress="auto"):
+    """Tee child output, tracking complete stage labels even across pipe chunks."""
+    vtor = any(arg in VTOR_PROFILES for arg in argv)
+    env = child_environment()
+    live = vtor and (progress == "always" or (progress == "auto" and sys.stdout.isatty()
+                                             and os.environ.get("TERM") != "dumb"))
+    env["OPENSARSHIP_LIVE_PROGRESS"] = "1" if live else "0"
+    display = LiveProgress()
     with Path(log).open("xb") as sink:
         with subprocess.Popen(argv, cwd=root, shell=False, stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0,
-                              env=child_environment()) as child:
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=-1 if vtor else 0,
+                              env=env) as child:
             chunks = queue.Queue(maxsize=128)
             def reader():
                 try:
                     while True:
-                        data = child.stdout.read(8192)
+                        data = child.stdout.readline() if vtor else child.stdout.read(8192)
                         if not data:
                             break
                         chunks.put(data)
@@ -176,6 +253,8 @@ def run_command(argv, log, *, root=ROOT, silence_seconds=30, color="auto"):
                     chunks.put(None)
             threading.Thread(target=reader, daemon=True).start()
             started = time.monotonic()
+            activity = ""
+            stage_start = started
             try:
                 while True:
                     heartbeat = False
@@ -183,13 +262,38 @@ def run_command(argv, log, *, root=ROOT, silence_seconds=30, color="auto"):
                         data = chunks.get(timeout=silence_seconds)
                     except queue.Empty:
                         heartbeat = True
-                        # Only display a heartbeat during silence, not over active progress bars.
-                        data = f"\n[RUNNING — no new output; {time.monotonic()-started:.0f}s elapsed]\n".encode("utf-8")
+                        now = time.monotonic()
+                        if activity:
+                            tag, label = activity
+                            data = f"{tag} RUNNING | {label} | {now-stage_start:.1f} s elapsed\n".encode()
+                        else:
+                            data = f"\n[RUNNING | waiting for output | {now-started:.1f} s total]\n".encode()
                     if data is None:
                         break
+                    state = "RUNNING" if heartbeat else None
+                    if live and data.startswith(b"@VTOR_PROGRESS "):
+                        data = display.update(data, activity[0] if activity else "[VTOR]")
+                        if data is None:
+                            continue
+                    else:
+                        display.close()
+                    if vtor and not heartbeat:
+                        data = data.replace(b"\r\n", b"\n")
+                        match = re.fullmatch(r"(\[VTOR \d+\]) (RUNNING|PASSED|FAILED|CANCELLED|SKIPPED) \| (.*)",
+                                             data.decode(errors="replace").rstrip())
+                        if match:
+                            state = match[2]
+                            activity = (match[1], match[3]) if state == "RUNNING" else ""
+                            if activity:
+                                data = b"\n" + data
+                            stage_start = time.monotonic()
+                        elif activity:
+                            data = stage_line(data, activity[0])
                     sink.write(data)
                     sink.flush()
-                    emit(data.replace(b"[RUNNING", ("[" + status_text("RUNNING", color)).encode("utf-8"), 1) if heartbeat else data)
+                    if activity and not state:
+                        data = concise_stage(data, *activity)
+                    emit(data.replace(state.encode(), status_text(state, color).encode(), 1) if state else data)
                 return child.wait()
             except BaseException:
                 if child.poll() is None:
@@ -200,6 +304,8 @@ def run_command(argv, log, *, root=ROOT, silence_seconds=30, color="auto"):
                         child.kill()
                         child.wait()
                 raise
+            finally:
+                display.close()
 
 
 def pytest_counts(path):
@@ -218,6 +324,58 @@ def markdown(report):
              f"Software: {report.get('software_version', 'legacy')}", f"Experimental split: {report.get('split_version', 'v1')}",
              f"Enhancement input: {report.get('enhancement_version', 'v1')}",
              f"Python: {report['python']}", f"OS: {report['platform']}", ""]
+    if report["profile"] in VTOR_PROFILES:
+        lines = [line for line in lines if not line.startswith("Experimental split:")]
+        local = report["steps"][-1].get("local", {})
+        total = sum(s.get("seconds", 0) for s in report["steps"])
+        lines += [f"**Total measured time** {total:.1f} s", "", "| Step | Status | Seconds |", "|---|---|---:|"]
+        for item in report["steps"]:
+            lines.append(f"| {item['name']} | {item['state']} | {item.get('seconds', '—')} |")
+        if local.get("stage_seconds"):
+            metrics = report["steps"][-1].get("metrics", {})
+            lines += ["", "## Scientific coverage", ""]
+            for key, title in (("canonical_files_verified", "Canonical files"), ("observations", "Source targets"),
+                               ("processing_targets", "Processing targets"), ("processing_images", "Processing images"),
+                               ("relations_verified", "Verified relations"), ("measurement_fields", "Measurement fields"),
+                               ("reproduced_relations", "Reproduced relations"),
+                               ("reproduced_measurement_fields", "Reproduced measurement fields"),
+                               ("vqa_samples", "Unsplit VQA samples"), ("vqa_skipped", "Skipped image-question pairs")):
+                if key in metrics:
+                    lines.append(f"- {title} · {metrics[key]:,}")
+            if local.get("rebuild_snapshot"):
+                lines += ["", "## Verified snapshot", "", f"`{local['rebuild_snapshot']}`",
+                          "", f"Prepared ETL · {local['preparation']}"]
+                if local.get("independent_rebuild"):
+                    lines += ["", "Matched a fresh reconstruction from the golden dataset, including imagery and masks."]
+            if "workers" in local:
+                lines += ["", f"Workers per parallel operation · {local['workers']}"]
+            if local.get("peak_process_bytes"):
+                lines += [f"Peak process memory · {local['peak_process_bytes']/2**30:.2f} GiB"]
+            if local.get("release"):
+                lines += ["", "## Downstream checks", "", local["release"]["summary"]]
+                frozen = local["release"].get("frozen", {})
+                if "membership_status" in frozen:
+                    lines += ["", f"- Frozen membership and leakage · {frozen['membership_status']}",
+                              f"- Partitioned VQA · {frozen['partition_vqa_status']}"]
+            slowest = max(local["stage_seconds"], key=local["stage_seconds"].get)
+            lines += ["", f"Longest stage · {slowest} · {local['stage_seconds'][slowest]:,.1f} s",
+                      "", "<details>", "<summary>Stage timings, throughput and counters</summary>", "",
+                      "| Stage | Seconds |", "|---|---:|"]
+            lines += [f"| {name} | {seconds:.1f} |" for name, seconds in local["stage_seconds"].items()]
+            if local.get("stage_throughput"):
+                lines += ["", "## Throughput", "", "| Stage | Operation | Items | Items/s |", "|---|---|---:|---:|"]
+                for stage, loops in local["stage_throughput"].items():
+                    for op in loops:
+                        lines.append(f"| {stage} | {op['operation']} | {op['items']:,} | {op['items_per_second']:,.1f} |")
+            lines += ["", "### All counters", "", "| Measure | Result |", "|---|---:|"]
+            for item in report["steps"]:
+                lines += [f"| {k.replace('_', ' ')} | {v:,} |" for k,v in item.get("metrics", {}).items()]
+            lines += ["", "</details>"]
+        lines += ["", "See `validation_report.json` for commands, fingerprints and detailed results."]
+        for item in report["steps"]:
+            if item.get("error"):
+                lines += ["", f"Inspect `{item['name']}.log`.", "", "~~~text", item["error"], "~~~"]
+        return "\n".join(lines) + "\n"
     for s in report["steps"]:
         lines += [f"## {s['name']} — {s['state']}", "", f"Command: `{command_text(s['argv'])}`",
                   f"Exit code: {s.get('exit_code')}; seconds: {s.get('seconds')}", f"Log: {s.get('log', 'not run')}", ""]
@@ -237,14 +395,17 @@ def save(run, report):
     tmp.replace(dest)
 
 
-def main():
+def parse_options():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--profile", type=canonical_profile, default="full",
-                   help="Fixed profile (full, unit-tests, setup, enhancements, experimental-split, vqa, vqa-unsplit, integrity, geometry, angular, ground-plane) or ordered workflow, e.g. enhancements-VQA-split-VQA; case-insensitive")
+    p.add_argument("--profile", type=canonical_profile, default="vtor-rebuild",
+                   help="Default: vtor-rebuild. Profiles: " + ", ".join(PROFILES))
+    p.add_argument("--repeat", action="store_true", help="Compare with an independent temporary rebuild from the golden dataset")
     p.add_argument("--canonical-only", action="store_true", help="With setup, rebuild ETL from exact existing golden data without archive access or source writes")
+    p.add_argument("--workers", type=int, choices=range(1, 9), help="Rebuild worker limit (default 4, serial 1)")
+    p.add_argument("--release", action="store_true", help="Check VTOR, VQA and any frozen splits locally")
     p.add_argument("--expect-commit", help="Require this exact 40-character Git SHA")
     p.add_argument("--dry-run", action="store_true", help="Show commands and exit without creating reports or executing pipeline")
-    p.add_argument("--yes", action="store_true", help="Explicitly approve displayed execution plan")
+    p.add_argument("--yes", action=argparse.BooleanOptionalAction, help="Run without prompting (default for vtor-rebuild only)")
     p.add_argument("--publish", action="store_true", help="Publish only allowlisted aggregate evidence to release-series GitHub issue and commit status")
     p.add_argument("--show-public-payload",action="store_true",help="Print the complete sanitized GitHub tables even with --yes")
     p.add_argument("--import-lock", type=Path, help="Explicit previously approved frozen lock")
@@ -252,20 +413,29 @@ def main():
     p.add_argument("--enhancement-version",default=None,help="Named unsplit enhancement input")
     p.add_argument("--split-version", default="v1", help="Named experimental split version (v1 historical, v2 etc. isolated)")
     p.add_argument("--verify-reuse", action="store_true", help="Run split-data twice and compare checkpoint and lock hashes")
-    p.add_argument("--color", choices=("auto", "always", "never"), default="auto",
-                   help="Color harness status labels (default: auto; honors NO_COLOR)")
+    for option in ("progress", "color"):
+        p.add_argument("--"+option, choices=("auto", "always", "never"))
     a = p.parse_args()
+    rebuild = a.profile == "vtor-rebuild"
+    if (a.repeat or a.release or a.workers) and not rebuild:
+        p.error("--repeat, --release and --workers require vtor-rebuild")
+    if a.yes is None:
+        a.yes = rebuild
+    # MSYS terminals can appear as pipes to Windows Python.
+    live = rebuild and "MSYSTEM" in os.environ and os.environ.get("TERM") != "dumb"
+    a.progress = a.progress or ("always" if live else "auto")
+    a.color = a.color or ("always" if live and "NO_COLOR" not in os.environ else "auto")
     ops = operations(a.profile)
     if a.enhancement_version is None:
-        a.enhancement_version = "unsplit_v1" if "vtor-vessel" in ops else "v1"
-    if "vtor-vessel" in ops and a.publish:
-        p.error("VTOR vessel review is local only. No publication authorized.")
+        a.enhancement_version = "unsplit_v1" if LOCAL_ONLY.intersection(ops) else "v1"
+    if LOCAL_ONLY.intersection(ops) and a.publish:
+        p.error(f"{a.profile} is local only. No publication authorized.")
     if a.canonical_only and "setup" not in ops:
         p.error("--canonical-only requires a setup operation")
     if not re.fullmatch(r"(?:unsplit_)?v[1-9][0-9]*", a.enhancement_version):
         p.error("Invalid enhancement version")
-    if a.enhancement_version!="v1" and not set(ops).intersection({"vqa-unsplit","ground-plane","ground-plane-quality","directional-recovery","vtor","vtor-identity","vtor-graph","vtor-vessel"}):
-        p.error("Enhancement version requires an unsplit VQA operation")
+    if a.enhancement_version!="v1" and not set(ops).intersection({"vqa-unsplit", *ENHANCEMENT_CHECKS}):
+        p.error("Enhancement version requires an enhancement-based profile")
     if not re.fullmatch(r"(?:split_)?v[1-9][0-9]*", a.split_version):
         p.error("Invalid split version")
     if a.split_version != "v1" and not set(ops).intersection({"split-data","geometry","angular","vqa"}):
@@ -278,6 +448,11 @@ def main():
         a.import_lock = a.import_lock.resolve()
         if not a.import_lock.is_file():
             p.error("Explicit lock does not exist")
+    return a, ops, p
+
+
+def main():
+    a, ops, p = parse_options()
     sha, branch, dirty, origin_matches = checkout()
     if dirty:
         p.error("Working tree is not clean; review git status. No commands executed.")
@@ -292,15 +467,27 @@ def main():
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     base = ROOT / "reports/validation"
     run = base / run_id
-    plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split, verify_reuse=a.verify_reuse, split_version=a.split_version, enhancement_version=a.enhancement_version, canonical_only=a.canonical_only)
-    print(f"OpenSARShip Local Validation\nBranch: {branch}\nCommit: {sha}\nPython: {sys.executable}\nWorking directory: {ROOT}\nProfile: {a.profile}\n")
+    plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split,
+                     verify_reuse=a.verify_reuse, split_version=a.split_version, enhancement_version=a.enhancement_version,
+                     canonical_only=a.canonical_only, repeat=a.repeat, release=a.release, workers=a.workers)
+    print(f"OpenSARShip Local Validation\nBranch: {branch}\nCommit: {sha}\nPython\n{display_path(sys.executable)}\nWorking directory\n{display_path(ROOT)}\nProfile: {a.profile}\n")
     for i, step in enumerate(plan, 1):
-        print(f"{i}. {step['name']}: {command_text(step['argv'])}")
+        detail = "" if a.yes and not a.dry_run else ": " + command_text(step["argv"])
+        print(f"{i}. {step['name']}{detail}")
+    if a.profile == "vtor-rebuild":
+        print(f"Offline rebuild | Golden dataset only | Worker limit {a.workers or 4}")
+        if a.repeat:
+            print("Independent comparison | Fresh ETL and imagery in temporary storage")
+        if a.release:
+            print("Local release checks | Catalog, graph, VQA and available frozen splits")
     print("\nNo automatic fetch, pull, install, commit, push or merge.")
     print("Canonical writes:", "not requested (canonical-only setup)" if a.canonical_only else ("setup may perform verified staged recovery" if "setup" in ops else "not requested"))
-    print("New split:", "explicitly authorized if no lock exists" if a.allow_new_split else "prohibited")
-    print("New MILP budget: 100 seconds (existing locks retain original settings)")
-    print("Software:", software_version, "| Experimental split:", a.split_version, "| Enhancement input:", a.enhancement_version)
+    if "split-data" in ops:
+        print("New split:", "explicitly authorized if no lock exists" if a.allow_new_split else "prohibited")
+        print("New MILP budget: 100 seconds (existing locks retain original settings)")
+    print("Software:", software_version, "| Enhancement input:", a.enhancement_version)
+    if set(ops).intersection({"split-data", "geometry", "angular", "vqa"}):
+        print("Experimental split:", a.split_version)
     print("GitHub publication:", f"aggregate public {series(software_version)} issue + commit status" if a.publish else "OFF")
     if a.dry_run:
         return 0
@@ -312,7 +499,7 @@ def main():
     try:
         guard.mkdir()
     except FileExistsError:
-        print(f"{status_text('BLOCKED', a.color)}: Another validation run or stale lock exists. Inspect before removing:", guard)
+        print(f"{status_text('BLOCKED', a.color)}: Another validation run or stale lock exists. Inspect before removing.\n" + display_path(guard))
         return 2
     try:
         run.mkdir()
@@ -332,10 +519,10 @@ def main():
                 current = step
                 step.update(state="RUNNING", started_utc=utc(), log=str(run / (step["name"] + ".log")))
                 save(run, report)
-                print(f"\n[{i}/{len(plan)}] {status_text('RUNNING', a.color)}: {step['name']}\n{command_text(step['argv'])}", flush=True)
+                print(f"\n[{i}/{len(plan)}] {status_text('RUNNING', a.color)} | {step['name']}", flush=True)
                 t = time.monotonic()
                 try:
-                    code = run_command(step["argv"], step["log"], color=a.color)
+                    code = run_command(step["argv"], step["log"], color=a.color, progress=a.progress)
                     step["exit_code"] = code
                     if step["name"] == "pytest" and (run / "pytest.xml").exists():
                         step["metrics"] = pytest_counts(run / "pytest.xml")
@@ -353,6 +540,8 @@ def main():
                         prior = next(s for s in report["steps"] if s["name"] == "benchmark-evidence")
                         if step["digests"] != prior["digests"]:
                             raise RuntimeError("Repeated benchmark changed checkpoint or lock hashes")
+                    if a.profile in VTOR_PROFILES and step["name"] == a.profile+"-evidence":
+                        step["evidence"] = str(run / "validation_report.json")
                     step["state"] = "PASSED"
                 except KeyboardInterrupt:
                     step["state"] = "CANCELLED"
@@ -364,7 +553,10 @@ def main():
                 finally:
                     step.update(seconds=round(time.monotonic() - t, 3), ended_utc=utc())
                     save(run, report)
-                    print(f"\n[{i}/{len(plan)}] {status_text(step['state'], a.color)}: {step['name']} ({step['seconds']:.1f}s)", flush=True)
+                    # Retire only this fresh run's transient handoff after the atomic save.
+                    if a.profile in VTOR_PROFILES and step["name"] == a.profile+"-evidence" and step["state"] == "PASSED":
+                        (run / f".{a.profile}.pending").unlink()
+                    print(f"[{i}/{len(plan)}] {status_text(step['state'], a.color)} | {step['name']} | {step['seconds']:.1f} s", flush=True)
             report["state"] = "PASSED"
         except KeyboardInterrupt:
             report["state"], result = "CANCELLED", 130
@@ -383,7 +575,11 @@ def main():
                 report["identity_error"] = "Git commit or clean working tree could not be verified after execution"
             report["ended_utc"] = utc()
             save(run, report)
-            print(f"\nVALIDATION {status_text(report['state'], a.color)}\nLocal report:\n\n{(run / 'validation_report.json').resolve()}\n\nMarkdown:\n\n{(run / 'validation_report.md').resolve()}\n", flush=True)
+            print(f"\nVALIDATION {status_text(report['state'], a.color)}", flush=True)
+            if report["state"] == "PASSED" and a.release:
+                print(report["steps"][-1]["local"]["release"]["summary"])
+            for label, name in (("Local report", "validation_report.json"), ("Markdown", "validation_report.md")):
+                print(label, display_path((run / name).resolve()), sep="\n", flush=True)
         if a.publish and report["commit_verified"]:
             from publish_validation import publish
             try:

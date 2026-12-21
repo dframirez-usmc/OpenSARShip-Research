@@ -112,7 +112,7 @@ def donor_values(rows,pairs):
             d=rows[donors[0]]
             if not vessel_ok(d):continue
             dt=time_delta(d.get("ais_datetime_utc"),row.get("sar_datetime_utc"))
-            v=geo.valid_angle(d.get(field));o=d.get("orientation_record") or {}
+            v=geo.valid_angle(d.get(field))
             if dt is None or dt>POLICY["donor_ais_seconds"] or v is None:continue
             if key=="C":
                 speed=geo.number(d.get("ais_speed_over_ground_knots"))
@@ -135,7 +135,7 @@ def adjudicate(row,g,values,registered):
     n=geo.geographic_to_image(0,j) if j is not None and ok else None
     speed=geo.number(row.get("ais_speed_over_ground_knots"))
     moving=speed is not None and speed>=POLICY["course_min_knots"]
-    hc=circ(ht,ct);hm=axial(h,m);cm=axial(c,m)
+    hc=circ(ht,ct)
     # Compare physical ground-plane directions, not anisotropic native pixel angles.
     # Direction-only frame quality does not certify absolute chip position;
     # keep endpoint/crop registration and positional evidence independent.
@@ -215,27 +215,14 @@ def report_stage(dest):
     verify_manifest(dest,SCHEMA)
 
 
-def build(root,inputs,source,quality):
-    root=acq.filesystem_root(Path(root));inputs=Path(inputs);source,quality=map(acq.filesystem_path,(source,quality))
-    gm=verify_ground_manifest(quality)
-    require(gm["identity"]["source_manifest_sha256"]==sha256_file(source/"manifest.json") and gm["identity"]["input_manifest_sha256"]==sha256_file(inputs/"manifest.json"),"Recovery imagery lineage mismatch")
-    geometry=build_unsplit_geometry(root,inputs)
-    frame,_=read_partition(inputs,"all")
-    rows={r["observation_id"]:plain(r) for r in frame.to_dict("records")}
-    gs={r["observation_id"]:plain(r) for r in pd.read_parquet(geometry/"geometry_candidates.parquet").to_dict("records")}
-    require(set(rows)==set(gs),"Recovery geometry population mismatch")
-    identity={"schema":SCHEMA,"policy":POLICY,"length_policy":LENGTH_POLICY,"input_manifest":sha256_file(inputs/"manifest.json"),
-              "geometry_manifest":sha256_file(geometry/"manifest.json"),"quality_manifest":sha256_file(quality/"manifest.json"),
-              "generator":sha256_file(Path(__file__)),"diagnostics_helper":sha256_file(Path(diag.__file__)),"measurement_helper":sha256_file(Path(__file__).with_name("measurement_quality.py"))}
-    parent=root/"reports/directional_recovery"/VERSION;parent.mkdir(parents=True,exist_ok=True);dest=parent/digest(identity)
-    if dest.exists():verify_manifest(dest,SCHEMA);return dest,read_json(dest/"summary.json")
-    pairs=pairing(list(rows.values()));locations=geo_candidates(list(rows.values()))
+def compute(rows, gs, qrecords):
+    """Shared v0.3.0 candidate rules. No plots, report reads or label writes."""
+    require(set(rows) == set(gs), "Recovery geometry population mismatch")
+    population = list(rows.values())
+    pairs = pairing(population)
+    locations = geo_candidates(population)
     donor=donor_values(rows,pairs)
-    qrecords=read_json(quality/"records.json")
     compact={z["observation_id"] for z in qrecords if z["flag_compact_vqa_geometry_eligible"]}
-    by_oid=defaultdict(list)
-    for z in qrecords:
-        if z["representation"]=="Patch_Uint8" and z["flag_compact_vqa_geometry_eligible"]:by_oid[z["observation_id"]].append(z)
     labels=[];measure=[];image_labels=[]
     for oid,row in progress(rows.items(),desc="Independent directional and measurement recovery"):
         registered=eligible_images(row)
@@ -277,6 +264,25 @@ def build(root,inputs,source,quality):
             "slc_navigation_status":s.get("ais_navigation_status_code"),"grd_navigation_status":g.get("ais_navigation_status_code"),
             "slc_ais_message_id":s.get("ais_message_id"),"grd_ais_message_id":g.get("ais_message_id"),
             "slc_speed_knots":s.get("ais_speed_over_ground_knots"),"grd_speed_knots":g.get("ais_speed_over_ground_knots")})
+    return lookup, ml, image_labels, pair_rows, locations
+
+
+def build(root,inputs,source,quality):
+    root=acq.filesystem_root(Path(root));inputs=Path(inputs);source,quality=map(acq.filesystem_path,(source,quality))
+    gm=verify_ground_manifest(quality)
+    require(gm["identity"]["source_manifest_sha256"]==sha256_file(source/"manifest.json") and gm["identity"]["input_manifest_sha256"]==sha256_file(inputs/"manifest.json"),"Recovery imagery lineage mismatch")
+    geometry=build_unsplit_geometry(root,inputs)
+    frame,_=read_partition(inputs,"all")
+    rows={r["observation_id"]:plain(r) for r in frame.to_dict("records")}
+    gs={r["observation_id"]:plain(r) for r in pd.read_parquet(geometry/"geometry_candidates.parquet").to_dict("records")}
+    identity={"schema":SCHEMA,"policy":POLICY,"length_policy":LENGTH_POLICY,"input_manifest":sha256_file(inputs/"manifest.json"),
+              "geometry_manifest":sha256_file(geometry/"manifest.json"),"quality_manifest":sha256_file(quality/"manifest.json"),
+              "generator":sha256_file(Path(__file__)),"diagnostics_helper":sha256_file(Path(diag.__file__)),"measurement_helper":sha256_file(Path(__file__).with_name("measurement_quality.py"))}
+    parent=root/"reports/directional_recovery"/VERSION;parent.mkdir(parents=True,exist_ok=True);dest=parent/digest(identity)
+    if dest.exists():verify_manifest(dest,SCHEMA);return dest,read_json(dest/"summary.json")
+    qrecords=read_json(quality/"records.json")
+    lookup, ml, image_labels, pair_rows, locations = compute(rows, gs, qrecords)
+    labels, measure = list(lookup.values()), list(ml.values())
     with report_stage(dest) as stage:
         df=pd.DataFrame(labels);md=pd.DataFrame(measure);pg=pd.DataFrame(pair_rows)
         df.to_csv(stage/"directional_observations.csv",index=False)

@@ -91,7 +91,7 @@ def verify_completion_accounting(taxonomy, reconstruction, ts, os):
                 "Static completion accounting differs: "+field)
 
 
-def enhancements(root):
+def enhancements(root, cfg=None, *, frames=None):
     from opensarship import source_taxonomies as tax, observation_reconstruction as rec
     from opensarship.pipeline import sha256_file
     # These readers validate file hashes, source reference, taxonomy lineage,
@@ -105,7 +105,8 @@ def enhancements(root):
     ts, os = read_json(tp / "summary.json"), read_json(op / "summary.json")
     from opensarship.preparation import latest_prepared
     from opensarship.pipeline import load_tables
-    cfg,_,_=latest_prepared(root)
+    if cfg is None:
+        cfg,_,_=latest_prepared(root)
     current=load_tables(cfg,7,["df_compiled","df_compiled_images"])
     obs,images=current["df_compiled"],current["df_compiled_images"]
     require(obs.observation_id.is_unique and images.image_id.is_unique and set(o.observation_id)==set(obs.observation_id),"Current compiled observation/image coverage differs")
@@ -130,8 +131,6 @@ def enhancements(root):
     metrics["static_recoveries_multiple_takes"]=os["static_recovery_support_counts"].get("multiple_independent_takes",0)
     require(os["split_assignments_changed"] is False, "Reconstruction reports changed split")
     from opensarship.orientation_enhancements import load_orientation, STATES, CROP_STATES
-    from opensarship.preparation import latest_prepared
-    cfg,_,_=latest_prepared(root)
     orientation_dir,labels=load_orientation(root,cfg)
     orient=read_json(orientation_dir/"summary.json")
     require(orient["observations"]==metrics["observations"] and orient["images"]==metrics["physical_images"],"Orientation population differs")
@@ -156,6 +155,9 @@ def enhancements(root):
         metrics["identity_history_unresolved"]=int(omission_obs.flag_effective_identity_conflict.sum())
     metrics.update({"omission_observation_"+k:om["observation_reason_counts"].get(k,0) for k in OBS_REASONS})
     metrics.update({"omission_image_"+k:om["image_reason_counts"].get(k,0) for k in IMAGE_REASONS})
+    if frames is not None:
+        frames.update(taxonomy=t, reconstruction=o, omissions=omission_dir,
+                      targets=omission_obs, images=omission_images, **current)
     return {"metrics": metrics, "digests": {"omissions_manifest":sha256_file(omission_dir/"manifest.json"),"taxonomy_manifest": sha256_file(tp / "manifest.json"),
                                            "reconstruction_manifest": sha256_file(op / "manifest.json"),
                                            "orientation_manifest":sha256_file(orientation_dir/"manifest.json")},
@@ -540,19 +542,78 @@ def vtor_graph_evidence(root, enhancement_version):
             "local":{"directory":str(path),"report_directory":str(review),"summary":s,"graph_reload_seconds":elapsed}}
 
 
+def rebuild(root, version, *, repeat=False, release=False):
+    """One offline preparation, snapshot build and independent source check."""
+    from opensarship import preparation, vtor_build as vb
+    stages = vb.Stages()
+    with preparation.canonical_preparation(root, stages) as (cfg, source, mode):
+        before = {k:source[k]["sha256"] for k in FINGERPRINTS}
+        snapshot = vb.build(root, version, stages=stages)
+    with stages("Snapshot components and relation index"):
+        index, paths = vb.components(root, snapshot)
+        measurements = read_json(paths["measurements"]/"manifest.json")
+        roster, cohort = index["roster"], index["cohort"]
+        print("Verified snapshot:", snapshot, flush=True)
+        print(f"Verified {len(index['relations'])} relations and {len(measurements['columns'])} measurement fields")
+    if repeat:
+        from opensarship import vtor_parity
+        comparison = vtor_parity.validate(root, version, stages=stages, current=(index, paths, before))
+    if release:
+        from opensarship.vtor_consumers import readiness
+        release_checks = readiness(root, snapshot, stages)
+    with stages("Independent canonical integrity"):
+        result = integrity(root)
+        metrics = result["metrics"]
+        require(result["digests"] == before and metrics["scientific_reference_verified"]
+                and Path(result["local"]["etl_output"]) == cfg.output_root
+                and metrics["observations"] == roster["targets"] and metrics["physical_images"] == roster["native_images"],
+                "Source, scientific reference, preparation or roster changed during rebuild")
+        metrics.update(processing_targets=cohort["targets"], processing_images=cohort["images"],
+                       relations_verified=len(index["relations"]), measurement_fields=len(measurements["columns"]))
+        result["digests"].update(snapshot=vb.fingerprint(snapshot), **{k:v["sha256"] for k,v in index["components"].items()})
+        if repeat:
+            result["local"]["independent_rebuild"] = comparison
+            metrics["reproduced_relations"] = comparison["relations_equal"]
+            metrics["reproduced_measurement_fields"] = comparison["measurement_fields"]
+        if release:
+            metrics.update(release_checks.pop("metrics"))
+            result["digests"].update(release_checks.pop("digests"))
+            result["local"]["release"] = release_checks
+        result["local"].update(rebuild_snapshot=vb.acq.ordinary_path(snapshot), stage_seconds=stages.seconds,
+                               preparation=mode, relations={k:v["rows"] for k,v in index["relations"].items()})
+        print(f"Verified {roster['targets']:,} targets | {cohort['targets']:,} processing targets | "
+              f"{cohort['images']:,} processing images", flush=True)
+    from opensarship.runtime import WORKERS
+    from opensarship.vtor_vessel_review import peak_memory_bytes
+    result["local"].update(workers=WORKERS.get(), stage_throughput=stages.throughput,
+                           peak_process_bytes=peak_memory_bytes())
+    return result
+
+
 def main():
+    from validation_profiles import VTOR_PROFILES
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark", "geometry", "angular", "vqa", "ground-plane", "ground-plane-quality", "directional-recovery", "vtor", "vtor-identity", "vtor-graph", "vtor-vessel"])
+    checks = {"ground-plane": ground_plane_evidence, "ground-plane-quality": ground_plane_quality_evidence,
+              "directional-recovery": directional_recovery_evidence, "vtor": vtor_evidence,
+              "vtor-identity": vtor_identity_evidence, "vtor-graph": vtor_graph_evidence}
+    parser.add_argument("kind", choices=["integrity", "enhancements", "benchmark-plan", "benchmark",
+                        "geometry", "angular", "vqa", *checks, "vtor-vessel", *VTOR_PROFILES])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--import-lock", type=Path)
     parser.add_argument("--allow-new-split", action="store_true")
     parser.add_argument("--split-version",default="v1")
     parser.add_argument("--enhancement-version")
+    parser.add_argument("--workers", type=int, choices=range(1,9))
+    parser.add_argument("--release", action="store_true")
+    parser.add_argument("--repeat", action="store_true")
     args = parser.parse_args()
+    if (args.repeat or args.release or args.workers) and args.kind != "vtor-rebuild":
+        parser.error("--repeat, --release and --workers require vtor-rebuild")
     # Evidence outputs are confined to the local validation reports workspace.
     dest = args.output.resolve()
     require(dest.is_relative_to((ROOT / "reports/validation").resolve()), "Evidence output outside reports/validation")
+    version = args.enhancement_version or "unsplit_v1"
     if args.kind == "benchmark-plan":
         result = benchmark_plan(ROOT, args.import_lock, args.allow_new_split,args.split_version)
     elif args.kind == "benchmark":
@@ -562,26 +623,22 @@ def main():
         result=geometry_evidence(ROOT,args.split_version)
     elif args.kind=="angular":
         result=angular_evidence(ROOT,args.split_version)
+    elif args.kind == "vtor-rebuild":
+        from opensarship.runtime import execution
+        with execution(args.workers or 4):
+            result = rebuild(ROOT, version, repeat=args.repeat, release=args.release)
     elif args.kind=="vtor-vessel":
         from opensarship.vtor_vessel_review import validate
-        result=validate(ROOT, args.enhancement_version or "unsplit_v1")
-    elif args.kind=="vtor-graph":
-        result=vtor_graph_evidence(ROOT,args.enhancement_version)
-    elif args.kind=="vtor-identity":
-        result=vtor_identity_evidence(ROOT,args.enhancement_version)
-    elif args.kind=="vtor":
-        result=vtor_evidence(ROOT,args.enhancement_version)
-    elif args.kind=="directional-recovery":
-        result=directional_recovery_evidence(ROOT,args.enhancement_version)
-    elif args.kind=="ground-plane-quality":
-        result=ground_plane_quality_evidence(ROOT,args.enhancement_version)
-    elif args.kind=="ground-plane":
-        result=ground_plane_evidence(ROOT,args.enhancement_version)
+        result=validate(ROOT, version)
+    elif args.kind in checks:
+        result = checks[args.kind](ROOT, args.enhancement_version)
     elif args.kind=="vqa":
         result=vqa_evidence(ROOT,args.split_version,args.enhancement_version)
     else:
         result = {"integrity": integrity, "enhancements": enhancements}[args.kind](ROOT)
     write_json(dest, result)
+    if args.kind in VTOR_PROFILES:
+        return
     print(f"Evidence collected: {args.kind}\n\n{dest.resolve()}\n", flush=True)
 
 

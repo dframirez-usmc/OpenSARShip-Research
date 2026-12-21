@@ -1,5 +1,7 @@
 # VTOR structural foundation — v0.18.0
 
+This guide describes a standalone v0.18 component. For the integrated v0.19 workflow, use the [offline rebuild](v0.19_vtor_consolidation.md#rebuild-from-the-golden-dataset) and [current snapshot inventory](vtor_schema.md). The standalone commands below have different input requirements.
+
 See the [approved decision register](v0.18_scientific_decision_register.md). This is a local, candidate-only catalog, not a newly adjudicated scientific dataset. Existing source IDs, grouping, omissions and imagery remain intact. No VQA/split generation, no canonical writes, no new identity promotion or measurement reconstruction.
 
 ## Run

@@ -10,7 +10,7 @@ This repository extends the published OpenSARShip datasets into a reproducible r
 4. For new major/minor release series, create a dedicated validation issue with the publisher's stable release-series marker; reuse the issue for patch/post updates. Link the PR to the issue.
 5. Implement changes in the appropriate shared library, CLI, notebook, test and documentation layers. Inspect diffs, add regression tests, and run available software checks. Preserve user commits; never silently overwrite unrelated work.
 6. Commit and push the proposed revision. Report the branch, software version, exact commit SHA, affected artifacts, tests actually executed, blockers, remaining uncertainties, and copyable local validation commands. Do not claim tests passed unless evidence exists.
-7. The researcher runs the reviewed validation plan on their workstation with the full corpus. The tools publish aggregate evidence to the version-specific issue. Review results, diagnose discrepancies, and iterate with patch/post versions as needed.
+7. The researcher runs the reviewed validation plan on their workstation with the full corpus. VTOR rebuild evidence stays local. For eligible profiles, only an explicitly authorized publication sends allowlisted aggregate evidence to the version-specific issue. Review results, diagnose discrepancies, and iterate with patch/post versions as needed.
 8. Only after researcher approval and adequate validation, merge the PR. A passing CI suite, successful execution, frozen split or SHA-256 digest is not itself scientific acceptance. Never automatically merge, tag or release from an AI-assisted implementation step.
 
 ## 2. Versions and branches
@@ -66,26 +66,17 @@ Read [current scientific policy](docs/current_scientific_policy.md) before chang
 
 ## 6. Validation and publication
 
-All validation profiles run software preflight (pip check, pytest and compilation). The default full profile validates setup and canonical integrity, builds enhancements, generates unsplit VQA, builds an independent named split, and generates split-derived VQA. Geometry/angular and other reports can be reviewed separately or together with reports/generate_reports.py --diagnostic all; see [report commands](reports/README.md). Unit tests and CI do not replace full-corpus validation.
-
-Run from the repository root with a clean checkout and the correct editable Python environment. Suggested validation commands include --publish --yes; the researcher may remove --yes to inspect and confirm interactively, or --publish to keep evidence local.
+Run from a clean checkout with the correct editable environment. All profiles check dependencies, run pytest and compile the Python sources. The default is the offline, local-only `vtor-rebuild` with `unsplit_v1`. It starts without a prompt. Use `--dry-run` to preview or `--no-yes` to require confirmation. See the [rebuild guide](docs/v0.19_vtor_consolidation.md) and [acceptance checklist](docs/validation.md).
 
 ```bash
-python -m pip install -e .
-python tools/validate_release.py --profile unit-tests --publish --yes
-python tools/validate_release.py --profile full --enhancement-version v1 --split-version v5 --allow-new-split --publish --yes
+python tools/validate_release.py
 ```
 
-The names v1 and v5 are examples; choose input versions appropriate to the current experiment. Use --allow-new-split only when an independent fresh optimization is explicitly intended; omit it when verifying an existing frozen split. Do not rerun destructive cleanup by default. For a deliberate reset, inspect the plan first and obtain explicit confirmation:
+Use `--repeat` to add independent reconstruction from the golden dataset. Neither mode creates a split, exports VQA or publishes evidence. Keep local paths, per-record data, logs and detailed receipts private. Review the exact commit, input version, step results and evidence scope before accepting changes.
 
-```bash
-python scripts/destructive_cleanup.py --scope enhancements
-python scripts/destructive_cleanup.py --scope enhancements --apply
-```
+The explicit `--profile full` workflow includes offline archive-backed setup, integrity, enhancements, unsplit VQA, an experimental split and partitioned VQA. It can repair sources. Use `--allow-new-split` only for an approved new optimization when no lock exists. Preserve existing membership when testing reuse. [Analytical reports](reports/README.md) are separate. Routine rebuilds require no cleanup.
 
-The script requires DELETE confirmation. Preserve any needed prior artifacts before applying. If a validation fails, inspect the local report and logs, acknowledge the evidence, correct the actual cause, and retest the changed revision. Never bypass failed checks simply to complete the pipeline.
-
-Validation evidence is attributed to a run ID, full tested commit, software version, named input(s), profile and individual function/step. Full validation publishes a summary and separate evidence for the unsplit and split VQA calls. The publisher sends only explicitly allowlisted numeric/boolean aggregate metrics and permitted digests; no credentials, local paths, raw source data, raw logs, IDs or private metadata. Use the publication receipt to retry a failed publication without unnecessary recomputation. Review the public payload and rights before authorization.
+For publication-capable profiles, preview and authorize only the intended aggregate evidence. See [publication and retry](docs/development_strategy.md#github-evidence-publication-optional). If validation fails, inspect the step log, correct the cause and retest the changed revision. CI and unit tests do not establish full-corpus behavior.
 
 ## 7. Pull request and release acceptance
 
@@ -93,13 +84,13 @@ Before requesting merge, confirm that the PR documents its intent and scientific
 
 Before tagging a major golden release, obtain explicit researcher approval of canonical data, split and task-specific datasets in scope, their scientific methodology, portable and physical fingerprints, reproducibility instructions, applicable source rights, and release metadata. See [dataset publication](docs/dataset_publication.md), [reference snapshot](docs/reference_snapshot.md), and [VQA](docs/visual_question_answering.md). Never infer golden acceptance from GitHub issue status, tests or counts alone.
 
-See [composable validation profiles](docs/development_strategy.md#composable-validation-profiles-v0154) for ordered workflows, mode-specific evidence and compact authorized publication output.
+See [composable validation profiles](docs/development_strategy.md#composable-validation-profiles) for ordered workflows, mode-specific evidence and compact authorized publication output.
 
 ## 8. Geometry and derived imagery development
 
-For the next feature, use [v0.17 handoff](docs/v017_geometry_handoff.md). Distinguish position, metric and directional suitability; never equate conditional agreement with independent calibration. Persist derived rasters and complete source-to-output transform/label lineage under enhancements; preserve native source pixels and enforce source/derived split grouping. Report native and derived cohorts separately. Review high-error visual cases before promotion. The active policy and last verified counts are maintained in [current scientific policy](docs/current_scientific_policy.md).
+For historical context see the [v0.17 handoff](docs/v017_geometry_handoff.md). Distinguish position, metric and directional suitability; never equate conditional agreement with independent calibration. Persist derived rasters and complete source-to-output transform/label lineage under enhancements; preserve native source pixels and enforce source/derived split grouping. Report native and derived cohorts separately. Review high-error visual cases before promotion. The active policy and last verified counts are maintained in [current scientific policy](docs/current_scientific_policy.md).
 
 
 ## v0 developmental scientific accounting (v0.17.2)
 
-Golden means the physical dataset paths/bytes, not the current interpretation. Keep source manifests, exact canonical hashes, artifact/receipt lineage, unique keys, cross-table coverage and required leakage checks strict. During development, compare old scientific counts, association/group/eligibility fingerprints and metadata recovery totals as review evidence, not immutable acceptance gates. New prepared ETL uses warning-level historical count comparisons; previously compatible strict ETL can be reused. Report current counts and digests, plus historical deviations locally; never rewrite the reviewed reference to hide discrepancies. Split evidence reconciles current compiled IDs and the configured frozen lock. Synthetic fixtures retain exact assertions. Explicit reference capture/comparison remains available for final v1.0.0 review. Existing structural ETL and physical filename audits still apply; future intentional reinterpretations that change their contracts require explicit engineering review.
+Golden means the physical dataset paths/bytes, not the current interpretation. Keep source manifests, exact canonical hashes, artifact/receipt lineage, unique keys, cross-table coverage and required leakage checks strict. During development, compare old scientific counts, association/group/eligibility fingerprints and metadata recovery totals as review evidence, not immutable acceptance gates. The VTOR rebuild requires a passing approved scientific reference check before construction and again at final integrity. New prepared ETL uses warning-level historical count comparisons; previously compatible strict ETL can be reused. Report current counts and digests, plus historical deviations locally; never rewrite the reviewed reference to hide discrepancies. Split evidence reconciles current compiled IDs and the configured frozen lock. Synthetic fixtures retain exact assertions. Explicit reference capture/comparison remains available for final v1.0.0 review. Existing structural ETL and physical filename audits still apply; future intentional reinterpretations that change their contracts require explicit engineering review.

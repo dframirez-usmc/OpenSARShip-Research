@@ -1,6 +1,6 @@
 # Documentation guide
 
-Use the root [README](../README.md) for motivation, quick start and roadmap. Each guide below owns a distinct responsibility; historical release details belong in the [changelog](../CHANGELOG.md) rather than the current operating instructions.
+Start with the [quick start](../README.md#quick-start). If the golden `dataset/` already exists, run `python tools/validate_release.py`. Use [rebuild and repeatability](v0.19_vtor_consolidation.md#rebuild-from-the-golden-dataset), [validation results](validation.md) and the [79-relation inventory](vtor_schema.md) for the current workflow. The v0.18 guides describe the original four layers and their standalone diagnostic commands.
 
 | Audience | Guide | Purpose |
 | --- | --- | --- |
@@ -15,18 +15,19 @@ Use the root [README](../README.md) for motivation, quick start and roadmap. Eac
 | Researcher | [OSSDD integration](ossdd_integration.md) | Proposed detection/segmentation annotations and association |
 | Researcher | [Research benchmarks](research_benchmarks.md) | Current fixed split, quality policy, proposed benchmark extensions |
 | Researcher | [Visual question answering](visual_question_answering.md) | Implemented classification, regression and provisional directional VQA |
-| All | [Current scientific policy](current_scientific_policy.md) | Active production policy, historical VQA baseline and v0.17 candidate boundary |
+| Researcher | [VQA provenance](vqa_answer_provenance.md) and [directional curation](vqa_curation.md) | Field lineage and review |
+| All | [Current scientific policy](current_scientific_policy.md) | VTOR verification scope, historical VQA baseline and candidate label policy |
 | Developer | [v0.17 geometry handoff](v017_geometry_handoff.md) | Historical geometry feature specification and handoff |
 | Researcher/developer | [v0.17 final scientific decision register](v0.17_scientific_decision_register.md) | Accepted decisions, validation statistics, limitations and deferred work |
 | Researcher/developer | [Directional recovery](v017_directional_recovery.md) | Report paths, candidate policies and validation workflow |
 | Release reviewer | [Dataset publication](dataset_publication.md) | Proposed release profiles, rights and provenance gate, Hub/Kaggle packaging |
-
 | Researcher/developer | [VTOR structural foundation](vtor_data_model.md) | Normalized provisional catalog and local validation |
 | Researcher/developer | [v0.18 decision register](v0.18_scientific_decision_register.md) | Approved VTOR architecture and open scientific decisions |
-
 | Researcher/developer | [VTOR identity diagnostics](vtor_identity.md) | Multi-attribute candidate discovery and geographic consistency |
 | Researcher/developer | [VTOR graph modeling](vtor_graph.md) | Parquet-backed NetworkX and conflict-aware entity review |
 | Researcher/developer | [Vessel-centered review](vtor_vessel.md) and [schema inventory](vtor_schema.md) | Target, event, encounter and vessel hypotheses, source tracing and local validation |
+| Developer/reviewer | [VTOR consolidation](v0.19_vtor_consolidation.md) | [One-command rebuild](v0.19_vtor_consolidation.md#rebuild-from-the-golden-dataset), runtime settings and D32–D43 |
+| Researcher/developer | [v0.19 decision register](v0.19_scientific_decision_register.md) | Evidence boundaries and release checks |
 | Researcher | [Future kinematic validation](vtor_kinematic_validation.md) | COG/SOG projection validation plan |
 
 ## Machine-readable inputs (do not consolidate into prose)
@@ -44,14 +45,4 @@ These files are runtime or historical evidence. Editing documentation does not r
 
 Each research plan explicitly distinguishes implemented capabilities from proposals, identifies inputs, output schema, invariants, evaluation and acceptance gates. Prefer links rather than restating entire workflows. Place new labels and derived data in `enhancements/` and keep source references immutable. Version research products independently of software. Never commit source downloads, generated data or access credentials inadvertently. Before any external release, review the rights to **all** source-derived fields and artifacts, including public repository manifests and aggregate profiles.
 
-Documentation consolidation (v0.10.1): the former `filename_standardization.md` was merged into `structural_harmonization.md` because both describe the same source-preparation decisions and diagnostic transactions. The obsolete v0.2 validation instructions were replaced by a current acceptance checklist. Benchmark methods and quality scoring now live in `research_benchmarks.md`; the research data dictionary remains in `research_methods.md`.
-
-For the current XML and table naming migration, see [Width schema migration](width_migration.md).
-
-- [v0.12.0 layout migration and local acceptance](layout_migration.md)
-
-- [Development Strategy: deterministic local validation and GitHub evidence](development_strategy.md)
-
-- [VQA answer provenance](vqa_answer_provenance.md): individual field lineage, active and withheld tasks, optional recovery and scientific limitations.
-
-- [Directional VQA curation and review](vqa_curation.md)
+For earlier migrations see the [width schema](width_migration.md), [layout](layout_migration.md) and [structural harmonization](structural_harmonization.md) guides. The [development strategy](development_strategy.md) covers local validation and GitHub evidence.

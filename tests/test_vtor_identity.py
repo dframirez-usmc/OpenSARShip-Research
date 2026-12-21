@@ -127,3 +127,17 @@ def test_static_support_percentages_no_groupby_attribute_collision():
     observed,potential=static_support_percentages(support)
     assert observed.to_dict()==pytest.approx({"length":100/3,"width":50})
     assert potential.to_dict()==pytest.approx({"length":200/3,"width":50})
+
+
+def test_equal_measurements_rank_per_query_group_with_lexical_ties():
+    # More distinct groups than the cap, two observations per group. The same
+    # point has a different set of eligible witnesses for each query group.
+    limit = i.POLICY["max_intrinsic_groups_per_record_per_block"]
+    records = {f"{g:02d}{suffix}": dict(vessel_candidate_id=g, mmsi=None, imo=None, name=None,
+               callsign=None, sar_position=None, ais_length_m=100, ais_width_m=10)
+               for g in range(limit+4) for suffix in "ab"}
+    edges, counts = i.discover(records, [])
+    expected = {tuple(sorted((key, other))) for key in records
+                for other in [k for k in sorted(records) if k.endswith("a") and k[:2]!=key[:2]][:limit]}
+    assert {p for p, blocks in edges.items() if "ais_dimensions" in blocks} == expected
+    assert next(r for r in counts if r["block"] == "ais_dimensions")["truncated_queries"] == len(records)

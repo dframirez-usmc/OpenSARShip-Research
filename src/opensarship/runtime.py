@@ -3,6 +3,8 @@ from contextvars import ContextVar
 from contextlib import contextmanager
 from time import monotonic
 import builtins
+import json
+import os
 import re
 from tqdm.auto import tqdm
 
@@ -11,7 +13,91 @@ PROGRESS=ContextVar('opensarship_progress',default=True)
 COLOR=ContextVar('opensarship_color',default=True)
 STAGE_NAMES={2:'Inventory and product identification',3:'XML audit',4:'Metadata normalization',5:'Image and metadata association',6:'Redundancy and vessel identity',7:'Compiled dataset construction',8:'Image characterization',9:'Population and taxonomy analysis',10:'Static benchmark construction',11:'Research visualization'}
 
+STAGE = ContextVar("opensarship_stage", default=None)
+
+
+WORKERS = ContextVar("opensarship_workers", default=1)
+LOOPS = ContextVar("opensarship_loops", default=None)
+
+
+@contextmanager
+def execution(workers):
+    """Only the coordinated rebuild opts in. Keep standalone APIs serial."""
+    if not 1 <= workers <= 8:
+        raise ValueError("Expected 1 to 8 workers")
+    token = WORKERS.set(workers)
+    try:
+        yield
+    finally:
+        WORKERS.reset(token)
+
+
+def image_error(exc):
+    """Keep decoder diagnostics stable when Pillow includes the input buffer's address."""
+    return re.sub(r"<_?io\.BytesIO object at 0x[0-9A-Fa-f]+>", "<in-memory image>", str(exc))
+
+
+def ordered_map(function, items):
+    """Bound pending work and consume results in source order, including errors."""
+    from collections import deque
+    from concurrent.futures import ThreadPoolExecutor
+    from itertools import islice
+    workers = WORKERS.get()
+    if workers == 1:
+        yield from map(function, items)
+        return
+    stream = iter(items)
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="oss") as pool:
+        queue = deque(pool.submit(function, item) for item in islice(stream, 2*workers))
+        try:
+            while queue:
+                yield queue.popleft().result()
+                queue.extend(pool.submit(function, item) for item in islice(stream, 1))
+        finally:
+            for future in queue:
+                future.cancel()
+
+
+class _LineProgress:
+    """Send updates to the terminal owner. Redirected runs keep one completion per slow loop."""
+    def __init__(self, iterable, total, desc):
+        self.items = iterable
+        self.total = total if total is not None else (len(iterable) if hasattr(iterable, "__len__") else None)
+        self.label = (desc or "Items").removeprefix("VTOR ")
+        self.details = ""
+
+    def set_postfix(self, refresh=False, **values):
+        self.details = "".join(f" | {key} {value:,}" for key,value in values.items())
+
+    def __iter__(self):
+        live = os.environ.get("OPENSARSHIP_LIVE_PROGRESS") == "1"
+        started = last = monotonic()
+        count = 0
+        for count, item in enumerate(self.items, 1):
+            yield item
+            if live:
+                now = monotonic()
+                if now-last >= 0.5 and count != self.total:
+                    self.update(count, now-started, False)
+                    last = now
+        elapsed = monotonic()-started
+        if LOOPS.get() is not None and count and elapsed >= 1:
+            LOOPS.get().append(dict(operation=self.label, items=count, seconds=round(elapsed, 3),
+                                    items_per_second=round(count/elapsed, 2)))
+        if live and last != started:
+            self.update(count, elapsed, True)
+        elif elapsed >= 1:
+            total = f"/{self.total:,}" if self.total is not None else ""
+            print(f"{STAGE.get()} PROGRESS | {self.label} | {count:,}{total}{self.details} | {elapsed:.1f} s", flush=True)
+
+    def update(self, count, elapsed, done):
+        event = [self.label, count, self.total, self.details, round(elapsed, 2), done]
+        print("@VTOR_PROGRESS", json.dumps(event), flush=True)
+
+
 def progress(iterable, *, total=None, desc=None):
+    if STAGE.get() and PROGRESS.get():
+        return _LineProgress(iterable, total, desc)
     return tqdm(iterable,total=total,desc=desc,unit='item',disable=not PROGRESS.get(),mininterval=1,leave=True)
 
 def status(label, state):

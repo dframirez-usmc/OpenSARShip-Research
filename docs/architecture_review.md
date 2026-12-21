@@ -1,5 +1,7 @@
 # v0.13.7 — Dataset curation and reporting boundaries
 
+This document records the v0.13.7 design. For current commands and artifact versions see [VTOR reconstruction](v0.19_vtor_consolidation.md), [VQA](visual_question_answering.md) and [analytical reports](../reports/README.md). The original split and publication examples below belong to that earlier experiment.
+
 ## Responsibilities
 
 - scripts/setup_dataset.py: source integrity, filesystem harmonization and structural ETL.
