@@ -602,6 +602,7 @@ def main():
     parser.add_argument("--candidate-run")
     parser.add_argument("--parity-run")
     parser.add_argument("--consumer-run")
+    parser.add_argument("--retirement-run")
     args = parser.parse_args()
     # Evidence outputs are confined to the local validation reports workspace.
     dest = args.output.resolve()
@@ -615,6 +616,9 @@ def main():
         result=geometry_evidence(ROOT,args.split_version)
     elif args.kind=="angular":
         result=angular_evidence(ROOT,args.split_version)
+    elif args.kind == "vtor-rehearsal":
+        from opensarship.vtor_rehearsal import validate
+        result = validate(ROOT, args.enhancement_version or "unsplit_v1", args.retirement_run, dest.parent)
     elif args.kind in ("vtor-replay", "vtor-retirement"):
         from opensarship.vtor_retirement import validate
         result = validate(ROOT, args.enhancement_version or "unsplit_v1", args.consumer_run,

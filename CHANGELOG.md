@@ -1,3 +1,8 @@
+# v0.19.9 — Isolated recovery rehearsal
+
+- Add [vtor-rehearsal](docs/v0.19_vtor_consolidation.md#rehearse-recovery) to verify a private historical imagery archive and generate an exact file proposal.
+- Scan for new references and split locks. Check selected products and retained counterparts without repeating the complete canonical hash pass. Keep all original files intact.
+
 # v0.19.8 — Native unsplit replay and retirement review
 
 - Use one measurement builder for VTOR and legacy unsplit requests. Verify previously generated inputs before reusing their sample IDs.

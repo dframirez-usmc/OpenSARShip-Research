@@ -32,7 +32,7 @@ def _walk(path, skip):
             yield from _walk(child, skip)
 
 
-def inventory(root, run):
+def inventory(root, run, *, include=None):
     """Fingerprint generated files and retain each lock independently of its location."""
     root, run = map(acq.filesystem_path, (root, run))
     skip = {run, root/"reports/validation/.run_lock", root/"reports/validation/latest.json"}
@@ -45,9 +45,11 @@ def inventory(root, run):
         print(f"Inventory of {name}", flush=True)
         files = _walk(folder, skip)
         if STAGE.get():
-            files = progress(files, desc=f"Fingerprint {name}")
+            files = progress(files, desc=f"Scan {name}" if include else f"Fingerprint {name}")
         for path in files:
             rel = path.relative_to(root).as_posix()
+            if include is not None and not include(rel):
+                continue
             # Historical dataset backups may be large. Capture their control files only.
             if name == "archived" and path.name not in LOCK_NAMES | {"manifest.json", "preservation.json"}:
                 continue
