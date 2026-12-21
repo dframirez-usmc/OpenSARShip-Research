@@ -58,14 +58,16 @@ Setup options: `--offline` prohibits downloads, `--yes` authorizes necessary dow
 
 Run from a clean checkout with the existing editable Python environment. To prepare an existing golden dataset, build VTOR and verify integrity, run
 
-    python tools/validate_release.py --profile vtor-rebuild --color always --progress always --yes
+    python tools/validate_release.py
+
+This runs the offline `vtor-rebuild` profile with `unsplit_v1` and no confirmation prompt. Add `--repeat` to [compare against a fresh temporary rebuild](docs/v0.19_vtor_consolidation.md#reproducibility). Use `--profile full` for the separate setup, split and VQA workflow.
 
 For software checks alone, use
 
     python tools/validate_release.py --profile unit-tests --dry-run
     python tools/validate_release.py --profile unit-tests
 
-Commands are printed before execution, run without a shell, streamed to the native terminal, and retained in reports/validation/. The optional --publish flag sends only explicitly allowlisted aggregate evidence to the tested software release-series GitHub issue and commit status. No automatic Git synchronization, installations, or source changes. See [Development Strategy](docs/development_strategy.md) for VS Code Tasks, authentication, reporting, and recovery.
+Use `--dry-run` to inspect commands. Logs and receipts stay in `reports/validation/`. VTOR rebuilds are local only. Other profiles that support `--publish` can send approved aggregate evidence to GitHub. See [Development Strategy](docs/development_strategy.md) for VS Code Tasks, authentication, reporting, and recovery.
 
 ### Notebooks and library
 

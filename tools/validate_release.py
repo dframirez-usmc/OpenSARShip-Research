@@ -74,10 +74,15 @@ def command_text(argv):
     return subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
 
 
-def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1", enhancement_version="v1", canonical_only=False, baseline_run=None, candidate_run=None, parity_run=None, consumer_run=None):
+def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1",
+              enhancement_version="v1", canonical_only=False, repeat=False, **runs):
     """No command is read from remote metadata or evaluated as a shell string."""
     profile = canonical_profile(profile)
     ops = operations(profile)
+    if runs.keys() - {k+"_run" for k in VTOR_INPUTS.values()}:
+        raise TypeError("Unknown run option")
+    if repeat and profile != "vtor-rebuild":
+        raise ValueError("--repeat requires vtor-rebuild")
     if canonical_only and "setup" not in ops:
         raise ValueError("Canonical-only mode requires a setup operation")
     py = [sys.executable, "-u"]
@@ -119,9 +124,11 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
     for kind in ops:
         if kind in ENHANCEMENT_CHECKS:
             extra = ["--enhancement-version", enhancement_version]
+            if repeat:
+                extra.append("--repeat")
             if kind in VTOR_INPUTS:
                 key = VTOR_INPUTS[kind]
-                value = dict(baseline=baseline_run, candidate=candidate_run, parity=parity_run, consumer=consumer_run)[key]
+                value = runs.get(key+"_run")
                 if value:
                     extra += ["--"+key+"-run", value]
             plan.append(collect(kind+"-evidence", kind, extra))
@@ -331,6 +338,8 @@ def markdown(report):
             if local.get("rebuild_snapshot"):
                 lines += ["", "## Verified snapshot", "", f"`{local['rebuild_snapshot']}`",
                           "", f"Prepared ETL · {local['preparation']}"]
+                if local.get("independent_rebuild"):
+                    lines += ["", "Matched a fresh reconstruction from the golden dataset, including imagery and masks."]
             if local.get("parity_run"):
                 lines += [f"Parity run `{local['parity_run']}` · Build `{local['candidate_run']}`",
                           f"Unsplit VQA v{local['vqa_version']} · Frozen split comparison deferred"]
@@ -373,18 +382,17 @@ def save(run, report):
     tmp.replace(dest)
 
 
-def main():
+def parse_options():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--profile", type=canonical_profile, default="full",
-                   help="Fixed profile (full, unit-tests, setup, enhancements, experimental-split, vqa, vqa-unsplit, integrity, geometry, angular, ground-plane, vtor-audit, vtor-build, vtor-parity, vtor-consumers, vtor-replay, vtor-rebuild) or ordered workflow, e.g. enhancements-VQA-split-VQA; case-insensitive")
+    p.add_argument("--profile", type=canonical_profile, default="vtor-rebuild",
+                   help="Default: vtor-rebuild. Profiles: " + ", ".join(PROFILES))
+    p.add_argument("--repeat", action="store_true", help="Compare with an independent temporary rebuild from the golden dataset")
     p.add_argument("--canonical-only", action="store_true", help="With setup, rebuild ETL from exact existing golden data without archive access or source writes")
-    p.add_argument("--baseline-run", help="Exact local vtor-audit run ID for vtor-build")
-    p.add_argument("--parity-run", help="Exact successful vtor-parity run ID for vtor-consumers")
-    p.add_argument("--consumer-run", help="Exact successful vtor-consumers run ID for replay")
-    p.add_argument("--candidate-run", help="Exact successful vtor-build run ID for vtor-parity")
+    for key in sorted(set(VTOR_INPUTS.values())):
+        p.add_argument("--"+key+"-run", help="Exact local migration run ID")
     p.add_argument("--expect-commit", help="Require this exact 40-character Git SHA")
     p.add_argument("--dry-run", action="store_true", help="Show commands and exit without creating reports or executing pipeline")
-    p.add_argument("--yes", action="store_true", help="Explicitly approve displayed execution plan")
+    p.add_argument("--yes", action=argparse.BooleanOptionalAction, help="Run without prompting (default for vtor-rebuild only)")
     p.add_argument("--publish", action="store_true", help="Publish only allowlisted aggregate evidence to release-series GitHub issue and commit status")
     p.add_argument("--show-public-payload",action="store_true",help="Print the complete sanitized GitHub tables even with --yes")
     p.add_argument("--import-lock", type=Path, help="Explicit previously approved frozen lock")
@@ -392,11 +400,18 @@ def main():
     p.add_argument("--enhancement-version",default=None,help="Named unsplit enhancement input")
     p.add_argument("--split-version", default="v1", help="Named experimental split version (v1 historical, v2 etc. isolated)")
     p.add_argument("--verify-reuse", action="store_true", help="Run split-data twice and compare checkpoint and lock hashes")
-    p.add_argument("--progress", choices=("auto", "always", "never"), default="auto",
-                   help="Live VTOR progress bars in terminals. Use always for a terminal behind a pipe.")
-    p.add_argument("--color", choices=("auto", "always", "never"), default="auto",
-                   help="Color harness status labels (default: auto; honors NO_COLOR)")
+    for option in ("progress", "color"):
+        p.add_argument("--"+option, choices=("auto", "always", "never"))
     a = p.parse_args()
+    rebuild = a.profile == "vtor-rebuild"
+    if a.repeat and not rebuild:
+        p.error("--repeat requires vtor-rebuild")
+    if a.yes is None:
+        a.yes = rebuild
+    # MSYS terminals can appear as pipes to Windows Python.
+    live = rebuild and "MSYSTEM" in os.environ and os.environ.get("TERM") != "dumb"
+    a.progress = a.progress or ("always" if live else "auto")
+    a.color = a.color or ("always" if live and "NO_COLOR" not in os.environ else "auto")
     ops = operations(a.profile)
     for key in sorted(set(VTOR_INPUTS.values())):
         option = "--"+key+"-run"
@@ -430,6 +445,11 @@ def main():
         a.import_lock = a.import_lock.resolve()
         if not a.import_lock.is_file():
             p.error("Explicit lock does not exist")
+    return a, ops, p
+
+
+def main():
+    a, ops, p = parse_options()
     sha, branch, dirty, origin_matches = checkout()
     if dirty:
         p.error("Working tree is not clean; review git status. No commands executed.")
@@ -444,7 +464,10 @@ def main():
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     base = ROOT / "reports/validation"
     run = base / run_id
-    plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split, verify_reuse=a.verify_reuse, split_version=a.split_version, enhancement_version=a.enhancement_version, canonical_only=a.canonical_only, baseline_run=a.baseline_run, candidate_run=a.candidate_run, parity_run=a.parity_run, consumer_run=a.consumer_run)
+    plan = make_plan(a.profile, run, explicit=a.import_lock, allow_new=a.allow_new_split,
+                     verify_reuse=a.verify_reuse, split_version=a.split_version, enhancement_version=a.enhancement_version,
+                     canonical_only=a.canonical_only, repeat=a.repeat,
+                     **{k+"_run":getattr(a, k+"_run") for k in VTOR_INPUTS.values()})
     print(f"OpenSARShip Local Validation\nBranch: {branch}\nCommit: {sha}\nPython\n{display_path(sys.executable)}\nWorking directory\n{display_path(ROOT)}\nProfile: {a.profile}\n")
     for i, step in enumerate(plan, 1):
         detail = "" if a.yes and not a.dry_run else ": " + command_text(step["argv"])
@@ -453,6 +476,8 @@ def main():
         print("Comparison build:", a.candidate_run, "| Temporary rebuild including SLC imagery and full graph")
     elif a.profile == "vtor-rebuild":
         print("Offline rebuild | Golden dataset only | Reuse verified products")
+        if a.repeat:
+            print("Independent comparison | Fresh ETL and imagery in temporary storage")
     elif a.consumer_run:
         print("Consumer run:", a.consumer_run, "| Single VTOR replay")
     elif a.parity_run:

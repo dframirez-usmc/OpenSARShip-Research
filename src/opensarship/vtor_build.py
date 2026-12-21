@@ -49,25 +49,41 @@ def select(parent, expected):
 def ground(root, inputs, slc, reuse):
     if reuse is None:
         from .ground_plane_product import build as build_full
-        from .ground_plane_quality import build_quality
+        from .ground_plane_quality import quality_identity, verify_quality_pixels, build_quality
+        # Both builders verify their outputs. A warm compact product needs
+        # its own pixel and file checks, without reopening the full parent.
         full = build_full(root, inputs)
-        compact, _ = build_quality(root, inputs, full)
-        reuse = Imagery(dict(ground_plane_full=fingerprint(full), ground_plane_compact=fingerprint(compact)),
-                        fingerprint(inputs), sha256_file(inputs/"all.parquet"))
-    require(set(reuse.manifests) == set(GROUND) and reuse.measurement_payload == sha256_file(inputs/"all.parquet"),
-            "Missing imagery stage or incompatible measurement payload")
-    products = []
-    for kind, family in GROUND.items():
-        expected = reuse.manifests[kind]
-        path = select(root/"enhancements/imagery"/family, expected)
-        identity = verify_ground_manifest(path)["identity"]
-        if kind == "ground_plane_full":
-            require(identity["input_manifest"] == reuse.source_manifest, "Full footprint input differs")
+        source = fingerprint(inputs)
+        hashes = {"ground_plane_full": fingerprint(full)}
+        compact = acq.filesystem_path(root/"enhancements/imagery"/GROUND["ground_plane_compact"]
+                                      /digest(quality_identity(full, inputs)))
+        if compact.exists():
+            hashes["ground_plane_compact"] = fingerprint(compact)
+            verify_quality_pixels(compact)
         else:
-            require(identity["input_manifest_sha256"] == reuse.source_manifest
-                    and identity["source_manifest_sha256"] == reuse.manifests["ground_plane_full"],
+            compact, _ = build_quality(root, inputs, full)
+            hashes["ground_plane_compact"] = fingerprint(compact)
+        paths = dict(ground_plane_full=full, ground_plane_compact=compact)
+    else:
+        hashes, source = reuse.manifests, reuse.source_manifest
+        require(set(hashes) == set(GROUND) and reuse.measurement_payload == sha256_file(inputs/"all.parquet"),
+                "Missing imagery stage or incompatible measurement payload")
+        paths = {k:select(root/"enhancements/imagery"/family, hashes[k]) for k,family in GROUND.items()}
+    products = []
+    for kind, path in paths.items():
+        expected = hashes[kind]
+        manifest = verify_ground_manifest(path) if reuse else read_json(path/"manifest.json")
+        identity = manifest["identity"]
+        require(digest(identity) == path.name, "Imagery identity differs")
+        if kind == "ground_plane_full":
+            require(identity["input_manifest"] == source, "Full footprint input differs")
+        else:
+            require(identity["input_manifest_sha256"] == source
+                    and identity["source_manifest_sha256"] == hashes["ground_plane_full"],
                     "Compact input or full footprint differs")
         records = read_json(path/"records.json")
+        require(fingerprint(path) == expected and sha256_file(path/"records.json") == manifest["files"]["records.json"],
+                "Imagery changed during verification")
         require(len(records) == len(slc) and {r["image_id"]: (r["observation_id"], r["source_sha256"])
                 for r in records} == slc, "SLC source population or ownership differs")
         relative = path.relative_to(acq.filesystem_path(root)).as_posix()

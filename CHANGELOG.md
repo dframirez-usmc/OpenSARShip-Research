@@ -1,3 +1,9 @@
+# v0.19.12 — Runtime optimization and reproducibility
+
+- Default to the local offline VTOR rebuild. Run `python tools/validate_release.py` in the existing environment.
+- Verify each reused imagery product once. Compare graph replay in bounded Arrow batches and read only the columns needed for topology.
+- Add [independent reconstruction](docs/v0.19_vtor_consolidation.md#reproducibility) with `--repeat`, including fresh ETL, imagery, masks and decoded scientific relations.
+
 # v0.19.11 — One-command VTOR rebuild
 
 - Add local [vtor-rebuild](docs/v0.19_vtor_consolidation.md#rebuild-from-the-golden-dataset) for offline preparation, snapshot construction and independent integrity verification.

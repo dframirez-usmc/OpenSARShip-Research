@@ -584,7 +584,7 @@ def audit_evidence(root, version, run):
             "local": {"baseline": str(dest), "warnings": data["warnings"], "cleanup_authorized": False}}
 
 
-def rebuild(root, version):
+def rebuild(root, version, *, repeat=False):
     """One offline preparation, snapshot build and independent source check."""
     from opensarship import preparation, vtor_build as vb
     stages = vb.Stages()
@@ -597,6 +597,9 @@ def rebuild(root, version):
         roster, cohort = index["roster"], index["cohort"]
         print("Verified snapshot:", snapshot, flush=True)
         print(f"Verified {len(index['relations'])} relations and {len(measurements['columns'])} measurement fields")
+    if repeat:
+        from opensarship import vtor_parity
+        comparison = vtor_parity.validate(root, version, stages=stages, current=(index, paths, before))
     with stages("Independent canonical integrity"):
         result = integrity(root)
         metrics = result["metrics"]
@@ -607,6 +610,10 @@ def rebuild(root, version):
         metrics.update(processing_targets=cohort["targets"], processing_images=cohort["images"],
                        relations_verified=len(index["relations"]), measurement_fields=len(measurements["columns"]))
         result["digests"].update(snapshot=vb.fingerprint(snapshot), **{k:v["sha256"] for k,v in index["components"].items()})
+        if repeat:
+            result["local"]["independent_rebuild"] = comparison
+            metrics["reproduced_relations"] = comparison["relations_equal"]
+            metrics["reproduced_measurement_fields"] = comparison["measurement_fields"]
         result["local"].update(rebuild_snapshot=vb.acq.ordinary_path(snapshot), stage_seconds=stages.seconds,
                                preparation=mode, relations={k:v["rows"] for k,v in index["relations"].items()})
         print(f"Verified {roster['targets']:,} targets | {cohort['targets']:,} processing targets | "
@@ -615,7 +622,7 @@ def rebuild(root, version):
 
 
 def main():
-    from validation_profiles import VTOR_PROFILES
+    from validation_profiles import VTOR_PROFILES, VTOR_INPUTS
     parser = argparse.ArgumentParser(description=__doc__)
     checks = {"ground-plane": ground_plane_evidence, "ground-plane-quality": ground_plane_quality_evidence,
               "directional-recovery": directional_recovery_evidence, "vtor": vtor_evidence,
@@ -628,14 +635,16 @@ def main():
     parser.add_argument("--allow-new-split", action="store_true")
     parser.add_argument("--split-version",default="v1")
     parser.add_argument("--enhancement-version")
-    parser.add_argument("--baseline-run")
-    parser.add_argument("--candidate-run")
-    parser.add_argument("--parity-run")
-    parser.add_argument("--consumer-run")
+    for key in sorted(set(VTOR_INPUTS.values())):
+        parser.add_argument("--"+key+"-run")
+    parser.add_argument("--repeat", action="store_true")
     args = parser.parse_args()
+    if args.repeat and args.kind != "vtor-rebuild":
+        parser.error("--repeat requires vtor-rebuild")
     # Evidence outputs are confined to the local validation reports workspace.
     dest = args.output.resolve()
     require(dest.is_relative_to((ROOT / "reports/validation").resolve()), "Evidence output outside reports/validation")
+    version = args.enhancement_version or "unsplit_v1"
     if args.kind == "benchmark-plan":
         result = benchmark_plan(ROOT, args.import_lock, args.allow_new_split,args.split_version)
     elif args.kind == "benchmark":
@@ -646,24 +655,24 @@ def main():
     elif args.kind=="angular":
         result=angular_evidence(ROOT,args.split_version)
     elif args.kind == "vtor-rebuild":
-        result = rebuild(ROOT, args.enhancement_version or "unsplit_v1")
+        result = rebuild(ROOT, version, repeat=args.repeat)
     elif args.kind == "vtor-replay":
         from opensarship.vtor_build import Stages
         from opensarship.vtor_consumers import replay
-        result = replay(ROOT, args.enhancement_version or "unsplit_v1", args.consumer_run, Stages())
+        result = replay(ROOT, version, args.consumer_run, Stages())
     elif args.kind == "vtor-consumers":
         from opensarship.vtor_consumers import validate
-        result = validate(ROOT, args.enhancement_version or "unsplit_v1", args.parity_run)
+        result = validate(ROOT, version, args.parity_run)
     elif args.kind == "vtor-parity":
         from opensarship.vtor_parity import validate
-        result = validate(ROOT, args.enhancement_version or "unsplit_v1", args.candidate_run)
+        result = validate(ROOT, version, args.candidate_run)
     elif args.kind == "vtor-build":
-        result = build_evidence(ROOT, args.enhancement_version or "unsplit_v1", args.baseline_run)
+        result = build_evidence(ROOT, version, args.baseline_run)
     elif args.kind == "vtor-audit":
-        result = audit_evidence(ROOT, args.enhancement_version or "unsplit_v1", dest.parent)
+        result = audit_evidence(ROOT, version, dest.parent)
     elif args.kind=="vtor-vessel":
         from opensarship.vtor_vessel_review import validate
-        result=validate(ROOT, args.enhancement_version or "unsplit_v1")
+        result=validate(ROOT, version)
     elif args.kind in checks:
         result = checks[args.kind](ROOT, args.enhancement_version)
     elif args.kind=="vqa":

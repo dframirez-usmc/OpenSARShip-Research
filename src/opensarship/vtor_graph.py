@@ -5,7 +5,7 @@ No automatic accepted membership, metadata recovery, or motion estimation.
 """
 from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
-from itertools import combinations
+from itertools import combinations, islice, zip_longest
 from pathlib import Path
 import math
 import tempfile
@@ -114,9 +114,10 @@ def conditioned_discovery(records, known_pairs):
     not observations, and audit truncation. Retain all previous evidence.
     """
     discovered, audit = defaultdict(set), []
+    ordered = sorted(records.items())
     for field in vi.FIELDS[:-1]:  # year built is not a dimension or tonnage
         by_value = defaultdict(list)
-        for k, r in sorted(records.items()):
+        for k, r in ordered:
             value = vi.positive(r.get(field))
             if value is not None:
                 by_value[value].append(k)
@@ -222,7 +223,10 @@ def temporal_status(p, records, times):
 def review_pairs(records, times, prior):
     by_pair = {(p["observation_id_a"], p["observation_id_b"]): p for p in prior}
     require(len(by_pair) == len(prior), "Duplicate input pair")
-    conditioned, audit = conditioned_discovery(records, set(by_pair))
+    known = by_pair.keys()
+    conditioned, audit = conditioned_discovery(records, known)
+    details = ("name_state", "callsign_state", "name_similarity", "ais_type_state",
+               "mt_type_state", "flag_state", *(f"{f}_relative" for f in vi.FIELDS))
     # Independent exact simultaneously reported AIS position discovery. No
     # projection, proximity tolerance, or claim of independent transmissions.
     buckets = defaultdict(list)
@@ -238,9 +242,9 @@ def review_pairs(records, times, prior):
         exact_position.update(combinations(ids, 2))
     audit.append(dict(field="exact_ais_time_position", queries=len(buckets), compatible_groups_examined=0,
                       truncated_queries=skipped, selected_pairs=len(exact_position),
-                      new_pairs=len(exact_position - set(by_pair))))
+                      new_pairs=len(exact_position - known)))
     rows = []
-    for a, b in progress(sorted(set(by_pair) | set(conditioned) | exact_position), desc="VTOR graph pair review"):
+    for a, b in progress(sorted(known | conditioned.keys() | exact_position), desc="VTOR graph pair review"):
         old = by_pair.get((a, b))
         p = old if old is not None else vi.compare(records[a], records[b], set())
         rows.append(dict(pair_id=pair_id(a, b), observation_id_a=a, observation_id_b=b,
@@ -254,7 +258,7 @@ def review_pairs(records, times, prior):
                          simultaneous_position_status=simultaneous_status(p),
                          same_dynamic_payload=p["same_dynamic_payload"],
                          temporal_status=temporal_status(p, records, times),
-                         **{f: p[f] for f in ("name_state", "callsign_state", "name_similarity", "ais_type_state", "mt_type_state", "flag_state", *(f"{f}_relative" for f in vi.FIELDS))}))
+                         **{f: p[f] for f in details}))
     return rows, audit
 
 
@@ -375,10 +379,11 @@ def topology_edges(product, reviews):
         for row in parquet_rows(product, table, ["edge_id", "observation_id_a", "observation_id_b"]):
             yield edge(nid("observations", row["observation_id_a"]), nid("observations", row["observation_id_b"]),
                        role, table, row["edge_id"], "candidate")
-    for row in parquet_rows(product, "raster_lineage"):
+    for row in parquet_rows(product, "raster_lineage", ["child_raster_id", "parent_raster_id", "relation"]):
         a, b = row["child_raster_id"], row["parent_raster_id"]
         yield edge(nid("rasters", a), nid("rasters", b), row["relation"], "raster_lineage", vtor.uid("lineage", a, b), "source")
-    for row in parquet_rows(reviews, "pair_reviews"):
+    fields = ["observation_id_a", "observation_id_b", "pair_id", "identity_status", "temporal_status", "temporal_disposition"]
+    for row in parquet_rows(reviews, "pair_reviews", fields):
         yield edge(nid("observations", row["observation_id_a"]), nid("observations", row["observation_id_b"]),
                    "IDENTITY_REVIEW", "pair_reviews", row["pair_id"], row["identity_status"])
         # Retain contradictory and unresolved temporal evidence; no new event assignment.
@@ -389,7 +394,7 @@ def topology_edges(product, reviews):
     for row in parquet_rows(reviews, "component_members"):
         yield edge(nid("vessels", row["vessel_id"]), nid("components", row["component_id"]),
                    "COMPONENT_REVIEW", "component_members", row["vessel_id"], row["status"])
-    for row in parquet_rows(reviews, "static_donors"):
+    for row in parquet_rows(reviews, "static_donors", ["recipient_id", "evidence_id", "scope"]):
         yield edge(nid("observations", row["recipient_id"]), nid("vessel_attributes", row["evidence_id"]),
                    "POTENTIAL_STATIC_DONOR", "static_donors",
                    vtor.uid("static_donor", row["recipient_id"], row["evidence_id"]), row["scope"])
@@ -422,22 +427,33 @@ def load_graph(directory, *, node_types=None):
     return g
 
 
+BATCH_SIZE = 32768
+
+
+def batches(name, rows):
+    stream = iter(rows)
+    while chunk := list(islice(stream, BATCH_SIZE)):
+        yield arrow(name, chunk)
+
+
 def write_rows(stage, name, rows):
-    """Bound graph serialization memory; no list of million Python dictionaries."""
     import pyarrow.parquet as pq
-    path = stage / (name + ".parquet")
-    count, chunk = 0, []
-    with pq.ParquetWriter(path, arrow(name, []).schema, compression="zstd") as writer:
-        for r in rows:
-            chunk.append(r)
-            if len(chunk) == 32768:
-                writer.write_table(arrow(name, chunk))
-                count += len(chunk)
-                chunk.clear()
-        if chunk:
-            writer.write_table(arrow(name, chunk))
-            count += len(chunk)
+    count = 0
+    with pq.ParquetWriter(stage/(name+".parquet"), arrow(name, []).schema, compression="zstd") as writer:
+        for table in batches(name, rows):
+            writer.write_table(table)
+            count += table.num_rows
     return count
+
+
+def check_rows(directory, name, expected):
+    """Compare every typed value in order without decoding stored rows into Python dicts."""
+    import pyarrow.parquet as pq
+    with pq.ParquetFile(directory/(name+".parquet")) as source:
+        actual = source.iter_batches(batch_size=BATCH_SIZE)
+        for batch, table in zip_longest(actual, batches(name, expected)):
+            require(batch is not None and table is not None and batch.equals(table.to_batches()[0]),
+                    "Graph deterministic relation mismatch: " + name)
 
 
 def source_context(product, identity_product):
@@ -524,7 +540,6 @@ def verify(directory, product, identity_product, *, reconstruct=False):
     Compare regenerated deterministic rows by streaming; no reliance on hashes
     alone for scientific decisions or coverage. Optionally load the full graph.
     """
-    from itertools import zip_longest
     import pyarrow.parquet as pq
     directory, product, identity_product = map(Path, (directory, product, identity_product))
     m = verify_manifest(directory, SCHEMA)
@@ -536,16 +551,12 @@ def verify(directory, product, identity_product, *, reconstruct=False):
     for name in SPECS:
         pf = pq.ParquetFile(directory / (name + ".parquet"))
         require(pf.schema_arrow == arrow(name, []).schema and pf.metadata.num_rows == m["counts"][name], "Graph relation schema/count mismatch: " + name)
-    sentinel = object()
-    def check(name, expected):
-        for a, b in zip_longest(parquet_rows(directory, name), expected, fillvalue=sentinel):
-            require(a == b, "Graph deterministic relation mismatch: " + name)
     # Recompute analyses in validation, including candidate conditioning and
     # transitive conflict checks. This deliberately trades compute for auditability.
     for name, rows in analytical_tables(product, identity_product).items():
-        check(name, rows)
-    check("nodes", topology_nodes(product, directory))
-    check("edges", topology_edges(product, directory))
+        check_rows(directory, name, rows)
+    check_rows(directory, "nodes", topology_nodes(product, directory))
+    check_rows(directory, "edges", topology_edges(product, directory))
     require(metrics(directory, m["counts"]) == read_json(directory / "summary.json"), "Graph summary mismatch")
     if reconstruct:
         start = time.perf_counter()

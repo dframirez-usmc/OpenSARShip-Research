@@ -114,3 +114,49 @@ print('[VTOR 01] PASSED | Golden dataset and preparation | 1.0 s')
     output = capsys.readouterr().out
     assert "12 observations | 1,234 images" in output and "extra" not in output
     assert "Starting:" not in output and "extra" in log.read_text()
+
+
+def test_rebuild_defaults_and_repeat(tmp_path, monkeypatch):
+    monkeypatch.setenv("MSYSTEM", "MINGW64")
+    monkeypatch.setenv("TERM", "xterm")
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setattr(sys, "argv", ["runner"])
+    a, _, _ = runner.parse_options()
+    assert a.profile == "vtor-rebuild" and a.enhancement_version == "unsplit_v1"
+    assert a.yes and a.progress == a.color == "always" and not (a.publish or a.repeat or a.allow_new_split)
+    monkeypatch.setenv("NO_COLOR", "1")
+    sys.argv.extend(["--repeat", "--no-yes", "--progress", "never"])
+    a, _, _ = runner.parse_options()
+    assert a.repeat and not a.yes and a.progress == "never" and not runner.color_enabled(a.color)
+    assert runner.make_plan(a.profile, tmp_path, repeat=True)[-1]["argv"][-1] == "--repeat"
+    sys.argv.extend(["--profile", "full"])
+    with pytest.raises(SystemExit, match="2"):
+        runner.parse_options()
+    monkeypatch.setattr(sys, "argv", ["runner", "--profile", "full"])
+    assert not runner.parse_options()[0].yes
+
+
+def test_two_verified_imagery_products(tmp_path, monkeypatch):
+    from opensarship import vtor_build as vb, ground_plane_product as product, ground_plane_quality as quality
+    from test_vtor_build import imagery
+    inputs = tmp_path/"measurements"
+    inputs.mkdir()
+    write_json(inputs/"manifest.json", {})
+    refs = imagery(tmp_path, vb.fingerprint(inputs), "unused")
+    full, compact = [vb.select(tmp_path/"enhancements/imagery"/family, refs.manifests[k])
+                     for k,family in vb.GROUND.items()]
+    calls = []
+    verify = vb.verify_ground_manifest
+    def checked(path):
+        calls.append(path)
+        verify(path)
+        return path
+    monkeypatch.setattr(product, "build", lambda *_: checked(full))
+    monkeypatch.setattr(quality, "quality_identity", lambda *_: vb.read_json(compact/"manifest.json")["identity"])
+    monkeypatch.setattr(quality, "verify_quality_pixels", checked)
+    monkeypatch.setattr(vb, "verify_ground_manifest", lambda *_: pytest.fail("Duplicate scan"))
+    slc = {"r0": ("0", "a"*64)}
+    assert len(vb.ground(tmp_path, inputs, slc, None)) == 2 and calls == [full, compact]
+    (compact/"review_index.csv").write_text("changed")
+    with pytest.raises(ValueError, match="hash mismatch"):
+        vb.ground(tmp_path, inputs, slc, None)

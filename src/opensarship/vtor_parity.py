@@ -113,20 +113,26 @@ def verify_prepared(root, cfg, source, anchor):
             "Prepared inputs no longer match the audit")
 
 
-def validate(root, version, run, *, stages=None):
+def validate(root, version, run=None, *, stages=None, current=None):
     root = Path(root).resolve()
     stages = stages or vb.Stages()
     with stages("Pinned comparison inputs"):
-        anchor, expected, original, local = candidate(root, version, run)
+        if current is None:
+            anchor, expected, original, local = candidate(root, version, run)
+        else:
+            expected, original, fingerprints = current
+            anchor = {"ground": read_json(original["structural"]/"manifest.json")["identity"]["ground_manifests"]}
         references = {k:(vb.select(root/"enhancements/imagery"/family, anchor["ground"][k]), anchor["ground"][k])
                       for k,family in vb.GROUND.items()}
         print(f"Free workspace storage | {shutil.disk_usage(root).free/2**30:.1f} GiB", flush=True)
     with ExitStack() as stack:
         temp = stack.enter_context(tempfile.TemporaryDirectory(prefix=".parity-", dir=acq.filesystem_path(root/"reports/validation")))
         work = Path(temp).resolve()
-        with stages("Canonical hashes and prepared checkpoints"):
-            cfg, source = stack.enter_context(preparation.isolated_preparation(root, work))
-            verify_prepared(root, cfg, source, anchor)
+        with stages("Canonical hashes and prepared checkpoints" if current is None else "Independent golden dataset ETL"):
+            cfg, source = stack.enter_context(preparation.isolated_preparation(
+                root, work, fingerprints=None if current is None else fingerprints))
+            if current is None:
+                verify_prepared(root, cfg, source, anchor)
             for rel in (preparation.REFERENCE, taxonomy.POLICY_PATH, source_taxonomies.POLICY_PATH):
                 (work/rel).parent.mkdir(exist_ok=True, parents=True)
                 shutil.copyfile(root/rel, work/rel)
@@ -155,6 +161,10 @@ def validate(root, version, run, *, stages=None):
             checked = compare_snapshot(expected, original, index, paths)
             cold_hash = vb.fingerprint(cold)
             print(f"Verified {len(checked)} relations and {len(right['columns'])} measurement fields", flush=True)
+        if current is not None:
+            # The decoded comparison includes graph nodes and keyed edges.
+            return dict(relations_equal=len(checked), measurement_fields=len(right["columns"]),
+                        native_slc_files=copied, imagery_crosswalk=crosswalk, snapshot=cold_hash)
         with stages("Reload and verify keyed graph"):
             parents = vb.vv.Parents(**{k:paths[k] for k in ("structural","identity","graph")})
             graph = vb.vv.load_graph(paths["vessel"], parents, check=True)

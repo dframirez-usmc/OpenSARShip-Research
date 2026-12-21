@@ -289,18 +289,39 @@ def validate_scientific_audit(cfg,audit,manifest,root):
 _reconstruction = ContextVar("opensarship_isolated_preparation", default=None)
 
 
-@contextmanager
-def isolated_preparation(source, workspace):
-    """Share a verified, read-only Phase 2–9 input with one empty reconstruction workspace.
+def _prepare_etl(root, output, audit_dir):
+    """Run the same scientific ETL for publication and isolated comparison."""
+    cfg=RunConfig(root/"dataset",output,code_root=root,reference_policy='warn',reference_profile='standardized_consolidated',canonical_inventory=True)
+    initial,dirs=snapshot(cfg,check_xml=True)
+    audit,details=make_audit(cfg,initial,dirs)
+    audit_dir.mkdir()
+    save_reports(audit,audit_dir,details)
+    audit,_,sha=read_audit(audit_dir)
+    return cfg, audit, sha
 
-    Checkpoints contain absolute canonical paths. Keep their original configuration
-    and receipts intact. Enhancement writers still receive the new workspace root.
-    """
+
+@contextmanager
+def isolated_preparation(source, workspace, *, fingerprints=None):
+    """Use pinned checkpoints for migration parity or rebuild from golden files for repeatability."""
     source, workspace = Path(source).resolve(), Path(workspace).resolve()
     if source == workspace or any(workspace.iterdir()) or _reconstruction.get() is not None:
         raise ValueError("Expected a fresh, empty reconstruction workspace")
-    cfg, observed = require_finalized_dataset(source, return_scientific_audit=True)
-    token = _reconstruction.set((workspace, source, cfg, observed))
+    if fingerprints is None:
+        cfg, observed = require_finalized_dataset(source, return_scientific_audit=True)
+        owner = source
+    else:
+        diff, manifest, pending = inspect_width_dataset(source/"dataset", load_preparation_manifest(source))
+        if not diff["exact_matches"] or manifest is None or pending:
+            raise ValueError("Expected the exact golden dataset for independent reconstruction")
+        output = workspace/"prepared"
+        output.mkdir()
+        cfg, audit, _ = _prepare_etl(source, output, workspace/"audit")
+        observed = validate_scientific_audit(cfg, audit, manifest, source)
+        if observed["approved_reference_status"] != "PASSED" or any(
+                observed[k]["sha256"] != v for k,v in fingerprints.items()):
+            raise ValueError("Independent preparation differs from the verified source")
+        owner = None  # No published pointer exists for this temporary ETL.
+    token = _reconstruction.set((workspace, owner, cfg, observed))
     try:
         yield cfg, observed
     finally:
@@ -329,6 +350,8 @@ def latest_prepared(root):
     """Read a committed prepared output pointer, validating checkpoint lineage."""
     binding = _reconstruction.get()
     if binding and Path(root).resolve() == binding[0]:
+        if binding[1] is None:
+            return binding[2], None, None
         root = binding[1]
     root=Path(root).resolve(); pointer=root/'enhancements/outputs/latest_prepared.json'
     record=json.loads(pointer.read_text(encoding='utf-8'))
@@ -440,12 +463,8 @@ def prepare_dataset(root, *, assume_yes=False, offline=False, sevenzip=None, can
         log('\nStep 3 of 4: Run the final scientific ETL on canonical paths')
         out_parent=root/'enhancements/outputs/prepared'; out_parent.mkdir(exist_ok=True); acq.check_plain(out_parent)
         output=Path(tempfile.mkdtemp(prefix='run-',dir=out_parent))
-        cfg=RunConfig(dataset,output,code_root=root,reference_policy='warn',reference_profile='standardized_consolidated',canonical_inventory=True)
-        initial,dirs=snapshot(cfg,check_xml=True)
-        audit,details=make_audit(cfg,initial,dirs)
-        audit_dir=report/'final_audit'; audit_dir.mkdir()
-        save_reports(audit,audit_dir,details)
-        audit,info,sha=read_audit(audit_dir)
+        audit_dir=report/'final_audit'
+        cfg,audit,sha=_prepare_etl(root,output,audit_dir)
         log('\nStep 4 of 4: Validate final scientific reference')
         observed=validate_scientific_audit(cfg,audit,manifest,root)
         acq.atomic_json(report/'scientific_validation.json',observed)

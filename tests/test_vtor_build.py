@@ -265,6 +265,20 @@ def test_independent_snapshot_and_reuse(tmp_path, monkeypatch):
     assert set(parity["local"]["assembly_seconds"]) == {"Cold", "Warm"}
     assert not list(run.parent.glob(".parity-*"))
     assert vb.fingerprint(dest) == report["digests"]["snapshot"]
+    # The current-run comparison must work with no migration receipt.
+    with monkeypatch.context() as ctx:
+        ctx.setattr(vp, "candidate", lambda *_: pytest.fail("Unexpected migration dependency"))
+        ctx.setattr(vp.preparation, "inspect_width_dataset", lambda *_: ({"exact_matches": True}, {}, []))
+        ctx.setattr(vp.preparation, "load_preparation_manifest", lambda *_: {})
+        ctx.setattr(vp.preparation, "_prepare_etl", lambda *_: (None, None, None))
+        ctx.setattr(vp.preparation, "validate_scientific_audit", lambda *_: dict(
+            approved_reference_status="PASSED", inventory={"sha256":"same"}))
+        current = vb.components(root, dest)
+        repeated = vp.validate(root, "unsplit_v1", current=(*current, {"inventory":"same"}))
+        assert repeated["relations_equal"] == 79 and repeated["native_slc_files"] == 1
+        with pytest.raises(ValueError, match="Independent preparation differs"):
+            vp.validate(root, "unsplit_v1", current=(*current, {"inventory":"changed"}))
+        assert not list(run.parent.glob(".parity-*")) and vp.preparation._reconstruction.get() is None
     from opensarship import vtor_consumers as consumers
     from opensarship.vtor_queries import Catalog
     parity_id = "20260101T000001Z-12345678"
