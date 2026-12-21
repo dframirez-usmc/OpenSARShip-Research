@@ -73,6 +73,8 @@ The second command is the default. Every stage verifies its hashed inputs. Repea
 | Check software only | `python tools/validate_release.py --profile unit-tests` |
 | Check existing source and preparation | `python tools/validate_release.py --profile integrity` |
 
+Complete enhanced validation also performs an independent, read-only benchmark audit and emits publication figures, statistical tables, reproducibility receipts and a targeted class/group diagnostic. Audit existing products without rebuilding: `python scripts/audit_benchmark.py --receipt reports/validation/<run-id>/dataset-pipeline.json`. See the [v0.20.2 benchmark audit guide](docs/v0.20.2_benchmark_audit.md).
+
 Open `reports/validation/<run-id>/validation_report.md` and `dataset-pipeline.json` for the exact catalog/output locations, counts, fingerprints, timings and class-coverage results. This validation profile is local only. TRAIN retains all emitted classes; TEST coverage is best effort when leakage groups are indivisible. The benchmark does not claim acquisition disjointness or perfect physical-vessel identification.
 
 ### First setup or archive-backed recovery

@@ -1,3 +1,11 @@
+# v0.20.2 — Independent Benchmark Audit and Scientific Characterization
+
+- Add a read-only benchmark audit after complete enhanced validation; independently reconstruct leakage components, inspect exact class coverage and compare all serialized TRAIN/TEST VQA rows to ALL in bounded batches.
+- Generate quantitative/circular summaries, categorical support, provenance, acquisition overlap, editable SVG and 300-DPI figures, and hash-bound local reproducibility receipts. Add an explicit Cargo Barge graph diagnostic with source and pair-review evidence.
+- Support fast independent audit of existing exact pipeline receipts without scientific rebuild, and optional prior receipt fingerprint comparison. Preserve v0.20.1 generator identities and existing artifacts.
+- Fix terminal detection for the new dataset pipeline, enable live tqdm rendering and status colors, normalize display paths and suppress redundant blank lines.
+- Document the repeated v0.20.1 workstation baseline and new validation instructions in [the benchmark audit guide](docs/v0.20.2_benchmark_audit.md).
+
 # v0.20.1 — Windows VTOR catalog path compatibility
 
 - Normalize ordinary and extended-length Windows path namespaces after filesystem resolution before canonical/model containment checks; retain extended paths for artifact I/O.

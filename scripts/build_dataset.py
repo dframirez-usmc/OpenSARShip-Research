@@ -21,10 +21,12 @@ def main():
     if a.output:
         a.output.parent.mkdir(parents=True,exist_ok=True)
         write_json(a.output,result)
-    print("Verified dataset model:",result["local"]["model"])
+    print("Verified dataset model:",result["local"]["model"],sep="\n")
     for name in ("canonical","enhanced","vqa","split"):
-        if name in result["local"]:print(name+":",result["local"][name])
-    print("PASSED",result["metrics"])
+        if name in result["local"]:print(name+":",result["local"][name],sep="\n")
+    print("Dataset pipeline PASSED")
+    for key,value in result["metrics"].items():
+        print(f"{key.replace('_',' ').capitalize()}: {value:,}")
 
 if __name__=="__main__":
     main()
