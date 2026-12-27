@@ -77,7 +77,8 @@ def command_text(argv):
 def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1",
               enhancement_version="v1", canonical_only=False, repeat=False, release=False, workers=None,
               mode="enhanced", catalog_only=False, skip_split=False, seed=42, test_fraction=.2, compare_receipt=None,
-              ossdd_catalog=None, ossdd_base_model=None, verify_ossdd_source=False):
+              ossdd_catalog=None, ossdd_base_model=None, verify_ossdd_source=False,
+              ossdd_component=None, ossdd_max_patches=None):
     """No command is read from remote metadata or evaluated as a shell string."""
     profile = canonical_profile(profile)
     ops = operations(profile)
@@ -101,6 +102,20 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
     plan += [step("pip-check", ["-m", "pip", "check"]),
                  step("pytest", ["-m", "pytest", "-q", "--junitxml", str(run / "pytest.xml")]),
                  step("compile", ["-m", "compileall", "-q", "src", "scripts", "tools", "reports/generate_reports.py"])]
+    if profile != "ossdd-association" and (ossdd_component is not None or ossdd_max_patches is not None):
+        raise ValueError("OSSDD association options require ossdd-association")
+    if profile == "ossdd-association":
+        if ossdd_component is None or ossdd_base_model is None or ossdd_catalog is not None or verify_ossdd_source:
+            raise ValueError("ossdd-association requires exact --ossdd-component and --ossdd-base-model only")
+        if ossdd_max_patches is not None and (type(ossdd_max_patches) is not int or ossdd_max_patches <= 0):
+            raise ValueError("Expected positive --ossdd-max-patches")
+        dest = run / "ossdd-association.json"
+        args = ["scripts/register_ossdd.py", "--component", str(ossdd_component),
+                "--base-model", str(ossdd_base_model), "--output", str(dest)]
+        if ossdd_max_patches is not None:
+            args += ["--max-patches", str(ossdd_max_patches)]
+        plan.append(step("ossdd-association", args, dest))
+        return plan
     if profile != "ossdd-vtor" and (ossdd_catalog is not None or ossdd_base_model is not None or verify_ossdd_source):
         raise ValueError("OSSDD component options require ossdd-vtor")
     if profile == "ossdd-vtor":
@@ -459,6 +474,8 @@ def parse_options():
     p.add_argument("--test-fraction",type=float,help="Approximate TEST fraction (default 0.2)")
     p.add_argument("--ossdd-catalog", type=Path, help="Exact existing OSSDD source catalog (ossdd-vtor only)")
     p.add_argument("--ossdd-base-model", type=Path, help="Optional exact existing VTOR model for composition")
+    p.add_argument("--ossdd-component", type=Path, help="Exact structural component for OSSDD registration")
+    p.add_argument("--ossdd-max-patches", type=int, help="Positive deterministic pilot patch limit")
     p.add_argument("--verify-ossdd-source", action="store_true", help="Also rehash pinned OSSDD ZIP and extracted files")
     p.add_argument("--compare-receipt", type=Path, help="Compare the complete enhanced benchmark against an earlier dataset-pipeline.json")
     p.add_argument("--repeat", action="store_true", help="Compare with an independent temporary rebuild from the golden dataset")
@@ -483,7 +500,14 @@ def parse_options():
         a.profile="vtor-rebuild" if a.repeat or a.release else "dataset-pipeline"
     if a.profile=="full":
         a.profile="dataset-pipeline"
-    if a.profile == "ossdd-vtor":
+    if a.profile != "ossdd-association" and (a.ossdd_component is not None or a.ossdd_max_patches is not None):
+        p.error("OSSDD association options require ossdd-association")
+    if a.profile == "ossdd-association":
+        if a.ossdd_component is None or a.ossdd_base_model is None or a.ossdd_catalog is not None or a.verify_ossdd_source:
+            p.error("ossdd-association requires exact --ossdd-component and --ossdd-base-model")
+        if a.ossdd_max_patches is not None and a.ossdd_max_patches <= 0:
+            p.error("--ossdd-max-patches must be positive")
+    elif a.profile == "ossdd-vtor":
         if a.ossdd_catalog is None:
             p.error("ossdd-vtor requires --ossdd-catalog")
     elif a.ossdd_catalog is not None or a.ossdd_base_model is not None or a.verify_ossdd_source:
@@ -516,7 +540,7 @@ def parse_options():
     if set(ops).intersection({"split-data","vqa","vqa-unsplit"}):
         p.error("Historical split/VQA execution is retired. Use dataset-pipeline (optionally --skip-split) or the exact-model scripts.")
     if a.enhancement_version is None:
-        a.enhancement_version = "unsplit_v1" if (LOCAL_ONLY - {"ossdd", "ossdd-vtor"}).intersection(ops) else "v1"
+        a.enhancement_version = "unsplit_v1" if (LOCAL_ONLY - {"ossdd", "ossdd-vtor", "ossdd-association"}).intersection(ops) else "v1"
     if LOCAL_ONLY.intersection(ops) and a.publish:
         p.error(f"{a.profile} is local only. No publication authorized.")
     if a.canonical_only and "setup" not in ops:
@@ -561,7 +585,8 @@ def main():
                      canonical_only=a.canonical_only, repeat=a.repeat, release=a.release, workers=a.workers,
                      mode=a.mode,catalog_only=a.catalog_only,skip_split=a.skip_split,seed=a.seed,test_fraction=a.test_fraction,
                      compare_receipt=a.compare_receipt, ossdd_catalog=a.ossdd_catalog,
-                     ossdd_base_model=a.ossdd_base_model, verify_ossdd_source=a.verify_ossdd_source)
+                     ossdd_base_model=a.ossdd_base_model, verify_ossdd_source=a.verify_ossdd_source,
+                     ossdd_component=a.ossdd_component, ossdd_max_patches=a.ossdd_max_patches)
     print(f"OpenSARShip Local Validation\nBranch: {branch}\nCommit: {sha}\nPython\n{display_path(sys.executable)}\nWorking directory\n{display_path(ROOT)}\nProfile: {a.profile}\n")
     for i, step in enumerate(plan, 1):
         detail = "" if a.yes and not a.dry_run else ": " + command_text(step["argv"])

@@ -43,3 +43,12 @@ The [successful v0.17.14 directional-recovery run](https://github.com/dframirez-
 Acquire separately with `python scripts/setup_ossdd.py --prompt-token`, or use the pinned ZIP already present in `downloads/ossdd/`. Then run `python tools/validate_release.py --profile ossdd --yes` (use `--dry-run` to preview). This local-only profile runs software checks and verifies the pinned archive, source extraction and typed catalog offline. It emits `ossdd.json` with aggregate metrics, local artifact paths and digests; compare warm-repeat digests and inspect `summary.json` for coverage issues. No canonical rebuild, no publication and no scientific promotion. See [OSSDD integration](ossdd_integration.md).
 
 For an already verified exact source catalog, run `python tools/validate_release.py --profile ossdd-vtor --ossdd-catalog <catalog-directory> --yes`. This local-only profile performs software checks and independent structural graph replay, with an optional `--ossdd-base-model <model-directory>` for explicit composition and `--verify-ossdd-source` for full source byte rehash. It emits `ossdd-vtor.json` and preserves the baseline model, source data and all benchmark outputs. No implied vessel or metric-geometry acceptance.
+
+
+The local-only `ossdd-association` profile requires exact `--ossdd-component`
+and `--ossdd-base-model` paths. Supply `--ossdd-max-patches 128` for the
+recommended deterministic pilot; omit it for a full scan after pilot review.
+It produces `ossdd-association.json`, verifies consumed raster bytes against
+their bound inventories, compares content-addressed outputs on replay, and
+does not modify source/canonical/benchmark data. A successful run is software
+and candidate-evidence validation, not confirmation of scientific links.

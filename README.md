@@ -79,7 +79,7 @@ Complete enhanced validation also performs an independent, read-only benchmark a
 
 Open `reports/validation/<run-id>/validation_report.md` and `dataset-pipeline.json` for the exact catalog/output locations, counts, fingerprints, timings and class-coverage results. This validation profile is local only. TRAIN retains all emitted classes; TEST coverage is best effort when leakage groups are indivisible. The benchmark does not claim acquisition disjointness or perfect physical-vessel identification.
 
-### v0.21.4 optional OSSDD acquisition, ingestion and VTOR structure
+### v0.21.5 optional OSSDD acquisition, structure and registration
 
 The canonical v0.20.3 scientific baseline remains unchanged. Download and
 verify the independent OSSDD source only when explicitly requested:
@@ -193,3 +193,5 @@ Features increment the minor version (`0.11.1` → `0.12.0`); bug fixes and mino
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [development strategy](docs/development_strategy.md) for branch, validation and acceptance procedures. Preserve historical receipts and split locks during migration.
+
+For candidate-only spatial registration, run `python scripts/register_ossdd.py --component <verified-component> --base-model <verified-model> --max-patches 128`. See [OSSDD integration](docs/ossdd_integration.md#v0215-native-grd-registration-and-association-candidates) for the pilot, validation, limitations and repeat evidence.

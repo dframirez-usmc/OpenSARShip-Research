@@ -1,3 +1,11 @@
+# v0.21.5 — Native GRD registration and OSSDD spatial association candidates
+
+- Introduce deterministic prefix/split pilot and full offline search against an exact verified canonical or enhanced VTOR model and an exact structural OSSDD component.
+- Use four-hex filename prefixes only as hypotheses for Sentinel-1 product UID blocking; verify native same-polarization numerical GRD chip bytes and patch bytes, then require ordinal anchor agreement and high full-chip positive affine concordance for integer translations.
+- Record independent AABB/RBB candidate links through coherent XML crop-center hypotheses, preserve ambiguous, flagged, unmatched and unevaluated instances, and group repeat detections of an observation across patches without asserting new vessel identities.
+- Publish content-addressed candidate relations, aggregate receipt and optional in-memory candidate graph. Re-running independently repeats pixel evidence; no changes to canonical, source, structural component, AIS/MT dimensions, VQA or splits.
+- Add `scripts/register_ossdd.py`, notebook and local-only `ossdd-association` validation profile. Real workstation pilot and overlay review are required before scientific acceptance; no metric geometry or accepted associations in this version.
+
 # v0.21.4 — Independently verified OSSDD VTOR structural component
 
 - Accept the v0.21.3 workstation standalone-ingestion result: 75,807 source files, 15,161 patches, 45,483 rasters, 55,120 AABB and 53,442 RBB annotations; six count-warning patches retained without fabricated rows.

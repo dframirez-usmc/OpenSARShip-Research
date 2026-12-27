@@ -201,7 +201,7 @@ invented. The graph's unique node/edge identities and endpoint coverage are
 verified explicitly; independent replay rejects logically changed graph
 tables even if their manifest file hashes were recomputed. With the observed
 workstation source roster, the expected component contains 275,336 nodes and
-550,668 edges (confirmed on a synthetic scale projection, not the full real catalog). NetworkX is an
+550,668 edges (confirmed by the v0.21.4 workstation run). NetworkX is an
 optional analytical view only.
 
 ```python
@@ -235,6 +235,88 @@ The new notebook `Explore_OSSDD_VTOR.ipynb` mirrors the explicit build and
 query workflow. Review the local component summary and `ossdd-vtor.json`,
 and compare warm-run digests. Workstation structural acceptance precedes
 v0.21.5 registration/spatial association.
+
+## v0.21.5 native GRD registration and association candidates
+
+The workstation v0.21.4 validation (commit `50d12808d63ad2fe726ef2a2457bf921b72003e3`)
+passed 633 tests and reproduced 275,336 structural nodes and 550,668 edges.
+The supplied original CSV contains 15,161 rows and 39 four-character filename
+prefixes, with `file_name`, split, land fraction, class and descriptive text,
+but no explicit full product identifier, window coordinates or geolocation.
+Do not interpret either numeric filename segment as a pixel coordinate.
+
+Run the pilot from the repository root using an exact existing component and
+canonical/enhanced model (no download or rebuild):
+
+```bash
+python tools/validate_release.py --profile ossdd-association \
+  --ossdd-component enhancements/vtor/ossdd/components/<identity> \
+  --ossdd-base-model enhancements/vtor/models/canonical/<identity> \
+  --ossdd-max-patches 128 --yes
+```
+
+The deterministic pilot cycles through prefix/split groups (not a random or
+representative benchmark sample); omit the patch limit for the entire source
+after pilot review. The search groups same-polarization numerical
+OpenSARShip-1 GRD `Patch` and `Patch_Cal` TIFFs by four-hex product UID
+hypothesis. The Sentinel-1 full product name is preserved, including suffix
+collisions. Neither filename similarity nor TIFF tags alone establish
+correspondence. Each consumed TIFF is verified against the appropriate
+immutable source inventory. Eight distinctive, spaced, strict 3×3 ordinal
+anchors propose integer translation offsets with at least two matching
+anchors. The entire contained chip must have positive affine correlation
+≥ 0.999 and normalized residual ≤ 0.045. Exact pixel equality, correlation,
+residual, support, overlap and offsets are retained. Low-texture, nonfinite,
+complex, partial, resampled, reversed, non-affine or non-matching chips may
+be missed. Anchor-frequency and candidate-count limits are explicit audit
+fields. No exhaustive cross-product search or subpixel registration is
+claimed; thresholds are initial engineering choices, not validated accuracy.
+
+A coherent ordered XML crop extent (extent or extent+1), with an explicit
+target center inside the native raster, supplies a **candidate** coordinate
+for box interior testing after pixel registration. XML axis/origin convention
+remains unverified. The candidate scene origin is XML upper-left minus the
+registered chip offset. No assumed chip midpoint, nearest box, implicit AABB
+to RBB index pairing, source center substitution, or physical conversion is
+used. A detection can link to multiple candidate observations; an observation
+can have distinct detections in multiple patches. Competing offsets, multiple
+same-kind boxes, competing observations, inconsistent origin candidates,
+incomplete patches, geometry flags and capped template searches preclude a
+unique review candidate. Even unique candidates require overlay review;
+absence of a match is not evidence of vessel absence.
+
+Output: `enhancements/vtor/ossdd/associations/<identity>/`, bound to both
+input manifests, the canonical component, implementation, policy and pilot
+limit. The existing component and all canonical and enhanced outputs are
+unchanged. Seven Parquet relations are available:
+
+| Relation | Evidence |
+|---|---|
+| `patch_search` | All source patches, including unsearched ones; product UID candidates and origin conflicts |
+| `template_inventory` | Native chip search candidates and anchor availability |
+| `raster_search` | Band-level search status and cap/proposal accounting |
+| `registrations` | Exact raster/observation lineage, translation and pixel concordance |
+| `detection_candidates` | Explicit detection-to-registration-to-observation links with candidate status |
+| `detection_status` | One status for every original detection; unmatched and pilot-unevaluated retained |
+| `repeat_groups` | Distinct patches with unique review candidates for the same observation and box kind |
+
+```python
+from opensarship.ossdd.association import Catalog
+c = Catalog(ROOT, association_path)
+registrations = c.read("registrations")
+candidates = c.read("detection_candidates")
+repeat = c.read("repeat_groups")
+graph = c.graph()  # candidate-only analytical graph, not a canonical write
+```
+
+The notebook `Register_OSSDD.ipynb` mirrors the workflow and includes a source-byte-verified patch, box, chip and translated-window preview for individual registration candidates. The pilot must first
+establish template availability, real translation coverage, exact-pixel
+support, XML anchor support, and origin consistency. Inspect a small
+stratified collection of aligned overlays before running all patches or
+accepting any measurement. Zero matches is a valid auditable search outcome,
+not proof that the two datasets are unrelated. Existing labels, VQA, splits
+and canonical fingerprints remain unchanged. No association is scientifically
+accepted or promoted in this milestone.
 
 ## Proposed integration procedure (subsequent milestones)
 
