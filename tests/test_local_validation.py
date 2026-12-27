@@ -24,7 +24,8 @@ def lock(path, ids):
 
 @pytest.mark.parametrize("profile", vr.PROFILES)
 def test_fixed_plan(profile, tmp_path):
-    plan = vr.make_plan(profile, tmp_path)
+    kwargs = {'ossdd_catalog': tmp_path / 'source-catalog'} if profile == 'ossdd-vtor' else {}
+    plan = vr.make_plan(profile, tmp_path, **kwargs)
     assert plan and all(s["argv"][:2] == [sys.executable, "-u"] for s in plan)
     assert all(isinstance(s["argv"], list) for s in plan)
     names = [s["name"] for s in plan]

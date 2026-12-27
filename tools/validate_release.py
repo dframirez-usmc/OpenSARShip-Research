@@ -76,7 +76,8 @@ def command_text(argv):
 
 def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=False, split_version="v1",
               enhancement_version="v1", canonical_only=False, repeat=False, release=False, workers=None,
-              mode="enhanced", catalog_only=False, skip_split=False, seed=42, test_fraction=.2, compare_receipt=None):
+              mode="enhanced", catalog_only=False, skip_split=False, seed=42, test_fraction=.2, compare_receipt=None,
+              ossdd_catalog=None, ossdd_base_model=None, verify_ossdd_source=False):
     """No command is read from remote metadata or evaluated as a shell string."""
     profile = canonical_profile(profile)
     ops = operations(profile)
@@ -100,6 +101,19 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
     plan += [step("pip-check", ["-m", "pip", "check"]),
                  step("pytest", ["-m", "pytest", "-q", "--junitxml", str(run / "pytest.xml")]),
                  step("compile", ["-m", "compileall", "-q", "src", "scripts", "tools", "reports/generate_reports.py"])]
+    if profile != "ossdd-vtor" and (ossdd_catalog is not None or ossdd_base_model is not None or verify_ossdd_source):
+        raise ValueError("OSSDD component options require ossdd-vtor")
+    if profile == "ossdd-vtor":
+        if ossdd_catalog is None:
+            raise ValueError("ossdd-vtor requires an exact --ossdd-catalog")
+        dest = run / "ossdd-vtor.json"
+        args = ["scripts/build_ossdd_vtor.py", "--catalog", str(ossdd_catalog), "--output", str(dest)]
+        if ossdd_base_model is not None:
+            args += ["--base-model", str(ossdd_base_model)]
+        if verify_ossdd_source:
+            args += ["--verify-source"]
+        plan.append(step("ossdd-vtor", args, dest))
+        return plan
     if profile == "ossdd":
         dest = run / "ossdd.json"
         plan.append(step("ossdd-ingestion", ["scripts/setup_ossdd.py", "--offline", "--output", str(dest)], dest))
@@ -443,6 +457,9 @@ def parse_options():
     p.add_argument("--skip-split",action="store_true",help="Stop after unsplit VQA")
     p.add_argument("--seed",type=int,help="Group-stratified split seed (default 42)")
     p.add_argument("--test-fraction",type=float,help="Approximate TEST fraction (default 0.2)")
+    p.add_argument("--ossdd-catalog", type=Path, help="Exact existing OSSDD source catalog (ossdd-vtor only)")
+    p.add_argument("--ossdd-base-model", type=Path, help="Optional exact existing VTOR model for composition")
+    p.add_argument("--verify-ossdd-source", action="store_true", help="Also rehash pinned OSSDD ZIP and extracted files")
     p.add_argument("--compare-receipt", type=Path, help="Compare the complete enhanced benchmark against an earlier dataset-pipeline.json")
     p.add_argument("--repeat", action="store_true", help="Compare with an independent temporary rebuild from the golden dataset")
     p.add_argument("--canonical-only", action="store_true", help="With setup, rebuild ETL from exact existing golden data without archive access or source writes")
@@ -466,6 +483,11 @@ def parse_options():
         a.profile="vtor-rebuild" if a.repeat or a.release else "dataset-pipeline"
     if a.profile=="full":
         a.profile="dataset-pipeline"
+    if a.profile == "ossdd-vtor":
+        if a.ossdd_catalog is None:
+            p.error("ossdd-vtor requires --ossdd-catalog")
+    elif a.ossdd_catalog is not None or a.ossdd_base_model is not None or a.verify_ossdd_source:
+        p.error("OSSDD component options require ossdd-vtor")
     pipeline=a.profile=="dataset-pipeline"
     if (a.mode is not None or a.catalog_only or a.skip_split or a.seed is not None or a.test_fraction is not None) and not pipeline:
         p.error("Dataset mode and stratification options require dataset-pipeline")
@@ -494,7 +516,7 @@ def parse_options():
     if set(ops).intersection({"split-data","vqa","vqa-unsplit"}):
         p.error("Historical split/VQA execution is retired. Use dataset-pipeline (optionally --skip-split) or the exact-model scripts.")
     if a.enhancement_version is None:
-        a.enhancement_version = "unsplit_v1" if (LOCAL_ONLY - {"ossdd"}).intersection(ops) else "v1"
+        a.enhancement_version = "unsplit_v1" if (LOCAL_ONLY - {"ossdd", "ossdd-vtor"}).intersection(ops) else "v1"
     if LOCAL_ONLY.intersection(ops) and a.publish:
         p.error(f"{a.profile} is local only. No publication authorized.")
     if a.canonical_only and "setup" not in ops:
@@ -538,7 +560,8 @@ def main():
                      verify_reuse=a.verify_reuse, split_version=a.split_version, enhancement_version=a.enhancement_version,
                      canonical_only=a.canonical_only, repeat=a.repeat, release=a.release, workers=a.workers,
                      mode=a.mode,catalog_only=a.catalog_only,skip_split=a.skip_split,seed=a.seed,test_fraction=a.test_fraction,
-                     compare_receipt=a.compare_receipt)
+                     compare_receipt=a.compare_receipt, ossdd_catalog=a.ossdd_catalog,
+                     ossdd_base_model=a.ossdd_base_model, verify_ossdd_source=a.verify_ossdd_source)
     print(f"OpenSARShip Local Validation\nBranch: {branch}\nCommit: {sha}\nPython\n{display_path(sys.executable)}\nWorking directory\n{display_path(ROOT)}\nProfile: {a.profile}\n")
     for i, step in enumerate(plan, 1):
         detail = "" if a.yes and not a.dry_run else ": " + command_text(step["argv"])

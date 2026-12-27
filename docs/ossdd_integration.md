@@ -1,6 +1,6 @@
 # Improvement 7 — OpenSARShip-Ship Detection Dataset (OSSDD) integration
 
-**Status: v0.21.3 acquisition and standalone ingestion implemented; workstation acquisition, extraction and source verification passed; full catalog validation pending.** No source-product registrations or physical geometry measurements have been accepted. The original OpenSARShip chips focus on a selected vessel; a detector requires spatial annotations for all labeled objects in a defined image region, including background and crowded contexts.
+**Status: v0.21.4 structural VTOR component implemented; v0.21.3 standalone source catalog validated on the workstation. Full structural-component workstation replay pending.** No source-product registrations or physical geometry measurements have been accepted. The original OpenSARShip chips focus on a selected vessel; a detector requires spatial annotations for all labeled objects in a defined image region, including background and crowded contexts.
 
 ## Source and opportunity
 
@@ -8,7 +8,7 @@ Hammer et al., [OSSDD – a New Open Dataset for Sentinel-1 Ship Detection](http
 
 The dataset card currently identifies its annotations, metadata and code as CC BY-NC-SA 4.0 (the prose uses an inconsistent short title; the SPDX-like tag and license identifier specify NonCommercial/ShareAlike). Confirm with authors before reuse beyond the stated terms. Underlying Sentinel imagery remains subject to Copernicus terms; see [publication and licensing](dataset_publication.md). Pin the exact dataset revision and license evidence before importing data.
 
-## v0.21.3 workstation workflow
+## v0.21.4 workstation workflow
 
 Install the optional OSSDD dependencies (included in the regular requirements):
 `python -m pip install -r requirements.txt` or `python -m pip install -e ".[parquet,ossdd]"`.
@@ -145,14 +145,96 @@ Unsupported count discrepancies, malformed annotation rows and nonfinite coordin
 AABB and RBB indices are separate source-scoped namespaces; no cross-kind
 correspondence, metric measurements or geographic transforms are inferred.
 Source splits are retained, not reused as the current VQA benchmark.
-The initial full archive run is required to empirically validate actual
-filename conventions, counts, dimensions, GeoTIFF tags and parser coverage.
+The completed workstation source-catalog run established actual filename conventions, counts and parser coverage; native dimensions and raw GeoTIFF tags are evidence only, not validated physical geometry.
 The OSSDD profile performs software checks and offline verification/ingestion;
 it does not publish logs or detailed evidence and never modifies `dataset/`.
 Inspect the local `ossdd.json` and catalog `summary.json`; repeat for matching
 digests. Do not compare reported ship counts as unique vessel counts.
 
 See [the approved v0.21 decision register](v0.21_scientific_decision_register.md).
+
+## v0.21.4 — Structural OSSDD VTOR component
+
+The workstation v0.21.3 offline ingestion completed successfully: 75,807 verified
+source files, 15,161 source patches (10,666 train, 1,459 val, 3,036 test), 45,483
+rasters (10,666 with raw GeoTIFF tags), 55,120 AABB and 53,442 RBB rows.
+15,155 patches are structurally complete; the same six patches have count
+warnings. 17,863 AABB rows lack source centers; 3,183 annotation rows have
+outside-pixel-center-bound flags and 1,313 touch pixel-center boundaries.
+These are diagnostics, not calibrated endpoint conventions or exclusions.
+
+Build from the exact verified source catalog path printed by ingestion. There
+is no latest-directory discovery and no implicit rebuild or network access.
+
+```bash
+python scripts/build_ossdd_vtor.py --catalog "enhancements/ossdd/catalogs/<identity>"
+python tools/validate_release.py --profile ossdd-vtor --ossdd-catalog "enhancements/ossdd/catalogs/<identity>" --yes
+```
+
+Use one command depending on whether software checks and a local receipt are
+needed. Default component construction independently verifies the source
+catalog manifest and all catalog relations, checks the pinned release and
+extracted inventory manifest, reconciles file coverage, keys and relationships,
+and verifies projected Parquet tables by replay from the exact catalog.
+It does **not** rehash 75,807 source payloads on every component open. Add
+`--verify-source` to the script (or `--verify-ossdd-source` to the validation
+profile) for complete ZIP and extracted-file byte verification. Individual
+source access via `Component.source_path(file_id)` checks the referenced bytes.
+
+The component resides at `enhancements/vtor/ossdd/components/<identity>/`.
+It binds the exact native catalog and extracted inventory, not copies of the
+imagery or native annotation tables. It adds four typed relations:
+
+| Relation | Meaning |
+| --- | --- |
+| `source_releases` | Pinned repository/revision/archive, source license, inventory and catalog identities |
+| `patch_contexts` | Patch and metadata-file link; nullable source product, window and transform, unresolved registration and unevaluated observation association |
+| `graph_nodes` | Namespaced release, source-file, patch, raster, annotation-file and detection nodes |
+| `graph_edges` | Exact source relationships (file/patch/release, metadata, raster bytes, annotation bytes, detection origin and patch) |
+
+All five native catalog relations remain accessible by reference. Native VV,
+VH and binary masks remain distinct rasters; AABB/RBB detections have
+independent IDs, and no mask-to-instance, AABB-to-RBB or detect-to-vessel
+association is inferred. Metadata CSV and TIFF tags remain original evidence.
+No Sentinel-1 product, scene, time, acquisition window or metric transform is
+invented. The graph's unique node/edge identities and endpoint coverage are
+verified explicitly; independent replay rejects logically changed graph
+tables even if their manifest file hashes were recomputed. With the observed
+workstation source roster, the expected component contains 275,336 nodes and
+550,668 edges (confirmed on a synthetic scale projection, not the full real catalog). NetworkX is an
+optional analytical view only.
+
+```python
+from opensarship.ossdd.vtor import Component
+c = Component(ROOT, "enhancements/vtor/ossdd/components/<identity>")
+patches = c.read("patches")
+boxes = c.read("detections", filters=[("annotation_kind", "=", "rbb")])
+contexts = c.read("patch_contexts")
+graph = c.graph(node_types={"ossdd.patches", "ossdd.detections"})
+```
+
+To explicitly attach to a previously validated canonical or enhanced VTOR model,
+supply its exact path as a second argument (replace both placeholders):
+
+```bash
+python scripts/build_ossdd_vtor.py --catalog "enhancements/ossdd/catalogs/<identity>" --base-model "enhancements/vtor/models/enhanced/<identity>"
+```
+
+The script prints the pointer-only composition under
+`enhancements/vtor/ossdd/models/<identity>/`, separately binding both manifest
+hashes. Reopen using `opensarship.ossdd.vtor.Model(ROOT, model_path)`.
+`model.read("canonical.observations")`, `model.read("enhanced.metadata.target_features")`
+(when enhanced mode is available), and `model.read("ossdd.detections")` use
+their own namespaces; `model.graph(mode="canonical")` or enhanced mode
+returns a disjoint union. No edges connect OSSDD to canonical observations,
+vessels, times or scenes in this milestone. This intentionally leaves the
+legacy model generator and fingerprint unchanged: no canonical or benchmark
+rebuild is required, nor does the component alter existing VQA inputs.
+
+The new notebook `Explore_OSSDD_VTOR.ipynb` mirrors the explicit build and
+query workflow. Review the local component summary and `ossdd-vtor.json`,
+and compare warm-run digests. Workstation structural acceptance precedes
+v0.21.5 registration/spatial association.
 
 ## Proposed integration procedure (subsequent milestones)
 
@@ -171,7 +253,7 @@ See [the approved v0.21 decision register](v0.21_scientific_decision_register.md
 | Association | `observation_id` (nullable), match method, candidate IDs, registration residual, IoU/center distance, match status, clipping/truncation flags |
 | Provenance | Source split, source URL, license, source/derived hashes, transform and schema version, review evidence |
 
-The standalone v0.21.0 catalog under `enhancements/ossdd/catalogs/<identity>/` is the starting point; subsequent content-addressed VTOR enrichment components will contain transform manifests, observation links, audit summaries and contact sheets. Preserve original labels separately from derived COCO-style `[x,y,w,h]` (pixel units, explicit endpoint convention) and rotated-box exports. Pair VV/VH only after coordinate/shape verification. Do not modify canonical image filenames, existing annotations or source references.
+The validated standalone catalog under `enhancements/ossdd/catalogs/<identity>/` is the starting point; subsequent content-addressed VTOR enrichment components will contain transform manifests, observation links, audit summaries and contact sheets. Preserve original labels separately from derived COCO-style `[x,y,w,h]` (pixel units, explicit endpoint convention) and rotated-box exports. Pair VV/VH only after coordinate/shape verification. Do not modify canonical image filenames, existing annotations or source references.
 
 ## Benchmark design and acceptance
 

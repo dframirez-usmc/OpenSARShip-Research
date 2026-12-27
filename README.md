@@ -79,7 +79,7 @@ Complete enhanced validation also performs an independent, read-only benchmark a
 
 Open `reports/validation/<run-id>/validation_report.md` and `dataset-pipeline.json` for the exact catalog/output locations, counts, fingerprints, timings and class-coverage results. This validation profile is local only. TRAIN retains all emitted classes; TEST coverage is best effort when leakage groups are indivisible. The benchmark does not claim acquisition disjointness or perfect physical-vessel identification.
 
-### v0.21.3 optional OSSDD acquisition and ingestion
+### v0.21.4 optional OSSDD acquisition, ingestion and VTOR structure
 
 The canonical v0.20.3 scientific baseline remains unchanged. Download and
 verify the independent OSSDD source only when explicitly requested:
@@ -92,6 +92,8 @@ python scripts/setup_ossdd.py --prompt-token
 python scripts/setup_ossdd.py --check-annotations
 python scripts/setup_ossdd.py --offline
 python tools/validate_release.py --profile ossdd --yes
+# From an exact already verified source catalog (replace the placeholder):
+python scripts/build_ossdd_vtor.py --catalog "enhancements/ossdd/catalogs/<identity>"
 ```
 
 The hidden prompt accepts a read-only Hugging Face User Access Token or a blank
@@ -101,6 +103,12 @@ tokens in commands or saved notebooks. The validation profile is offline and
 local only. The access-only check confirms token identity and pinned archive access separately before any transfer; it does not guarantee completion of a subsequent transfer. The local annotation-only check reads the ZIP without a full source hash scan; it is diagnostic, not integrity validation. A narrowly recognized single missing-index deficit produces `PASSED_WITH_WARNINGS`; the source catalog preserves actual rows and marks affected patches incomplete. Review the warnings before downstream scientific use. Offline setup verifies and reuses the downloaded ZIP and extracted source. See [OSSDD integration](docs/ossdd_integration.md) for exact
 revision, fingerprint, storage, authentication, scientific limitations and
 staged milestones.
+
+The structural component is opt-in and independently verified; it does not change
+the canonical model or VQA/split products. Use `--base-model` with an exact
+existing dataset model directory to publish an attachment. Use the
+local-only `ossdd-vtor` validation profile with `--ossdd-catalog` for full
+software checks and structural replay. No scene/observation association is inferred.
 
 ### First setup or archive-backed recovery
 

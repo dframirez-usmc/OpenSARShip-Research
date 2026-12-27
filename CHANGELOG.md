@@ -1,3 +1,10 @@
+# v0.21.4 — Independently verified OSSDD VTOR structural component
+
+- Accept the v0.21.3 workstation standalone-ingestion result: 75,807 source files, 15,161 patches, 45,483 rasters, 55,120 AABB and 53,442 RBB annotations; six count-warning patches retained without fabricated rows.
+- Bind the exact pinned standalone source catalog and extracted inventory to a separately immutable VTOR component. Preserve native relations by reference, add source-release and unresolved patch-context relations, and publish namespaced structural graph nodes/edges. Independently replay the graph, verify keys and foreign-key coverage, exact counts, attribute evidence and hashes; verified source asset access checks individual bytes.
+- Optionally compose the OSSDD component with an explicit existing canonical/enhanced VTOR model through a pointer-only attachment, with `ossdd.*` query namespace and disjoint graph. Preserve existing model/catalog generators, fingerprints and downstream outputs. No spatial association, physical measurements, product registration or new vessel nodes.
+- Add `scripts/build_ossdd_vtor.py`, an interactive notebook and local-only `ossdd-vtor` validation profile. Existing verified source can be reused without an archive or extraction hash scan; optional `--verify-source` performs both scans. Full workstation component verification remains required.
+
 # v0.21.3 — OSSDD source annotation count discrepancy accounting
 
 - Recognize the verified source pattern: a nonempty one-based annotation file missing exactly one index within its declared count. Retain all valid source rows, original indices and declared count, without manufacturing a missing annotation or editing the ZIP/extracted source. Other count discrepancies, malformed rows, duplicate indices and nonfinite coordinates remain fatal.
