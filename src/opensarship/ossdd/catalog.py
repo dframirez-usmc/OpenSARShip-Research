@@ -6,6 +6,7 @@ import csv
 import json
 from pathlib import Path
 import tempfile
+import zipfile
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -15,7 +16,7 @@ from .. import acquisition as acq
 from ..runtime import progress
 from ..split_exports import digest, plain, read_json, require, verify_manifest, write_json
 from . import annotations, inventory
-from .acquisition import directory, sha256
+from .acquisition import ARCHIVE, check_file, directory, sha256
 
 SCHEMA = "opensarship-ossdd-catalog-v1"
 ROLE_DIRECTORIES = {
@@ -76,6 +77,37 @@ def identify(path):
     if p.name.casefold() == "metadata.csv":
         return "metadata", None
     return "other", None
+
+
+def check_annotations(root):
+    """Read only annotation members of the local ZIP; not a source-integrity receipt."""
+    archive = directory(root, "downloads", "ossdd") / ARCHIVE
+    check_file(archive)
+    require(archive.is_file(), "OSSDD archive is missing; acquire the official ZIP first")
+    file_counts, row_counts, missing_centers = Counter(), Counter(), Counter()
+    failures, examples = Counter(), []
+    with zipfile.ZipFile(archive) as zf:
+        labels = [(rel, info, identify(rel)[0]) for rel, info in inventory.members(zf).items()
+                  if identify(rel)[0] in ("aabb", "rbb")]
+        for rel, info, kind in progress(labels, desc="Check OSSDD annotations"):
+            file_counts[kind] += 1
+            try:
+                _, boxes = annotations.parse_boxes_text(zf.read(info).decode("utf-8-sig"), kind, rel)
+            except (ValueError, zipfile.BadZipFile) as exc:
+                failures[kind] += 1
+                if len(examples) < 20:
+                    examples.append(str(exc))
+                continue
+            row_counts[kind] += len(boxes)
+            missing_centers[kind] += sum(row["center_x"] is None for row in boxes)
+    kinds = ("aabb", "rbb")
+    return dict(status="PASSED" if all(file_counts[k] and not failures[k] for k in kinds) else "FAILED",
+                annotation_files={k: file_counts[k] for k in kinds},
+                parsed_rows={k: row_counts[k] for k in kinds},
+                rows_without_source_center={k: missing_centers[k] for k in kinds},
+                failed_files={k: failures[k] for k in kinds}, example_errors=examples,
+                note="Annotation grammar/ZIP member CRC check only; no full archive SHA-256, "
+                     "extracted-file verification, catalog publication or scientific acceptance.")
 
 
 def read_metadata(path):
@@ -208,6 +240,8 @@ def relations(source_dir, manifest):
         rasters=len(rasters), raster_header_geotiff_tags=sum(r["geotiff_tags_json"] not in (None, "{}") for r in rasters),
         aabb_annotations=sum(r["annotation_kind"] == "aabb" for r in detections),
         rbb_annotations=sum(r["annotation_kind"] == "rbb" for r in detections),
+        rows_without_source_center={kind: sum(r["annotation_kind"] == kind and r["center_x"] is None
+                                              for r in detections) for kind in ("aabb", "rbb")},
         box_geometry_flags=dict(sorted(Counter(f for r in detections for f in r["geometry_flags"]).items())),
         # AABB and RBB annotations do not necessarily describe exactly the same objects.
         note="Source annotation rows, not independently associated or unique vessels. TIFF headers only; no physical geometry inferred.",
@@ -249,7 +283,7 @@ def build(root, source_dir, source, manifest):
 
 
 class Catalog:
-    """Read exact independently validated catalog; full VTOR integration follows in v0.21.1."""
+    """Read exact independently validated catalog; full VTOR integration is a subsequent milestone."""
     def __init__(self, path):
         self.path = Path(path)
         acq.check_plain(self.path)

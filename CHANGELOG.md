@@ -1,3 +1,10 @@
+# v0.21.2 — OSSDD native annotation parsing correction
+
+- Match confirmed native AABB coordinate-only rows and RBB rows with explicit centers. Accept exactly the coordinate fields, optionally followed by a complete center pair; preserve absent centers as null and preserve raw source lines, original coordinates and separate annotation namespaces.
+- Remain strict about malformed declarations, partial centers, nonfinite coordinates and duplicate indices. Count rows without source centers by kind in the catalog summary.
+- Add read-only `--check-annotations` to check annotation members in the downloaded ZIP without network, re-extraction, full archive hashing or catalog writes. Continue checking other files and report bounded examples on failures.
+- Verified against the workstation's supplied first failing AABB sample (8 objects) and matching RBB sample (6 objects). Resume with `--offline` to reuse the existing archive and verified extraction. Full-catalog workstation acceptance remains pending; no source bytes, scientific decisions or canonical/benchmark products changed.
+
 # v0.21.1 — OSSDD acquisition/authentication correction
 
 - Verify supplied credentials against Hugging Face's account endpoint and separately preflight the pinned archive metadata before a transfer. Add `--check-auth` for an explicit authentication/access-only check.

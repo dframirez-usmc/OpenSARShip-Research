@@ -11,7 +11,7 @@ import pytest
 import tifffile
 
 from opensarship.ossdd import acquisition as a, inventory, annotations, setup
-from opensarship.ossdd.catalog import Catalog
+from opensarship.ossdd.catalog import Catalog, check_annotations
 
 
 def raster(dtype):
@@ -20,15 +20,16 @@ def raster(dtype):
     return stream.getvalue()
 
 
-def fixture_zip(path, *, extras=()):
+def fixture_zip(path, *, extras=(), aabb="2\n1 1 2 7 5 4 4\n2 0 1 2 2\n",
+                rbb="1\n1 1 2 7 2 7 5 1 5\n"):
     path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("OSSDD/metadata.csv", "file_name,split,class\nscene_01.tif,train,water\n")
         for role in ("VV", "VH"):
             z.writestr(f"OSSDD/Chip_{role}/Chip_{role}_scene_01.tif", raster("float32"))
         z.writestr("OSSDD/Rotated_Masks/Rotated_Mask_scene_01.tif", raster("uint8"))
-        z.writestr("OSSDD/Metadata_aabb/Metadata_aabb_scene_01.txt", "2\n1 1 2 7 5 4 4\n2 0 1 2 2 1 2\n")
-        z.writestr("OSSDD/Metadata_rbb/Metadata_rbb_scene_01.txt", "1\n1 1 2 7 2 7 5 1 5 4 4\n")
+        z.writestr("OSSDD/Metadata_aabb/Metadata_aabb_scene_01.txt", aabb)
+        z.writestr("OSSDD/Metadata_rbb/Metadata_rbb_scene_01.txt", rbb)
         z.writestr("OSSDD/unknown.txt", "retain me")
         for name, value in extras:
             z.writestr(name, value)
@@ -63,6 +64,9 @@ def test_offline_ingestion_warm_reuse_and_source_preservation(tmp_path, monkeypa
     assert len({b["detection_id"] for b in boxes}) == 3
     assert boxes[-1]["coordinates"] == [1, 2, 7, 2, 7, 5, 1, 5]
     assert c.read("rasters").num_rows == 3
+    assert result["metrics"]["rows_without_source_center"] == {"aabb": 1, "rbb": 1}
+    assert (boxes[0]["center_x"], boxes[0]["center_y"]) == (4, 4)
+    assert all(b["center_x"] is None and b["center_y"] is None for b in boxes[1:])
 
 
 @pytest.mark.parametrize("member", ["../escape", "/abs", "C:/escape", "a/../b", "a/NUL.txt"])
@@ -307,3 +311,75 @@ def test_auth_check_cli_no_download(monkeypatch, capsys):
     assert main(["--check-auth", "--prompt-token"]) == 0
     assert calls == ["test-secret"]
     assert "No dataset files downloaded" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("kind,row,coords,center", [
+    ("aabb", "0 1 2 5 6", [1, 2, 5, 6], (None, None)),
+    ("aabb", "0 || 1 || 2 || 5 || 6 || 3 || 4", [1, 2, 5, 6], (3, 4)),
+    ("rbb", "2\t1 2 7 2 7 5 1 5", [1, 2, 7, 2, 7, 5, 1, 5], (None, None)),
+    ("rbb", "2 1 2 7 2 7 5 1 5 4 3.5", [1, 2, 7, 2, 7, 5, 1, 5], (4, 3.5)),
+])
+def test_source_center_optional_but_raw_coordinates_preserved(tmp_path, kind, row, coords, center):
+    path = tmp_path / "label.txt"
+    path.write_bytes(("1\r\n" + row + "\r\n").encode("utf-8-sig"))
+    count, boxes = annotations.parse_boxes(path, kind)
+    assert count == 1
+    assert boxes[0]["coordinates"] == coords
+    assert (boxes[0]["center_x"], boxes[0]["center_y"]) == center
+    assert boxes[0]["raw_line"] == row and boxes[0]["source_line"] == 2
+
+
+@pytest.mark.parametrize("kind,row", [
+    ("aabb", "0 1 2 5 6 3"),  # partial center
+    ("rbb", "2 1 2 7 2 7 5 1 5 4"),
+    ("aabb", "0 1 2 5 6 3 4 9"),  # undocumented extra attribute
+    ("aabb", "0 1 2 inf 6"),
+    ("rbb", "2 1 2 7 2 7 5 1 nan"),
+])
+def test_optional_center_does_not_relax_other_grammar_requirements(tmp_path, kind, row):
+    path = tmp_path / "label.txt"
+    path.write_text("1\n" + row + "\n")
+    with pytest.raises(ValueError, match="label.txt:2"):
+        annotations.parse_boxes(path, kind)
+
+
+def test_annotation_preflight_read_only(tmp_path, monkeypatch):
+    path = pinned(tmp_path, monkeypatch)
+    before = path.read_bytes()
+    monkeypatch.setattr(a, "sha256", lambda *_: pytest.fail("Unexpected full archive hash"))
+    monkeypatch.setattr(a, "token_for_download", lambda **kw: pytest.fail("Unexpected credential lookup"))
+    report = check_annotations(tmp_path)
+    assert report["status"] == "PASSED"
+    assert report["annotation_files"] == {"aabb": 1, "rbb": 1}
+    assert report["parsed_rows"] == {"aabb": 2, "rbb": 1}
+    assert report["rows_without_source_center"] == {"aabb": 1, "rbb": 1}
+    assert not report["example_errors"]
+    assert path.read_bytes() == before and not (tmp_path / "enhancements").exists()
+
+
+def test_annotation_preflight_aggregates_failures_and_continues(tmp_path):
+    fixture_zip(tmp_path / "downloads" / "ossdd" / a.ARCHIVE,
+                aabb="1\n1 0 0 1 1 0\n",
+                extras=[("OSSDD/Metadata_rbb/Metadata_rbb_extra.txt", "1\n2 bad\n")])
+    report = check_annotations(tmp_path)
+    assert report["status"] == "FAILED"
+    assert report["failed_files"] == {"aabb": 1, "rbb": 1}
+    assert report["parsed_rows"] == {"aabb": 0, "rbb": 1}
+    assert len(report["example_errors"]) == 2
+    assert "Metadata_aabb_scene_01.txt:2: got 6 fields" in report["example_errors"][0]
+    assert "expected 5" in report["example_errors"][0]
+
+
+def test_annotation_check_cli_is_read_only(monkeypatch, capsys):
+    import runpy
+    import opensarship.ossdd as ossdd
+    import opensarship.ossdd.catalog as catalog
+    script = Path(__file__).resolve().parents[1] / "scripts/setup_ossdd.py"
+    monkeypatch.setattr(ossdd, "setup", lambda *args, **kw: pytest.fail("Unexpected acquisition"))
+    monkeypatch.setattr(catalog, "check_annotations", lambda root: {"status": "FAILED"})
+    main = runpy.run_path(str(script))["main"]
+    assert main(["--check-annotations"]) == 1
+    assert '"status": "FAILED"' in capsys.readouterr().out
+    with pytest.raises(SystemExit) as e:
+        main(["--check-annotations", "--prompt-token"])
+    assert e.value.code == 2

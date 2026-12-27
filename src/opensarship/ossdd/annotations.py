@@ -9,34 +9,48 @@ from ..split_exports import require
 
 def parse_boxes(path, kind):
     """Read declared count and rows; preserve raw lines, indices and ordered coordinates."""
+    return parse_boxes_text(path.read_text(encoding="utf-8-sig"), kind, path.name)
+
+
+def parse_boxes_text(text, kind, name):
+    """Accept explicit source centers or coordinate-only rows; never infer centers."""
     if kind not in ("aabb", "rbb"):
         raise ValueError("Unknown OSSDD annotation kind")
-    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    coordinate_count = 4 if kind == "aabb" else 8
+    fields_without_center = 1 + coordinate_count
+    fields_with_center = fields_without_center + 2
+    lines = text.splitlines()
     nonempty = [(n, line) for n, line in enumerate(lines, 1) if line.strip()]
-    require(bool(nonempty), f"Empty annotation file: {path.name}")
+    require(bool(nonempty), f"Empty annotation file: {name}")
     count_line = nonempty[0][1].strip()
-    require(re.fullmatch(r"[0-9]+", count_line) is not None, f"Invalid declared count: {path.name}")
+    require(re.fullmatch(r"[0-9]+", count_line) is not None, f"Invalid declared count: {name}")
     declared = int(count_line)
-    require(declared == len(nonempty) - 1, f"Annotation count mismatch: {path.name}")
+    require(declared == len(nonempty) - 1, f"Annotation count mismatch: {name}")
     seen = set()
     result = []
     for line_number, raw in nonempty[1:]:
         # Official grammar is whitespace-delimited. Also accept the literal
         # double-pipe rendering shown in the dataset card; no freeform guessing.
         fields = re.split(r"\s*\|\|\s*|\s+", raw.strip())
-        require(len(fields) == (7 if kind == "aabb" else 11), f"Invalid {kind} row: {path.name}:{line_number}")
+        require(len(fields) in (fields_without_center, fields_with_center),
+                f"Invalid {kind} row: {name}:{line_number}: got {len(fields)} fields; "
+                f"expected {fields_without_center} (index + coordinates) or "
+                f"{fields_with_center} (with center pair)")
         index = fields[0]
-        require(re.fullmatch(r"[0-9]+", index) is not None, f"Invalid instance index: {path.name}:{line_number}")
+        require(re.fullmatch(r"[0-9]+", index) is not None, f"Invalid instance index: {name}:{line_number}")
         instance = int(index)
-        require(instance <= 2**63 - 1 and instance not in seen, f"Duplicate/invalid instance index: {path.name}:{line_number}")
+        require(instance <= 2**63 - 1 and instance not in seen, f"Duplicate/invalid instance index: {name}:{line_number}")
         seen.add(instance)
         try:
             values = [float(x) for x in fields[1:]]
         except ValueError:
-            raise ValueError(f"Invalid numeric coordinate: {path.name}:{line_number}") from None
-        require(all(map(math.isfinite, values)), f"Nonfinite coordinates: {path.name}:{line_number}")
+            raise ValueError(f"Invalid numeric coordinate: {name}:{line_number}") from None
+        require(all(map(math.isfinite, values)), f"Nonfinite coordinates: {name}:{line_number}")
+        # Preserve only directly observed source values. A missing pair is null,
+        # not a derived mean or a change to the pixel-coordinate convention.
+        center_x, center_y = values[coordinate_count:] or (None, None)
         result.append(dict(instance_index=instance, source_line=line_number, raw_line=raw,
-                           coordinates=values[:-2], center_x=values[-2], center_y=values[-1]))
+                           coordinates=values[:coordinate_count], center_x=center_x, center_y=center_y))
     return declared, result
 
 

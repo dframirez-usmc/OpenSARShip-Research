@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from opensarship.ossdd import setup
+from opensarship.ossdd.catalog import check_annotations
 from opensarship.ossdd.acquisition import HubAccessError, check_access, plan, token_for_download
 from opensarship.split_exports import write_json
 
@@ -15,6 +16,7 @@ def main(argv=None):
     mode.add_argument("--dry-run", action="store_true", help="Read-only local plan; no network, token lookup or writes")
     mode.add_argument("--offline", action="store_true", help="Verify and ingest the local official ZIP; never contact Hugging Face")
     mode.add_argument("--check-auth", action="store_true", help="Check authentication and pinned archive access without downloading")
+    mode.add_argument("--check-annotations", action="store_true", help="Read-only local ZIP annotation check; no network or full source hash scan")
     parser.add_argument("--yes", action="store_true", help="Explicitly authorize the large download")
     auth = parser.add_mutually_exclusive_group()
     auth.add_argument("--prompt-token", action="store_true", help="Hidden token input (blank = anonymous)")
@@ -23,10 +25,16 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.offline and args.prompt_token:
         parser.error("--offline cannot prompt for a token")
+    if args.check_annotations and (args.prompt_token or args.anonymous or args.yes or args.output):
+        parser.error("--check-annotations is read-only and does not accept credentials, transfer approval or receipt output")
     if args.check_auth and args.output:
         parser.error("--check-auth does not create a validation receipt")
     root = Path(__file__).resolve().parents[1]
     try:
+        if args.check_annotations:
+            report = check_annotations(root)
+            print(json.dumps(report, indent=2, ensure_ascii=False))
+            return 0 if report["status"] == "PASSED" else 1
         if args.check_auth:
             credential = token_for_download(anonymous=args.anonymous, prompt=args.prompt_token)
             check_access(credential)

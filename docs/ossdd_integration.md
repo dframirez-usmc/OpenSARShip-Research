@@ -1,6 +1,6 @@
 # Improvement 7 — OpenSARShip-Ship Detection Dataset (OSSDD) integration
 
-**Status: v0.21.0 acquisition and standalone ingestion implemented; full-archive workstation validation pending.** No source-product registrations or physical geometry measurements have been accepted. The original OpenSARShip chips focus on a selected vessel; a detector requires spatial annotations for all labeled objects in a defined image region, including background and crowded contexts.
+**Status: v0.21.2 acquisition and standalone ingestion implemented; workstation acquisition, extraction and source verification passed; full catalog validation pending.** No source-product registrations or physical geometry measurements have been accepted. The original OpenSARShip chips focus on a selected vessel; a detector requires spatial annotations for all labeled objects in a defined image region, including background and crowded contexts.
 
 ## Source and opportunity
 
@@ -8,7 +8,7 @@ Hammer et al., [OSSDD – a New Open Dataset for Sentinel-1 Ship Detection](http
 
 The dataset card currently identifies its annotations, metadata and code as CC BY-NC-SA 4.0 (the prose uses an inconsistent short title; the SPDX-like tag and license identifier specify NonCommercial/ShareAlike). Confirm with authors before reuse beyond the stated terms. Underlying Sentinel imagery remains subject to Copernicus terms; see [publication and licensing](dataset_publication.md). Pin the exact dataset revision and license evidence before importing data.
 
-## v0.21.1 workstation workflow
+## v0.21.2 workstation workflow
 
 Install the optional OSSDD dependencies (included in the regular requirements):
 `python -m pip install -r requirements.txt` or `python -m pip install -e ".[parquet,ossdd]"`.
@@ -26,6 +26,7 @@ python scripts/setup_ossdd.py --dry-run
 python scripts/setup_ossdd.py --check-auth --prompt-token
 python scripts/setup_ossdd.py --prompt-token
 python scripts/setup_ossdd.py --anonymous
+python scripts/setup_ossdd.py --check-annotations
 python scripts/setup_ossdd.py --offline
 python tools/validate_release.py --profile ossdd --yes
 ```
@@ -65,6 +66,42 @@ under `downloads/ossdd/`, with a local source receipt. A manually downloaded
 archive placed in that directory can be reused offline if its SHA-256 matches;
 a missing upstream README is explicitly represented in the receipt as null.
 Invalid archives or extracted trees are never silently overwritten or deleted.
+
+### Resume after an annotation parsing failure
+
+The v0.21.1 workstation run authenticated successfully, downloaded the pinned
+14.41 GB archive, extracted and verified all 75,807 source files, then failed
+on the first AABB file while cataloging 15,161 candidate patches. The supplied
+source sample for patch `1aa1_0` proves that the AABB rows have five fields
+(index and four coordinates), despite the upstream dataset card describing
+an additional center pair. The matching RBB sample has eleven fields (index,
+eight ordered corner coordinates, two explicit center coordinates). The
+files contain eight AABB and six RBB objects, respectively; do not equate
+their indices or force equal counts.
+
+v0.21.2 accepts either complete coordinate-only rows (5 AABB / 9 RBB fields)
+or rows with an explicit center pair (7 AABB / 11 RBB). Missing centers are
+null source evidence, not calculated from the coordinates. Partial center
+pairs, unknown extra fields, malformed counts, duplicate indices and
+nonfinite values remain errors. The source line and ordered coordinates are
+preserved, and the catalog summary counts rows without source centers by kind.
+
+For an already downloaded archive, run:
+
+```bash
+python scripts/setup_ossdd.py --check-annotations
+python scripts/setup_ossdd.py --offline
+```
+
+The first command reads only recognized annotation members from the local ZIP,
+checks their CRCs and grammar, and aggregates failure counts and bounded
+filename/line diagnostics. It performs no network access, extraction, catalog
+writes or full archive SHA-256 scan, and exits nonzero on failures.
+It is not an integrity or scientific acceptance receipt. The second command
+rehashes the pinned archive, verifies the existing extracted source, and
+builds the new content-addressed catalog without downloading or re-extracting
+a verified source. Only proceed to catalog validation once the check passes.
+There is no need to delete the archive, source tree or request a new token.
 
 `enhancements/ossdd/source/<archive-sha256>/files/` contains the preserved
 archive paths and bytes. Staged extraction rejects traversal, link and
