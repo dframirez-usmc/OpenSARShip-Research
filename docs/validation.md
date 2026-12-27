@@ -37,3 +37,7 @@ See the [v0.20.3 dossier](v0.20.3_scientific_baseline.md) for the v0.20.2 workst
 ## Final v0.17 validation baseline
 
 The [successful v0.17.14 directional-recovery run](https://github.com/dframirez-usmc/OpenSARShip-Research/issues/12#issuecomment-7740722425) passed pip-check, 446 tests, compilation and full report evidence. See [decision register](v0.17_scientific_decision_register.md) for exact run/commit, counts and scope. Use the same directional-recovery profile to reproduce review artifacts; no new split or production VQA run is required for geometry closure. A successful report validates integrity and execution, not independent ground truth or model prediction accuracy. Source-code comments participate in the report identity hash; a documentation/comment-only change may require regenerating recovery reports without changing scientific algorithms.
+
+## v0.21.0 OSSDD source validation
+
+Acquire separately with `python scripts/setup_ossdd.py --prompt-token`, or use the pinned ZIP already present in `downloads/ossdd/`. Then run `python tools/validate_release.py --profile ossdd --yes` (use `--dry-run` to preview). This local-only profile runs software checks and verifies the pinned archive, source extraction and typed catalog offline. It emits `ossdd.json` with aggregate metrics, local artifact paths and digests; compare warm-repeat digests and inspect `summary.json` for coverage issues. No canonical rebuild, no publication and no scientific promotion. See [OSSDD integration](ossdd_integration.md).

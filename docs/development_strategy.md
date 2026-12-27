@@ -12,6 +12,10 @@ The workstation runs reviewed Python commands. GitHub holds the code and optiona
 
 Official documentation: https://cli.github.com/manual/gh_auth_login and https://docs.github.com/en/rest/commits/statuses and https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens.
 
+## Optional OSSDD acquisition
+
+For v0.21.0, run `python scripts/setup_ossdd.py --dry-run`, then `python scripts/setup_ossdd.py --prompt-token` (blank for anonymous). After acquisition run `python tools/validate_release.py --profile ossdd --yes`. The profile is offline, never publishes and does not rebuild OpenSARShip. See [OSSDD integration](ossdd_integration.md).
+
 ## Routine operation
 
 Run `python tools/validate_release.py` from a clean checkout in the activated environment. The default immediately runs local complete enhanced validation, including the benchmark audit. Use `--dry-run` for the plan and `--no-yes` for interactive confirmation. Every profile starts with software checks. The VS Code tasks expose the current canonical, enhanced, catalog-only and unsplit modes.
@@ -24,6 +28,7 @@ Run `python tools/validate_release.py` from a clean checkout in the activated en
 | `--skip-split` | Stop after ALL VQA; no partition or independent benchmark audit |
 | `unit-tests` | pip check, pytest with JUnit XML, compileall |
 | `integrity` | Read-only canonical source and preparation verification |
+| `ossdd` | Local-only offline verification and ingestion of the independently acquired official OSSDD ZIP |
 | `setup` | Explicit setup / staged recovery; may repair canonical data |
 | `enhancements` | Historical enhancement-only diagnostic |
 | `vtor-rebuild` | Historical snapshot diagnostic; explicit `--repeat` / `--release` options |

@@ -1,6 +1,6 @@
 # Improvement 7 — OpenSARShip-Ship Detection Dataset (OSSDD) integration
 
-**Status: proposed.** No OSSDD imagery, masks, annotations or source-product registrations have been imported. The original OpenSARShip chips focus on a selected vessel; a detector requires spatial annotations for all labeled objects in a defined image region, including background and crowded contexts.
+**Status: v0.21.0 acquisition and standalone ingestion implemented; full-archive workstation validation pending.** No source-product registrations or physical geometry measurements have been accepted. The original OpenSARShip chips focus on a selected vessel; a detector requires spatial annotations for all labeled objects in a defined image region, including background and crowded contexts.
 
 ## Source and opportunity
 
@@ -8,7 +8,78 @@ Hammer et al., [OSSDD – a New Open Dataset for Sentinel-1 Ship Detection](http
 
 The dataset card currently identifies its annotations, metadata and code as CC BY-NC-SA 4.0 (the prose uses an inconsistent short title; the SPDX-like tag and license identifier specify NonCommercial/ShareAlike). Confirm with authors before reuse beyond the stated terms. Underlying Sentinel imagery remains subject to Copernicus terms; see [publication and licensing](dataset_publication.md). Pin the exact dataset revision and license evidence before importing data.
 
-## Proposed integration procedure
+## v0.21.0 workstation workflow
+
+Install the optional OSSDD dependencies (included in the regular requirements):
+`python -m pip install -r requirements.txt` or `python -m pip install -e ".[parquet,ossdd]"`.
+
+Source revision: `46cee3d9e4ff8b4716e2ea5bbe2934e13cb36460`.
+Publisher archive SHA-256: `a3954adc83680cef05ca5b5e534ea500f33b8512814a3ab5d47bdb6a3135e043`.
+[Revision](https://huggingface.co/datasets/sylviaHoch/OpenSARShip-Ship-Detection-Dataset/commit/46cee3d9e4ff8b4716e2ea5bbe2934e13cb36460) · [Archive fingerprint](https://huggingface.co/datasets/sylviaHoch/OpenSARShip-Ship-Detection-Dataset/blob/main/ossdd.zip).
+The root ZIP is approximately 14.4 GB. Allow sufficient space for the archive,
+expanded source files, Hub cache and derived catalogs (the setup checks free
+space before transfer and staged extraction). The default pipeline never
+automatically downloads OSSDD.
+
+```bash
+python scripts/setup_ossdd.py --dry-run
+python scripts/setup_ossdd.py --prompt-token
+python scripts/setup_ossdd.py --anonymous
+python scripts/setup_ossdd.py --offline
+python tools/validate_release.py --profile ossdd --yes
+```
+
+Choose **one** of the download commands. Use a Hugging Face read-only token
+from [your account tokens](https://huggingface.co/settings/tokens) in the hidden
+prompt (blank = anonymous), or omit the authentication flags to use `HF_TOKEN`
+or an existing `hf auth login` credential, falling back to anonymous when none
+is available. The token is only passed to the official Hub client and is not
+persisted by this project. Never include tokens in CLI arguments, notebooks,
+reports or GitHub issues. `--anonymous` explicitly disables credentials even
+when logged in. `--yes` authorizes unattended transfer, not scientific
+acceptance. Hugging Face Xet-backed transfers can benefit from authenticated
+access; throughput depends on service quotas and network conditions. For
+optional transfer tuning consult the [Hub download documentation](https://huggingface.co/docs/huggingface_hub/en/package_reference/file_download).
+An invalid credential does not silently trigger an anonymous download.
+The Hub client manages transfer cache/resume.
+
+The ZIP and upstream README (downloaded on first online acquisition) reside
+under `downloads/ossdd/`, with a local source receipt. A manually downloaded
+archive placed in that directory can be reused offline if its SHA-256 matches;
+a missing upstream README is explicitly represented in the receipt as null.
+Invalid archives or extracted trees are never silently overwritten or deleted.
+
+`enhancements/ossdd/source/<archive-sha256>/files/` contains the preserved
+archive paths and bytes. Staged extraction rejects traversal, link and
+case-collision hazards, verifies every member and hashes all extracted files.
+`enhancements/ossdd/catalogs/<identity>/` holds typed Parquet tables
+(`source_files`, `patches`, `rasters`, `annotation_files`, `detections`),
+`summary.json`, and a manifest binding the precise source and parser identities.
+Open the exact catalog directory printed by the setup:
+
+```python
+from opensarship.ossdd.catalog import Catalog
+catalog = Catalog("enhancements/ossdd/catalogs/<identity>")
+patches = catalog.read("patches").to_pandas()
+rbb = catalog.read("detections", filters=[("annotation_kind", "=", "rbb")])
+```
+
+Every source file is retained, including unrecognized files; missing or
+inconsistent patch roles and header/geometry flags are reported for review.
+Malformed annotation counts and nonfinite coordinates stop ingestion.
+AABB and RBB indices are separate source-scoped namespaces; no cross-kind
+correspondence, metric measurements or geographic transforms are inferred.
+Source splits are retained, not reused as the current VQA benchmark.
+The initial full archive run is required to empirically validate actual
+filename conventions, counts, dimensions, GeoTIFF tags and parser coverage.
+The OSSDD profile performs software checks and offline verification/ingestion;
+it does not publish logs or detailed evidence and never modifies `dataset/`.
+Inspect the local `ossdd.json` and catalog `summary.json`; repeat for matching
+digests. Do not compare reported ship counts as unique vessel counts.
+
+See [the approved v0.21 decision register](v0.21_scientific_decision_register.md).
+
+## Proposed integration procedure (subsequent milestones)
 
 1. Inspect archive/shard manifests, dataset card, metadata CSV and annotation grammar; verify checksums, sizes, product/polarization presence and annotation counts. Download only after size and license review; store independently under proposed `downloads/ossdd/`. Preserve authors' original train/val/test split in source metadata. A new split for this project is not a replacement for their benchmark.
 2. Build an OSSDD patch inventory keyed by original patch ID, source product or candidate product, window, polarization, dimensions and content hash. The published `metadata.csv` includes file name, split and land coverage/class; inspect actual filenames and source geolocation before assuming exact product/window identifiers exist. Prefer exact source-product and pixel-window matches. Use [Sentinel-1 enrichment](sentinel1_enrichment.md) and verified coordinate mappings to resolve offsets. Use correlation/registration only as documented supporting evidence when exact metadata is absent. Never match by vessel class alone.
@@ -25,7 +96,7 @@ The dataset card currently identifies its annotations, metadata and code as CC B
 | Association | `observation_id` (nullable), match method, candidate IDs, registration residual, IoU/center distance, match status, clipping/truncation flags |
 | Provenance | Source split, source URL, license, source/derived hashes, transform and schema version, review evidence |
 
-Proposed output `enhancements/metadata/ossdd/v0.1.0/` contains patch/instance relations, transform manifests, observation links, audit summaries and contact sheets. Preserve original labels separately from derived COCO-style `[x,y,w,h]` (pixel units, explicit endpoint convention) and rotated-box exports. Pair VV/VH only after coordinate/shape verification. Do not modify canonical image filenames, existing annotations or source references.
+The standalone v0.21.0 catalog under `enhancements/ossdd/catalogs/<identity>/` is the starting point; subsequent content-addressed VTOR enrichment components will contain transform manifests, observation links, audit summaries and contact sheets. Preserve original labels separately from derived COCO-style `[x,y,w,h]` (pixel units, explicit endpoint convention) and rotated-box exports. Pair VV/VH only after coordinate/shape verification. Do not modify canonical image filenames, existing annotations or source references.
 
 ## Benchmark design and acceptance
 

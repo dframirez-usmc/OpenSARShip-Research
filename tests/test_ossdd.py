@@ -1,0 +1,180 @@
+"""Offline synthetic OSSDD fixtures; no Hugging Face traffic or canonical data."""
+import io
+import json
+from pathlib import Path
+import stat
+import zipfile
+
+import numpy as np
+import pytest
+import tifffile
+
+from opensarship.ossdd import acquisition as a, inventory, annotations, setup
+from opensarship.ossdd.catalog import Catalog
+
+
+def raster(dtype):
+    stream = io.BytesIO()
+    tifffile.imwrite(stream, np.zeros((8, 10), dtype=dtype))
+    return stream.getvalue()
+
+
+def fixture_zip(path, *, extras=()):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("OSSDD/metadata.csv", "file_name,split,class\nscene_01.tif,train,water\n")
+        for role in ("VV", "VH"):
+            z.writestr(f"OSSDD/Chip_{role}/Chip_{role}_scene_01.tif", raster("float32"))
+        z.writestr("OSSDD/Rotated_Masks/Rotated_Mask_scene_01.tif", raster("uint8"))
+        z.writestr("OSSDD/Metadata_aabb/Metadata_aabb_scene_01.txt", "2\n1 1 2 7 5 4 4\n2 0 1 2 2 1 2\n")
+        z.writestr("OSSDD/Metadata_rbb/Metadata_rbb_scene_01.txt", "1\n1 1 2 7 2 7 5 1 5 4 4\n")
+        z.writestr("OSSDD/unknown.txt", "retain me")
+        for name, value in extras:
+            z.writestr(name, value)
+    return path
+
+
+def pinned(tmp_path, monkeypatch):
+    path = fixture_zip(tmp_path / "downloads" / "ossdd" / a.ARCHIVE)
+    monkeypatch.setattr(a, "ARCHIVE_SHA256", a.sha256(path))
+    return path
+
+
+def test_offline_ingestion_warm_reuse_and_source_preservation(tmp_path, monkeypatch):
+    path = pinned(tmp_path, monkeypatch)
+    original = path.read_bytes()
+    canonical = tmp_path / "dataset"
+    canonical.mkdir()
+    (canonical / "keep").write_bytes(b"canonical")
+    monkeypatch.setattr(a, "hub_download", lambda *args: pytest.fail("unexpected network"))
+    monkeypatch.setattr(a, "token_for_download", lambda **kw: pytest.fail("unexpected credential lookup"))
+    result = setup(tmp_path, offline=True)
+    repeat = setup(tmp_path, offline=True)
+    assert result == repeat
+    assert path.read_bytes() == original and (canonical / "keep").read_bytes() == b"canonical"
+    c = Catalog(result["local"]["catalog"])
+    assert result["metrics"]["source_files"] == 7
+    assert result["metrics"]["aabb_annotations"] == 2
+    assert result["metrics"]["rbb_annotations"] == 1
+    assert c.read("patches").to_pylist()[0]["source_split"] == "train"
+    assert c.read("source_files", filters=[("role", "=", "other")]).num_rows == 1
+    boxes = c.read("detections").to_pylist()
+    assert len({b["detection_id"] for b in boxes}) == 3
+    assert boxes[-1]["coordinates"] == [1, 2, 7, 2, 7, 5, 1, 5]
+    assert c.read("rasters").num_rows == 3
+
+
+@pytest.mark.parametrize("member", ["../escape", "/abs", "C:/escape", "a/../b", "a/NUL.txt"])
+def test_unsafe_archive_member_rejected(tmp_path, member):
+    path = fixture_zip(tmp_path / "test.zip", extras=[(member, b"bad")])
+    with zipfile.ZipFile(path) as z, pytest.raises(ValueError):
+        inventory.members(z)
+
+
+def test_archive_collision_and_link_rejected(tmp_path):
+    link = zipfile.ZipInfo("link")
+    link.create_system = 3
+    link.external_attr = (stat.S_IFLNK | 0o777) << 16
+    for specials in [[("Case/f.txt", "x"), ("case/other.txt", "y")], [(link, "target")]]:
+        path = fixture_zip(tmp_path / "test.zip", extras=specials)
+        with zipfile.ZipFile(path) as z, pytest.raises(ValueError):
+            inventory.members(z)
+
+
+def test_dry_run_no_writes_and_offline_missing(tmp_path):
+    assert a.plan(tmp_path)["archive_present"] is False
+    assert not list(tmp_path.iterdir())
+    with pytest.raises(FileNotFoundError):
+        setup(tmp_path, offline=True)
+    assert not list(tmp_path.iterdir())
+
+
+def test_hash_mismatch_preserves_zip(tmp_path):
+    archive = fixture_zip(tmp_path / "downloads" / "ossdd" / a.ARCHIVE)
+    before = archive.read_bytes()
+    with pytest.raises(ValueError, match="SHA-256"):
+        setup(tmp_path, offline=True)
+    assert archive.read_bytes() == before and not (tmp_path / "enhancements").exists()
+
+
+def test_tamper_rejected_without_repair(tmp_path, monkeypatch):
+    pinned(tmp_path, monkeypatch)
+    result = setup(tmp_path, offline=True)
+    target = Path(result["local"]["source"]) / "files" / "OSSDD" / "unknown.txt"
+    target.write_text("changed")
+    with pytest.raises(ValueError, match="source differs"):
+        setup(tmp_path, offline=True)
+    assert target.read_text() == "changed"
+
+
+@pytest.mark.parametrize("text", ["2\n1 0 0 1 1 0 0\n", "1\n1 nan 0 1 1 0 0\n",
+                                  "2\n1 0 0 1 1 0 0\n1 0 0 2 2 1 1\n", "1\n1 0 0\n"])
+def test_bad_annotation_rejected(tmp_path, text):
+    path = tmp_path / "box.txt"
+    path.write_text(text)
+    with pytest.raises(ValueError):
+        annotations.parse_boxes(path, "aabb")
+
+
+def test_zero_count_and_two_annotation_grammars(tmp_path):
+    p = tmp_path / "a.txt"
+    p.write_text("0\n")
+    assert annotations.parse_boxes(p, "rbb") == (0, [])
+    p.write_text("1\n0 || 1 || 2 || 5 || 6 || 3 || 4\n")
+    assert annotations.parse_boxes(p, "aabb")[1][0]["coordinates"] == [1, 2, 5, 6]
+
+
+@pytest.mark.parametrize("secret", [False, "fake-test-token"])
+def test_download_token_passed_without_persistence(tmp_path, monkeypatch, capsys, secret):
+    import huggingface_hub as hf
+    fixture = fixture_zip(tmp_path / "reference.zip")
+    monkeypatch.setattr(a, "ARCHIVE_SHA256", a.sha256(fixture))
+    monkeypatch.setattr(a, "ARCHIVE_ESTIMATE", 1)
+    calls = []
+    def download(**kwargs):
+        calls.append(kwargs)
+        p = kwargs["local_dir"] / kwargs["filename"]
+        p.write_bytes(fixture.read_bytes() if p.name == a.ARCHIVE else b"fixture README")
+        return str(p)
+    monkeypatch.setattr(hf, "hf_hub_download", download)
+    kwargs = {"anonymous": True} if secret is False else {"token": secret}
+    _, receipt = a.acquire(tmp_path, assume_yes=True, **kwargs)
+    assert [c["filename"] for c in calls] == ["README.md", a.ARCHIVE]
+    assert all(c["token"] == secret and c["revision"] == a.REVISION and c["endpoint"] == a.ENDPOINT for c in calls)
+    assert receipt["archive_sha256"] == a.ARCHIVE_SHA256
+    if secret:
+        assert secret not in capsys.readouterr().out
+        assert secret not in json.dumps(receipt)
+        assert secret not in (tmp_path / "downloads" / "ossdd" / "source_manifest.json").read_text()
+
+
+def test_get_token_modes(monkeypatch):
+    import huggingface_hub as hf
+    monkeypatch.setattr(hf, "get_token", lambda: "cached-test-token")
+    assert a.token_for_download() == "cached-test-token"
+    assert a.token_for_download(anonymous=True) is False
+    monkeypatch.setattr(a.getpass, "getpass", lambda _: " ")
+    assert a.token_for_download(prompt=True) is False
+    monkeypatch.setattr(a.getpass, "getpass", lambda _: "prompt-test-token")
+    assert a.token_for_download(prompt=True) == "prompt-test-token"
+    monkeypatch.setattr(hf, "get_token", lambda: None)
+    assert a.token_for_download() is False
+
+
+def test_failed_provider_request_does_not_leak_secret(tmp_path, monkeypatch):
+    import huggingface_hub as hf
+    def fail(**kwargs):
+        raise RuntimeError("fake-test-token")
+    monkeypatch.setattr(hf, "hf_hub_download", fail)
+    with pytest.raises(RuntimeError, match="download unsuccessful") as exc:
+        a.hub_download(tmp_path, a.ARCHIVE, "fake-test-token")
+    assert "fake-test-token" not in str(exc.value)
+    assert exc.value.__suppress_context__
+
+
+def test_download_decline_no_network(tmp_path, monkeypatch):
+    monkeypatch.setattr(a, "ARCHIVE_ESTIMATE", 1)
+    monkeypatch.setattr("builtins.input", lambda _: "n")
+    monkeypatch.setattr(a, "token_for_download", lambda **kw: pytest.fail("credential access not approved"))
+    with pytest.raises(PermissionError):
+        a.acquire(tmp_path)

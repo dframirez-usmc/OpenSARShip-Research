@@ -479,3 +479,11 @@ def test_vtor_graph_profile_and_safe_publication(tmp_path):
     body=pv.public_markdown(report)
     assert "vtor_graph_graph_nodes" in body and "vtor_graph_manifest" in body
     assert "123456789" not in body and "private-vessel" not in body
+
+
+def test_ossdd_profile_is_offline_local_only(tmp_path):
+    plan = vr.make_plan("ossdd", tmp_path)
+    assert plan[-1]["name"] == "ossdd-ingestion"
+    assert plan[-1]["argv"][-4:] == ["scripts/setup_ossdd.py", "--offline", "--output", str(tmp_path / "ossdd.json")]
+    assert "ossdd" in vr.LOCAL_ONLY
+    assert not pv.public_profile_valid("ossdd")

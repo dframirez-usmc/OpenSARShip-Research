@@ -79,6 +79,25 @@ Complete enhanced validation also performs an independent, read-only benchmark a
 
 Open `reports/validation/<run-id>/validation_report.md` and `dataset-pipeline.json` for the exact catalog/output locations, counts, fingerprints, timings and class-coverage results. This validation profile is local only. TRAIN retains all emitted classes; TEST coverage is best effort when leakage groups are indivisible. The benchmark does not claim acquisition disjointness or perfect physical-vessel identification.
 
+### v0.21.0 optional OSSDD acquisition and ingestion
+
+The canonical v0.20.3 scientific baseline remains unchanged. Download and
+verify the independent OSSDD source only when explicitly requested:
+
+```bash
+python scripts/setup_ossdd.py --dry-run
+python scripts/setup_ossdd.py --prompt-token
+python tools/validate_release.py --profile ossdd --yes
+```
+
+The hidden prompt accepts a read-only Hugging Face User Access Token or a blank
+response for anonymous access. Alternatively use an existing `hf auth login`
+or `HF_TOKEN`, or pass `--anonymous` to bypass all credentials. Do not paste
+tokens in commands or saved notebooks. The validation profile is offline and
+local only. See [OSSDD integration](docs/ossdd_integration.md) for exact
+revision, fingerprint, storage, authentication, scientific limitations and
+staged milestones.
+
 ### First setup or archive-backed recovery
 
 Only use this path to create or repair the source tree. Install a RAR-capable [7-Zip CLI](https://www.7-zip.org/) for extraction. Setup verifies the three original archives and can download missing archives with approval. Add `--offline` if all three are available locally. See [preparation and recovery](docs/preparation_workflow.md).

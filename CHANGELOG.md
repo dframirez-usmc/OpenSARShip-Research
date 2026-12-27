@@ -1,3 +1,11 @@
+# v0.21.0 — OSSDD acquisition and ingestion
+
+- Pin the official OSSDD ZIP revision and publisher SHA-256; support explicit download approval, a secure optional Hugging Face token, anonymous access and offline reuse.
+- Stage and verify safe extraction in an independent OSSDD source directory; inventory all source files, preserve native annotations and inspect TIFF headers without assuming a verified georeference.
+- Publish typed, content-addressed OSSDD Parquet catalogs and coverage summaries; preserve AABB/RBB annotation records separately.
+- Add standalone setup CLI/notebook, optional Hub dependencies and a local-only offline validation profile. No canonical OpenSARShip, enhanced VTOR, VQA or split policy changes.
+- Record the approved v0.21 decision register and phased acceptance design; product association and physical measurements remain future milestones.
+
 # v0.20.3 — Documentation Consolidation and Scientific Baseline Finalization
 
 - Record the complete v0.20.2 workstation validation, independent audit, exact stable fingerprints, task distributions, provenance, omission accounting, numerical review priorities and verified Cargo Barge grouping in the [scientific baseline dossier](docs/v0.20.3_scientific_baseline.md).

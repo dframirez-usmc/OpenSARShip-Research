@@ -100,6 +100,10 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
     plan += [step("pip-check", ["-m", "pip", "check"]),
                  step("pytest", ["-m", "pytest", "-q", "--junitxml", str(run / "pytest.xml")]),
                  step("compile", ["-m", "compileall", "-q", "src", "scripts", "tools", "reports/generate_reports.py"])]
+    if profile == "ossdd":
+        dest = run / "ossdd.json"
+        plan.append(step("ossdd-ingestion", ["scripts/setup_ossdd.py", "--offline", "--output", str(dest)], dest))
+        return plan
     if profile == "dataset-pipeline":
         if mode not in ("canonical","enhanced") or type(seed) is not int or not 0<test_fraction<1:
             raise ValueError("Invalid dataset pipeline options")
@@ -490,7 +494,7 @@ def parse_options():
     if set(ops).intersection({"split-data","vqa","vqa-unsplit"}):
         p.error("Historical split/VQA execution is retired. Use dataset-pipeline (optionally --skip-split) or the exact-model scripts.")
     if a.enhancement_version is None:
-        a.enhancement_version = "unsplit_v1" if LOCAL_ONLY.intersection(ops) else "v1"
+        a.enhancement_version = "unsplit_v1" if (LOCAL_ONLY - {"ossdd"}).intersection(ops) else "v1"
     if LOCAL_ONLY.intersection(ops) and a.publish:
         p.error(f"{a.profile} is local only. No publication authorized.")
     if a.canonical_only and "setup" not in ops:
