@@ -34,7 +34,7 @@ def main(argv=None):
         if args.check_annotations:
             report = check_annotations(root)
             print(json.dumps(report, indent=2, ensure_ascii=False))
-            return 0 if report["status"] == "PASSED" else 1
+            return 0 if report["status"] in ("PASSED", "PASSED_WITH_WARNINGS") else 1
         if args.check_auth:
             credential = token_for_download(anonymous=args.anonymous, prompt=args.prompt_token)
             check_access(credential)

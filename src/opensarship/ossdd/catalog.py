@@ -18,7 +18,7 @@ from ..split_exports import digest, plain, read_json, require, verify_manifest, 
 from . import annotations, inventory
 from .acquisition import ARCHIVE, check_file, directory, sha256
 
-SCHEMA = "opensarship-ossdd-catalog-v1"
+SCHEMA = "opensarship-ossdd-catalog-v2"
 ROLE_DIRECTORIES = {
     "chip_vv": ("vv", ("chip_vv_",), (".tif", ".tiff")),
     "chip_vh": ("vh", ("chip_vh_",), (".tif", ".tiff")),
@@ -47,7 +47,7 @@ SPECS = {
     ]),
     "annotation_files": pa.schema([
         ("file_id", S), ("patch_id", S), ("annotation_kind", S), ("declared_count", I),
-        ("parsed_count", I),
+        ("parsed_count", I), ("count_matches", B), ("missing_instance_index", I),
     ]),
     "detections": pa.schema([
         ("detection_id", S), ("patch_id", S), ("file_id", S), ("annotation_kind", S),
@@ -84,29 +84,47 @@ def check_annotations(root):
     archive = directory(root, "downloads", "ossdd") / ARCHIVE
     check_file(archive)
     require(archive.is_file(), "OSSDD archive is missing; acquire the official ZIP first")
-    file_counts, row_counts, missing_centers = Counter(), Counter(), Counter()
+    file_counts, row_counts, missing_centers, declared_rows = Counter(), Counter(), Counter(), Counter()
     failures, examples = Counter(), []
+    warnings, warning_examples = Counter(), []
+    warning_patches = set()
     with zipfile.ZipFile(archive) as zf:
         labels = [(rel, info, identify(rel)[0]) for rel, info in inventory.members(zf).items()
                   if identify(rel)[0] in ("aabb", "rbb")]
         for rel, info, kind in progress(labels, desc="Check OSSDD annotations"):
             file_counts[kind] += 1
             try:
-                _, boxes = annotations.parse_boxes_text(zf.read(info).decode("utf-8-sig"), kind, rel)
+                declared, boxes = annotations.parse_boxes_text(zf.read(info).decode("utf-8-sig"), kind, rel)
+                missing = annotations.missing_instance_index(declared, boxes, rel)
             except (ValueError, zipfile.BadZipFile) as exc:
                 failures[kind] += 1
                 if len(examples) < 20:
                     examples.append(str(exc))
                 continue
             row_counts[kind] += len(boxes)
+            declared_rows[kind] += declared
+            if missing is not None:
+                warnings[kind] += 1
+                warning_patches.add(identify(rel)[1])
+                if len(warning_examples) < 20:
+                    warning_examples.append(dict(relative_path=rel, annotation_kind=kind,
+                                                 declared_count=declared, parsed_count=len(boxes),
+                                                 missing_instance_index=missing))
             missing_centers[kind] += sum(row["center_x"] is None for row in boxes)
     kinds = ("aabb", "rbb")
-    return dict(status="PASSED" if all(file_counts[k] and not failures[k] for k in kinds) else "FAILED",
+    status = "FAILED" if not all(file_counts[k] and not failures[k] for k in kinds) else (
+        "PASSED_WITH_WARNINGS" if warnings else "PASSED")
+    return dict(status=status,
                 annotation_files={k: file_counts[k] for k in kinds},
                 parsed_rows={k: row_counts[k] for k in kinds},
+                declared_rows_in_parsed_files={k: declared_rows[k] for k in kinds},
+                count_mismatch_files={k: warnings[k] for k in kinds},
+                count_mismatch_patches=len(warning_patches),
+                example_count_warnings=warning_examples,
                 rows_without_source_center={k: missing_centers[k] for k in kinds},
                 failed_files={k: failures[k] for k in kinds}, example_errors=examples,
-                note="Annotation grammar/ZIP member CRC check only; no full archive SHA-256, "
+                note="Annotation grammar/ZIP member CRC check only; known single missing-index deficits are warnings; "
+                     "no inferred detections, full archive SHA-256, "
                      "extracted-file verification, catalog publication or scientific acceptance.")
 
 
@@ -219,8 +237,12 @@ def relations(source_dir, manifest):
                 continue
             file = roles[kind]
             count, boxes = annotations.parse_boxes(root / file["relative_path"], kind)
+            missing = annotations.missing_instance_index(count, boxes, file["relative_path"])
+            if missing is not None:
+                flags.append(f"{kind}_annotation_count_mismatch")
             annotation_files.append(dict(file_id=file["file_id"], patch_id=pid, annotation_kind=kind,
-                                         declared_count=count, parsed_count=len(boxes)))
+                                         declared_count=count, parsed_count=len(boxes),
+                                         count_matches=missing is None, missing_instance_index=missing))
             for row in boxes:
                 detections.append(dict(row, detection_id=stable_id("detection", file["file_id"], row["instance_index"]),
                                        patch_id=pid, file_id=file["file_id"], annotation_kind=kind,
@@ -240,6 +262,11 @@ def relations(source_dir, manifest):
         rasters=len(rasters), raster_header_geotiff_tags=sum(r["geotiff_tags_json"] not in (None, "{}") for r in rasters),
         aabb_annotations=sum(r["annotation_kind"] == "aabb" for r in detections),
         rbb_annotations=sum(r["annotation_kind"] == "rbb" for r in detections),
+        declared_annotation_rows={kind: sum(r["declared_count"] for r in annotation_files
+                                             if r["annotation_kind"] == kind) for kind in ("aabb", "rbb")},
+        count_mismatch_files={kind: sum(r["annotation_kind"] == kind and not r["count_matches"]
+                                         for r in annotation_files) for kind in ("aabb", "rbb")},
+        count_mismatch_patches=len({r["patch_id"] for r in annotation_files if not r["count_matches"]}),
         rows_without_source_center={kind: sum(r["annotation_kind"] == kind and r["center_x"] is None
                                               for r in detections) for kind in ("aabb", "rbb")},
         box_geometry_flags=dict(sorted(Counter(f for r in detections for f in r["geometry_flags"]).items())),

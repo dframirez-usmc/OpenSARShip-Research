@@ -112,7 +112,7 @@ def test_tamper_rejected_without_repair(tmp_path, monkeypatch):
     assert target.read_text() == "changed"
 
 
-@pytest.mark.parametrize("text", ["2\n1 0 0 1 1 0 0\n", "1\n1 nan 0 1 1 0 0\n",
+@pytest.mark.parametrize("text", ["3\n1 0 0 1 1 0 0\n", "1\n1 nan 0 1 1 0 0\n",
                                   "2\n1 0 0 1 1 0 0\n1 0 0 2 2 1 1\n", "1\n1 0 0\n"])
 def test_bad_annotation_rejected(tmp_path, text):
     path = tmp_path / "box.txt"
@@ -370,16 +370,89 @@ def test_annotation_preflight_aggregates_failures_and_continues(tmp_path):
     assert "expected 5" in report["example_errors"][0]
 
 
-def test_annotation_check_cli_is_read_only(monkeypatch, capsys):
+@pytest.mark.parametrize("status,code", [("FAILED", 1), ("PASSED", 0), ("PASSED_WITH_WARNINGS", 0)])
+def test_annotation_check_cli_is_read_only(monkeypatch, capsys, status, code):
     import runpy
     import opensarship.ossdd as ossdd
     import opensarship.ossdd.catalog as catalog
     script = Path(__file__).resolve().parents[1] / "scripts/setup_ossdd.py"
     monkeypatch.setattr(ossdd, "setup", lambda *args, **kw: pytest.fail("Unexpected acquisition"))
-    monkeypatch.setattr(catalog, "check_annotations", lambda root: {"status": "FAILED"})
+    monkeypatch.setattr(catalog, "check_annotations", lambda root: {"status": status})
     main = runpy.run_path(str(script))["main"]
-    assert main(["--check-annotations"]) == 1
-    assert '"status": "FAILED"' in capsys.readouterr().out
+    assert main(["--check-annotations"]) == code
+    assert f'"status": "{status}"' in capsys.readouterr().out
     with pytest.raises(SystemExit) as e:
         main(["--check-annotations", "--prompt-token"])
     assert e.value.code == 2
+
+
+@pytest.mark.parametrize("kind,coords", [("aabb", "1 2 7 5 4 4"), ("rbb", "1 2 7 2 7 5 1 5 4 4")])
+@pytest.mark.parametrize("missing", [1, 2, 3])
+def test_single_missing_index_preserves_source_rows(kind, coords, missing):
+    indices = [i for i in (1, 2, 3) if i != missing]
+    text = "3 \r\n" + "".join(f"{i} {coords} \r\n" for i in indices)
+    declared, rows = annotations.parse_boxes_text(text, kind, "example.txt")
+    assert declared == 3
+    assert [r["instance_index"] for r in rows] == indices
+    assert [r["source_line"] for r in rows] == [2, 3]
+    assert rows[0]["raw_line"] == f"{indices[0]} {coords} "
+    assert annotations.missing_instance_index(declared, rows, "example.txt") == missing
+
+
+@pytest.mark.parametrize("text", [
+    "3\n1 0 0 1 1\n",  # more than one missing
+    "1\n",              # empty positive declaration
+    "0\n1 0 0 1 1\n",  # extra row
+    "2\n0 0 0 1 1\n",  # zero-based deficit is not documented
+    "2\n3 0 0 1 1\n",  # out-of-declared-range index
+    "3\n1 0 0 1 1\n1 0 0 1 1\n",  # duplicate
+    "2\n1 0 0 nan 1\n",  # invalid coordinates even with a deficit
+    "2\n1 0 0 1 1 0\n",  # partial center
+    "9223372036854775808\n1 0 0 1 1\n",  # invalid int64 declaration
+])
+def test_other_count_or_row_errors_remain_fatal(text):
+    with pytest.raises(ValueError):
+        annotations.parse_boxes_text(text, "aabb", "example.txt")
+
+
+def test_one_row_deficit_preflight_and_catalog_same_evidence(tmp_path, monkeypatch):
+    aabb = "3 \r\n1 1 2 7 5 4 4\r\n3 2 3 8 6 5 5\r\n"
+    rbb = "3 \r\n1 1 2 7 2 7 5 1 5 4 4\r\n3 2 3 8 3 8 6 2 6 5 5\r\n"
+    path = fixture_zip(tmp_path / "downloads" / "ossdd" / a.ARCHIVE, aabb=aabb, rbb=rbb)
+    before = path.read_bytes()
+    monkeypatch.setattr(a, "ARCHIVE_SHA256", a.sha256(path))
+    report = check_annotations(tmp_path)
+    assert report["status"] == "PASSED_WITH_WARNINGS"
+    assert report["failed_files"] == {"aabb": 0, "rbb": 0}
+    assert report["count_mismatch_files"] == {"aabb": 1, "rbb": 1}
+    assert report["count_mismatch_patches"] == 1
+    assert report["declared_rows_in_parsed_files"] == {"aabb": 3, "rbb": 3}
+    assert report["parsed_rows"] == {"aabb": 2, "rbb": 2}
+    assert [w["missing_instance_index"] for w in report["example_count_warnings"]] == [2, 2]
+    assert not (tmp_path / "enhancements").exists()
+    result = setup(tmp_path, offline=True)
+    assert setup(tmp_path, offline=True) == result
+    assert path.read_bytes() == before
+    catalog = Catalog(result["local"]["catalog"])
+    labels = catalog.read("annotation_files").to_pylist()
+    assert all((r["declared_count"], r["parsed_count"], r["count_matches"],
+                r["missing_instance_index"]) == (3, 2, False, 2) for r in labels)
+    patch = catalog.read("patches").to_pylist()[0]
+    assert not patch["complete"]
+    assert {"aabb_annotation_count_mismatch", "rbb_annotation_count_mismatch"} <= set(patch["flags"])
+    rows = catalog.read("detections").to_pylist()
+    assert [r["instance_index"] for r in rows] == [1, 3, 1, 3]
+    assert len({r["detection_id"] for r in rows}) == 4
+    assert result["metrics"]["count_mismatch_files"] == report["count_mismatch_files"]
+    assert result["metrics"]["count_mismatch_patches"] == 1
+    assert result["metrics"]["declared_annotation_rows"] == {"aabb": 3, "rbb": 3}
+    assert result["metrics"]["aabb_annotations"] == 2 and result["metrics"]["rbb_annotations"] == 2
+
+
+def test_preflight_failure_has_precedence_over_count_warning(tmp_path):
+    fixture_zip(tmp_path / "downloads" / "ossdd" / a.ARCHIVE,
+                aabb="2\n1 1 2 7 5 4 4\n", rbb="1\n1 bad\n")
+    report = check_annotations(tmp_path)
+    assert report["status"] == "FAILED"
+    assert report["count_mismatch_files"] == {"aabb": 1, "rbb": 0}
+    assert report["failed_files"] == {"aabb": 0, "rbb": 1}

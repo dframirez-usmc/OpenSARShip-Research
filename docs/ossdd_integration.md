@@ -1,6 +1,6 @@
 # Improvement 7 — OpenSARShip-Ship Detection Dataset (OSSDD) integration
 
-**Status: v0.21.2 acquisition and standalone ingestion implemented; workstation acquisition, extraction and source verification passed; full catalog validation pending.** No source-product registrations or physical geometry measurements have been accepted. The original OpenSARShip chips focus on a selected vessel; a detector requires spatial annotations for all labeled objects in a defined image region, including background and crowded contexts.
+**Status: v0.21.3 acquisition and standalone ingestion implemented; workstation acquisition, extraction and source verification passed; full catalog validation pending.** No source-product registrations or physical geometry measurements have been accepted. The original OpenSARShip chips focus on a selected vessel; a detector requires spatial annotations for all labeled objects in a defined image region, including background and crowded contexts.
 
 ## Source and opportunity
 
@@ -8,7 +8,7 @@ Hammer et al., [OSSDD – a New Open Dataset for Sentinel-1 Ship Detection](http
 
 The dataset card currently identifies its annotations, metadata and code as CC BY-NC-SA 4.0 (the prose uses an inconsistent short title; the SPDX-like tag and license identifier specify NonCommercial/ShareAlike). Confirm with authors before reuse beyond the stated terms. Underlying Sentinel imagery remains subject to Copernicus terms; see [publication and licensing](dataset_publication.md). Pin the exact dataset revision and license evidence before importing data.
 
-## v0.21.2 workstation workflow
+## v0.21.3 workstation workflow
 
 Install the optional OSSDD dependencies (included in the regular requirements):
 `python -m pip install -r requirements.txt` or `python -m pip install -e ".[parquet,ossdd]"`.
@@ -82,9 +82,30 @@ their indices or force equal counts.
 v0.21.2 accepts either complete coordinate-only rows (5 AABB / 9 RBB fields)
 or rows with an explicit center pair (7 AABB / 11 RBB). Missing centers are
 null source evidence, not calculated from the coordinates. Partial center
-pairs, unknown extra fields, malformed counts, duplicate indices and
+pairs, unknown extra fields, invalid count headers, duplicate indices and
 nonfinite values remain errors. The source line and ordered coordinates are
 preserved, and the catalog summary counts rows without source centers by kind.
+
+The v0.21.2 workstation preflight checked 30,322 annotation members (15,161
+of each kind). Twelve files failed only on declared-count mismatches; the
+other files parsed 55,033 AABB and 53,355 RBB rows. Independent examination
+of the twelve supplied files confirms six matching patch pairs with exactly
+one missing one-based index per file, the same absent index in each pair.
+Each kind declares 93 rows but has 87 valid rows. This is an observed source
+discrepancy, not proof of why a row is absent, vessel correspondence, or a
+license to infer a missing box.
+
+v0.21.3 treats **only** a nonempty one-based set missing exactly one index
+within the declared range as a warning. This applies separately to each
+annotation kind; counts and identities are not reconciled across kinds.
+All other count discrepancies remain fatal. Preserve all observed rows and
+original indices. Catalog schema v2 stores `declared_count`,
+`parsed_count`, `count_matches` and nullable `missing_instance_index` in
+`annotation_files` and flags affected patches as incomplete using
+`aabb_annotation_count_mismatch` or `rbb_annotation_count_mismatch`.
+The absent declared index is diagnostic evidence, not a detection. No raw
+source files are modified and no new physical measurements or training
+eligibility decisions are made.
 
 For an already downloaded archive, run:
 
@@ -95,8 +116,8 @@ python scripts/setup_ossdd.py --offline
 
 The first command reads only recognized annotation members from the local ZIP,
 checks their CRCs and grammar, and aggregates failure counts and bounded
-filename/line diagnostics. It performs no network access, extraction, catalog
-writes or full archive SHA-256 scan, and exits nonzero on failures.
+filename/line diagnostics, declared and parsed row totals for successfully parsed files, and bounded count-warning examples. It performs no network access, extraction, catalog
+writes or full archive SHA-256 scan. `PASSED` and `PASSED_WITH_WARNINGS` exit zero; `FAILED` exits nonzero and takes precedence over warnings.
 It is not an integrity or scientific acceptance receipt. The second command
 rehashes the pinned archive, verifies the existing extracted source, and
 builds the new content-addressed catalog without downloading or re-extracting
@@ -120,7 +141,7 @@ rbb = catalog.read("detections", filters=[("annotation_kind", "=", "rbb")])
 
 Every source file is retained, including unrecognized files; missing or
 inconsistent patch roles and header/geometry flags are reported for review.
-Malformed annotation counts and nonfinite coordinates stop ingestion.
+Unsupported count discrepancies, malformed annotation rows and nonfinite coordinates stop ingestion. Review count-warning patches before any downstream scientific acceptance.
 AABB and RBB indices are separate source-scoped namespaces; no cross-kind
 correspondence, metric measurements or geographic transforms are inferred.
 Source splits are retained, not reused as the current VQA benchmark.

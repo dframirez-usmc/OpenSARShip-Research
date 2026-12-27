@@ -79,7 +79,7 @@ Complete enhanced validation also performs an independent, read-only benchmark a
 
 Open `reports/validation/<run-id>/validation_report.md` and `dataset-pipeline.json` for the exact catalog/output locations, counts, fingerprints, timings and class-coverage results. This validation profile is local only. TRAIN retains all emitted classes; TEST coverage is best effort when leakage groups are indivisible. The benchmark does not claim acquisition disjointness or perfect physical-vessel identification.
 
-### v0.21.2 optional OSSDD acquisition and ingestion
+### v0.21.3 optional OSSDD acquisition and ingestion
 
 The canonical v0.20.3 scientific baseline remains unchanged. Download and
 verify the independent OSSDD source only when explicitly requested:
@@ -98,7 +98,7 @@ The hidden prompt accepts a read-only Hugging Face User Access Token or a blank
 response for anonymous access. Alternatively use an existing `hf auth login`
 or `HF_TOKEN`, or pass `--anonymous` to bypass all credentials. Do not paste
 tokens in commands or saved notebooks. The validation profile is offline and
-local only. The access-only check confirms token identity and pinned archive access separately before any transfer; it does not guarantee completion of a subsequent transfer. The local annotation-only check reads the ZIP without a full source hash scan; it is diagnostic, not integrity validation. Offline setup verifies and reuses the downloaded ZIP and extracted source. See [OSSDD integration](docs/ossdd_integration.md) for exact
+local only. The access-only check confirms token identity and pinned archive access separately before any transfer; it does not guarantee completion of a subsequent transfer. The local annotation-only check reads the ZIP without a full source hash scan; it is diagnostic, not integrity validation. A narrowly recognized single missing-index deficit produces `PASSED_WITH_WARNINGS`; the source catalog preserves actual rows and marks affected patches incomplete. Review the warnings before downstream scientific use. Offline setup verifies and reuses the downloaded ZIP and extracted source. See [OSSDD integration](docs/ossdd_integration.md) for exact
 revision, fingerprint, storage, authentication, scientific limitations and
 staged milestones.
 

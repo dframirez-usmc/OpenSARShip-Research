@@ -25,7 +25,7 @@ def parse_boxes_text(text, kind, name):
     count_line = nonempty[0][1].strip()
     require(re.fullmatch(r"[0-9]+", count_line) is not None, f"Invalid declared count: {name}")
     declared = int(count_line)
-    require(declared == len(nonempty) - 1, f"Annotation count mismatch: {name}")
+    require(declared <= 2**63 - 1, f"Invalid declared count: {name}")
     seen = set()
     result = []
     for line_number, raw in nonempty[1:]:
@@ -51,7 +51,26 @@ def parse_boxes_text(text, kind, name):
         center_x, center_y = values[coordinate_count:] or (None, None)
         result.append(dict(instance_index=instance, source_line=line_number, raw_line=raw,
                            coordinates=values[:coordinate_count], center_x=center_x, center_y=center_y))
+    missing_instance_index(declared, result, name)
     return declared, result
+
+
+def missing_instance_index(declared, rows, name):
+    """Recognize the observed one-row deficit without repairing source annotations.
+
+    All rows have already passed numeric/uniqueness checks. Count mismatches
+    are accepted only for a nonempty, one-based set missing exactly one index
+    in the declared range. The absent index is evidence, not a detection.
+    """
+    parsed = len(rows)
+    if parsed == declared:
+        return None
+    indices = {row["instance_index"] for row in rows}
+    require(parsed > 0 and parsed == declared - 1 and len(indices) == parsed
+            and all(1 <= i <= declared for i in indices),
+            f"Unsupported annotation count mismatch: {name}: declared {declared}, parsed {parsed}")
+    # Arithmetic avoids allocating a range from an untrusted declared count.
+    return declared * (declared + 1) // 2 - sum(indices)
 
 
 def geometry_flags(kind, row, width, height):

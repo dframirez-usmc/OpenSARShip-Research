@@ -1,3 +1,9 @@
+# v0.21.3 — OSSDD source annotation count discrepancy accounting
+
+- Recognize the verified source pattern: a nonempty one-based annotation file missing exactly one index within its declared count. Retain all valid source rows, original indices and declared count, without manufacturing a missing annotation or editing the ZIP/extracted source. Other count discrepancies, malformed rows, duplicate indices and nonfinite coordinates remain fatal.
+- Report `PASSED_WITH_WARNINGS` (exit 0) for this pattern when no hard failures occur; report all warning totals, declared/parsed rows and bounded missing-index examples. Catalog v2 records declared/parsed counts, count agreement and the absent declared index in `annotation_files`; affected patch records are flagged incomplete.
+- Workstation v0.21.2 preflight examined 30,322 annotation files and reported 12 count mismatches (six AABB/RBB patch pairs). All 12 supplied files independently passed corrected parsing and local fixture ingestion using synthetic rasters; preserve 87 AABB and 87 RBB actual rows, versus 93 declared for each kind. Full pinned catalog validation still pending; no canonical or benchmark changes.
+
 # v0.21.2 — OSSDD native annotation parsing correction
 
 - Match confirmed native AABB coordinate-only rows and RBB rows with explicit centers. Accept exactly the coordinate fields, optionally followed by a complete center pair; preserve absent centers as null and preserve raw source lines, original coordinates and separate annotation namespaces.
