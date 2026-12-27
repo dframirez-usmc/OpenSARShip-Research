@@ -1,6 +1,7 @@
 """Explicit acquisition of one pinned official OSSDD revision (no implicit network)."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 import getpass
 import logging
 import os
@@ -102,29 +103,128 @@ def verified_archive(path):
     return path
 
 
-def hub_download(dest, filename, token):
-    from huggingface_hub import hf_hub_download
-    # HF_DEBUG can generate request traces. Do not permit authenticated debug requests.
+class HubAccessError(RuntimeError):
+    """Sanitized diagnostics: never expose an upstream exception or request."""
+
+
+def failure_detail(exc):
+    """Identify known failure categories without copying provider response text."""
+    seen = set()
+    chain = []
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        chain.append(exc)
+        exc = exc.__cause__ or exc.__context__
+    for item in chain:
+        status = getattr(getattr(item, "response", None), "status_code", None)
+        if isinstance(status, int) and 100 <= status <= 599:
+            guidance = {
+                401: "Unauthorized: token may be invalid, expired or revoked; check the read token.",
+                403: "Forbidden: check token scope and dataset read permission.",
+                404: "Not found: check the pinned revision/file and read permission.",
+                429: "Rate limited: wait and retry; authenticated access may help.",
+            }.get(status, "Hub service error; retry later." if status >= 500 else "Hub request rejected.")
+            return f"HTTP {status}. {guidance}"
+    names = {type(item).__name__ for item in chain}
+    if "OfflineModeIsEnabled" in names or "LocalEntryNotFoundError" in names:
+        return "Hub offline/cache lookup failed. Check HF_HUB_OFFLINE and connectivity."
+    if "RevisionNotFoundError" in names or "EntryNotFoundError" in names or "RemoteEntryNotFoundError" in names:
+        return "Pinned revision or file unavailable. Do not substitute a different revision."
+    if "RepositoryNotFoundError" in names:
+        return "Repository unavailable or access denied; check token scope."
+    if names & {"Timeout", "TimeoutError", "ConnectTimeout", "ReadTimeout", "WriteTimeout", "PoolTimeout", "ReadTimeoutError"}:
+        return "Network timeout. Check connectivity and retry."
+    if names & {"SSLError", "SSLCertVerificationError", "CertificateError"}:
+        return "TLS certificate verification failed. Check system/trusted CA certificates; do not disable TLS verification."
+    for item in chain:
+        if isinstance(item, OSError):
+            winerror = getattr(item, "winerror", None)
+            errno = getattr(item, "errno", None)
+            numbers = []
+            if type(winerror) is int:
+                numbers.append(f"WinError {winerror}")
+            if type(errno) is int:
+                numbers.append(f"errno {errno}")
+            if numbers:
+                return "Filesystem/OS error (" + ", ".join(numbers) + "). Check download path, permissions, free space and cache."
+    if names & {"ConnectionError", "ConnectError", "ProxyError", "NetworkError", "ReadError", "RemoteProtocolError"}:
+        return "Network/connection error. Check proxy, TLS trust and Internet connectivity."
+    if names & {"TypeError", "HFValidationError", "ValueError"}:
+        return "Hub client argument/validation error. Check installed huggingface_hub version and local path."
+    return "Unclassified Hub client/transfer error. Check connectivity, Hub client installation and local cache."
+
+
+@contextmanager
+def quiet_hub(token):
+    # HF_DEBUG can emit request traces; reject it before any authenticated call.
     if token and os.environ.get("HF_DEBUG", "").strip().upper() in {"1", "ON", "YES", "TRUE"}:
         raise ValueError("Disable HF_DEBUG before using authenticated OSSDD acquisition")
-    logger = logging.getLogger("huggingface_hub")
-    level = logger.level
+    loggers = [logging.getLogger(name) for name in ("huggingface_hub", "httpx", "httpcore", "urllib3")]
+    levels = [logger.level for logger in loggers]
     try:
-        logger.setLevel(logging.WARNING)
-        path = Path(hf_hub_download(
-            repo_id=REPO_ID, repo_type="dataset", revision=REVISION,
-            filename=filename, local_dir=dest, token=token, endpoint=ENDPOINT,
-        ))
-    except Exception:
-        # Provider exceptions may contain URLs, request information or credentials.
-        # Do not print, persist, or chain raw exception messages.
-        raise RuntimeError(f"OSSDD {filename} download unsuccessful. Check network/access credentials, then retry (resumable Hub cache).") from None
+        for logger in loggers:
+            logger.setLevel(logging.CRITICAL + 1)
+        yield
     finally:
-        logger.setLevel(level)
+        for logger, level in zip(loggers, levels):
+            logger.setLevel(level)
+
+
+def check_access(token):
+    """Verify token identity and pinned archive metadata, without downloading files.
+
+    Identity verification and file access are separate on purpose: a valid token
+    need not have permission for every dataset and a public file can be anonymous.
+    """
+    from huggingface_hub import HfApi, get_hf_file_metadata, hf_hub_url
+    with quiet_hub(token):
+        if token:
+            print("Hugging Face authentication: checking token...", flush=True)
+            try:
+                identity = HfApi(endpoint=ENDPOINT).whoami(token=token)
+            except Exception as exc:
+                raise HubAccessError("Hugging Face authentication: FAILED. " + failure_detail(exc)) from None
+            if not isinstance(identity, dict) or not identity.get("name"):
+                raise HubAccessError("Hugging Face authentication: FAILED. Hub returned no verified account identity.")
+            print("Hugging Face authentication: PASSED (token accepted by Hub)", flush=True)
+        else:
+            print("Hugging Face authentication: anonymous (no token sent)", flush=True)
+        try:
+            url = hf_hub_url(repo_id=REPO_ID, repo_type="dataset", revision=REVISION,
+                             filename=ARCHIVE, endpoint=ENDPOINT)
+            meta = get_hf_file_metadata(url, token=token, timeout=30)
+        except Exception as exc:
+            raise HubAccessError("OSSDD pinned archive access: FAILED. " + failure_detail(exc)) from None
+        if meta.commit_hash != REVISION:
+            raise HubAccessError("OSSDD pinned archive access: FAILED. Hub revision does not match the pinned revision.")
+        if type(meta.size) is not int or meta.size <= 0:
+            raise HubAccessError("OSSDD pinned archive access: FAILED. Hub returned no valid file size.")
+        # LFS/Xet ETags are not universally SHA-256. The downloaded archive
+        # must still independently match ARCHIVE_SHA256 before ingestion.
+        print(f"OSSDD pinned archive access: PASSED ({meta.size / 1e9:.2f} GB)", flush=True)
+    return meta.size
+
+
+def hub_download(dest, filename, token):
+    from huggingface_hub import hf_hub_download
+    # The archive/extractor retains extended paths for filesystem safety. The
+    # Hub SDK constructs cache paths internally; use a conventional absolute
+    # Windows drive/UNC path at its API boundary, not the extended namespace.
+    hub_dir = Path(acq.ordinary_path(dest))
+    with quiet_hub(token):
+        try:
+            path = Path(hf_hub_download(
+                repo_id=REPO_ID, repo_type="dataset", revision=REVISION,
+                filename=filename, local_dir=hub_dir, token=token, endpoint=ENDPOINT,
+            ))
+        except Exception as exc:
+            raise HubAccessError(f"OSSDD {filename} download unsuccessful. " + failure_detail(exc)) from None
     expected = dest / filename
     if Path(acq.ordinary_path(path.resolve())) != Path(acq.ordinary_path(expected.resolve())):
         raise ValueError("Hub returned unexpected download path")
     check_file(expected)
+    if not expected.is_file():
+        raise ValueError("Hub returned without creating the expected file")
     return expected
 
 
@@ -159,9 +259,15 @@ def acquire(root, *, offline=False, assume_yes=False, anonymous=False,
             if not approved:
                 raise PermissionError("OSSDD download not authorized")
         credential = token_for_download(anonymous=anonymous, prompt=prompt_token, token=token)
-        print("Hugging Face access: " + ("authenticated" if credential else "anonymous"), flush=True)
+        archive_bytes = check_access(credential)
+        check_space(dest, archive_bytes)
         if not card.exists():
-            hub_download(dest, "README.md", credential)
+            try:
+                hub_download(dest, "README.md", credential)
+            except HubAccessError as exc:
+                if card.exists() or card.is_symlink():
+                    raise ValueError("README transfer failed but left a file; preserve or move it before retrying") from None
+                print(f"WARNING: {exc} Dataset card is optional; continuing with the same verified access mode.", flush=True)
         hub_download(dest, ARCHIVE, credential)
     # A manually placed official ZIP needs no credentials/network; a missing
     # README is recorded instead of fetching it behind the user's back.

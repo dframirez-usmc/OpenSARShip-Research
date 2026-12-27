@@ -1,3 +1,10 @@
+# v0.21.1 — OSSDD acquisition/authentication correction
+
+- Verify supplied credentials against Hugging Face's account endpoint and separately preflight the pinned archive metadata before a transfer. Add `--check-auth` for an explicit authentication/access-only check.
+- Pass conventional absolute paths to the Hub client on Windows, preserving extended paths for local extraction; expose sanitized HTTP status, filesystem and network diagnostics instead of unconditionally hiding useful errors.
+- Permit a failed optional README transfer after successful archive access preflight without changing or bypassing archive integrity verification. Invalid authentication still stops acquisition.
+- This patch supersedes the tested v0.21.0 acquisition implementation; planned product/structural integration moves to the next milestone. No scientific policy or source fingerprint changes.
+
 # v0.21.0 — OSSDD acquisition and ingestion
 
 - Pin the official OSSDD ZIP revision and publisher SHA-256; support explicit download approval, a secure optional Hugging Face token, anonymous access and offline reuse.

@@ -3,6 +3,7 @@ import io
 import json
 from pathlib import Path
 import stat
+from types import SimpleNamespace
 import zipfile
 
 import numpy as np
@@ -137,6 +138,7 @@ def test_download_token_passed_without_persistence(tmp_path, monkeypatch, capsys
         p.write_bytes(fixture.read_bytes() if p.name == a.ARCHIVE else b"fixture README")
         return str(p)
     monkeypatch.setattr(hf, "hf_hub_download", download)
+    monkeypatch.setattr(a, "check_access", lambda token: fixture.stat().st_size)
     kwargs = {"anonymous": True} if secret is False else {"token": secret}
     _, receipt = a.acquire(tmp_path, assume_yes=True, **kwargs)
     assert [c["filename"] for c in calls] == ["README.md", a.ARCHIVE]
@@ -178,3 +180,130 @@ def test_download_decline_no_network(tmp_path, monkeypatch):
     monkeypatch.setattr(a, "token_for_download", lambda **kw: pytest.fail("credential access not approved"))
     with pytest.raises(PermissionError):
         a.acquire(tmp_path)
+
+def mock_access(monkeypatch, *, whoami=None, metadata=None):
+    import huggingface_hub as hf
+    calls = []
+    class Api:
+        def __init__(self, **kwargs):
+            assert kwargs["endpoint"] == a.ENDPOINT
+        def whoami(self, *, token):
+            calls.append(("whoami", token))
+            return whoami(token) if whoami else {"name": "test-user"}
+    def get_metadata(url, *, token, timeout):
+        calls.append(("metadata", token))
+        assert a.REVISION in url and a.ARCHIVE in url
+        return metadata(token) if metadata else SimpleNamespace(commit_hash=a.REVISION, size=1234)
+    monkeypatch.setattr(hf, "HfApi", Api)
+    monkeypatch.setattr(hf, "get_hf_file_metadata", get_metadata)
+    return calls
+
+
+@pytest.mark.parametrize("token", ["test-secret", False])
+def test_access_preflight_separates_identity_and_archive(monkeypatch, capsys, token):
+    calls = mock_access(monkeypatch)
+    assert a.check_access(token) == 1234
+    out = capsys.readouterr().out
+    assert "pinned archive access: PASSED" in out
+    if token:
+        assert calls == [("whoami", token), ("metadata", token)]
+        assert "authentication: PASSED" in out
+        assert token not in out and "test-user" not in out
+    else:
+        assert calls == [("metadata", False)]
+        assert "authentication: anonymous" in out and "authentication: PASSED" not in out
+
+
+@pytest.mark.parametrize("stage,status", [("whoami", 401), ("metadata", 403), ("metadata", 404), ("metadata", 429)])
+def test_rejected_access_reports_status_without_secret(monkeypatch, capsys, stage, status):
+    token = "test-secret"
+    def fail(_):
+        error = RuntimeError("private request: " + token)
+        error.response = SimpleNamespace(status_code=status)
+        raise error
+    calls = mock_access(monkeypatch, **{stage: fail})
+    with pytest.raises(a.HubAccessError, match=f"HTTP {status}") as exc:
+        a.check_access(token)
+    assert token not in str(exc.value) and exc.value.__suppress_context__
+    out = capsys.readouterr().out
+    if stage == "whoami":
+        assert "authentication: PASSED" not in out and calls == [("whoami", token)]
+    else:
+        assert "authentication: PASSED" in out and "pinned archive access: PASSED" not in out
+
+
+def test_pinned_revision_not_silently_changed(monkeypatch):
+    mock_access(monkeypatch, metadata=lambda _: SimpleNamespace(commit_hash="different", size=1234))
+    with pytest.raises(a.HubAccessError, match="revision does not match"):
+        a.check_access(False)
+
+
+def test_readme_failure_does_not_block_verified_archive(tmp_path, monkeypatch, capsys):
+    ref = fixture_zip(tmp_path / "reference.zip")
+    monkeypatch.setattr(a, "ARCHIVE_SHA256", a.sha256(ref))
+    monkeypatch.setattr(a, "ARCHIVE_ESTIMATE", 1)
+    monkeypatch.setattr(a, "check_access", lambda token: ref.stat().st_size)
+    calls = []
+    def download(dest, filename, token):
+        calls.append((filename, token))
+        if filename == "README.md":
+            raise a.HubAccessError("OSSDD README.md download unsuccessful. HTTP 404.")
+        path = dest / filename
+        path.write_bytes(ref.read_bytes())
+        return path
+    monkeypatch.setattr(a, "hub_download", download)
+    _, receipt = a.acquire(tmp_path, assume_yes=True, token="test-secret")
+    assert calls == [("README.md", "test-secret"), (a.ARCHIVE, "test-secret")]
+    assert receipt["card_sha256"] is None
+    assert "Dataset card is optional" in capsys.readouterr().out
+
+
+def test_invalid_token_stops_before_any_transfer(tmp_path, monkeypatch):
+    monkeypatch.setattr(a, "ARCHIVE_ESTIMATE", 1)
+    def fail(_):
+        raise a.HubAccessError("Authentication failed")
+    monkeypatch.setattr(a, "check_access", fail)
+    monkeypatch.setattr(a, "hub_download", lambda *args: pytest.fail("Unexpected transfer"))
+    with pytest.raises(a.HubAccessError):
+        a.acquire(tmp_path, assume_yes=True, token="test-secret")
+
+
+def test_hub_uses_ordinary_local_directory(tmp_path, monkeypatch):
+    import huggingface_hub as hf
+    # Simulate the extended-to-ordinary path boundary independently of host OS.
+    actual = tmp_path / "actual"
+    actual.mkdir()
+    extended = tmp_path / "extended"
+    real_ordinary = a.acq.ordinary_path
+    def ordinary(path):
+        return str(actual) if path == extended else real_ordinary(path)
+    monkeypatch.setattr(a.acq, "ordinary_path", ordinary)
+    def fake_download(**kwargs):
+        assert kwargs["local_dir"] == actual
+        path = kwargs["local_dir"] / "README.md"
+        path.write_text("card")
+        return str(path)
+    monkeypatch.setattr(hf, "hf_hub_download", fake_download)
+    # Return-path validation still rejects a different actual destination.
+    with pytest.raises(ValueError, match="unexpected download path"):
+        a.hub_download(extended, "README.md", False)
+
+
+def test_os_error_diagnostic_is_sanitized():
+    exc = OSError(13, "private token or pathname")
+    detail = a.failure_detail(exc)
+    assert "errno 13" in detail and "private" not in detail
+
+
+def test_auth_check_cli_no_download(monkeypatch, capsys):
+    import runpy
+    script = Path(__file__).resolve().parents[1] / "scripts/setup_ossdd.py"
+    monkeypatch.setattr(a, "token_for_download", lambda **kw: "test-secret")
+    calls = []
+    monkeypatch.setattr(a, "check_access", lambda token: calls.append(token))
+    import opensarship.ossdd as ossdd
+    monkeypatch.setattr(ossdd, "setup", lambda *args, **kw: pytest.fail("Unexpected acquisition"))
+    main = runpy.run_path(str(script))["main"]
+    assert main(["--check-auth", "--prompt-token"]) == 0
+    assert calls == ["test-secret"]
+    assert "No dataset files downloaded" in capsys.readouterr().out

@@ -5,14 +5,16 @@ import json
 from pathlib import Path
 
 from opensarship.ossdd import setup
-from opensarship.ossdd.acquisition import plan
+from opensarship.ossdd.acquisition import HubAccessError, check_access, plan, token_for_download
 from opensarship.split_exports import write_json
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dry-run", action="store_true", help="Read-only local plan; no network, token lookup or writes")
-    parser.add_argument("--offline", action="store_true", help="Verify and ingest the local official ZIP; never contact Hugging Face")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", help="Read-only local plan; no network, token lookup or writes")
+    mode.add_argument("--offline", action="store_true", help="Verify and ingest the local official ZIP; never contact Hugging Face")
+    mode.add_argument("--check-auth", action="store_true", help="Check authentication and pinned archive access without downloading")
     parser.add_argument("--yes", action="store_true", help="Explicitly authorize the large download")
     auth = parser.add_mutually_exclusive_group()
     auth.add_argument("--prompt-token", action="store_true", help="Hidden token input (blank = anonymous)")
@@ -21,9 +23,21 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.offline and args.prompt_token:
         parser.error("--offline cannot prompt for a token")
+    if args.check_auth and args.output:
+        parser.error("--check-auth does not create a validation receipt")
     root = Path(__file__).resolve().parents[1]
-    result = plan(root) if args.dry_run else setup(root, offline=args.offline,
-                    assume_yes=args.yes, anonymous=args.anonymous, prompt_token=args.prompt_token)
+    try:
+        if args.check_auth:
+            credential = token_for_download(anonymous=args.anonymous, prompt=args.prompt_token)
+            check_access(credential)
+            print("Access check complete. No dataset files downloaded.")
+            return 0
+        result = plan(root) if args.dry_run else setup(root, offline=args.offline,
+                        assume_yes=args.yes, anonymous=args.anonymous, prompt_token=args.prompt_token)
+    except HubAccessError as exc:
+        import sys
+        print(f"ERROR: {exc}", file=sys.stderr, flush=True)
+        return 1
     if args.output and not args.dry_run:
         write_json(args.output, result)
     print(json.dumps(result.get("metrics", result), indent=2, ensure_ascii=False))

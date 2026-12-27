@@ -8,7 +8,7 @@ Hammer et al., [OSSDD – a New Open Dataset for Sentinel-1 Ship Detection](http
 
 The dataset card currently identifies its annotations, metadata and code as CC BY-NC-SA 4.0 (the prose uses an inconsistent short title; the SPDX-like tag and license identifier specify NonCommercial/ShareAlike). Confirm with authors before reuse beyond the stated terms. Underlying Sentinel imagery remains subject to Copernicus terms; see [publication and licensing](dataset_publication.md). Pin the exact dataset revision and license evidence before importing data.
 
-## v0.21.0 workstation workflow
+## v0.21.1 workstation workflow
 
 Install the optional OSSDD dependencies (included in the regular requirements):
 `python -m pip install -r requirements.txt` or `python -m pip install -e ".[parquet,ossdd]"`.
@@ -23,6 +23,7 @@ automatically downloads OSSDD.
 
 ```bash
 python scripts/setup_ossdd.py --dry-run
+python scripts/setup_ossdd.py --check-auth --prompt-token
 python scripts/setup_ossdd.py --prompt-token
 python scripts/setup_ossdd.py --anonymous
 python scripts/setup_ossdd.py --offline
@@ -41,7 +42,23 @@ acceptance. Hugging Face Xet-backed transfers can benefit from authenticated
 access; throughput depends on service quotas and network conditions. For
 optional transfer tuning consult the [Hub download documentation](https://huggingface.co/docs/huggingface_hub/en/package_reference/file_download).
 An invalid credential does not silently trigger an anonymous download.
-The Hub client manages transfer cache/resume.
+The optional `--check-auth --prompt-token` command requests a transient token
+and verifies it with the Hub identity endpoint, then checks access to the
+exact pinned ZIP using file metadata (no archive/README transfer). Blank
+input explicitly selects anonymous access. A successful token check prints
+`Hugging Face authentication: PASSED (token accepted by Hub)`; a subsequent
+`OSSDD pinned archive access: PASSED` confirms the metadata request succeeded
+for the exact pinned revision, not that the full transfer has completed.
+No username, token, request URL, or response body is logged. Errors provide
+sanitized status codes and categories (401 invalid/expired credential,
+403 permission, 404 pinned source unavailable, 429 throttling, network/OS
+failure). Do not disable TLS verification. A failure to fetch the optional
+README after successful archive access checks is reported as a warning and
+does not block the ZIP download; an absent card hash remains null.
+The Hub client manages transfer cache/resume. The previous v0.21.0 log
+labelled a nonempty token authenticated before actually verifying it.
+Normal absolute drive/UNC paths are now used at the Hub SDK boundary; local
+extraction continues to use the repository's extended Windows paths.
 
 The ZIP and upstream README (downloaded on first online acquisition) reside
 under `downloads/ossdd/`, with a local source receipt. A manually downloaded
