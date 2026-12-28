@@ -1,3 +1,9 @@
+# v0.21.5.post1 — Windows association path normalization
+
+- Normalize the canonical model component path at the association boundary before hashing relative manifest references, including ordinary, extended-length and workspace-relative paths. Maintain containment and reparse-point checks.
+- Add end-to-end replay regression coverage for all three path forms. Addresses the Windows `test_build_actual_tiffs_and_replay` failure from v0.21.5 (641 passed, 1 failed; real association step not reached).
+- Preserve the verified OSSDD structural component and canonical model identities; no registration-policy or scientific-label change. Association artifacts use the updated generator identity.
+
 # v0.21.5 — Native GRD registration and OSSDD spatial association candidates
 
 - Introduce deterministic prefix/split pilot and full offline search against an exact verified canonical or enhanced VTOR model and an exact structural OSSDD component.

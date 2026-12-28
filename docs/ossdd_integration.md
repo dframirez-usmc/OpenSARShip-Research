@@ -238,6 +238,13 @@ v0.21.5 registration/spatial association.
 
 ## v0.21.5 native GRD registration and association candidates
 
+**v0.21.5.post1:** canonical component paths are normalized to the trusted
+workspace filesystem namespace before hashing portable references. This fixes
+the Windows ordinary/extended-length path mismatch reported during the
+v0.21.5 synthetic TIFF regression test. Previously verified canonical and
+structural OSSDD components remain valid; the real pilot can be rerun with
+the same exact input paths.
+
 The workstation v0.21.4 validation (commit `50d12808d63ad2fe726ef2a2457bf921b72003e3`)
 passed 633 tests and reproduced 275,336 structural nodes and 550,668 edges.
 The supplied original CSV contains 15,161 rows and 39 four-character filename

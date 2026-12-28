@@ -270,9 +270,15 @@ def build(root, component_path, base_model, *, max_patches=None):
     model = ov.owned(root, base_model, ("enhancements","vtor","models"))
     model_ref = ov.ref(root, model)
     _, paths = dataset_model.open_model(root, model)
-    canonical = vtor_canonical.Catalog(root, paths["canonical"])
+    # Normalize model-returned paths in the same filesystem namespace as
+    # root before relative_to() hashes their portable manifest references.
+    # Windows ordinary and extended-length paths can identify the same
+    # directory while pathlib treats their drives as different.
+    canonical_path = ov.owned(root, paths["canonical"],
+                              ("enhancements","vtor","canonical"), direct=True)
+    canonical = vtor_canonical.Catalog(root, canonical_path)
     ident = dict(schema=SCHEMA, component=ov.ref(root,comp.directory),base_model=model_ref,
-                 canonical=ov.ref(root,paths["canonical"]),policy=reg.POLICY,max_patches=max_patches,
+                 canonical=ov.ref(root,canonical_path),policy=reg.POLICY,max_patches=max_patches,
                  generator={p.name:source.sha256(p) for p in (Path(__file__),Path(reg.__file__))})
     parent = source.directory(root,*FAMILY,create=True)
     dest = parent/digest(ident)
@@ -280,7 +286,7 @@ def build(root, component_path, base_model, *, max_patches=None):
     # reusing a previous candidate result. No permanent raster copies.
     tables, metrics = derive(root,comp,canonical,max_patches)
     require(ov.ref(root,comp.directory)==ident["component"] and ov.ref(root,model)==model_ref and
-            ov.ref(root,paths["canonical"])==ident["canonical"],"Association inputs changed")
+            ov.ref(root,canonical_path)==ident["canonical"],"Association inputs changed")
     def compare(path):
         m=verify_manifest(path,SCHEMA)
         require(m["identity"]==ident and m["counts"]=={n:len(t) for n,t in tables.items()} and

@@ -104,7 +104,8 @@ def test_pilot_deterministic_and_group_spread():
     assert a.select_patches(p,None)=={r["patch_id"] for r in p}
 
 
-def test_build_actual_tiffs_and_replay(tmp_path, monkeypatch):
+@pytest.mark.parametrize("path_form", ["ordinary", "extended", "relative"])
+def test_build_actual_tiffs_and_replay(tmp_path, monkeypatch, path_form):
     """Actual pixel matching, exact hashed source paths and durable artifact replay."""
     from io import BytesIO
     import zipfile
@@ -156,9 +157,15 @@ def test_build_actual_tiffs_and_replay(tmp_path, monkeypatch):
         def read(self,name,columns=None):
             table=pa.Table.from_pylist(data[name])
             return table.select(columns) if columns else table
-    monkeypatch.setattr(a.dataset_model,"open_model",lambda *_:("canonical",{"canonical":canonical}))
+    # Simulate an upstream reader returning either filesystem namespace.
+    # On Windows the ordinary path caused a relative_to() drive mismatch;
+    # the relative form exercises the same normalization boundary on POSIX.
+    returned_path = {"ordinary": canonical, "extended": a.acq.filesystem_path(canonical),
+                     "relative": canonical.relative_to(tmp_path)}[path_form]
+    monkeypatch.setattr(a.dataset_model,"open_model",lambda *_:("canonical",{"canonical":returned_path}))
     monkeypatch.setattr(a.vtor_canonical,"Catalog",lambda *_:Catalog())
     result=a.build(tmp_path,comp,model)
+    # References must remain portable, independent of API path spelling.
     assert result["metrics"]["registration_candidates"]==1
     assert result["metrics"]["detections_by_status"]=={"unique_review_candidate":2}
     assert result["metrics"]["accepted_associations"]==0
@@ -166,6 +173,7 @@ def test_build_actual_tiffs_and_replay(tmp_path, monkeypatch):
     from pathlib import Path
     dest=Path(result["local"]["association"])
     catalog=a.Catalog(tmp_path,dest)
+    assert catalog.manifest["identity"]["canonical"]["path"] == "enhancements/vtor/canonical/canon"
     assert catalog.read("detection_status").num_rows==2
     assert catalog.graph().number_of_edges()==5
     row=catalog.read("registrations").to_pylist()[0]
