@@ -96,3 +96,16 @@ See [methodology](ossdd_integration.md#v0219-mask-concordance-and-research-vqa-c
 For Git Bash, auto mode recognizes MSYS; `--progress never --color never`
 gives plain completion lines. Machine receipts remain JSON; readable
 console summaries replace deep JSON dumps; explicit CLI `--json` is available.
+
+## OSSDD final offline diagnostics (v0.21.10)
+
+The local-only `ossdd-final` profile takes exactly
+`--ossdd-candidates reports/ossdd_candidates/<identity>` and runs the
+software checks followed by `reports/finalize_ossdd.py`. The input is a
+verified v0.21.9 candidate report; it replays candidate tables, hashes masks,
+and checks the zero-offset baseline. The local `ossdd-final.json` receipt
+identifies the immutable `reports/ossdd_final/<identity>` artifact,
+`offset_summary.csv` and `scene_plan.csv`. This is a research diagnostic
+and offline download plan only. No actual CDSE requests, source data changes,
+physical label promotion or GitHub publication. See
+[final review methodology](ossdd_integration.md#v02110-final-offline-research-review-and-next-releases).

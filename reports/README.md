@@ -88,3 +88,12 @@ or local validation profile `ossdd-candidates`. Five typed Parquet tables,
 summary JSON and Markdown in `reports/ossdd_candidates/<identity>/` describe
 mask components, RBB overlap, eligibility and native-pixel proposals.
 No independent hull measurement or benchmark labels are established.
+
+### OSSDD final diagnostics (v0.21.10)
+
+Run `python reports/finalize_ossdd.py --candidates reports/ossdd_candidates/<identity>`
+or local-only profile `ossdd-final`. It replays candidate evidence, evaluates
+fixed native annotation-mask offsets, retains RBB context and signed centers,
+and prepares an offline CDSE exact-name scene plan. Four typed Parquet
+relations, two CSVs, JSON and Markdown are hashed in
+`reports/ossdd_final/<identity>/`. No annotation, dataset, VQA or split changes.

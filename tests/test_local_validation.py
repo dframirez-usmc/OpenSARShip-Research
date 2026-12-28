@@ -27,6 +27,8 @@ def test_fixed_plan(profile, tmp_path):
     kwargs = {'ossdd_catalog': tmp_path / 'source-catalog'} if profile == 'ossdd-vtor' else {}
     if profile in ("ossdd-association","ossdd-metadata"):
         kwargs = dict(ossdd_component=tmp_path/"component",ossdd_base_model=tmp_path/"model")
+    if profile=="ossdd-final":
+        kwargs=dict(ossdd_candidates=tmp_path/"candidates")
     if profile=="ossdd-candidates":
         kwargs=dict(ossdd_review=tmp_path/"review")
     if profile=="ossdd-review":
@@ -558,3 +560,14 @@ def test_ossdd_redirected_progress_has_single_completion(tmp_path,monkeypatch):
     content=log.read_text()
     assert content.count("Audit masks")==1 and "5/5" in content
     assert "\x1b" not in content and "@VTOR_PROGRESS" not in content
+
+def test_ossdd_final_profile_exact_input_local_only(tmp_path):
+    path=tmp_path/"candidates"
+    plan=vr.make_plan("ossdd-final",tmp_path,ossdd_candidates=path)
+    assert [p["name"] for p in plan]==["pip-check","pytest","compile","ossdd-final"]
+    assert plan[-1]["argv"][2]=="reports/finalize_ossdd.py"
+    assert not pv.public_profile_valid("ossdd-final")
+    with pytest.raises(ValueError,match="requires exact"):
+        vr.make_plan("ossdd-final",tmp_path,ossdd_candidates=path,ossdd_base_model=path)
+    with pytest.raises(ValueError,match="requires ossdd-final"):
+        vr.make_plan("unit-tests",tmp_path,ossdd_candidates=path)

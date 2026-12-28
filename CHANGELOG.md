@@ -1,3 +1,10 @@
+# v0.21.10 — OSSDD final offline research diagnostics
+
+- Acknowledge v0.21.9 workstation validation (690 tests; 15,161 binary masks, 92 overlapping-multiple-RBB components, 73 fragmented RBBs, 1,678 boundary-only mask components, 32 other mask-only components, 5,125 dimension and 4,885 axis candidates). The mask is dependent RBB evidence; no unique-vessel association or metric labels.
+- Recompute exact prior candidate relations against source-mask hashes and audit nine global signed integer offsets with clipped padded rasterization, zero-offset conservation, per-patch IoU and split-stratified pooled, median and paired-delta statistics. Retain signed centroid differences for one-to-one positive overlaps, separately report the high-concordance subset. No automatic correction or per-target offset fitting.
+- Add native RBB context evidence: merged/fragmented overlap, boundary contact, nearest annotated center, original eligibility and null canonical association; no inferred missing vessels or calibrated confidence. Add offline exact-name CDSE product planning with UUID, snapshot availability, reported size and candidate-patch counts. No downloads, credentials, guessed sibling products or label promotion.
+- Add content-addressed final report (four typed relations, two planning/diagnostic CSVs, summary, Markdown), local-only `ossdd-final` validation profile, CLI and companion notebook. Document follow-on scene acquisition, registration, certainty calibration and separate benchmark work. Release merge remains contingent on workstation validation and maintainer approval.
+
 # v0.21.9 — OSSDD rotated-mask concordance and research-only VQA candidates
 
 - Acknowledge the successful v0.21.8 workstation run (678 tests; 48,698 unflagged unique envelope pairs, median IoU 0.9231, median center residual 0 px; 4,736 flagged, 1,251 patch count disagreements, four shared UID prefixes and zero cross-split exact SAR byte groups). No accepted observation correspondence or calibrated measurements.

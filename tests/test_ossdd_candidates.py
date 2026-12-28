@@ -121,6 +121,19 @@ def test_full_mask_candidate_build_and_replay(tmp_path,monkeypatch):
     assert {q["answer_value"] for q in qa}=={20,6,0}
     assert verify_manifest(dest,c.SCHEMA)["counts"]["vqa_candidates"]==3
     assert before=={p:source.sha256(p/"manifest.json") for p in before}
+    from opensarship.ossdd import final_review as final
+    final_result=final.build(tmp_path,dest)
+    assert final_result==final.build(tmp_path,dest)
+    assert final_result["metrics"]["offset_evaluated_patches"]==1
+    assert final_result["metrics"]["accepted_associations"]==0
+    assert final_result["metrics"]["planned_products"]==0
+    final_dir=Path(final_result["local"]["final"])
+    shift=pq.read_table(final_dir/"offset_patches.parquet").to_pylist()
+    assert len(shift)==9
+    assert next(r for r in shift if r["dx"]==r["dy"]==0)["iou"]==1
+    ctx=pq.read_table(final_dir/"rbb_context.parquet").to_pylist()
+    assert len(ctx)==1 and ctx[0]["canonical_observation_id"] is None
+    assert before=={p:source.sha256(p/"manifest.json") for p in before}
     # Logical replay rejects changed candidates even if the malicious receipt is rehashed.
     file=dest/"vqa_candidates.parquet"
     t=pq.read_table(file);rows=t.to_pylist();rows[0]["answer_value"]=1000
@@ -129,6 +142,8 @@ def test_full_mask_candidate_build_and_replay(tmp_path,monkeypatch):
     write_json(dest/"manifest.json",receipt)
     with pytest.raises(ValueError,match="Candidate replay differs"):
         c.build(tmp_path,rp)
+    with pytest.raises(ValueError,match="Candidate logical replay differs"):
+        final.build(tmp_path,dest)
 
 
 def test_console_structured_human_and_json(capsys,monkeypatch):

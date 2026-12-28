@@ -747,3 +747,105 @@ production VQA authorization is a separate scientific decision (D16/D17).
 All OSSDD build CLIs show formatted counts and grouped summaries by default;
 `--json` restores JSON metrics output; machine-readable local receipts remain
 unchanged. Preflight dry-run/auth/annotation-check behavior is unchanged.
+
+## v0.21.10 final offline research review and next releases
+
+### Workstation evidence and interpretation
+
+The verified v0.21.9 receipt (commit `fed927b12875ec4b9bce5ed6642384162c679eec`,
+run `20261228T034650Z-c0f0abfc`) passed 690 tests and the full native-mask
+audit. All 15,161 masks were binary. Among 55,152 components, 92 overlapped
+multiple RBBs, 1,678 were mask-only validation/test boundary candidates,
+and 32 other components had no positive RBB overlap; 73 RBBs were fragmented
+against masks. Among 8,584 high-concordance links, median radial center
+difference was 1.41421 px; median mask minus RBB projected major/minor
+extent was 1.41925/1.5629 px. These are selected-cohort annotation statistics,
+not independent SAR segmentation or metric hull accuracy. A one-pixel
+diagonal shift is a hypothesis, not proof. The 5,125 dimension and 4,885
+axis candidates remain research-only; no cross-corpus association or labels
+were accepted.
+
+[Hammer et al., OSSDD (Sections 4.1, 4.2 and 5)](https://arxiv.org/abs/2608.01963)
+describe omitted ambiguous bright signatures and merged adjacent vessel
+returns, RBB-derived masks and crop-dependent removal of RBBs. Missing
+annotations are potentially missing-not-at-random, not negative vessel
+labels. Mask connectivity is dependent annotation evidence and may arise
+from intersecting or touching rasterized boxes rather than SAR-return
+mergers. An original chip may contain a real AIS-associated ship while
+being unsuitable for image-derived quantitative geometry. No original
+chip can be assigned an OSSDD exclusion flag without defensible spatial
+correspondence and review.
+
+### Final report
+
+Use `python tools/validate_release.py --profile ossdd-final --ossdd-candidates
+reports/ossdd_candidates/<identity> --yes`. The exact previously verified
+candidate and review parents are required (no implicit latest artifact).
+The final builder verifies candidate hashes and schemas, replays all five
+candidate relations and summary against original verified mask bytes and
+bound review inputs, then recomputes the zero-offset mask statistics as
+a conservation check. Test fixed offsets (dx,dy) in {-1,0,1} squared, adding
+them to original RBB vertices in mask coordinates. The padded rasterization
+preserves newly visible boundary pixels, clips, and never wraps. Per-patch
+IoU and paired deltas (only when both IoUs are defined), pooled intersection
+over union and split-stratified medians are distinct summaries; empty unions
+are null. No per-instance fitting, offset selection, coordinate modification,
+or candidate regeneration. Signed mask-minus-derived-RBB centroid x/y
+differences cover exactly-one positive component and exactly-one contributing
+RBB, including below-threshold links; high-concordance summary is separate.
+
+The `rbb_context` relation conserves all RBBs; positive component link count,
+merged/fragmented indicators, component edge contact and nearest other
+annotated RBB centroid distance are context, not independently verified SAR
+isolation or probabilities. The original dimension/axis eligibility is
+unchanged; canonical observation ID is null. Mask-only components and source
+crop warnings remain in the exact parent. The final report writes only to
+`reports/ossdd_final/<identity>/`, with four typed Parquet relations,
+`offset_summary.csv`, `scene_plan.csv`, `summary.json`, Markdown and a
+hash manifest. Warm invocation replays the analysis and verifies the report.
+The profile does not change the canonical, enhancement or candidate artifacts.
+
+### Proposed next releases (not authorized as scientific promotion)
+
+- **v0.22 — Original Sentinel-1 acquisition and registration:** take the
+  offline scene plan from the final report, refresh CDSE product records,
+  obtain user-authorized credentials without storing or logging secrets,
+  estimate download and extraction space, select exact products/UUIDs,
+  verify provider checksums where available and local hashes, safe staged
+  extraction, and bind complete SAFE measurement TIFFs and annotation,
+  calibration, noise, orbit/geolocation information to a separate VTOR
+  source layer. Begin with a small GRD pilot. Match SLC/GRD siblings using
+  platform, mode, orbit, data-take, overlapping acquisition times, swath
+  and coverage, not a four-hex UID or guessed suffix. Use only acquired
+  polarizations. Record source product, processing version, transform,
+  native window and independent registration residuals. The
+  [CDSE OData API](https://documentation.dataspace.copernicus.eu/APIs/OData.html)
+  supports authenticated product retrieval; the
+  [Sentinel-1 product specification](https://sentiwiki.copernicus.eu/web/s1-products)
+  explains focused complex SLC versus detected ground-range GRD products.
+  ESA GRD and locally converted SLC chips need not share the same pixel
+  grid. Do not download or conflate other acquisitions automatically.
+- **v0.23 — Observation certainty and scene context:** establish separate
+  existence, identity association, isolation, completeness, geometry and
+  directional evidence. Use accepted registration, independently measured
+  SAR neighborhood/clutter and target separability, polarization comparison,
+  AIS and manually reviewed positive/ambiguous cases. No uncalibrated
+  pseudo-probability. Evaluate selection bias, missingness and confidence
+  calibration by scene, vessel, size and crowding; retain nulls and source
+  dependence. Never treat absent OSSDD labels as negatives.
+- **v0.24 — Quantitative SAR vessel estimation:** independently validate
+  metric transforms, sampling vs resolution, RBB/segmentation dimension
+  uncertainty and source-specific biases, axial ambiguity versus directed
+  heading, and motion hypotheses. Compare against accepted AIS/MT and
+  independent held-out references. No hull truth from rasterized boxes.
+- **v0.25 — Leakage-safe cross-corpus VQA:** move only separately approved
+  measurement tasks into a benchmark after product/observation/vessel,
+  overlap and near-duplicate grouping, independent gold-label review and
+  reproducible split evaluation. Preserve historical benchmark snapshots.
+
+The current scene plan contains one row per local product hypothesis.
+Only exact unique names with consistent time/available identity evidence,
+valid nonconflicting CDSE UUIDs and recorded online availability are marked
+planned. Snapshot size is informational, including nulls; no storage or
+download authorization, no external request, no inferred SLC siblings
+or proof that any OSSDD patch is part of the named product.

@@ -26,6 +26,7 @@ datasets/
 !/reports/generate_reports.py
 !/reports/review_ossdd.py
 !/reports/review_ossdd_candidates.py
+!/reports/finalize_ossdd.py
 !/reports/README.md
 /reports_clean/
 /setup_work/
