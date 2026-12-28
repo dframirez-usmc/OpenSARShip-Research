@@ -1,3 +1,8 @@
+# v0.22.0.post1 — Windows long-path validation repair
+
+- Correct synthetic Sentinel-1 test filesystem access: restore the extended-length Windows namespace for displayed receipt and SAFE paths, failed-extraction checks and abandoned-partial enumeration/readback. Assert that the verified asset exists before deliberate corruption.
+- Workstation v0.22.0: 754/756 tests passed; the two failures occurred during test-side reopening of long paths after successful synthetic acquisition. Production acquisition, offline replay, receipt formats, source data and scientific policies are unchanged. No imagery transfer authorized.
+
 # v0.22.0 — Sentinel-1 original scene acquisition infrastructure
 
 - Record researcher-approved D01–D20 dispositions (D13, D17–D19 deferred).

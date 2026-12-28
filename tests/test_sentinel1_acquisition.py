@@ -283,7 +283,7 @@ def test_safe_bad_archive(tmp_path,product,kwargs):
     sha=acq.hash_file(path)
     with pytest.raises(ValueError):
         safe.extract(tmp_path,path,product,sha)
-    assert not (tmp_path/"enhancements/sentinel1/safe"/sha).exists()
+    assert not acq.filesystem_path(tmp_path/"enhancements/sentinel1/safe"/sha).exists()
 
 
 def test_safe_case_collision(tmp_path,product):
@@ -310,7 +310,8 @@ def test_safe_full_acquire_and_offline(tmp_path,plan,product):
     assert result["metrics"]["verified_products"]==1
     assert result["metrics"]["verified_archive_bytes"]==len(raw)
     assert result["metrics"]["verified_registrations"]==0
-    receipt=Path(result["local"]["receipts"][0])
+    # Receipt paths are for display, not necessarily valid Win32 I/O paths.
+    receipt=acq.filesystem_path(result["local"]["receipts"][0])
     r=read_json(receipt)
     assert r["provider_checksum_comparison"][0]["status"]=="different_representation_or_mismatch"
     assert "synthetic-secret" not in receipt.read_text()
@@ -320,7 +321,8 @@ def test_safe_full_acquire_and_offline(tmp_path,plan,product):
     repeat=s1.run(tmp_path,plan,mode="download",authorize_download=True,max_download_bytes=20000,
                   lookup=no_network,opener=no_network)
     assert repeat["digests"]==result["digests"] and receipt.read_bytes()==original
-    asset=Path(warm["local"]["safe"][0])/product.safe_name/"measurement/s1a-iw-grd-vv-example.tiff"
+    asset=acq.filesystem_path(warm["local"]["safe"][0])/product.safe_name/"measurement/s1a-iw-grd-vv-example.tiff"
+    assert asset.is_file()  # Must corrupt an existing, verified asset, not create a new file.
     asset.write_bytes(b"altered")
     with pytest.raises(ValueError,match="file mismatch"):
         s1.run(tmp_path,plan,mode="offline",lookup=no_network,opener=no_network)
@@ -355,7 +357,8 @@ def test_restart_preserves_previous_partial(tmp_path,plan,product):
     result=s1.run(tmp_path,plan,mode="download",authorize_download=True,max_download_bytes=20000,
                   lookup=lookup,tokens=Token(),restart_partial=True,opener=opener([Response(raw)],[]))
     assert result["metrics"]["verified_products"]==1
-    abandoned=list((tmp_path/"downloads/sentinel1/grd").glob(".abandoned-*"))
+    # Preserve the extended namespace through glob and the subsequent read.
+    abandoned=list(acq.filesystem_path(tmp_path/"downloads/sentinel1/grd").glob(".abandoned-*"))
     assert len(abandoned)==1 and (abandoned[0]/(product.archive_name+".part")).read_bytes()==raw[:10]
 
 
