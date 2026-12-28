@@ -24,7 +24,19 @@ def lock(path, ids):
 
 @pytest.mark.parametrize("profile", vr.PROFILES)
 def test_fixed_plan(profile, tmp_path):
-    plan = vr.make_plan(profile, tmp_path)
+    kwargs = {'ossdd_catalog': tmp_path / 'source-catalog'} if profile == 'ossdd-vtor' else {}
+    if profile in ("ossdd-association","ossdd-metadata"):
+        kwargs = dict(ossdd_component=tmp_path/"component",ossdd_base_model=tmp_path/"model")
+    if profile=="ossdd-final":
+        kwargs=dict(ossdd_candidates=tmp_path/"candidates")
+    if profile=="ossdd-candidates":
+        kwargs=dict(ossdd_review=tmp_path/"review")
+    if profile=="ossdd-review":
+        kwargs=dict(ossdd_component=tmp_path/"component",ossdd_geometry=tmp_path/"geometry",
+                    ossdd_association=tmp_path/"association",ossdd_metadata=tmp_path/"metadata")
+    if profile == "ossdd-geometry":
+        kwargs = dict(ossdd_component=tmp_path/"component")
+    plan = vr.make_plan(profile, tmp_path, **kwargs)
     assert plan and all(s["argv"][:2] == [sys.executable, "-u"] for s in plan)
     assert all(isinstance(s["argv"], list) for s in plan)
     names = [s["name"] for s in plan]
@@ -479,3 +491,83 @@ def test_vtor_graph_profile_and_safe_publication(tmp_path):
     body=pv.public_markdown(report)
     assert "vtor_graph_graph_nodes" in body and "vtor_graph_manifest" in body
     assert "123456789" not in body and "private-vessel" not in body
+
+
+def test_ossdd_profile_is_offline_local_only(tmp_path):
+    plan = vr.make_plan("ossdd", tmp_path)
+    assert plan[-1]["name"] == "ossdd-ingestion"
+    assert plan[-1]["argv"][-4:] == ["scripts/setup_ossdd.py", "--offline", "--output", str(tmp_path / "ossdd.json")]
+    assert "ossdd" in vr.LOCAL_ONLY
+    assert not pv.public_profile_valid("ossdd")
+
+
+def test_ossdd_geometry_combined_plan(tmp_path):
+    c=tmp_path/"component"
+    b=tmp_path/"model"
+    plan=vr.make_plan("ossdd-geometry",tmp_path,ossdd_component=c)
+    assert [p["name"] for p in plan][-1:]==["ossdd-geometry"]
+    plan=vr.make_plan("ossdd-geometry",tmp_path,ossdd_component=c,ossdd_base_model=b,ossdd_max_patches=128)
+    assert [p["name"] for p in plan][-2:]==["ossdd-geometry","ossdd-association"]
+    assert plan[-1]["argv"][-2:]==["--max-patches","128"]
+    with pytest.raises(ValueError,match="pilot limit requires"):
+        vr.make_plan("ossdd-geometry",tmp_path,ossdd_component=c,ossdd_max_patches=128)
+
+def test_ossdd_metadata_profile_offline_only(tmp_path):
+    c,b,s=tmp_path/"component",tmp_path/"model",tmp_path/"snapshot"
+    plan=vr.make_plan("ossdd-metadata",tmp_path,ossdd_component=c,ossdd_base_model=b)
+    assert [p["name"] for p in plan]==["pip-check","pytest","compile","ossdd-metadata"]
+    assert "--lookup-cdse" not in plan[-1]["argv"]
+    plan=vr.make_plan("ossdd-metadata",tmp_path,ossdd_component=c,ossdd_base_model=b,ossdd_cdse_snapshot=s)
+    assert plan[-1]["argv"][-2:]==["--cdse-snapshot",str(s)]
+    with pytest.raises(ValueError,match="no pilot limit"):
+        vr.make_plan("ossdd-metadata",tmp_path,ossdd_component=c,ossdd_base_model=b,ossdd_max_patches=128)
+    with pytest.raises(ValueError,match="CDSE snapshot requires"):
+        vr.make_plan("unit-tests",tmp_path,ossdd_cdse_snapshot=s)
+
+def test_ossdd_review_requires_exact_artifact_paths(tmp_path):
+    kw=dict(ossdd_component=tmp_path/"component",ossdd_geometry=tmp_path/"geometry",
+            ossdd_association=tmp_path/"association",ossdd_metadata=tmp_path/"metadata")
+    plan=vr.make_plan("ossdd-review",tmp_path,**kw)
+    assert [p["name"] for p in plan]==["pip-check","pytest","compile","ossdd-review"]
+    assert plan[-1]["argv"][2]=="reports/review_ossdd.py"
+    assert "--metadata" in plan[-1]["argv"]
+    with pytest.raises(ValueError,match="only"):
+        vr.make_plan("ossdd-review",tmp_path,**kw,ossdd_base_model=tmp_path/"model")
+    with pytest.raises(ValueError,match="require ossdd-review"):
+        vr.make_plan("unit-tests",tmp_path,ossdd_geometry=kw["ossdd_geometry"])
+
+
+def test_ossdd_candidates_profile_exact_review_local_only(tmp_path):
+    path=tmp_path/"review"
+    plan=vr.make_plan("ossdd-candidates",tmp_path,ossdd_review=path)
+    assert [p["name"] for p in plan]==["pip-check","pytest","compile","ossdd-candidates"]
+    assert plan[-1]["argv"][2]=="reports/review_ossdd_candidates.py"
+    assert plan[-1]["argv"][3:5]==["--review",str(path)]
+    assert not pv.public_profile_valid("ossdd-candidates")
+    with pytest.raises(ValueError,match="exact --ossdd-review only"):
+        vr.make_plan("ossdd-candidates",tmp_path,ossdd_review=path,ossdd_component=path)
+    with pytest.raises(ValueError,match="requires ossdd-candidates"):
+        vr.make_plan("unit-tests",tmp_path,ossdd_review=path)
+
+
+def test_ossdd_redirected_progress_has_single_completion(tmp_path,monkeypatch):
+    script=tmp_path/"review_ossdd_candidates.py"
+    script.write_text("from opensarship.runtime import progress\nfor _ in progress(range(5),desc='Audit masks'): pass\n",encoding="utf-8")
+    out=[]
+    monkeypatch.setattr(vr,"emit",out.append)
+    log=tmp_path/"progress.log"
+    assert vr.run_command([sys.executable,"-u",str(script)],log,root=tmp_path,progress="never",color="never")==0
+    content=log.read_text()
+    assert content.count("Audit masks")==1 and "5/5" in content
+    assert "\x1b" not in content and "@VTOR_PROGRESS" not in content
+
+def test_ossdd_final_profile_exact_input_local_only(tmp_path):
+    path=tmp_path/"candidates"
+    plan=vr.make_plan("ossdd-final",tmp_path,ossdd_candidates=path)
+    assert [p["name"] for p in plan]==["pip-check","pytest","compile","ossdd-final"]
+    assert plan[-1]["argv"][2]=="reports/finalize_ossdd.py"
+    assert not pv.public_profile_valid("ossdd-final")
+    with pytest.raises(ValueError,match="requires exact"):
+        vr.make_plan("ossdd-final",tmp_path,ossdd_candidates=path,ossdd_base_model=path)
+    with pytest.raises(ValueError,match="requires ossdd-final"):
+        vr.make_plan("unit-tests",tmp_path,ossdd_candidates=path)

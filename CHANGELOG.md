@@ -1,3 +1,101 @@
+# v0.21.10.post1 — OSSDD documentation closeout
+
+- Record successful workstation v0.21.10 validation (704 tests, all stages), the signed (−1, −1) px offset finding, pooled IoU 0.734024 → 0.921813, context evidence and the 20-product, 35.00 GB CDSE plan.
+- Reconcile current status, decision register, validation guidance and scientific policy; document v0.22 handoff. Maintainer authorized merging the completed feature. Preserve tested commit and receipt identity.
+- Documentation and version metadata only; no algorithm, source, canonical, enhanced, VQA, split or report artifact change. No source imagery downloaded and no scientific labels or associations promoted.
+
+# v0.21.10 — OSSDD final offline research diagnostics
+
+- Acknowledge v0.21.9 workstation validation (690 tests; 15,161 binary masks, 92 overlapping-multiple-RBB components, 73 fragmented RBBs, 1,678 boundary-only mask components, 32 other mask-only components, 5,125 dimension and 4,885 axis candidates). The mask is dependent RBB evidence; no unique-vessel association or metric labels.
+- Recompute exact prior candidate relations against source-mask hashes and audit nine global signed integer offsets with clipped padded rasterization, zero-offset conservation, per-patch IoU and split-stratified pooled, median and paired-delta statistics. Retain signed centroid differences for one-to-one positive overlaps, separately report the high-concordance subset. No automatic correction or per-target offset fitting.
+- Add native RBB context evidence: merged/fragmented overlap, boundary contact, nearest annotated center, original eligibility and null canonical association; no inferred missing vessels or calibrated confidence. Add offline exact-name CDSE product planning with UUID, snapshot availability, reported size and candidate-patch counts. No downloads, credentials, guessed sibling products or label promotion.
+- Add content-addressed final report (four typed relations, two planning/diagnostic CSVs, summary, Markdown), local-only `ossdd-final` validation profile, CLI and companion notebook. Document follow-on scene acquisition, registration, certainty calibration and separate benchmark work. At submission, release merge was contingent on workstation validation and maintainer approval; see the post1 closeout.
+
+# v0.21.9 — OSSDD rotated-mask concordance and research-only VQA candidates
+
+- Acknowledge the successful v0.21.8 workstation run (678 tests; 48,698 unflagged unique envelope pairs, median IoU 0.9231, median center residual 0 px; 4,736 flagged, 1,251 patch count disagreements, four shared UID prefixes and zero cross-split exact SAR byte groups). No accepted observation correspondence or calibrated measurements.
+- Audit every native mask against a clipped integer-pixel-center RBB union, using explicit binary-value validation, 8-connected components, overlap links, merged/fragmented/mask-only evidence, component area, centroid, pixel extents and conditional undirected moment geometry. Official OSSDD masks encode RBBs; no independent hull measurements. Separate mask-only validation/test boundary components compatible with the paper's RBB removal policy from other unresolved mask-only components.
+- Publish a separate local candidate inventory in reports only: RBB major/minor pixel extent and modulo-180 image axis proposals for unique unflagged box pairs with unique mask concordance; block flagged, unresolved, cross-split UID-prefix and exact-SAR-byte-overlap cases. Preserve source split as provenance, no new split, cross-corpus leakage unresolved, zero accepted labels or benchmark rows.
+- Add `reports/review_ossdd_candidates.py`, matching notebook, local-only `ossdd-candidates` profile, exact-parent logical review replay and per-mask byte validation. Add readable grouped OSSDD summaries, explicit `--json` compatibility, consistent console paths, Git Bash color/progress and plain durable logs.
+
+# v0.21.8 — OSSDD quantitative agreement and diagnostic review
+
+- Record the successful v0.21.7 workstation validation (671 tests) and exact-name CDSE lookup (20/20 local hypotheses returned consistent catalogue records; no verified patch registration or new metric calibration).
+- Add exact-parent, read-only OSSDD review: all positive same-patch AABB/RBB envelope overlaps, mutual unique-best candidate agreement, ambiguity and source-index discrepancy accounting; split-stratified geometry distributions and coverage with explicit denominators.
+- Audit cross-split product UID-prefix overlap and identical SAR/mask bytes separately; retain source warnings and distinguish unsearched detections. Render deterministic native VV/VH and mask diagnostic overlays with verified source lineage, and aggregate plots.
+- Add content-addressed local analytical report with typed Parquet, aggregate CSV, JSON, Markdown and PNG, notebook and local-only `ossdd-review` validation. No canonical, VQA, split or physical-label changes.
+
+# v0.21.7 — OSSDD satellite metadata and header transform evidence
+
+- Acknowledge workstation v0.21.6: 658 tests passed; 53,442 RBBs with side candidates, 48,704 unflagged, 43,161 unflagged axial candidates. Registered 0 patches despite 22,696 indexed channel-template entries; do not infer source identity.
+- Inventory all source TIFF header tags and supported GeoTIFF affine candidates with explicit CRS, pixel-center convention, tiepoint/matrix, invertibility, corner and paired-band checks. Distinguish non-georeferencing metadata, unavailable/unsupported transforms and mask-only evidence. No source-grid or geolocation accuracy is established.
+- Build full-name Sentinel-1 hypotheses from local canonical product names and explicitly labelled source metadata; retain ambiguity. Inventory existing canonical sensor fields, optionally query the public CDSE exact-name catalogue without imagery or credentials, and store immutable offline-replayable metadata snapshots. Separate missing-field candidates, agreement, conflicts, and unavailable metadata.
+- Add `scripts/recover_ossdd_metadata.py`, matching notebook, five typed metadata relations and local-only `ossdd-metadata` validation profile. Exact source products, native windows, independent metric geometry and label promotion remain unverified.
+
+# v0.21.6 — OSSDD independent annotation geometry and native channel registration
+
+- Measure all AABB coordinate extents and valid RBB major/minor sides, area, aspect and modulo-180 image axial orientation independently of registration. Retain all source detections, geometry warnings, ambiguous axes and invalid quadrilateral diagnostics.
+- Record explicit conditional rounding sensitivity, not a confidence interval. No assumed metric spacing, verified physical dimensions, direction or vessel label promotion; an explicit optional nominal square spacing is separate from verified metrics.
+- Correct native GRD template screening for unlabeled numerical Patch/Patch_Cal TIFFs and supported two-channel layouts without assuming polarization order. Preserve channel-level provenance in association v2, read legacy v1, distinguish unsearched from unmatched, and report screening diagnostics.
+- Add `scripts/measure_ossdd.py`, companion notebook, immutable geometry catalog and local-only `ossdd-geometry` validation profile (optional combined association pilot). Source, canonical and VQA/benchmark outputs are unchanged.
+- Acknowledge the v0.21.5.post2 workstation pass (644 tests, zero registrations); real geometry coverage and registration pilot review remain pending.
+
+# v0.21.5.post2 — Canonical versioned artifact layout
+
+- Use the canonical writer's declared version directory in the association artifact-family guard, retaining Windows path normalization and direct-child, containment and reparse-point validation.
+- Replace mocked canonical catalog/model artifacts in the TIFF registration regression with genuine canonical/model writers, Parquet schemas, manifests and verified readers over synthetic source inputs. Exercise real native, ordinary and relative path forms, byte-hash rejection, replay and manifest immutability.
+- Addresses the v0.21.5.post1 workstation failure after all 644 tests passed: production canonical artifacts reside under `enhancements/vtor/canonical/canonical_v1/<identity>`, not directly under `canonical/`.
+- No canonical, structural OSSDD or source artifact regeneration, registration algorithm or scientific-policy change. Only the new association generator identity changes.
+
+# v0.21.5.post1 — Windows association path normalization
+
+- Normalize the canonical model component path at the association boundary before hashing relative manifest references, including ordinary, extended-length and workspace-relative paths. Maintain containment and reparse-point checks.
+- Add end-to-end replay regression coverage for all three path forms. Addresses the Windows `test_build_actual_tiffs_and_replay` failure from v0.21.5 (641 passed, 1 failed; real association step not reached).
+- Preserve the verified OSSDD structural component and canonical model identities; no registration-policy or scientific-label change. Association artifacts use the updated generator identity.
+
+# v0.21.5 — Native GRD registration and OSSDD spatial association candidates
+
+- Introduce deterministic prefix/split pilot and full offline search against an exact verified canonical or enhanced VTOR model and an exact structural OSSDD component.
+- Use four-hex filename prefixes only as hypotheses for Sentinel-1 product UID blocking; verify native same-polarization numerical GRD chip bytes and patch bytes, then require ordinal anchor agreement and high full-chip positive affine concordance for integer translations.
+- Record independent AABB/RBB candidate links through coherent XML crop-center hypotheses, preserve ambiguous, flagged, unmatched and unevaluated instances, and group repeat detections of an observation across patches without asserting new vessel identities.
+- Publish content-addressed candidate relations, aggregate receipt and optional in-memory candidate graph. Re-running independently repeats pixel evidence; no changes to canonical, source, structural component, AIS/MT dimensions, VQA or splits.
+- Add `scripts/register_ossdd.py`, notebook and local-only `ossdd-association` validation profile. Real workstation pilot and overlay review are required before scientific acceptance; no metric geometry or accepted associations in this version.
+
+# v0.21.4 — Independently verified OSSDD VTOR structural component
+
+- Accept the v0.21.3 workstation standalone-ingestion result: 75,807 source files, 15,161 patches, 45,483 rasters, 55,120 AABB and 53,442 RBB annotations; six count-warning patches retained without fabricated rows.
+- Bind the exact pinned standalone source catalog and extracted inventory to a separately immutable VTOR component. Preserve native relations by reference, add source-release and unresolved patch-context relations, and publish namespaced structural graph nodes/edges. Independently replay the graph, verify keys and foreign-key coverage, exact counts, attribute evidence and hashes; verified source asset access checks individual bytes.
+- Optionally compose the OSSDD component with an explicit existing canonical/enhanced VTOR model through a pointer-only attachment, with `ossdd.*` query namespace and disjoint graph. Preserve existing model/catalog generators, fingerprints and downstream outputs. No spatial association, physical measurements, product registration or new vessel nodes.
+- Add `scripts/build_ossdd_vtor.py`, an interactive notebook and local-only `ossdd-vtor` validation profile. Existing verified source can be reused without an archive or extraction hash scan; optional `--verify-source` performs both scans. Full workstation component verification remains required.
+
+# v0.21.3 — OSSDD source annotation count discrepancy accounting
+
+- Recognize the verified source pattern: a nonempty one-based annotation file missing exactly one index within its declared count. Retain all valid source rows, original indices and declared count, without manufacturing a missing annotation or editing the ZIP/extracted source. Other count discrepancies, malformed rows, duplicate indices and nonfinite coordinates remain fatal.
+- Report `PASSED_WITH_WARNINGS` (exit 0) for this pattern when no hard failures occur; report all warning totals, declared/parsed rows and bounded missing-index examples. Catalog v2 records declared/parsed counts, count agreement and the absent declared index in `annotation_files`; affected patch records are flagged incomplete.
+- Workstation v0.21.2 preflight examined 30,322 annotation files and reported 12 count mismatches (six AABB/RBB patch pairs). All 12 supplied files independently passed corrected parsing and local fixture ingestion using synthetic rasters; preserve 87 AABB and 87 RBB actual rows, versus 93 declared for each kind. Full pinned catalog validation still pending; no canonical or benchmark changes.
+
+# v0.21.2 — OSSDD native annotation parsing correction
+
+- Match confirmed native AABB coordinate-only rows and RBB rows with explicit centers. Accept exactly the coordinate fields, optionally followed by a complete center pair; preserve absent centers as null and preserve raw source lines, original coordinates and separate annotation namespaces.
+- Remain strict about malformed declarations, partial centers, nonfinite coordinates and duplicate indices. Count rows without source centers by kind in the catalog summary.
+- Add read-only `--check-annotations` to check annotation members in the downloaded ZIP without network, re-extraction, full archive hashing or catalog writes. Continue checking other files and report bounded examples on failures.
+- Verified against the workstation's supplied first failing AABB sample (8 objects) and matching RBB sample (6 objects). Resume with `--offline` to reuse the existing archive and verified extraction. Full-catalog workstation acceptance remains pending; no source bytes, scientific decisions or canonical/benchmark products changed.
+
+# v0.21.1 — OSSDD acquisition/authentication correction
+
+- Verify supplied credentials against Hugging Face's account endpoint and separately preflight the pinned archive metadata before a transfer. Add `--check-auth` for an explicit authentication/access-only check.
+- Pass conventional absolute paths to the Hub client on Windows, preserving extended paths for local extraction; expose sanitized HTTP status, filesystem and network diagnostics instead of unconditionally hiding useful errors.
+- Permit a failed optional README transfer after successful archive access preflight without changing or bypassing archive integrity verification. Invalid authentication still stops acquisition.
+- This patch supersedes the tested v0.21.0 acquisition implementation; planned product/structural integration moves to the next milestone. No scientific policy or source fingerprint changes.
+
+# v0.21.0 — OSSDD acquisition and ingestion
+
+- Pin the official OSSDD ZIP revision and publisher SHA-256; support explicit download approval, a secure optional Hugging Face token, anonymous access and offline reuse.
+- Stage and verify safe extraction in an independent OSSDD source directory; inventory all source files, preserve native annotations and inspect TIFF headers without assuming a verified georeference.
+- Publish typed, content-addressed OSSDD Parquet catalogs and coverage summaries; preserve AABB/RBB annotation records separately.
+- Add standalone setup CLI/notebook, optional Hub dependencies and a local-only offline validation profile. No canonical OpenSARShip, enhanced VTOR, VQA or split policy changes.
+- Record the approved v0.21 decision register and phased acceptance design; product association and physical measurements remain future milestones.
+
 # v0.20.3 — Documentation Consolidation and Scientific Baseline Finalization
 
 - Record the complete v0.20.2 workstation validation, independent audit, exact stable fingerprints, task distributions, provenance, omission accounting, numerical review priorities and verified Cargo Barge grouping in the [scientific baseline dossier](docs/v0.20.3_scientific_baseline.md).

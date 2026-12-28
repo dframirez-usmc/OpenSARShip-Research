@@ -79,6 +79,115 @@ Complete enhanced validation also performs an independent, read-only benchmark a
 
 Open `reports/validation/<run-id>/validation_report.md` and `dataset-pipeline.json` for the exact catalog/output locations, counts, fingerprints, timings and class-coverage results. This validation profile is local only. TRAIN retains all emitted classes; TEST coverage is best effort when leakage groups are indivisible. The benchmark does not claim acquisition disjointness or perfect physical-vessel identification.
 
+### v0.21 — Validated optional OSSDD integration and research diagnostics
+
+The final v0.21.10 workstation validation passed all 704 tests and all four
+validation stages. The v0.21.10.post1 documentation closeout records the
+[final evidence and limitations](docs/ossdd_integration.md#v02110-final-offline-research-review-and-next-releases)
+and [decision register](docs/v0.21_scientific_decision_register.md). No
+accepted cross-corpus associations, calibrated physical dimensions, or new
+benchmark rows resulted. The [v0.22 handoff](docs/v0.22_handoff.md) proposes
+separate original-scene acquisition and spatial registration.
+
+The canonical v0.20.3 scientific baseline remains unchanged. Download and
+verify the independent OSSDD source only when explicitly requested:
+
+```bash
+python scripts/setup_ossdd.py --dry-run
+python scripts/setup_ossdd.py --check-auth --prompt-token
+python scripts/setup_ossdd.py --prompt-token
+# For an already downloaded archive, check annotation grammar and resume offline:
+python scripts/setup_ossdd.py --check-annotations
+python scripts/setup_ossdd.py --offline
+python tools/validate_release.py --profile ossdd --yes
+# From an exact already verified source catalog (replace the placeholder):
+python scripts/build_ossdd_vtor.py --catalog "enhancements/ossdd/catalogs/<identity>"
+```
+
+The hidden prompt accepts a read-only Hugging Face User Access Token or a blank
+response for anonymous access. Alternatively use an existing `hf auth login`
+or `HF_TOKEN`, or pass `--anonymous` to bypass all credentials. Do not paste
+tokens in commands or saved notebooks. The validation profile is offline and
+local only. The access-only check confirms token identity and pinned archive access separately before any transfer; it does not guarantee completion of a subsequent transfer. The local annotation-only check reads the ZIP without a full source hash scan; it is diagnostic, not integrity validation. A narrowly recognized single missing-index deficit produces `PASSED_WITH_WARNINGS`; the source catalog preserves actual rows and marks affected patches incomplete. Review the warnings before downstream scientific use. Offline setup verifies and reuses the downloaded ZIP and extracted source. See [OSSDD integration](docs/ossdd_integration.md) for exact
+revision, fingerprint, storage, authentication, scientific limitations and
+staged milestones.
+
+The structural component is opt-in and independently verified; it does not change
+the canonical model or VQA/split products. Use `--base-model` with an exact
+existing dataset model directory to publish an attachment. Use the
+local-only `ossdd-vtor` validation profile with `--ossdd-catalog` for full
+software checks and structural replay. No scene/observation association is inferred.
+
+The `ossdd-geometry` profile measures every original detection in pixel
+coordinates and retains questionable/degenerate boxes with explicit flags.
+With a base model, it also reruns the registration pilot using native TIFF
+channels without assuming band order:
+
+```bash
+python tools/validate_release.py --profile ossdd-geometry \
+  --ossdd-component enhancements/vtor/ossdd/components/<identity> \
+  --ossdd-base-model enhancements/vtor/models/canonical/<identity> \
+  --ossdd-max-patches 128 --yes
+```
+
+Omit the base model and patch limit for geometry alone. No acquisition,
+accepted vessel association, verified metric dimensions or benchmark write.
+
+Audit all available OSSDD satellite and TIFF metadata (offline, no pilot limit):
+
+```bash
+python tools/validate_release.py --profile ossdd-metadata \
+  --ossdd-component enhancements/vtor/ossdd/components/<identity> \
+  --ossdd-base-model enhancements/vtor/models/canonical/<identity> --yes
+```
+
+For an explicit, metadata-only exact-name Copernicus Data Space catalogue
+lookup, invoke `scripts/recover_ossdd_metadata.py --component <directory>
+--base-model <directory> --lookup-cdse`. It saves a local snapshot; use
+`--ossdd-cdse-snapshot <snapshot-directory>` on the validation profile for
+offline replay. No full scenes, source-grid inference, or metadata promotion.
+
+Generate native annotation agreement, coverage, anomalies and visual diagnostics from
+four exact, already verified OSSDD artifacts (no downloads or new registration):
+
+```bash
+python tools/validate_release.py --profile ossdd-review \
+  --ossdd-component enhancements/vtor/ossdd/components/<identity> \
+  --ossdd-geometry enhancements/vtor/ossdd/geometry/<identity> \
+  --ossdd-association enhancements/vtor/ossdd/associations/<identity> \
+  --ossdd-metadata enhancements/vtor/ossdd/metadata/<identity> --yes
+```
+
+See `reports/ossdd/<identity>/report.md` and aggregate CSVs/figures.
+Same-patch overlap is candidate agreement, not independent vessel truth.
+See [review methodology](docs/ossdd_integration.md#v0218-quantitative-review).
+
+Audit binary rotated-box masks and enumerate isolated native-pixel VQA proposals
+from the exact existing analytical review:
+
+```bash
+python tools/validate_release.py --profile ossdd-candidates \
+  --ossdd-review reports/ossdd/<identity> --yes
+```
+
+The report is local, **not a benchmark or accepted vessel-label export**.
+It verifies all original mask bytes and replays the analytical review's typed
+tables. No full scene downloads, new split or canonical writes. See
+[mask concordance and candidate policy](docs/ossdd_integration.md#v0219-mask-concordance-and-research-vqa-candidates).
+
+Final offline research diagnostics replay the exact v0.21.9 candidate
+report, test fixed native mask offsets, retain context evidence, and produce
+an exact-name CDSE scene retrieval plan without downloading imagery:
+
+```bash
+python tools/validate_release.py --profile ossdd-final \
+  --ossdd-candidates reports/ossdd_candidates/<identity> --yes
+```
+
+See [final research diagnostics](docs/ossdd_integration.md#v02110-final-offline-research-review-and-next-releases).
+No corrected annotations, accepted vessel associations, calibrated measurements
+or benchmark output. No network access or source writes.
+
 ### First setup or archive-backed recovery
 
 Only use this path to create or repair the source tree. Install a RAR-capable [7-Zip CLI](https://www.7-zip.org/) for extraction. Setup verifies the three original archives and can download missing archives with approval. Add `--offline` if all three are available locally. See [preparation and recovery](docs/preparation_workflow.md).
@@ -162,3 +271,5 @@ Features increment the minor version (`0.11.1` → `0.12.0`); bug fixes and mino
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [development strategy](docs/development_strategy.md) for branch, validation and acceptance procedures. Preserve historical receipts and split locks during migration.
+
+For candidate-only spatial registration, run `python scripts/register_ossdd.py --component <verified-component> --base-model <verified-model> --max-patches 128`. See [OSSDD integration](docs/ossdd_integration.md#v0215-native-grd-registration-and-association-candidates) for the pilot, validation, limitations and repeat evidence.

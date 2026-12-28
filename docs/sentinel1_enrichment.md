@@ -1,6 +1,6 @@
 # Improvement 6 — Sentinel-1 source-product enrichment
 
-**Status: proposed; no source-product downloader, SAFE parser or independent chip reconstruction is implemented yet.** The existing library parses 87 Sentinel-1 product identifiers and extracts source XML metadata and conditional image sampling geometry. It does not yet independently recover the original source scenes, verify chip geolocation against them, or regenerate images from them.
+**Status: v0.21.7 implements optional exact-name CDSE catalogue metadata lookup for OSSDD product hypotheses and offline replay.** No original SAFE downloader, SAFE annotation parser or independent chip reconstruction is implemented yet. See [OSSDD integration](ossdd_integration.md). The existing library parses 87 Sentinel-1 product identifiers and extracts source XML metadata and conditional image sampling geometry. It does not yet independently recover the original source scenes, verify chip geolocation against them, or regenerate images from them.
 
 ## Why recover the source products?
 

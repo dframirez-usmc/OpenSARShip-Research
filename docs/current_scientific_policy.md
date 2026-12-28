@@ -6,6 +6,21 @@ This guide distinguishes the existing production-label policy from the accepted 
 
 The [v0.20.3 baseline dossier](v0.20.3_scientific_baseline.md) records the accepted developmental v0.20.2 workstation products: 411,953 VQA rows and 8,721 protected groups, with independent row and leakage verification. Canonical evidence is immutable and the enhanced layer applies task-specific omissions; no thresholds or labels are changed by the documentation release. Provisional direction evidence, retained numerical extremes, and shared acquisitions remain limitations. The earlier figures below are historical, not current populations.
 
+## v0.21 OSSDD evidence boundary
+
+The final v0.21.10 workstation receipt passed 704 tests and all local
+validation stages. The independently verified OSSDD layer is optional; its
+source, candidate graph, native geometry and report products do not change
+the v0.20.3 canonical/benchmark baseline. Preserve all original coordinates,
+source splits and label provenance. The mask is dependent rasterized RBB
+evidence, not independent hull truth; absent annotations are not negatives.
+A global RBB translation of (−1, −1) px substantially improves mask agreement,
+but its origin and alignment to the SAR imagery remain unverified. Do not
+automatically correct labels, promote associations, infer directed heading,
+measure meters or generate combined VQA from this finding. See the
+[decision register](v0.21_scientific_decision_register.md) and
+[final review](ossdd_integration.md#v02110-final-offline-research-review-and-next-releases).
+
 ## VTOR verification scope
 
 The [v0.20 architecture](v0.20_canonical_vtor.md) preserves canonical records independently from the enhancement overlay, generates unsplit VQA and partitions it last with leakage-first seeded stratification. Scientific label-policy thresholds are unchanged. The historical [v0.19 rebuild](v0.19_vtor_consolidation.md) verifies the golden source and the seven-layer candidate snapshot. The repeat comparison checks scientific reproducibility in the same environment. It does not adjudicate candidate associations, promote directional labels, establish a split or export VQA. Use the [v0.18 decision register](v0.18_scientific_decision_register.md) for evidence semantics and the [current VQA workflow](visual_question_answering.md#current-workflow) for task generation.

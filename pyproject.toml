@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "opensarship-research"
-version = "0.20.3"
+version = "0.21.10.post1"
 description = "Reproducible OpenSARShip canonical VTOR, scientific enhancements, VQA and stratified benchmarks"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -16,6 +16,7 @@ dependencies = [
 [project.optional-dependencies]
 notebook = ["jupyterlab>=4", "ipykernel>=6", "jupyter", "ipywidgets"]
 parquet = ["pyarrow>=15"]
+ossdd = ["huggingface_hub>=0.32,<2", "hf-xet>=1.1,<2"]
 dev = ["pytest>=8", "nbformat>=5"]
 [tool.setuptools.packages.find]
 where = ["src"]

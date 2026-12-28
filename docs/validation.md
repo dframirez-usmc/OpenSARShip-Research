@@ -37,3 +37,85 @@ See the [v0.20.3 dossier](v0.20.3_scientific_baseline.md) for the v0.20.2 workst
 ## Final v0.17 validation baseline
 
 The [successful v0.17.14 directional-recovery run](https://github.com/dframirez-usmc/OpenSARShip-Research/issues/12#issuecomment-7740722425) passed pip-check, 446 tests, compilation and full report evidence. See [decision register](v0.17_scientific_decision_register.md) for exact run/commit, counts and scope. Use the same directional-recovery profile to reproduce review artifacts; no new split or production VQA run is required for geometry closure. A successful report validates integrity and execution, not independent ground truth or model prediction accuracy. Source-code comments participate in the report identity hash; a documentation/comment-only change may require regenerating recovery reports without changing scientific algorithms.
+
+## v0.21.0 OSSDD source validation
+
+Acquire separately with `python scripts/setup_ossdd.py --prompt-token`, or use the pinned ZIP already present in `downloads/ossdd/`. Then run `python tools/validate_release.py --profile ossdd --yes` (use `--dry-run` to preview). This local-only profile runs software checks and verifies the pinned archive, source extraction and typed catalog offline. It emits `ossdd.json` with aggregate metrics, local artifact paths and digests; compare warm-repeat digests and inspect `summary.json` for coverage issues. No canonical rebuild, no publication and no scientific promotion. See [OSSDD integration](ossdd_integration.md).
+
+For an already verified exact source catalog, run `python tools/validate_release.py --profile ossdd-vtor --ossdd-catalog <catalog-directory> --yes`. This local-only profile performs software checks and independent structural graph replay, with an optional `--ossdd-base-model <model-directory>` for explicit composition and `--verify-ossdd-source` for full source byte rehash. It emits `ossdd-vtor.json` and preserves the baseline model, source data and all benchmark outputs. No implied vessel or metric-geometry acceptance.
+
+
+The local-only `ossdd-association` profile requires exact `--ossdd-component`
+and `--ossdd-base-model` paths. Supply `--ossdd-max-patches 128` for the
+recommended deterministic pilot; omit it for a full scan after pilot review.
+It produces `ossdd-association.json`, verifies consumed raster bytes against
+their bound inventories, compares content-addressed outputs on replay, and
+does not modify source/canonical/benchmark data. A successful run is software
+and candidate-evidence validation, not confirmation of scientific links.
+
+The local-only `ossdd-geometry` profile emits `ossdd-geometry.json` for
+all source detections from an exact `--ossdd-component`. Set
+`--ossdd-base-model` and `--ossdd-max-patches 128` to append a repeatable
+registration pilot using the v2 native-channel search; the limit does not
+affect geometry coverage. Both steps are offline, content-addressed and
+non-promoting. Geometry uses image-space evidence only by default; do not
+interpret a software pass as calibrated dimensions or accepted associations.
+
+The local-only `ossdd-metadata` profile requires the exact structural
+`--ossdd-component` and `--ossdd-base-model`. It emits `ossdd-metadata.json`
+for all patches and raster headers, candidate source products and canonical
+metadata coverage. It is offline even when supplied with the exact optional
+`--ossdd-cdse-snapshot`; no pilot limit or network query is permitted.
+Run the standalone `recover_ossdd_metadata.py --lookup-cdse` only for an
+explicit public metadata lookup, and then replay the resulting snapshot with
+the validation profile. A software pass does not establish source-scene
+identity or independent geospatial accuracy. Inspect unresolved CRS/affine
+reasons, catalogue name/time checks, conflicts and field-level candidates.
+
+
+## OSSDD analytical review (v0.21.8)
+
+The local-only `ossdd-review` profile runs software checks followed by
+`reports/review_ossdd.py` with exact `--ossdd-component`, `--ossdd-geometry`,
+`--ossdd-association` and `--ossdd-metadata` artifact directories.
+The detailed receipt is `ossdd-review.json` within the validation run;
+its local paths identify the content-addressed report in `reports/ossdd`.
+No acquisition, registration rerun, publication or canonical writes.
+See [methodology and interpretation](ossdd_integration.md#v0218-quantitative-review).
+
+
+## OSSDD candidate and mask concordance (v0.21.9)
+
+The local-only `ossdd-candidates` validation profile accepts exactly
+`--ossdd-review reports/ossdd/<identity>`. It verifies the previous review
+and its bound parents, then audits each source mask and constructs
+review-only native-pixel VQA candidate relations. The run receipt
+`ossdd-candidates.json` records exact output paths and manifest hash.
+No canonical writes, source downloads, training export or combined split.
+See [methodology](ossdd_integration.md#v0219-mask-concordance-and-research-vqa-candidates).
+For Git Bash, auto mode recognizes MSYS; `--progress never --color never`
+gives plain completion lines. Machine receipts remain JSON; readable
+console summaries replace deep JSON dumps; explicit CLI `--json` is available.
+
+## OSSDD final offline diagnostics (v0.21.10)
+
+The local-only `ossdd-final` profile takes exactly
+`--ossdd-candidates reports/ossdd_candidates/<identity>` and runs the
+software checks followed by `reports/finalize_ossdd.py`. The input is a
+verified v0.21.9 candidate report; it replays candidate tables, hashes masks,
+and checks the zero-offset baseline. The local `ossdd-final.json` receipt
+identifies the immutable `reports/ossdd_final/<identity>` artifact,
+`offset_summary.csv` and `scene_plan.csv`. This is a research diagnostic
+and offline download plan only. No actual CDSE requests, source data changes,
+physical label promotion or GitHub publication. See
+[final review methodology](ossdd_integration.md#v02110-final-offline-research-review-and-next-releases).
+
+### v0.21 closure
+
+The full v0.21.10 workstation replay passed (704 tests, all four stages)
+on commit `af7f6b638bcd2532f04b542b435b10c5472f7c94`, run
+`20261228T054336Z-f372c260`. The final report and scope are recorded
+[here](ossdd_integration.md#v02110-final-offline-research-review-and-next-releases).
+v0.21.10.post1 is a documentation/version-only closeout; do not relabel
+the prior receipt as a test of the post release. No new full corpus rebuild
+or deletion is required merely to update documentation.
