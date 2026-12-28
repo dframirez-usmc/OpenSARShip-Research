@@ -119,3 +119,12 @@ on commit `af7f6b638bcd2532f04b542b435b10c5472f7c94`, run
 v0.21.10.post1 is a documentation/version-only closeout; do not relabel
 the prior receipt as a test of the post release. No new full corpus rebuild
 or deletion is required merely to update documentation.
+
+## v0.22 original Sentinel-1 pilot validation
+
+Use the local-only `sentinel1-acquisition` profile with the exact
+`--sentinel1-scene-plan` and `--sentinel1-selection first|pilot`. It
+requires previously acquired verified source products and never contacts
+CDSE, reads credentials, downloads or modifies canonical data. See the
+[acquisition guide](v0.22_sentinel1_registration.md) for explicit separate
+transfer authorization and receipt semantics.

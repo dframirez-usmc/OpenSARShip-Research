@@ -188,6 +188,23 @@ See [final research diagnostics](docs/ossdd_integration.md#v02110-final-offline-
 No corrected annotations, accepted vessel associations, calibrated measurements
 or benchmark output. No network access or source writes.
 
+### v0.22 — Sentinel-1 original scene acquisition and spatial registration
+
+v0.22.0 adds optional, explicitly authorized original GRD acquisition for
+the three researcher-selected pilot products. Start with an offline preview
+and public metadata-only lookup from the exact earlier final review:
+
+```bash
+PLAN="reports/ossdd_final/<identity>/scene_plan.csv"
+python scripts/acquire_sentinel1.py --scene-plan "$PLAN" --selection pilot --dry-run
+python scripts/acquire_sentinel1.py --scene-plan "$PLAN" --selection pilot --catalogue
+```
+
+See [the acquisition and validation guide](docs/v0.22_sentinel1_registration.md)
+for exact paths, authentication, separate download authorization, storage,
+resume limitations and offline replay. No automatic transfer, registration,
+identity merging, metric labels or changes to canonical data or VQA.
+
 ### First setup or archive-backed recovery
 
 Only use this path to create or repair the source tree. Install a RAR-capable [7-Zip CLI](https://www.7-zip.org/) for extraction. Setup verifies the three original archives and can download missing archives with approval. Add `--offline` if all three are available locally. See [preparation and recovery](docs/preparation_workflow.md).

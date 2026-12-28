@@ -34,6 +34,8 @@ def test_fixed_plan(profile, tmp_path):
     if profile=="ossdd-review":
         kwargs=dict(ossdd_component=tmp_path/"component",ossdd_geometry=tmp_path/"geometry",
                     ossdd_association=tmp_path/"association",ossdd_metadata=tmp_path/"metadata")
+    if profile == "sentinel1-acquisition":
+        kwargs = dict(sentinel1_scene_plan=tmp_path/"scene_plan.csv")
     if profile == "ossdd-geometry":
         kwargs = dict(ossdd_component=tmp_path/"component")
     plan = vr.make_plan(profile, tmp_path, **kwargs)
@@ -571,3 +573,18 @@ def test_ossdd_final_profile_exact_input_local_only(tmp_path):
         vr.make_plan("ossdd-final",tmp_path,ossdd_candidates=path,ossdd_base_model=path)
     with pytest.raises(ValueError,match="requires ossdd-final"):
         vr.make_plan("unit-tests",tmp_path,ossdd_candidates=path)
+
+
+def test_sentinel1_plan_offline_only(tmp_path):
+    path = tmp_path / "scene plan.csv"
+    plan = vr.make_plan("sentinel1-acquisition", tmp_path, sentinel1_scene_plan=path, sentinel1_selection="pilot")
+    last = plan[-1]
+    assert last["name"] == "sentinel1-acquisition"
+    assert "--offline" in last["argv"] and "--download" not in last["argv"]
+    assert last["argv"][last["argv"].index("--scene-plan") + 1] == str(path)
+    assert last["argv"][last["argv"].index("--selection") + 1] == "pilot"
+    assert not list(tmp_path.iterdir())
+    with pytest.raises(ValueError, match="requires exact"):
+        vr.make_plan("sentinel1-acquisition", tmp_path)
+    with pytest.raises(ValueError, match="Sentinel-1 options"):
+        vr.make_plan("unit-tests", tmp_path, sentinel1_scene_plan=path)

@@ -1,3 +1,10 @@
+# v0.22.0 — Sentinel-1 original scene acquisition infrastructure
+
+- Record researcher-approved D01–D20 dispositions (D13, D17–D19 deferred).
+- Add manifest-bound exact three-scene pilot selection, public CDSE catalogue revalidation, explicitly authorized bounded streaming, secure local authentication/refresh, verified checkpoint and conservative range resume, preserved restart stages, SAFE ZIP extraction and SHA-256/manifest asset checks.
+- Add independent content-addressed acquisition and SAFE evidence, offline verification, CLI, notebook, optional dependencies and local-only validation profile with synthetic regression tests.
+- No actual scene retrieval, scientific metadata recovery beyond packaging evidence, registration, association, canonical source or benchmark change. Full workstation acquisition and review pending separate download authorization.
+
 # v0.21.10.post1 — OSSDD documentation closeout
 
 - Record successful workstation v0.21.10 validation (704 tests, all stages), the signed (−1, −1) px offset finding, pooled IoU 0.734024 → 0.921813, context evidence and the 20-product, 35.00 GB CDSE plan.
