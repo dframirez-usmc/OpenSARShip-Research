@@ -156,7 +156,9 @@ def transfer(part, state_path, product, tokens, budget, *, opener=cdse.open_down
             with opener(product, tokens.get(force=refresh), headers) as response:
                 refresh = False
                 code = response.status_code
-                if code == 401 and attempt < 3:
+                if code == 401:
+                    if attempt == 3:
+                        raise cdse.AuthenticationError("CDSE download authorization rejected after renewal attempts (HTTP 401)")
                     refresh = True
                     raise cdse.TransientError("CDSE authorization expired")
                 if code in cdse.RETRYABLE:

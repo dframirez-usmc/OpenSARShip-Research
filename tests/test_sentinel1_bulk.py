@@ -162,6 +162,7 @@ def test_bulk_transfer_resume_receipt_and_offline(tmp_path,plan):
     warm=bulk.run(tmp_path,plan,mode="download",authorize_download=True,max_download_bytes=50000,
                   min_free_bytes=planning.RESERVE,lookup=no_network,opener=no_network)
     assert warm["metrics"]["cached_receipt_products"]==2
+    assert warm["metrics"]["available_archive_receipts"]==2 and warm["metrics"]["remaining_selected_products"]==0
     assert warm["metrics"]["transferred_payload_bytes"]==0
     offline=bulk.run(tmp_path,plan,mode="offline",lookup=no_network,opener=no_network)
     assert offline["metrics"]["verified_this_run"]==2
@@ -240,3 +241,40 @@ def test_bulk_completed_failed_checkpoint_reaudit_without_redownload(tmp_path,pl
                     min_free_bytes=planning.RESERVE,lookup=revalidate,opener=no_network)
     assert second["metrics"]["failed_products"]==1
     assert second["metrics"]["transferred_payload_bytes"]==0
+
+
+def test_bulk_recovers_authentication_and_continues(tmp_path,plan,monkeypatch):
+    for key in ("CDSE_ACCESS_TOKEN","CDSE_REFRESH_TOKEN","CDSE_USERNAME","CDSE_PASSWORD","CDSE_TOTP"):
+        monkeypatch.delenv(key,raising=False)
+    calls=[]
+    clock=[0]
+    def request(data):
+        calls.append(data["grant_type"])
+        if data["grant_type"]=="refresh_token":
+            raise cdse.TokenRejected("expired session")
+        return dict(access_token="synthetic",refresh_token="synthetic-refresh",expires_in=100)
+    tokens=cdse.Tokens(request=request,clock=lambda:clock[0],load_credentials=lambda:("name","password"))
+    from contextlib import contextmanager
+    @contextmanager
+    def open_product(p,token,headers):
+        yield Response(archive(p))
+        clock[0]+=200
+    r=bulk.run(tmp_path,plan,mode="download",authorize_download=True,max_download_bytes=50000,
+               min_free_bytes=planning.RESERVE,tokens=tokens,lookup=revalidate,opener=open_product)
+    assert [x["status"] for x in r["records"]]==["verified_archive","verified_archive"]
+    assert calls==["password","refresh_token","password"]
+
+
+def test_bulk_auth_failure_deferred_then_resume(tmp_path,plan,capsys):
+    class BadToken:
+        def get(self,force=False):
+            raise cdse.AuthenticationError("CDSE token grant rejected (HTTP 400)")
+    r=bulk.run(tmp_path,plan,mode="download",authorize_download=True,max_download_bytes=50000,
+               min_free_bytes=planning.RESERVE,tokens=BadToken(),lookup=revalidate,opener=no_network)
+    assert [x["status"] for x in r["records"]]==["authentication_failed","deferred_authentication"]
+    assert "HTTP 400" in capsys.readouterr().out
+    assert r["metrics"]["transferred_payload_bytes"]==0
+    r=bulk.run(tmp_path,plan,mode="download",authorize_download=True,max_download_bytes=50000,
+               min_free_bytes=planning.RESERVE,tokens=Token(),lookup=revalidate,
+               opener=opener([Response(archive(product(n))) for n in (GRD,SLC)],[]))
+    assert r["metrics"]["verified_this_run"]==2

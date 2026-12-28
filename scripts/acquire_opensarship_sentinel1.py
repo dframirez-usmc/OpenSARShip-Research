@@ -23,7 +23,7 @@ def main(argv=None):
     parser.add_argument("--authorize-download",action="store_true",help="Explicitly enable bulk imagery transfer")
     parser.add_argument("--max-download-bytes",type=int,help="Maximum application-level payload bytes for invocation")
     parser.add_argument("--min-free-bytes",type=int,default=bulk.MIN_FREE_BYTES,help="Preserve this free-space reserve")
-    parser.add_argument("--prompt-auth",action="store_true",help="Hidden local credentials")
+    parser.add_argument("--prompt-auth",action="store_true",help="Hidden local credentials instead of local environment or OS vault")
     parser.add_argument("--restart-partial",action="store_true",help="Preserve abandoned partials and restart their transfers")
     parser.add_argument("--output",type=Path,help="New local JSON receipt under reports/validation or reports/sentinel1")
     args=parser.parse_args(argv)

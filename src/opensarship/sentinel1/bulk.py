@@ -342,6 +342,8 @@ def run(root, plan_path, *, mode="status", scope="all", authorize_download=False
                 r=verify_receipt(root,folder,p,full=mode=="offline")
                 result.append(_status(row,cat,"verified_archive" if mode=="offline" else "cached_receipt_not_rehashed",
                     archive_bytes=r["archive_bytes"],archive_sha256=r["archive_sha256"]))
+                if mode=="download":
+                    print("Already acquired: verified receipt and file size; no transfer",flush=True)
                 continue
             # Reuse older pilot acquisition without copying or changing its
             # separate v0.21 lineage; verify original receipt and SAFE afresh.
@@ -401,6 +403,7 @@ def run(root, plan_path, *, mode="status", scope="all", authorize_download=False
                 result.append(_status(row,cat,"deferred_capacity_or_budget",estimated_remaining_bytes=minimum))
                 continue
             if auth_failed and not complete:
+                print("Deferred: authentication unavailable; rerun the same plan",flush=True)
                 result.append(_status(row,cat,"deferred_authentication"))
                 continue
             if tokens is None:
@@ -408,9 +411,10 @@ def run(root, plan_path, *, mode="status", scope="all", authorize_download=False
             if not complete:
                 try:
                     tokens.get()
-                except cdse.ServiceError:
+                except cdse.ServiceError as exc:
                     auth_failed=True
-                    result.append(_status(row,cat,"authentication_failed"))
+                    print("Authentication failed: "+str(exc),flush=True)
+                    result.append(_status(row,cat,"authentication_failed",error_type=type(exc).__name__))
                     continue
             local=acquisition.Budget(max(1,capacity))
             try:
@@ -418,6 +422,10 @@ def run(root, plan_path, *, mode="status", scope="all", authorize_download=False
             finally:
                 total.consume(local.used)
             result.append(_status(row,cat,"verified_archive",archive_bytes=r["archive_bytes"],archive_sha256=r["archive_sha256"]))
+        except cdse.AuthenticationError as exc:
+            auth_failed=True
+            print("Authentication failed during transfer: "+str(exc),flush=True)
+            result.append(_status(row,cat,"authentication_failed",error_type=type(exc).__name__))
         except (cdse.ServiceError, ValueError, OSError, zipfile.BadZipFile, KeyError, RuntimeError) as exc:
             # Sanitized transport errors; do not persist arbitrary exception strings.
             # CDSE ServiceError messages are sanitized at the transport boundary.
@@ -434,5 +442,8 @@ def run(root, plan_path, *, mode="status", scope="all", authorize_download=False
                  archive_bytes=sum(r.get("archive_bytes",0) for r in result),
                  transferred_payload_bytes=total.used if total is not None else 0,
                  free_bytes=free_space(directory(root,"downloads","sentinel1")),verified_registrations=0)
+    metrics["available_archive_receipts"] = (metrics["verified_this_run"] +
+        metrics["cached_receipt_products"] + metrics["existing_pilot_verified"])
+    metrics["remaining_selected_products"] = len(result) - metrics["available_archive_receipts"]
     return dict(metrics=metrics,records=result,local=dict(plan=acq.ordinary_path(plan["path"])),
                 plan_sha256=plan["plan_sha256"])

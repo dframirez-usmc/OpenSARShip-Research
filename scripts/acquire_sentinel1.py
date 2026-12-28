@@ -9,7 +9,7 @@ import zipfile
 from opensarship import acquisition as acq
 from opensarship.ossdd.acquisition import directory
 from opensarship.ossdd.console import print_metrics
-from opensarship.sentinel1 import access, acquisition, cdse, planning
+from opensarship.sentinel1 import access, acquisition, cdse, credentials, planning
 
 
 def receipt_output(root, path, result):
@@ -34,12 +34,14 @@ def main(argv=None):
     modes.add_argument("--dry-run", action="store_true", help="Default: offline read-only preview")
     modes.add_argument("--catalogue", action="store_true", help="Explicit public metadata-only exact-name lookup")
     modes.add_argument("--probe-access", action="store_true", help="Fetch only exact SAFE manifest XML (2 MiB cap per scene); no imagery or full archives")
+    modes.add_argument("--save-auth", action="store_true", help="Verify and save password-only CDSE credentials in the local OS vault")
+    modes.add_argument("--forget-auth", action="store_true", help="Remove the saved CDSE account from the local OS vault")
     modes.add_argument("--check-auth", action="store_true", help="Check CDSE authentication only; no imagery")
     modes.add_argument("--download", action="store_true", help="Explicit acquisition; also requires separate authorization and byte budget")
     modes.add_argument("--offline", action="store_true", help="Rehash and validate complete published acquisition; no network or credentials")
     parser.add_argument("--authorize-download", action="store_true", help="Explicitly consent to the selected large transfer")
     parser.add_argument("--max-download-bytes", type=int, help="Required positive payload byte budget for this invocation")
-    parser.add_argument("--prompt-auth", action="store_true", help="Hidden interactive credentials instead of local environment")
+    parser.add_argument("--prompt-auth", action="store_true", help="Hidden interactive credentials instead of local environment or OS vault")
     parser.add_argument("--restart-partial", action="store_true", help="Preserve prior staged bytes in an abandoned directory and start over")
     parser.add_argument("--output", type=Path, help="New local JSON receipt under reports/validation or reports/sentinel1")
     parser.add_argument("--json", action="store_true", help="Print aggregate machine-readable metrics")
@@ -51,16 +53,24 @@ def main(argv=None):
         parser.error("Transfer authorization, budget and restart require --download")
     if args.prompt_auth and not (args.download or args.check_auth or args.probe_access):
         parser.error("--prompt-auth requires --download, --check-auth or --probe-access")
-    if args.check_auth:
+    if args.check_auth or args.save_auth or args.forget_auth:
         if args.output or args.scene_plan:
-            parser.error("--check-auth is authentication only; no scene plan or receipt")
+            parser.error("Authentication commands do not accept a scene plan or receipt")
     elif args.scene_plan is None:
         parser.error("Specify an exact --scene-plan")
-    preview = not (args.catalogue or args.download or args.offline or args.check_auth or args.probe_access)
+    preview = not (args.catalogue or args.download or args.offline or args.check_auth or args.probe_access or args.save_auth or args.forget_auth)
     if preview and args.output:
         parser.error("Dry-run is read-only; no receipt writes")
     root = Path(__file__).resolve().parents[1]
     try:
+        if args.save_auth:
+            cdse.save_auth()
+            print("CDSE authentication: PASSED; credentials saved to the local OS vault",flush=True)
+            return 0
+        if args.forget_auth:
+            removed = credentials.forget()
+            print("Saved CDSE credentials removed" if removed else "No saved CDSE credentials",flush=True)
+            return 0
         if args.check_auth:
             tokens = cdse.Tokens(prompt=args.prompt_auth)
             tokens.get()
@@ -101,7 +111,7 @@ def main(argv=None):
                 print(r["scene_id"] + " | " + r["status"] + (" | "+", ".join(r["reasons"]) if r["reasons"] else ""),flush=True)
             return 0 if result["metrics"]["eligible_products"] == result["metrics"]["selected_products"] else 1
         return 0
-    except (cdse.ServiceError, ValueError, OSError, zipfile.BadZipFile, KeyError) as exc:
+    except (cdse.ServiceError, credentials.CredentialError, ValueError, OSError, zipfile.BadZipFile, KeyError) as exc:
         # All authenticated transport exceptions are sanitized at the network boundary.
         print(f"ERROR: {exc}",file=sys.stderr,flush=True)
         return 1

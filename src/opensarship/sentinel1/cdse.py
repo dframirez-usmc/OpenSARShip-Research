@@ -1,7 +1,7 @@
 """Official CDSE catalogue and authenticated OData transport.
 
 No access/refresh token, credentials, signed URL or provider error body is
-persisted. HTTP redirects are bounded and allowlisted; TLS is never disabled.
+persisted in scientific artifacts. Optional passwords reside only in an OS vault. HTTP redirects are bounded and allowlisted; TLS is never disabled.
 """
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ from ..ossdd import cdse as prior
 from ..products import SENTINEL1_PATTERN, POLARIZATION_MAP
 from ..split_exports import require
 from .planning import stamp
+from . import credentials
 
 IDENTITY = "https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token"
 DOWNLOAD = "https://download.dataspace.copernicus.eu/odata/v1/Products"
@@ -34,6 +35,14 @@ MAX_TOKEN_BYTES = 64 * 1024
 
 class ServiceError(RuntimeError):
     """Sanitized service failure; never include response text or underlying URL."""
+
+
+class AuthenticationError(ServiceError):
+    """Sanitized authentication failure, including exhaustion of renewal."""
+
+
+class TokenRejected(AuthenticationError):
+    """Identity service explicitly rejected the grant."""
 
 
 class TransientError(ServiceError):
@@ -201,6 +210,8 @@ def manual_session():
 
 
 def token_request(data):
+    import requests
+    from urllib3.exceptions import HTTPError as StreamError
     with quiet_transport():
         try:
             # Never follow a redirect with a password, refresh token or TOTP.
@@ -208,30 +219,56 @@ def token_request(data):
                 session.trust_env = False  # no netrc or implicit proxy credentials
                 with session.post(IDENTITY, data=data, timeout=(20, 40), stream=True,
                                   allow_redirects=False) as response:
+                    if response.status_code in (400, 401, 403):
+                        raise TokenRejected(f"CDSE token grant rejected (HTTP {response.status_code})")
+                    if response.status_code in RETRYABLE:
+                        raw_retry = response.headers.get("Retry-After", "")
+                        delay = int(raw_retry) if raw_retry.isascii() and raw_retry.isdigit() and len(raw_retry) <= 9 else None
+                        if delay is not None and delay > 120:
+                            raise AuthenticationError("CDSE identity service requested a longer retry interval; rerun later")
+                        raise TransientError(f"CDSE token service HTTP {response.status_code}", delay)
                     if response.status_code != 200:
-                        raise ServiceError(f"CDSE token request rejected (HTTP {response.status_code})")
+                        raise AuthenticationError(f"CDSE token request rejected (HTTP {response.status_code})")
                     raw = response.raw.read(MAX_TOKEN_BYTES + 1, decode_content=True)
                     require(len(raw) <= MAX_TOKEN_BYTES, "Oversized CDSE token response")
                     return json.loads(raw)
         except ServiceError:
             raise
+        except (requests.RequestException, StreamError, TimeoutError, OSError):
+            raise TransientError("CDSE token service connection failed (network or TLS)") from None
         except Exception:
-            raise ServiceError("CDSE token request failed (network, TLS or invalid response)") from None
+            raise AuthenticationError("CDSE token request failed (invalid response)") from None
 
 
 class Tokens:
-    """Only memory-resident secrets. Initial password is not retained after login."""
-    def __init__(self, *, prompt=False, request=token_request, clock=time.monotonic):
+    """Reuse memory-only login credentials; recover rejected refresh grants.
+
+    Explicit external tokens are not silently replaced with another account.
+    TOTP is single-use and never stored in the OS vault.
+    """
+    def __init__(self, *, prompt=False, request=token_request, clock=time.monotonic,
+                 sleep=time.sleep, load_credentials=credentials.load):
         self._prompt, self._request, self._clock = prompt, request, clock
-        self._access = self._refresh = None
+        self._sleep, self._load_credentials = sleep, load_credentials
+        self._access = self._refresh = self._password_pair = None
         self._expires = 0.0
+        self._initialized = False
+        self._mfa = False
+        self._totp = None
         self.service_token_issued = False
 
     def __repr__(self):
         return "Tokens(<redacted>)"
 
     def _apply(self, data):
-        response = self._request(dict(client_id="cdse-public", **data))
+        for attempt in range(3):
+            try:
+                response = self._request(dict(client_id="cdse-public", **data))
+                break
+            except TransientError as exc:
+                if attempt == 2:
+                    raise AuthenticationError("CDSE identity service temporarily unavailable after retries") from None
+                self._sleep(max(2**attempt, exc.retry_after or 0))
         try:
             access = response["access_token"]
             refresh = response.get("refresh_token")
@@ -241,44 +278,87 @@ class Tokens:
             if refresh is not None and (not isinstance(refresh, str) or not refresh):
                 raise ValueError
         except (KeyError, TypeError, AttributeError, ValueError):
-            raise ServiceError("Invalid CDSE token response") from None
-        self._access, self._refresh = access, refresh or self._refresh
+            raise AuthenticationError("Invalid CDSE token response") from None
+        # Only a refresh grant may retain its previous refresh token.
+        self._access = access
+        self._refresh = refresh or (self._refresh if data["grant_type"] == "refresh_token" else None)
         self._expires = self._clock() + max(0, expiry - 30)
         self.service_token_issued = True
 
-    def get(self, force=False):
-        if self._access and not force and self._clock() < self._expires:
-            return self._access
-        if self._refresh:
-            self._apply(dict(grant_type="refresh_token", refresh_token=self._refresh))
-            return self._access
-        if self._access and force:
-            # An externally supplied standalone access token may be renewed by
-            # the user, but must never be repeatedly sent after a 401.
-            self._access = None
-            raise ServiceError("CDSE token expired or rejected; rerun with a fresh token or secure login")
-        if not self._prompt:
-            self._refresh = os.environ.get("CDSE_REFRESH_TOKEN") or None
-            access = os.environ.get("CDSE_ACCESS_TOKEN")
-            if access:
-                self._access = access
-                self._expires = self._clock() + 300  # unknown TTL; refresh on 401
-                return access
-            if self._refresh:
-                return self.get()
-            name, password = os.environ.get("CDSE_USERNAME"), os.environ.get("CDSE_PASSWORD")
-            totp = os.environ.get("CDSE_TOTP")
-        else:
+    def _initialize(self):
+        if self._prompt:
             name = secure_prompt("CDSE username: ")
             password = secure_prompt("CDSE password: ")
-            totp = secure_prompt("CDSE 2FA code (blank if disabled): ")
+            self._totp = secure_prompt("CDSE 2FA code (blank if disabled): ") or None
+        else:
+            self._refresh = os.environ.get("CDSE_REFRESH_TOKEN") or None
+            self._access = os.environ.get("CDSE_ACCESS_TOKEN") or None
+            if self._access or self._refresh:
+                self._expires = self._clock() + 300
+                return
+            name, password = os.environ.get("CDSE_USERNAME"), os.environ.get("CDSE_PASSWORD")
+            self._totp = os.environ.get("CDSE_TOTP") or None
+            if not name and not password:
+                try:
+                    stored = self._load_credentials()
+                except credentials.CredentialError as exc:
+                    raise AuthenticationError(str(exc)) from None
+                if stored is not None:
+                    name, password = stored
         if not name or not password:
-            raise ServiceError("Supply local CDSE credentials or use --prompt-auth")
+            raise AuthenticationError("Supply local CDSE credentials, use --save-auth or --prompt-auth")
+        self._password_pair = (name, password)
+        self._mfa = bool(self._totp)
+
+    def _password_login(self):
+        if self._password_pair is None:
+            raise AuthenticationError("CDSE token expired or rejected; rerun with a fresh token or secure login")
+        name, password = self._password_pair
+        totp, self._totp = self._totp, None
+        if self._mfa and not totp:
+            if not self._prompt:
+                raise AuthenticationError("CDSE MFA renewal requires a fresh code; rerun with --prompt-auth")
+            totp = secure_prompt("CDSE fresh 2FA code: ")
+            if not totp:
+                raise AuthenticationError("CDSE MFA renewal requires a fresh code")
         data = dict(grant_type="password", username=name, password=password)
         if totp:
             data["totp"] = totp
         self._apply(data)
-        return self._access
+
+    def get(self, force=False):
+        try:
+            if not self._initialized:
+                self._initialize()
+                self._initialized = True
+            if self._access and not force and self._clock() < self._expires:
+                return self._access
+            self._access = None
+            if self._refresh:
+                try:
+                    self._apply(dict(grant_type="refresh_token", refresh_token=self._refresh))
+                    return self._access
+                except TokenRejected:
+                    # Long sessions can outlive the refresh grant. Make one new
+                    # password login, not another request with a rejected grant.
+                    self._refresh = None
+            self._password_login()
+            return self._access
+        except AuthenticationError:
+            raise
+        except ServiceError as exc:
+            raise AuthenticationError(str(exc)) from None
+
+
+def save_auth(*, request=token_request):
+    """Verify a password-only account locally before replacing its vault entry."""
+    name = secure_prompt("CDSE username: ")
+    password = secure_prompt("CDSE password: ")
+    if not name or not password:
+        raise AuthenticationError("Both CDSE username and password are required")
+    tokens = Tokens(request=request)
+    tokens._apply(dict(grant_type="password", username=name, password=password))
+    credentials.save(name, password)
 
 
 def allowed_url(url):

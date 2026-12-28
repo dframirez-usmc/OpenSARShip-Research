@@ -1,3 +1,10 @@
+# v0.22.3 — Persistent local CDSE credentials and long-session renewal
+
+- Record researcher-reported canonical retrieval: 87/87 exact eligible (52 GRD, 35 SLC), 65 verified (52 GRD, 13 SLC; 189,958,205,228 bytes), one authentication failure and 21 deferred SLC products. Exact service rejection cause was not logged in v0.22.2.
+- Add password-only `--save-auth` and `--forget-auth` using a native OS credential vault; no plaintext fallback, token/TOTP storage, or credentials in scientific evidence. Verify password grant before saving, preserve explicit environment/prompt options.
+- Recover rejected refresh grants using the active session's password credentials; retry transient identity service failures with bounded backoff, require fresh MFA code when applicable, and never switch accounts implicitly for externally supplied tokens. Report sanitized authentication failure, cached archives, deferred status and completion metrics.
+- Use the same immutable bulk plan, archive receipts and partial checkpoint semantics. No new imagery transfer performed during development; no scope expansion, scientific registration, association or canonical/VQA changes. Local workstation OS vault setup and resumed real downloads require execution by the researcher.
+
 # v0.22.2 — Bulk native OpenSARShip source-product acquisition
 
 - Researcher reported first-scene original SAFE manifest access (HTTP 200, 21,746 bytes, exact identity confirmed) and explicitly authorized bulk original OpenSARShip v1/v2 scene/product acquisitions. Expand beyond pilot; preserve the exact-source and integrity requirements.

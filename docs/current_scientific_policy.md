@@ -25,7 +25,9 @@ measure meters or generate combined VQA from this finding. See the
 
 The researcher approved development policy D01–D20; D13 and D17–D19
 are deferred. v0.22.2 expands original-source acquisition to the canonical
-OpenSARShip roster with independent archive-only integrity evidence.
+OpenSARShip roster with independent archive-only integrity evidence. v0.22.3 records the reported
+65/87 archive completion and enables native OS-vault password storage and
+long-session reauthentication without changing scientific artifacts.
 The researcher authorized this full source-product scope; no unapproved
 provider/product substitution. Metadata access and source archive/SAFE
 integrity are distinct from registration or scientific acceptance; canonical
