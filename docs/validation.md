@@ -71,3 +71,14 @@ explicit public metadata lookup, and then replay the resulting snapshot with
 the validation profile. A software pass does not establish source-scene
 identity or independent geospatial accuracy. Inspect unresolved CRS/affine
 reasons, catalogue name/time checks, conflicts and field-level candidates.
+
+
+## OSSDD analytical review (v0.21.8)
+
+The local-only `ossdd-review` profile runs software checks followed by
+`reports/review_ossdd.py` with exact `--ossdd-component`, `--ossdd-geometry`,
+`--ossdd-association` and `--ossdd-metadata` artifact directories.
+The detailed receipt is `ossdd-review.json` within the validation run;
+its local paths identify the content-addressed report in `reports/ossdd`.
+No acquisition, registration rerun, publication or canonical writes.
+See [methodology and interpretation](ossdd_integration.md#v0218-quantitative-review).

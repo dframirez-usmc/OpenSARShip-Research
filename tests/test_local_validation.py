@@ -27,6 +27,9 @@ def test_fixed_plan(profile, tmp_path):
     kwargs = {'ossdd_catalog': tmp_path / 'source-catalog'} if profile == 'ossdd-vtor' else {}
     if profile in ("ossdd-association","ossdd-metadata"):
         kwargs = dict(ossdd_component=tmp_path/"component",ossdd_base_model=tmp_path/"model")
+    if profile=="ossdd-review":
+        kwargs=dict(ossdd_component=tmp_path/"component",ossdd_geometry=tmp_path/"geometry",
+                    ossdd_association=tmp_path/"association",ossdd_metadata=tmp_path/"metadata")
     if profile == "ossdd-geometry":
         kwargs = dict(ossdd_component=tmp_path/"component")
     plan = vr.make_plan(profile, tmp_path, **kwargs)
@@ -516,3 +519,15 @@ def test_ossdd_metadata_profile_offline_only(tmp_path):
         vr.make_plan("ossdd-metadata",tmp_path,ossdd_component=c,ossdd_base_model=b,ossdd_max_patches=128)
     with pytest.raises(ValueError,match="CDSE snapshot requires"):
         vr.make_plan("unit-tests",tmp_path,ossdd_cdse_snapshot=s)
+
+def test_ossdd_review_requires_exact_artifact_paths(tmp_path):
+    kw=dict(ossdd_component=tmp_path/"component",ossdd_geometry=tmp_path/"geometry",
+            ossdd_association=tmp_path/"association",ossdd_metadata=tmp_path/"metadata")
+    plan=vr.make_plan("ossdd-review",tmp_path,**kw)
+    assert [p["name"] for p in plan]==["pip-check","pytest","compile","ossdd-review"]
+    assert plan[-1]["argv"][2]=="reports/review_ossdd.py"
+    assert "--metadata" in plan[-1]["argv"]
+    with pytest.raises(ValueError,match="only"):
+        vr.make_plan("ossdd-review",tmp_path,**kw,ossdd_base_model=tmp_path/"model")
+    with pytest.raises(ValueError,match="require ossdd-review"):
+        vr.make_plan("unit-tests",tmp_path,ossdd_geometry=kw["ossdd_geometry"])

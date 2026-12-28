@@ -79,7 +79,7 @@ Complete enhanced validation also performs an independent, read-only benchmark a
 
 Open `reports/validation/<run-id>/validation_report.md` and `dataset-pipeline.json` for the exact catalog/output locations, counts, fingerprints, timings and class-coverage results. This validation profile is local only. TRAIN retains all emitted classes; TEST coverage is best effort when leakage groups are indivisible. The benchmark does not claim acquisition disjointness or perfect physical-vessel identification.
 
-### v0.21.7 optional OSSDD acquisition, structure, registration, geometry and metadata
+### v0.21.8 optional OSSDD acquisition, evidence and analytical review
 
 The canonical v0.20.3 scientific baseline remains unchanged. Download and
 verify the independent OSSDD source only when explicitly requested:
@@ -138,6 +138,21 @@ lookup, invoke `scripts/recover_ossdd_metadata.py --component <directory>
 --base-model <directory> --lookup-cdse`. It saves a local snapshot; use
 `--ossdd-cdse-snapshot <snapshot-directory>` on the validation profile for
 offline replay. No full scenes, source-grid inference, or metadata promotion.
+
+Generate native annotation agreement, coverage, anomalies and visual diagnostics from
+four exact, already verified OSSDD artifacts (no downloads or new registration):
+
+```bash
+python tools/validate_release.py --profile ossdd-review \
+  --ossdd-component enhancements/vtor/ossdd/components/<identity> \
+  --ossdd-geometry enhancements/vtor/ossdd/geometry/<identity> \
+  --ossdd-association enhancements/vtor/ossdd/associations/<identity> \
+  --ossdd-metadata enhancements/vtor/ossdd/metadata/<identity> --yes
+```
+
+See `reports/ossdd/<identity>/report.md` and aggregate CSVs/figures.
+Same-patch overlap is candidate agreement, not independent vessel truth.
+See [review methodology](docs/ossdd_integration.md#v0218-quantitative-review).
 
 ### First setup or archive-backed recovery
 

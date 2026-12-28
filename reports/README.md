@@ -68,3 +68,14 @@ See [graph design and review](../docs/vtor_graph.md). No split or VQA generation
     python reports/generate_reports.py --diagnostic vtor-vessel --enhancement-version unsplit_v1
 
 This local diagnostic reads verified VTOR parents. For the three review priorities, denominators and validation profile, see the [vessel-centered review procedure](../docs/vtor_vessel.md).
+
+
+## OSSDD analytical review (v0.21.8)
+
+Run `reports/review_ossdd.py --component ... --geometry ... --association ...
+--metadata ...` using exact verified parent directories, or the
+`ossdd-review` validation profile. Output under `reports/ossdd/<identity>/`
+includes coverage/geometry/agreement/prefix CSVs, nine typed Parquet
+relations, summary, manifest, Markdown and native diagnostic PNG overlays.
+The report is local, not a new benchmark, and never modifies canonical data.
+See [OSSDD review methodology](../docs/ossdd_integration.md#v0218-quantitative-review).

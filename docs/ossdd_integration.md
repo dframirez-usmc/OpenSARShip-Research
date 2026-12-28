@@ -551,3 +551,85 @@ unresolved affine reasons, paired-header agreement, exact catalogue matches,
 time conflicts and missing-field candidates. Zero resolved OSSDD products,
 native measurement transforms, accepted associations and verified physical
 measurements remain deliberate non-promotion gates.
+
+
+## v0.21.8 quantitative review
+
+The v0.21.7 local validation at f36fc498091056c146dbd4dfb01677bbe7083c81
+passed all 671 tests and metadata replay. Of 45,483 rasters only 10,666 masks
+had ModelTransformation tags, all missing valid GeoKey directories; no SAR
+affine was established. Of 15,161 patches, 2,579 had a unique local UID
+candidate, 12,582 none. The explicit CDSE run found exact-name, time-consistent
+catalogue records for all 20 local product hypotheses, with 60 comparable
+field agreements and 460 unavailable comparisons. Zero patch-to-product
+resolutions, native transforms, accepted associations or verified metric
+measurements were established. A successful catalogue lookup is not a proof
+that the OSSDD patch originated from that product.
+
+Run the local-only review using exact pre-existing artifact paths:
+
+```bash
+python tools/validate_release.py --profile ossdd-review \
+  --ossdd-component enhancements/vtor/ossdd/components/<identity> \
+  --ossdd-geometry enhancements/vtor/ossdd/geometry/<identity> \
+  --ossdd-association enhancements/vtor/ossdd/associations/<identity> \
+  --ossdd-metadata enhancements/vtor/ossdd/metadata/<identity> --yes
+```
+
+The standalone `reports/review_ossdd.py --component ... --geometry ...
+--association ... --metadata ...` accepts `--max-overlays 0..100` (default 24).
+`notebooks/Review_OSSDD.ipynb` can generate or inspect the same local artifact.
+No network call, full image download, registration rerun or canonical write.
+All four parent manifests must bind the same OSSDD structural component;
+association and metadata must also bind the same exact base/canonical model.
+
+### Agreement methodology
+
+Within each patch compare valid AABB extents with the axis-aligned envelope
+of valid rectangle-like RBBs, in continuous native image coordinates, without
+clipping or inclusive pixel corrections. Preserve every positive overlap
+and all source annotation rows. A candidate is unique only when mutually
+best by intersection-over-union (IoU), IoU >= 0.5 and its IoU exceeds each
+alternative positive overlap on each side by at least 0.10. These are
+diagnostic thresholds, not empirically calibrated identity criteria.
+Ties, below-threshold overlaps, absent eligible boxes, and invalid geometry
+remain distinct. Flagged geometry and incomplete or shape-inconsistent
+patches cannot produce an unflagged pair. Compare source row indices only
+after overlap selection; row indices do not establish correspondence.
+
+Quantify IoU, envelope-center separation, signed x/y extent differences
+(AABB minus RBB envelope), and AABB/envelope area ratio. This compares
+two dependent source label representations, not independent ground truth.
+The RBB envelope is not the vessel major/minor dimension. Geometry
+quantiles are reported separately by source split, kind and flag cohort;
+finite/null counts are explicit. Axial angles are image-frame modulo 180
+degrees; linear quantiles are descriptive only, not circular estimators.
+
+### Outputs and review limits
+
+The content-addressed `reports/ossdd/<identity>/` directory includes:
+
+- `summary.json`, `report.md`, manifest and nine Parquet relations:
+  annotation overlaps, per-detection and per-patch review, coverage,
+  geometry and agreement statistics, prefix coverage, cross-split
+  byte duplicates, and overlay selection.
+- CSV projections of coverage, geometry statistics, agreement statistics
+  and prefix coverage; PNG coverage, geometry and agreement figures.
+- Deterministic priority-stratified native VV/VH/mask overlays with original
+  AABB and RBB outlines, source center marks and provenance. The visible
+  mask is separate, not claimed co-registered; display stretch is not
+  radiometric calibration. Sampling is diagnostic, not representative.
+  The selected raster bytes are individually verified.
+- Coverage distinguishes selected, searched and unsearched pilot patches;
+  zero matches in a limited pilot does not establish absence of shared ships.
+  Flags can overlap; their counts need not sum to the denominator.
+- Prefix overlap is a possible shared-source signal, not proven scene
+  leakage. SHA-256 equality is exact file-byte equality, not a perceptual
+  or geospatial near-duplicate search. SAR and mask duplicate groups are
+  separate; identical empty masks are not evidence of shared SAR imagery.
+
+The review replays typed tables and summary against the verified parents,
+checks the saved file hashes, and verifies selected raster bytes even on
+warm reuse. An execution pass is not a scientific endorsement. Review
+agreement/error tails, flagged overlays and split overlap before any
+benchmark integration or label promotion (D16/D17 remain deferred).

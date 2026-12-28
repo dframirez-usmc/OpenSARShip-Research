@@ -1,3 +1,10 @@
+# v0.21.8 — OSSDD quantitative agreement and diagnostic review
+
+- Record the successful v0.21.7 workstation validation (671 tests) and exact-name CDSE lookup (20/20 local hypotheses returned consistent catalogue records; no verified patch registration or new metric calibration).
+- Add exact-parent, read-only OSSDD review: all positive same-patch AABB/RBB envelope overlaps, mutual unique-best candidate agreement, ambiguity and source-index discrepancy accounting; split-stratified geometry distributions and coverage with explicit denominators.
+- Audit cross-split product UID-prefix overlap and identical SAR/mask bytes separately; retain source warnings and distinguish unsearched detections. Render deterministic native VV/VH and mask diagnostic overlays with verified source lineage, and aggregate plots.
+- Add content-addressed local analytical report with typed Parquet, aggregate CSV, JSON, Markdown and PNG, notebook and local-only `ossdd-review` validation. No canonical, VQA, split or physical-label changes.
+
 # v0.21.7 — OSSDD satellite metadata and header transform evidence
 
 - Acknowledge workstation v0.21.6: 658 tests passed; 53,442 RBBs with side candidates, 48,704 unflagged, 43,161 unflagged axial candidates. Registered 0 patches despite 22,696 indexed channel-template entries; do not infer source identity.
