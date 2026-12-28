@@ -1,3 +1,10 @@
+# v0.22.2 — Bulk native OpenSARShip source-product acquisition
+
+- Researcher reported first-scene original SAFE manifest access (HTTP 200, 21,746 bytes, exact identity confirmed) and explicitly authorized bulk original OpenSARShip v1/v2 scene/product acquisitions. Expand beyond pilot; preserve the exact-source and integrity requirements.
+- Add canonical VTOR source-product roster/ancestry, exact-name CDSE UUID discovery with GRD/SLC handling, immutable plans, and archive-first resumable bulk acquisition through the approved CDSE endpoint. GRD first, SLC next; no automatic substitution, no inferred siblings. Continue independent products after a failure or storage/budget deferral.
+- Verify original ZIP SHA-256 and SAFE CRC, member hashes and declared checksums in place without extracting a duplicate copy. Persist independent archive inventory/receipts and keep partials, blocked records and review failures; reuse verified pilot products where already present. Status distinguishes cached receipt/size checks from full offline rehash.
+- Actual bulk transfer, archive sizes and real SAFE audits remain workstation evidence. No canonical/OSSDD/VTOR scientific associations, labels, registration or VQA changes. Later full metadata recovery and registration stages are reordered to prioritize acquisition.
+
 # v0.22.1 — Bounded original SAFE metadata access probe
 
 - Record researcher-reported workstation preflight: verified scene plan, 3/3 eligible catalogue products (5,158,836,600 estimated bytes; 776 candidate patch links), 281,187,135,488 bytes free on the shared volume, successful CDSE service token issuance. This is not evidence of actual imagery access or completed acquisition.

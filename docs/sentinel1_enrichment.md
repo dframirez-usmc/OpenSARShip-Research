@@ -1,6 +1,6 @@
 # Improvement 6 — Sentinel-1 source-product enrichment
 
-**Status: v0.22.1 implements an original SAFE metadata-only access probe, bounded explicitly authorized GRD pilot acquisition and SAFE packaging validation.** See the [v0.22 operational guide](v0.22_sentinel1_registration.md). The v0.21.7 metadata-only lookup and offline replay remain available. Full SAFE scientific metadata parsing and independent chip reconstruction are not implemented yet. See [OSSDD integration](ossdd_integration.md). The existing library parses 87 Sentinel-1 product identifiers and extracts source XML metadata and conditional image sampling geometry. Actual full-scene retrieval and chip geolocation/reconstruction remain unvalidated.
+**Status: v0.22.2 adds canonical full-roster GRD/SLC archive-first bulk acquisition and independent SAFE archive audit, following the original metadata-only probe.** See the [v0.22 operational guide](v0.22_sentinel1_registration.md). The v0.21.7 metadata-only lookup and offline replay remain available. Full SAFE scientific metadata parsing and independent chip reconstruction are not implemented yet. See [OSSDD integration](ossdd_integration.md). The existing library parses 87 Sentinel-1 product identifiers and extracts source XML metadata and conditional image sampling geometry. Actual full-scene retrieval and chip geolocation/reconstruction remain unvalidated.
 
 ## Why recover the source products?
 

@@ -13,7 +13,7 @@ import zipfile
 
 from .. import acquisition as acq
 from ..ossdd.acquisition import directory, check_space
-from ..products import SENTINEL1_PATTERN
+from ..products import SENTINEL1_PATTERN, POLARIZATION_MAP, PRODUCT_TYPE_MAP
 from ..runtime import progress
 from ..split_exports import digest, read_json, require, write_json
 from .planning import RESERVE, stamp
@@ -29,7 +29,7 @@ def member_key(parts):
     return tuple(unicodedata.normalize("NFC", p).casefold() for p in parts)
 
 
-def members(zf, product):
+def members(zf, product, *, max_bytes=MAX_EXTRACT_BYTES):
     """Reject unsafe names, special entries, duplicate/colliding paths and wrong SAFE root."""
     require(len(zf.infolist()) <= MAX_MEMBERS, "Too many SAFE ZIP members")
     kinds, spelling, files, explicit = {}, {}, {}, set()
@@ -56,7 +56,7 @@ def members(zf, product):
             files["/".join(parts[1:])] = entry
     require("manifest.safe" in files and files["manifest.safe"].file_size <= MAX_MANIFEST_BYTES,
             "Missing or oversized manifest.safe")
-    require(sum(i.file_size for i in files.values()) <= MAX_EXTRACT_BYTES, "SAFE extraction exceeds pilot size bound")
+    require(sum(i.file_size for i in files.values()) <= max_bytes, "SAFE uncompressed size exceeds configured bound")
     return dict(sorted(files.items()))
 
 
@@ -110,9 +110,12 @@ def manifest_identity(xml, product):
     platform = children(xml, "platform")
     require(len(platform) == 1 and {v.upper() for v in direct_texts(platform[0], "familyName")} == {"SENTINEL-1"} and
             direct_texts(platform[0], "number") == {match["satellite"][-1]}, "SAFE platform identity mismatch")
-    require(texts(xml, "productType") == {"GRD"} and texts(xml, "mode") == {"IW"},
+    product_type = PRODUCT_TYPE_MAP[match["product_code"]]
+    mode = match["acquisition_mode"]
+    polarizations = list(POLARIZATION_MAP[match["polarization_code"]])
+    require(texts(xml, "productType") == {product_type} and texts(xml, "mode") == {mode},
             "SAFE product type or acquisition mode mismatch")
-    require(texts(xml, "transmitterReceiverPolarisation") == {"VV", "VH"}, "SAFE polarization mismatch")
+    require(texts(xml, "transmitterReceiverPolarisation") == set(polarizations), "SAFE polarization mismatch")
     periods = children(xml, "acquisitionPeriod")
     require(len(periods) == 1, "Missing or ambiguous SAFE acquisition period")
     timing = {}
@@ -132,7 +135,7 @@ def manifest_identity(xml, product):
     if take:
         require(len(take) == 1 and next(iter(take)).isdigit() and
                 int(next(iter(take))) == int(match["data_take_id"], 16), "SAFE data-take identity mismatch")
-    return dict(platform=match["satellite"], product_type="GRD", mode="IW", polarizations=["VV","VH"],
+    return dict(platform=match["satellite"], product_type=product_type, mode=mode, polarizations=polarizations,
                 absolute_orbit=int(match["absolute_orbit"]), mission_data_take_id=int(next(iter(take))) if take else None, **timing)
 
 
@@ -141,6 +144,12 @@ def manifest_evidence(data, product, inventory):
     path = data / "manifest.safe"
     require(path.stat().st_size <= MAX_MANIFEST_BYTES, "Oversized manifest.safe")
     xml = parse_manifest_xml(path.read_bytes())
+    return inventory_evidence(xml, product, inventory,
+                              lambda rel, alg: file_hashes(data.joinpath(*acq.safe_parts(rel)), (alg,))[alg])
+
+
+def inventory_evidence(xml, product, inventory, read_hash=None):
+    """Verify declared asset references against a local or archive-streamed inventory."""
     identity = manifest_identity(xml, product)
     indexed = {r["relative_path"]: r for r in inventory}
     refs = {}
@@ -165,23 +174,33 @@ def manifest_evidence(data, product, inventory):
                     "Unsupported or invalid SAFE manifest checksum")
             actual = row.get("hashes", {}).get(alg)
             if actual is None:
-                actual = file_hashes(data.joinpath(*acq.safe_parts(rel)), (alg,))[alg]
+                require(read_hash is not None, "Manifest checksum absent from inventory")
+                actual = read_hash(rel, alg)
             require(actual == value, "SAFE manifest asset checksum mismatch")
             declared.append(dict(algorithm=alg, value=value))
         refs[rel] = dict(relative_path=rel, declared_size=int(size) if size is not None else None,
                          checksums=sorted(declared, key=lambda x:(x["algorithm"],x["value"])))
-    # Native GRD DV pilot: measurement and matching per-band annotation,
-    # calibration and noise files. Files must be manifest-referenced.
-    for pol in ("vv", "vh"):
-        for prefix, suffix in (("measurement/", (".tiff", ".tif")),
-                               ("annotation/", (".xml",)),
-                               ("annotation/calibration/calibration-", (".xml",)),
-                               ("annotation/calibration/noise-", (".xml",))):
-            matches = [r for r in refs if r.startswith(prefix) and
-                       "/" not in r[len(prefix):] and f"-{pol}-" in r.lower() and
-                       r.lower().endswith(suffix)]
-            require(len(matches) == 1 and indexed[matches[0]]["size_bytes"] > 0,
-                    f"Missing or ambiguous required {pol.upper()} SAFE asset in {prefix}")
+    # GRD has one measurement per polarization; SLC can have several
+    # sub-swaths. Require every referenced measurement's matching annotations,
+    # calibration and noise, with no missing expected polarization.
+    measures = [r for r in refs if r.startswith("measurement/") and
+                "/" not in r[len("measurement/"):] and r.lower().endswith((".tiff", ".tif"))]
+    expected_pols = {p.lower() for p in identity["polarizations"]}
+    by_pol = {p: [] for p in expected_pols}
+    for rel in measures:
+        stem = Path(rel).stem
+        pols = [p for p in expected_pols if f"-{p}-" in stem.lower()]
+        require(len(pols) == 1, "Unexpected or ambiguous SAFE measurement polarization")
+        by_pol[pols[0]].append(rel)
+        for companion in ("annotation/" + stem + ".xml",
+                          "annotation/calibration/calibration-" + stem + ".xml",
+                          "annotation/calibration/noise-" + stem + ".xml"):
+            require(companion in refs and indexed[companion]["size_bytes"] > 0,
+                    "Missing required SAFE measurement annotation/calibration/noise")
+        require(indexed[rel]["size_bytes"] > 0, "Empty SAFE measurement")
+    for pol, paths in by_pol.items():
+        require(bool(paths) and (identity["product_type"] != "GRD" or len(paths) == 1),
+                f"Missing or ambiguous required {pol.upper()} SAFE asset")
     return dict(**identity, references=[refs[k] for k in sorted(refs)],
                 unreferenced_files=sorted(set(indexed)-set(refs)-{"manifest.safe"}))
 
@@ -258,3 +277,52 @@ def extract(root, archive, product, archive_sha256):
             verify(stage, archive, product, archive_sha256)
             acq.publish_directory(stage, dest)
     return dest, manifest
+
+
+MAX_ARCHIVE_AUDIT_BYTES = 50_000_000_000
+ARCHIVE_INVENTORY_SCHEMA = "opensarship-sentinel1-archive-inventory-v1"
+
+
+def audit_archive(archive, product, archive_sha256):
+    """CRC and hash every uncompressed member in place, without extracting TIFFs."""
+    records = []
+    raw = None
+    with zipfile.ZipFile(archive) as zf:
+        expected = members(zf, product, max_bytes=MAX_ARCHIVE_AUDIT_BYTES)
+        # Check the small original manifest first; compute only SHA-256 and
+        # checksum algorithms declared for each member (avoids extra full-data
+        # digest passes on large complex SLC measurement rasters).
+        xml = parse_manifest_xml(zf.read(expected["manifest.safe"]))
+        manifest_identity(xml, product)
+        declared_algorithms = {}
+        for stream in children(xml, "byteStream"):
+            loc = children(stream, "fileLocation")
+            if len(loc) != 1:
+                continue
+            href = loc[0].get("href", "")
+            href = href[2:] if href.startswith("./") else href
+            if href in expected:
+                declared_algorithms[href] = {(c.get("checksumName") or "").lower().replace("-","")
+                    for c in children(stream,"checksum")} & {"md5","sha1","sha256"}
+        for rel, info in progress(expected.items(), total=len(expected), desc="Audit SAFE ZIP members"):
+            algs = {a: hashlib.new(a, usedforsecurity=False) for a in sorted({"sha256"}|declared_algorithms.get(rel,set()))}
+            count = 0
+            manifest_bytes = bytearray() if rel == "manifest.safe" else None
+            with zf.open(info) as src:
+                for block in iter(lambda: src.read(acq.CHUNK_SIZE), b""):
+                    count += len(block)
+                    require(count <= info.file_size, "ZIP exceeds declared member size")
+                    for h in algs.values():
+                        h.update(block)
+                    if manifest_bytes is not None:
+                        manifest_bytes.extend(block)
+            require(count == info.file_size, "ZIP member length mismatch")
+            if manifest_bytes is not None:
+                raw = bytes(manifest_bytes)
+            records.append(dict(relative_path=rel, member_name=info.filename, size_bytes=count,
+                                crc32=f"{info.CRC:08x}", hashes={a:h.hexdigest() for a,h in algs.items()}))
+    require(raw is not None, "Missing manifest.safe")
+    evidence = inventory_evidence(parse_manifest_xml(raw), product, records)
+    return dict(schema=ARCHIVE_INVENTORY_SCHEMA, scene_id=product.scene_id, uuid=product.uuid,
+                archive_sha256=archive_sha256, files=records, inventory_sha256=digest(records),
+                safe_evidence=evidence)

@@ -132,7 +132,7 @@ def part_state(part, state_path, product):
     return state
 
 
-def transfer(part, state_path, product, tokens, budget, *, opener=cdse.open_download, sleep=time.sleep):
+def transfer(part, state_path, product, tokens, budget, *, opener=cdse.open_download, sleep=time.sleep, reserve_bytes=RESERVE):
     """Resume only after verifying prefix hash, strong ETag and exact range response.
 
     For a server that ignores Range (common for CDSE ZIP delivery), fail before
@@ -190,9 +190,9 @@ def transfer(part, state_path, product, tokens, budget, *, opener=cdse.open_down
                     require(total is None or total > 0, "Empty HTTP body")
                 if count is not None:
                     budget.admit(count)
-                    check_space(part.parent, count+RESERVE)
+                    check_space(part.parent, count+reserve_bytes)
                 else:
-                    check_space(part.parent, min(budget.remaining, product.snapshot_bytes)+RESERVE)
+                    check_space(part.parent, min(budget.remaining, product.snapshot_bytes)+reserve_bytes)
                 # Rebuild SHA state from the verified prefix; do not serialize a
                 # platform-dependent hashlib object.
                 h = hashlib.sha256()
@@ -229,7 +229,7 @@ def transfer(part, state_path, product, tokens, budget, *, opener=cdse.open_down
                             budget.consume(len(chunk))
                             require(total is None or current+len(chunk) <= total,
                                     "HTTP body exceeds declared length")
-                            check_space(part.parent, len(chunk)+RESERVE)
+                            check_space(part.parent, len(chunk)+reserve_bytes)
                             out.write(chunk)
                             h.update(chunk)
                             current += len(chunk)

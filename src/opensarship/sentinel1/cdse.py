@@ -21,7 +21,7 @@ from urllib.error import HTTPError, URLError
 import warnings
 
 from ..ossdd import cdse as prior
-from ..products import SENTINEL1_PATTERN
+from ..products import SENTINEL1_PATTERN, POLARIZATION_MAP
 from ..split_exports import require
 from .planning import stamp
 
@@ -74,23 +74,30 @@ def checksums(item):
     return sorted(result, key=lambda x: (x["algorithm"], x["value"]))
 
 
-def normalize(product, raw):
+def normalize_exact(scene_id, raw, expected_uuid=None):
     # Preserve earlier conservative normalization without altering the v0.21
     # generator or replay semantics. A unique exact response and UUID are required.
-    result = prior.normalize(product.scene_id, raw)
+    result = prior.normalize(scene_id, raw)
     status = result["status"]
     record = result["matches"][0] if status == "exact_name_unique" else None
     rejects = []
     if record is not None:
         if result["returned_rows"] != 1:
             rejects.append("unexpected_nonexact_rows")
-        if record["id"] != product.uuid:
+        from uuid import UUID
+        try:
+            valid_uuid = str(UUID(record["id"])) == record["id"]
+        except (ValueError, TypeError, AttributeError):
+            valid_uuid = False
+        if not valid_uuid:
+            rejects.append("invalid_uuid")
+        if expected_uuid is not None and record["id"] != expected_uuid:
             rejects.append("uuid_changed")
         if record["online"] is not True:
             rejects.append("not_confirmed_online")
         if type(record["content_length"]) is not int or record["content_length"] <= 0:
             rejects.append("size_unavailable")
-        m = SENTINEL1_PATTERN.fullmatch(product.scene_id)
+        m = SENTINEL1_PATTERN.fullmatch(scene_id)
         try:
             values = [datetime.fromisoformat(record[k].replace("Z", "+00:00")) for k in ("content_start", "content_end")]
             if any(v.tzinfo is None for v in values) or not all(0 <= (v-stamp(m[k])).total_seconds() < 1
@@ -103,25 +110,30 @@ def normalize(product, raw):
             attrs[attr["name"]].append(attr["value"])
         for key, value in {"orbitNumber": int(m["absolute_orbit"]),
                            "platformSerialIdentifier": m["satellite"][-1],
-                           "operationalMode": "IW", "instrumentMode": "IW", "productType": "IW_GRDH_1S"}.items():
+                           "operationalMode": m["acquisition_mode"], "instrumentMode": m["acquisition_mode"],
+                           "productType": f"{m['acquisition_mode']}_{m['product_code']}_{m['processing_level']}{m['product_class']}"}.items():
             if key in attrs and attrs[key] != [value]:
                 rejects.append(key + "_conflict")
         pols = attrs.get("polarisationChannels")
         if pols is not None and (len(pols) != 1 or not isinstance(pols[0], str) or
-                               set(re.split(r"[&+,/ ]+", pols[0].upper())) != {"VV","VH"}):
+                               set(re.split(r"[&+,/ ]+", pols[0].upper())) != set(POLARIZATION_MAP[m["polarization_code"]])):
             rejects.append("polarisation_conflict")
-        item = next(i for i in json.loads(raw)["value"] if i["Name"] == product.safe_name)
+        item = next(i for i in json.loads(raw)["value"] if i["Name"] == scene_id + ".SAFE")
         record["provider_checksums"] = checksums(item)
-    return dict(scene_id=product.scene_id, expected_uuid=product.uuid, queried_utc=now(),
+    return dict(scene_id=scene_id, expected_uuid=expected_uuid, queried_utc=now(),
                 status=status if record is None else "blocked" if rejects else "eligible",
                 reasons=rejects, response_sha256=result["response_sha256"], record=record,
                 returned_rows=result["returned_rows"])
 
 
-def lookup(product, fetcher=fetch_catalogue, sleep=time.sleep):
+def normalize(product, raw):
+    return normalize_exact(product.scene_id, raw, product.uuid)
+
+
+def lookup_exact(scene_id, expected_uuid=None, fetcher=fetch_catalogue, sleep=time.sleep):
     for attempt in range(3):
         try:
-            return normalize(product, fetcher(prior.query(product.scene_id)))
+            return normalize_exact(scene_id, fetcher(prior.query(scene_id)), expected_uuid)
         except HTTPError as exc:
             status = "http_" + str(exc.code)
             if exc.code not in RETRYABLE:
@@ -133,8 +145,17 @@ def lookup(product, fetcher=fetch_catalogue, sleep=time.sleep):
             break
         if attempt < 2:
             sleep(2**attempt)
-    return dict(scene_id=product.scene_id, expected_uuid=product.uuid, queried_utc=now(),
+    return dict(scene_id=scene_id, expected_uuid=expected_uuid, queried_utc=now(),
                 status=status, reasons=[], response_sha256=None, record=None, returned_rows=0)
+
+
+def lookup(product, fetcher=fetch_catalogue, sleep=time.sleep):
+    return lookup_exact(product.scene_id, product.uuid, fetcher, sleep)
+
+
+def discover(scene_id, fetcher=fetch_catalogue, sleep=time.sleep):
+    """Resolve a previously unknown UUID only from a unique exact-name response."""
+    return lookup_exact(scene_id, None, fetcher, sleep)
 
 
 @contextmanager
