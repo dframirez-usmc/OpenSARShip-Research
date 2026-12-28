@@ -79,7 +79,7 @@ Complete enhanced validation also performs an independent, read-only benchmark a
 
 Open `reports/validation/<run-id>/validation_report.md` and `dataset-pipeline.json` for the exact catalog/output locations, counts, fingerprints, timings and class-coverage results. This validation profile is local only. TRAIN retains all emitted classes; TEST coverage is best effort when leakage groups are indivisible. The benchmark does not claim acquisition disjointness or perfect physical-vessel identification.
 
-### v0.21.6 optional OSSDD acquisition, structure, registration and box geometry
+### v0.21.7 optional OSSDD acquisition, structure, registration, geometry and metadata
 
 The canonical v0.20.3 scientific baseline remains unchanged. Download and
 verify the independent OSSDD source only when explicitly requested:
@@ -124,6 +124,20 @@ python tools/validate_release.py --profile ossdd-geometry \
 
 Omit the base model and patch limit for geometry alone. No acquisition,
 accepted vessel association, verified metric dimensions or benchmark write.
+
+Audit all available OSSDD satellite and TIFF metadata (offline, no pilot limit):
+
+```bash
+python tools/validate_release.py --profile ossdd-metadata \
+  --ossdd-component enhancements/vtor/ossdd/components/<identity> \
+  --ossdd-base-model enhancements/vtor/models/canonical/<identity> --yes
+```
+
+For an explicit, metadata-only exact-name Copernicus Data Space catalogue
+lookup, invoke `scripts/recover_ossdd_metadata.py --component <directory>
+--base-model <directory> --lookup-cdse`. It saves a local snapshot; use
+`--ossdd-cdse-snapshot <snapshot-directory>` on the validation profile for
+offline replay. No full scenes, source-grid inference, or metadata promotion.
 
 ### First setup or archive-backed recovery
 

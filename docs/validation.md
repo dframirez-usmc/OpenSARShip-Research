@@ -60,3 +60,14 @@ registration pilot using the v2 native-channel search; the limit does not
 affect geometry coverage. Both steps are offline, content-addressed and
 non-promoting. Geometry uses image-space evidence only by default; do not
 interpret a software pass as calibrated dimensions or accepted associations.
+
+The local-only `ossdd-metadata` profile requires the exact structural
+`--ossdd-component` and `--ossdd-base-model`. It emits `ossdd-metadata.json`
+for all patches and raster headers, candidate source products and canonical
+metadata coverage. It is offline even when supplied with the exact optional
+`--ossdd-cdse-snapshot`; no pilot limit or network query is permitted.
+Run the standalone `recover_ossdd_metadata.py --lookup-cdse` only for an
+explicit public metadata lookup, and then replay the resulting snapshot with
+the validation profile. A software pass does not establish source-scene
+identity or independent geospatial accuracy. Inspect unresolved CRS/affine
+reasons, catalogue name/time checks, conflicts and field-level candidates.

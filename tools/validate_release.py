@@ -78,7 +78,7 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
               enhancement_version="v1", canonical_only=False, repeat=False, release=False, workers=None,
               mode="enhanced", catalog_only=False, skip_split=False, seed=42, test_fraction=.2, compare_receipt=None,
               ossdd_catalog=None, ossdd_base_model=None, verify_ossdd_source=False,
-              ossdd_component=None, ossdd_max_patches=None):
+              ossdd_component=None, ossdd_max_patches=None, ossdd_cdse_snapshot=None):
     """No command is read from remote metadata or evaluated as a shell string."""
     profile = canonical_profile(profile)
     ops = operations(profile)
@@ -102,6 +102,17 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
     plan += [step("pip-check", ["-m", "pip", "check"]),
                  step("pytest", ["-m", "pytest", "-q", "--junitxml", str(run / "pytest.xml")]),
                  step("compile", ["-m", "compileall", "-q", "src", "scripts", "tools", "reports/generate_reports.py"])]
+    if ossdd_cdse_snapshot is not None and profile!="ossdd-metadata":
+        raise ValueError("CDSE snapshot requires ossdd-metadata")
+    if profile=="ossdd-metadata":
+        if ossdd_component is None or ossdd_base_model is None or ossdd_catalog is not None or verify_ossdd_source or ossdd_max_patches is not None:
+            raise ValueError("ossdd-metadata requires exact --ossdd-component and --ossdd-base-model; no pilot limit")
+        dest=run/"ossdd-metadata.json"
+        args=["scripts/recover_ossdd_metadata.py","--component",str(ossdd_component),"--base-model",str(ossdd_base_model),"--output",str(dest)]
+        if ossdd_cdse_snapshot is not None:
+            args+=["--cdse-snapshot",str(ossdd_cdse_snapshot)]
+        plan.append(step("ossdd-metadata",args,dest))
+        return plan
     if profile not in ("ossdd-association","ossdd-geometry") and (ossdd_component is not None or ossdd_max_patches is not None):
         raise ValueError("OSSDD component/pilot options require ossdd-association or ossdd-geometry")
     if profile == "ossdd-geometry":
@@ -484,7 +495,8 @@ def parse_options():
     p.add_argument("--test-fraction",type=float,help="Approximate TEST fraction (default 0.2)")
     p.add_argument("--ossdd-catalog", type=Path, help="Exact existing OSSDD source catalog (ossdd-vtor only)")
     p.add_argument("--ossdd-base-model", type=Path, help="Optional exact existing VTOR model for composition")
-    p.add_argument("--ossdd-component", type=Path, help="Exact structural component for OSSDD registration or geometry")
+    p.add_argument("--ossdd-component", type=Path, help="Exact structural component for OSSDD registration, geometry or metadata")
+    p.add_argument("--ossdd-cdse-snapshot",type=Path,help="Exact previously retrieved CDSE metadata snapshot (offline replay only)")
     p.add_argument("--ossdd-max-patches", type=int, help="Positive deterministic pilot patch limit")
     p.add_argument("--verify-ossdd-source", action="store_true", help="Also rehash pinned OSSDD ZIP and extracted files")
     p.add_argument("--compare-receipt", type=Path, help="Compare the complete enhanced benchmark against an earlier dataset-pipeline.json")
@@ -510,9 +522,14 @@ def parse_options():
         a.profile="vtor-rebuild" if a.repeat or a.release else "dataset-pipeline"
     if a.profile=="full":
         a.profile="dataset-pipeline"
-    if a.profile not in ("ossdd-association","ossdd-geometry") and (a.ossdd_component is not None or a.ossdd_max_patches is not None):
+    if a.ossdd_cdse_snapshot is not None and a.profile!="ossdd-metadata":
+        p.error("CDSE snapshot requires ossdd-metadata")
+    if a.profile not in ("ossdd-association","ossdd-geometry","ossdd-metadata") and (a.ossdd_component is not None or a.ossdd_max_patches is not None):
         p.error("OSSDD component/pilot options require ossdd-association or ossdd-geometry")
-    if a.profile == "ossdd-geometry":
+    if a.profile=="ossdd-metadata":
+        if a.ossdd_component is None or a.ossdd_base_model is None or a.ossdd_catalog is not None or a.verify_ossdd_source or a.ossdd_max_patches is not None:
+            p.error("ossdd-metadata requires exact --ossdd-component and --ossdd-base-model; no pilot limit")
+    elif a.profile == "ossdd-geometry":
         if a.ossdd_component is None or a.ossdd_catalog is not None or a.verify_ossdd_source:
             p.error("ossdd-geometry requires exact --ossdd-component")
         if a.ossdd_max_patches is not None and (a.ossdd_base_model is None or a.ossdd_max_patches <= 0):
@@ -555,7 +572,7 @@ def parse_options():
     if set(ops).intersection({"split-data","vqa","vqa-unsplit"}):
         p.error("Historical split/VQA execution is retired. Use dataset-pipeline (optionally --skip-split) or the exact-model scripts.")
     if a.enhancement_version is None:
-        a.enhancement_version = "unsplit_v1" if (LOCAL_ONLY - {"ossdd", "ossdd-vtor", "ossdd-association", "ossdd-geometry"}).intersection(ops) else "v1"
+        a.enhancement_version = "unsplit_v1" if (LOCAL_ONLY - {"ossdd", "ossdd-vtor", "ossdd-association", "ossdd-geometry", "ossdd-metadata"}).intersection(ops) else "v1"
     if LOCAL_ONLY.intersection(ops) and a.publish:
         p.error(f"{a.profile} is local only. No publication authorized.")
     if a.canonical_only and "setup" not in ops:
@@ -601,7 +618,8 @@ def main():
                      mode=a.mode,catalog_only=a.catalog_only,skip_split=a.skip_split,seed=a.seed,test_fraction=a.test_fraction,
                      compare_receipt=a.compare_receipt, ossdd_catalog=a.ossdd_catalog,
                      ossdd_base_model=a.ossdd_base_model, verify_ossdd_source=a.verify_ossdd_source,
-                     ossdd_component=a.ossdd_component, ossdd_max_patches=a.ossdd_max_patches)
+                     ossdd_component=a.ossdd_component, ossdd_max_patches=a.ossdd_max_patches,
+                     ossdd_cdse_snapshot=a.ossdd_cdse_snapshot)
     print(f"OpenSARShip Local Validation\nBranch: {branch}\nCommit: {sha}\nPython\n{display_path(sys.executable)}\nWorking directory\n{display_path(ROOT)}\nProfile: {a.profile}\n")
     for i, step in enumerate(plan, 1):
         detail = "" if a.yes and not a.dry_run else ": " + command_text(step["argv"])

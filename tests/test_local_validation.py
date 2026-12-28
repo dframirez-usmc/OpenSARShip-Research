@@ -25,7 +25,7 @@ def lock(path, ids):
 @pytest.mark.parametrize("profile", vr.PROFILES)
 def test_fixed_plan(profile, tmp_path):
     kwargs = {'ossdd_catalog': tmp_path / 'source-catalog'} if profile == 'ossdd-vtor' else {}
-    if profile == "ossdd-association":
+    if profile in ("ossdd-association","ossdd-metadata"):
         kwargs = dict(ossdd_component=tmp_path/"component",ossdd_base_model=tmp_path/"model")
     if profile == "ossdd-geometry":
         kwargs = dict(ossdd_component=tmp_path/"component")
@@ -504,3 +504,15 @@ def test_ossdd_geometry_combined_plan(tmp_path):
     assert plan[-1]["argv"][-2:]==["--max-patches","128"]
     with pytest.raises(ValueError,match="pilot limit requires"):
         vr.make_plan("ossdd-geometry",tmp_path,ossdd_component=c,ossdd_max_patches=128)
+
+def test_ossdd_metadata_profile_offline_only(tmp_path):
+    c,b,s=tmp_path/"component",tmp_path/"model",tmp_path/"snapshot"
+    plan=vr.make_plan("ossdd-metadata",tmp_path,ossdd_component=c,ossdd_base_model=b)
+    assert [p["name"] for p in plan]==["pip-check","pytest","compile","ossdd-metadata"]
+    assert "--lookup-cdse" not in plan[-1]["argv"]
+    plan=vr.make_plan("ossdd-metadata",tmp_path,ossdd_component=c,ossdd_base_model=b,ossdd_cdse_snapshot=s)
+    assert plan[-1]["argv"][-2:]==["--cdse-snapshot",str(s)]
+    with pytest.raises(ValueError,match="no pilot limit"):
+        vr.make_plan("ossdd-metadata",tmp_path,ossdd_component=c,ossdd_base_model=b,ossdd_max_patches=128)
+    with pytest.raises(ValueError,match="CDSE snapshot requires"):
+        vr.make_plan("unit-tests",tmp_path,ossdd_cdse_snapshot=s)

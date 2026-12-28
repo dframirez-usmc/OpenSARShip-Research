@@ -427,3 +427,127 @@ summary and immutable component binding at
 the original boxes, canonical data, model or existing benchmark. Require
 workstation geometry coverage and registration/overlay review before
 scientific promotion or v0.21.7 collection metadata recovery.
+
+## v0.21.7 satellite collection metadata and transform candidates
+
+### Workstation evidence from v0.21.6
+
+Commit `78afb9a73e5620a3979f60cb22a4aa08fec3a2cc`, run
+`20261228T011717Z-b7a99ad0`: 658 tests passed; 55,120 AABB and 53,442
+RBB measurement rows, all RBBs rectangle-like. 48,704 RBB dimensions and
+43,161 RBB image-axis candidates were unflagged. There were 5,797 near-square
+axes withheld; 4,738 RBBs and 2,918 AABBs flagged. These are annotation counts.
+The revised association pilot indexed 22,696 channel-template entries from
+6,060 unlabeled canonical numerical raster candidates, searched 63 patches
+with local product UID candidates, and found **zero registrations**; 65 of 128
+patches had no local matching UID. No inference that the datasets are unrelated,
+nor acceptance of observation associations or metric measurements.
+
+### Offline header and product metadata evaluation
+
+```bash
+python tools/validate_release.py --profile ossdd-metadata \
+  --ossdd-component enhancements/vtor/ossdd/components/<identity> \
+  --ossdd-base-model enhancements/vtor/models/canonical/<identity> --yes
+```
+
+This evaluates all 15,161 patches and 45,483 raster header records from the
+verified component (not a rehash of 14.4 GB of imagery). Existing acquisition,
+component, geometry, association and base-model artifacts are unchanged.
+The 10,666 earlier reported tagged rasters are **not** necessarily georeferenced:
+GDAL no-data and descriptive tags are not coordinate mappings.
+
+GeoTIFF interpretation follows the [OGC GeoTIFF 1.1 standard](https://docs.ogc.org/is/19-008r4/19-008r4.html).
+Require a supported explicit model CRS (WGS84 longitude/latitude EPSG:4326 or
+WGS84 UTM 32601–32660/32701–32760) and explicit PixelIsArea or PixelIsPoint
+raster type. Interpret either scale/tiepoint or 2D affine matrix, never both;
+multiple tiepoints must agree with the same affine. Reject singular,
+ill-conditioned, incomplete and unsupported transforms, unknown CRS and
+unresolved antimeridian coordinates. Do not interpolate GCP-only grids.
+Normalize to zero-based pixel-center coordinates: area transforms are offset by
+half a pixel in each axis; point transforms are not. Record six coefficients
+[a,b,c,d,e,f] mapping (x,y) to (ax+by+c, dx+ey+f), outer corners, center,
+two basis-vector lengths and determinant magnitude in declared model units.
+Numerical inverse residual is an algebraic round-trip check, not accuracy
+against geographic control points. Geographic units remain degrees, projected
+grid metres remain projected—not verified ground distance or SAR range spacing.
+A solitary SAR band header is only its own candidate. Two aligned headers with
+the same explicit CRS/raster type and patch shape must agree at all four
+corners before a paired candidate is recorded. Mask headers never supply
+another raster's transform. Annotation-to-header coordinate convention itself
+still needs verification; no source pixel-window offset or SLC transform is
+inferred.
+
+For product evidence, retain all compatible full canonical GRD product names
+sharing the four-hex UID hypothesis, including collisions. An explicit full
+product name in a recognized source metadata field or GDAL metadata item is a
+source claim, not independent proof. Keep conflicting claims and unresolved
+prefixes. Do not use numeric filename segments as pixel offsets. The exact
+canonical product-name fields and available sensor fields are separately
+represented; no source metadata is copied into patch/observation labels.
+
+### Optional official catalogue metadata retrieval (no SAFE download)
+
+The standalone script performs network requests only with explicit opt-in:
+
+```bash
+python scripts/recover_ossdd_metadata.py \
+  --component enhancements/vtor/ossdd/components/<identity> \
+  --base-model enhancements/vtor/models/canonical/<identity> \
+  --lookup-cdse
+```
+
+The [CDSE OData catalogue documentation](https://documentation.dataspace.copernicus.eu/APIs/OData.html)
+and [exact Sentinel-1 SAFE name example](https://documentation.dataspace.copernicus.eu/APIs/Others/ReleaseNotes.html)
+support querying public `Products` with exact `Name eq '<full-id>.SAFE'`,
+the Sentinel-1 collection and expanded Attributes. The query is restricted to
+full candidate names, never a UID-only or nearest-acquisition fallback. No
+Hugging Face/CDSE token, full scene, imagery asset, redirected URL, or
+download is requested. Sequential queries have bounded timeout and one
+transient-error retry. Network/unavailable, no exact-name, unexpected names,
+multiple names and incomplete paginated responses remain explicit statuses.
+The snapshot stores allowlisted catalogue identity/time/attribute evidence,
+response SHA-256, exact query and UTC lookup time, without asset URLs.
+Live provider availability is unverified in the development environment.
+
+For a unique exact-name response with compatible name/timestamp (same
+second), and consistent explicitly supplied name-derived identity attributes (orbit, platform, mode, product type and polarization), compare directly comparable orbit
+number, relative orbit and pass direction fields; missing canonical values
+become **catalogue candidates at the product level only**. Conflicts and
+ambiguous attributes are retained. Range/azimuth spacing, incidence, PRF,
+geolocation grid and processing parameters may require original SAFE
+annotation documents; do not infer them from nominal product resolution.
+A catalogue match establishes that a queried product name exists, not that the
+OSSDD patch derives from it. Retrieve full scenes only after exact identity,
+required metadata assets and explicit download approval are established.
+
+The script prints the exact snapshot directory under
+`enhancements/vtor/ossdd/cdse/<identity>/`. Replay without contacting CDSE:
+
+```bash
+python tools/validate_release.py --profile ossdd-metadata \
+  --ossdd-component enhancements/vtor/ossdd/components/<identity> \
+  --ossdd-base-model enhancements/vtor/models/canonical/<identity> \
+  --ossdd-cdse-snapshot enhancements/vtor/ossdd/cdse/<identity> --yes
+```
+
+### Typed output and review
+
+`enhancements/vtor/ossdd/metadata/<identity>/` binds exact component and
+canonical/model manifests, implementation, policy and optional catalogue
+snapshot. Independent offline replay compares every typed row and summary.
+
+| Relation | Evidence |
+|---|---|
+| raster_transforms | Every raster, tag inventory, affine/CRS candidate, unsupported reasons |
+| patch_metadata | Every patch, source claim/hypothesis and paired-header status; source identity/window/native transform null |
+| product_candidates | All candidate patch/full-product links with basis |
+| products | Name-derived acquisition fields, canonical field evidence, optional exact-name catalogue responses |
+| metadata_fields | Every candidate product/field, original value/status, separate catalogue evidence, agreement/conflict/missing candidate |
+
+Use `opensarship.ossdd.metadata.Catalog(ROOT, directory).read(relation)`
+or `notebooks/Recover_OSSDD_Metadata.ipynb`. Review tag types by raster role,
+unresolved affine reasons, paired-header agreement, exact catalogue matches,
+time conflicts and missing-field candidates. Zero resolved OSSDD products,
+native measurement transforms, accepted associations and verified physical
+measurements remain deliberate non-promotion gates.

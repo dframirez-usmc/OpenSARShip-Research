@@ -1,3 +1,10 @@
+# v0.21.7 — OSSDD satellite metadata and header transform evidence
+
+- Acknowledge workstation v0.21.6: 658 tests passed; 53,442 RBBs with side candidates, 48,704 unflagged, 43,161 unflagged axial candidates. Registered 0 patches despite 22,696 indexed channel-template entries; do not infer source identity.
+- Inventory all source TIFF header tags and supported GeoTIFF affine candidates with explicit CRS, pixel-center convention, tiepoint/matrix, invertibility, corner and paired-band checks. Distinguish non-georeferencing metadata, unavailable/unsupported transforms and mask-only evidence. No source-grid or geolocation accuracy is established.
+- Build full-name Sentinel-1 hypotheses from local canonical product names and explicitly labelled source metadata; retain ambiguity. Inventory existing canonical sensor fields, optionally query the public CDSE exact-name catalogue without imagery or credentials, and store immutable offline-replayable metadata snapshots. Separate missing-field candidates, agreement, conflicts, and unavailable metadata.
+- Add `scripts/recover_ossdd_metadata.py`, matching notebook, five typed metadata relations and local-only `ossdd-metadata` validation profile. Exact source products, native windows, independent metric geometry and label promotion remain unverified.
+
 # v0.21.6 — OSSDD independent annotation geometry and native channel registration
 
 - Measure all AABB coordinate extents and valid RBB major/minor sides, area, aspect and modulo-180 image axial orientation independently of registration. Retain all source detections, geometry warnings, ambiguous axes and invalid quadrilateral diagnostics.
