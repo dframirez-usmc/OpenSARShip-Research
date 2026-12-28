@@ -1,6 +1,6 @@
 # Improvement 7 — OpenSARShip-Ship Detection Dataset (OSSDD) integration
 
-**Status: v0.21.4 structural VTOR component implemented; v0.21.3 standalone source catalog validated on the workstation. Full structural-component workstation replay pending.** No source-product registrations or physical geometry measurements have been accepted. The original OpenSARShip chips focus on a selected vessel; a detector requires spatial annotations for all labeled objects in a defined image region, including background and crowded contexts.
+**Status: v0.21 feature complete; final v0.21.10 workstation validation passed (704 tests and all requested stages). v0.21.10.post1 consolidates documentation only.** No source-product registrations or physical geometry measurements have been accepted. The original OpenSARShip chips focus on a selected vessel; a detector requires spatial annotations for all labeled objects in a defined image region, including background and crowded contexts.
 
 ## Source and opportunity
 
@@ -8,7 +8,7 @@ Hammer et al., [OSSDD – a New Open Dataset for Sentinel-1 Ship Detection](http
 
 The dataset card currently identifies its annotations, metadata and code as CC BY-NC-SA 4.0 (the prose uses an inconsistent short title; the SPDX-like tag and license identifier specify NonCommercial/ShareAlike). Confirm with authors before reuse beyond the stated terms. Underlying Sentinel imagery remains subject to Copernicus terms; see [publication and licensing](dataset_publication.md). Pin the exact dataset revision and license evidence before importing data.
 
-## v0.21.4 workstation workflow
+## Optional OSSDD workstation setup and source validation
 
 Install the optional OSSDD dependencies (included in the regular requirements):
 `python -m pip install -r requirements.txt` or `python -m pip install -e ".[parquet,ossdd]"`.
@@ -761,7 +761,7 @@ against masks. Among 8,584 high-concordance links, median radial center
 difference was 1.41421 px; median mask minus RBB projected major/minor
 extent was 1.41925/1.5629 px. These are selected-cohort annotation statistics,
 not independent SAR segmentation or metric hull accuracy. A one-pixel
-diagonal shift is a hypothesis, not proof. The 5,125 dimension and 4,885
+diagonal shift was the hypothesis tested in the final review. The 5,125 dimension and 4,885
 axis candidates remain research-only; no cross-corpus association or labels
 were accepted.
 
@@ -775,6 +775,51 @@ mergers. An original chip may contain a real AIS-associated ship while
 being unsuitable for image-derived quantitative geometry. No original
 chip can be assigned an OSSDD exclusion flag without defensible spatial
 correspondence and review.
+
+### Accepted workstation diagnostic evidence
+
+The final workstation run `20261228T054336Z-f372c260` tested commit
+`af7f6b638bcd2532f04b542b435b10c5472f7c94` (v0.21.10); all 704 tests
+passed with zero failures, errors or skips, and dependency, compilation
+and `ossdd-final` stages passed. The verified report identity is
+`6938c15f7baebdfae8e456b76c4c21a4dd4e03692082dbf5de54217167bc5697`.
+The five supplied reports agreed; the JSON receipt metrics equal the
+summary. See [Issue #20](https://github.com/dframirez-usmc/OpenSARShip-Research/issues/20#issuecomment-8141285359).
+This is software and diagnostic acceptance, not physical measurement
+acceptance. The post1 documentation closeout changes no algorithm.
+
+All 15,161 patches were evaluated at nine fixed offsets (136,449
+patch-offset rows); 14,446 patches had finite paired IoU. In 53,283
+signed comparisons (8,584 high-concordance), the median mask minus
+RBB center was (−1, −1) px, in every split. For the same fixed
+translation applied to the RBB vertices, not the mask or SAR image:
+
+| Split | Native pooled IoU | Translated pooled IoU | Native median patch IoU | Translated median patch IoU |
+| --- | ---: | ---: | ---: | ---: |
+| All | 0.734024 | 0.921813 | 0.708861 | 0.946108 |
+| Train | 0.743469 | 0.941454 | 0.708861 | 0.950464 |
+| Validation | 0.696059 | 0.858129 | 0.683350 | 0.941149 |
+| Test | 0.717194 | 0.885247 | 0.714882 | 0.930597 |
+
+Median paired improvement is 0.221963 (P05 0.082083, P95 0.434554).
+A one-based versus zero-based origin is a plausible explanation, not
+established causation. Verify both annotations against independently
+registered SAR pixels before adopting a versioned coordinate transform.
+Translation alone preserves continuous RBB side lengths and axial angles;
+raster clipping, center references, association and eligibility may change.
+Do not silently shift coordinates or regenerate candidate QA rows. Among
+53,442 RBB context rows, 159 link to merged mask components and 73 are
+fragmented (possibly overlapping groups); these are dependent
+annotation-context flags, not missing-vessel labels.
+
+Scene plan: 20 distinct S1A IW GRDH VV/VH exact names and UUIDs, all
+online in the saved catalogue snapshot, known summed size 35,003,686,326
+bytes (35.00 GB / 32.60 GiB), 2,579 candidate patch links. These are
+unverified patch-product hypotheses, not registrations. No SAFE
+imagery was retrieved. No accepted associations or vessel labels,
+verified physical measurements, or published benchmark rows.
+Use the exact offline scene plan as the v0.22 acquisition starting
+point; verify current availability/identity and disk space before transfer.
 
 ### Final report
 
@@ -806,6 +851,9 @@ hash manifest. Warm invocation replays the analysis and verifies the report.
 The profile does not change the canonical, enhancement or candidate artifacts.
 
 ### Proposed next releases (not authorized as scientific promotion)
+
+See the [v0.22 development handoff](v0.22_handoff.md) for the bounded pilot,
+engineering requirements, and acceptance gates.
 
 - **v0.22 — Original Sentinel-1 acquisition and registration:** take the
   offline scene plan from the final report, refresh CDSE product records,

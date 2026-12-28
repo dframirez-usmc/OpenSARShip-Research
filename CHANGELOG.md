@@ -1,9 +1,15 @@
+# v0.21.10.post1 — OSSDD documentation closeout
+
+- Record successful workstation v0.21.10 validation (704 tests, all stages), the signed (−1, −1) px offset finding, pooled IoU 0.734024 → 0.921813, context evidence and the 20-product, 35.00 GB CDSE plan.
+- Reconcile current status, decision register, validation guidance and scientific policy; document v0.22 handoff. Maintainer authorized merging the completed feature. Preserve tested commit and receipt identity.
+- Documentation and version metadata only; no algorithm, source, canonical, enhanced, VQA, split or report artifact change. No source imagery downloaded and no scientific labels or associations promoted.
+
 # v0.21.10 — OSSDD final offline research diagnostics
 
 - Acknowledge v0.21.9 workstation validation (690 tests; 15,161 binary masks, 92 overlapping-multiple-RBB components, 73 fragmented RBBs, 1,678 boundary-only mask components, 32 other mask-only components, 5,125 dimension and 4,885 axis candidates). The mask is dependent RBB evidence; no unique-vessel association or metric labels.
 - Recompute exact prior candidate relations against source-mask hashes and audit nine global signed integer offsets with clipped padded rasterization, zero-offset conservation, per-patch IoU and split-stratified pooled, median and paired-delta statistics. Retain signed centroid differences for one-to-one positive overlaps, separately report the high-concordance subset. No automatic correction or per-target offset fitting.
 - Add native RBB context evidence: merged/fragmented overlap, boundary contact, nearest annotated center, original eligibility and null canonical association; no inferred missing vessels or calibrated confidence. Add offline exact-name CDSE product planning with UUID, snapshot availability, reported size and candidate-patch counts. No downloads, credentials, guessed sibling products or label promotion.
-- Add content-addressed final report (four typed relations, two planning/diagnostic CSVs, summary, Markdown), local-only `ossdd-final` validation profile, CLI and companion notebook. Document follow-on scene acquisition, registration, certainty calibration and separate benchmark work. Release merge remains contingent on workstation validation and maintainer approval.
+- Add content-addressed final report (four typed relations, two planning/diagnostic CSVs, summary, Markdown), local-only `ossdd-final` validation profile, CLI and companion notebook. Document follow-on scene acquisition, registration, certainty calibration and separate benchmark work. At submission, release merge was contingent on workstation validation and maintainer approval; see the post1 closeout.
 
 # v0.21.9 — OSSDD rotated-mask concordance and research-only VQA candidates
 

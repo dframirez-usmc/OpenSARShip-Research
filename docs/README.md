@@ -15,8 +15,9 @@ Start with the [v0.20 workflow](v0.20_canonical_vtor.md) and the [quick start](.
 | Researcher | [Vessel taxonomy](vessel_taxonomy.md) | Implemented independent taxonomy and completion policy |
 | Researcher | [Observation reconstruction](observation_reconstruction.md) | Implemented initial evidence-linked observation and vessel graph; planned extensions |
 | Researcher | [Sentinel-1 enrichment](sentinel1_enrichment.md) | Proposed exact source-product recovery, geometry, calibration and independent imagery |
-| Researcher | [OSSDD integration](ossdd_integration.md) | v0.21.0 source ingestion, subsequent association and measurement plan |
-| Researcher | [v0.21 decision register](v0.21_scientific_decision_register.md) | Approved OSSDD decisions and development milestones |
+| Researcher | [OSSDD integration](ossdd_integration.md) | Validated v0.21 source ingestion, VTOR evidence, native geometry, diagnostics and limits |
+| Researcher | [v0.21 decision register](v0.21_scientific_decision_register.md) | Approved OSSDD policy, final validation and deferred scientific work |
+| Researcher/developer | [v0.22 handoff](v0.22_handoff.md) | Proposed original Sentinel-1 scene acquisition and registration plan; starting prompt |
 | Researcher | [Research benchmarks](research_benchmarks.md) | Current stratified split, historical quality policy, proposed benchmark extensions |
 | Researcher | [Visual question answering](visual_question_answering.md) | Implemented classification, regression and provisional directional VQA |
 | Researcher | [VQA provenance](vqa_answer_provenance.md) and [directional curation](vqa_curation.md) | Field lineage and review |

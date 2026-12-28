@@ -14,7 +14,7 @@ Official documentation: https://cli.github.com/manual/gh_auth_login and https://
 
 ## Optional OSSDD acquisition
 
-For v0.21.0, run `python scripts/setup_ossdd.py --dry-run`, then `python scripts/setup_ossdd.py --prompt-token` (blank for anonymous). After acquisition run `python tools/validate_release.py --profile ossdd --yes`. The profile is offline, never publishes and does not rebuild OpenSARShip. See [OSSDD integration](ossdd_integration.md).
+For the optional validated v0.21 OSSDD workflow, run `python scripts/setup_ossdd.py --dry-run`, then `python scripts/setup_ossdd.py --prompt-token` (blank for anonymous). After acquisition run `python tools/validate_release.py --profile ossdd --yes`. The profile is offline, never publishes and does not rebuild OpenSARShip. See [OSSDD integration](ossdd_integration.md).
 
 ## Routine operation
 
@@ -29,6 +29,8 @@ Run `python tools/validate_release.py` from a clean checkout in the activated en
 | `unit-tests` | pip check, pytest with JUnit XML, compileall |
 | `integrity` | Read-only canonical source and preparation verification |
 | `ossdd` | Local-only offline verification and ingestion of the independently acquired official OSSDD ZIP |
+| `ossdd-vtor`, `ossdd-association`, `ossdd-geometry`, `ossdd-metadata` | Separate structural, candidate registration, pixel geometry and metadata checks |
+| `ossdd-review`, `ossdd-candidates`, `ossdd-final` | Read-only source diagnostics and local research candidate reports; exact parent artifacts required |
 | `setup` | Explicit setup / staged recovery; may repair canonical data |
 | `enhancements` | Historical enhancement-only diagnostic |
 | `vtor-rebuild` | Historical snapshot diagnostic; explicit `--repeat` / `--release` options |

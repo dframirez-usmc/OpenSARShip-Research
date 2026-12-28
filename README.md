@@ -79,7 +79,15 @@ Complete enhanced validation also performs an independent, read-only benchmark a
 
 Open `reports/validation/<run-id>/validation_report.md` and `dataset-pipeline.json` for the exact catalog/output locations, counts, fingerprints, timings and class-coverage results. This validation profile is local only. TRAIN retains all emitted classes; TEST coverage is best effort when leakage groups are indivisible. The benchmark does not claim acquisition disjointness or perfect physical-vessel identification.
 
-### v0.21.10 optional OSSDD acquisition, evidence and research candidate review
+### v0.21 — Validated optional OSSDD integration and research diagnostics
+
+The final v0.21.10 workstation validation passed all 704 tests and all four
+validation stages. The v0.21.10.post1 documentation closeout records the
+[final evidence and limitations](docs/ossdd_integration.md#v02110-final-offline-research-review-and-next-releases)
+and [decision register](docs/v0.21_scientific_decision_register.md). No
+accepted cross-corpus associations, calibrated physical dimensions, or new
+benchmark rows resulted. The [v0.22 handoff](docs/v0.22_handoff.md) proposes
+separate original-scene acquisition and spatial registration.
 
 The canonical v0.20.3 scientific baseline remains unchanged. Download and
 verify the independent OSSDD source only when explicitly requested:

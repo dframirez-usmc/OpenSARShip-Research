@@ -109,3 +109,13 @@ identifies the immutable `reports/ossdd_final/<identity>` artifact,
 and offline download plan only. No actual CDSE requests, source data changes,
 physical label promotion or GitHub publication. See
 [final review methodology](ossdd_integration.md#v02110-final-offline-research-review-and-next-releases).
+
+### v0.21 closure
+
+The full v0.21.10 workstation replay passed (704 tests, all four stages)
+on commit `af7f6b638bcd2532f04b542b435b10c5472f7c94`, run
+`20261228T054336Z-f372c260`. The final report and scope are recorded
+[here](ossdd_integration.md#v02110-final-offline-research-review-and-next-releases).
+v0.21.10.post1 is a documentation/version-only closeout; do not relabel
+the prior receipt as a test of the post release. No new full corpus rebuild
+or deletion is required merely to update documentation.
