@@ -24,9 +24,9 @@ measure meters or generate combined VQA from this finding. See the
 ## v0.22 original-source acquisition boundary
 
 The researcher approved development policy D01–D20; D13 and D17–D19
-are deferred. v0.22.0 adds optional acquisition infrastructure only. Source
-archive and SAFE integrity are distinct from registration or scientific
-acceptance. Actual downloads require separate authorization; canonical
+are deferred. v0.22.1 adds an optional bounded original SAFE manifest
+access probe to the acquisition infrastructure. Metadata access and source
+archive/SAFE integrity are distinct from registration or scientific acceptance. Actual downloads require separate authorization; canonical
 source, prior enhancements, annotations and benchmark remain unchanged. See
 [v0.22 decisions](v0.22_scientific_decision_register.md).
 

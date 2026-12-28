@@ -91,22 +91,22 @@ def timestamp(value):
     return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
 
 
-def manifest_evidence(data, product, inventory):
-    """Validate available identity fields and asset references/checksums.
-
-    This is a packaging gate, not a comprehensive Level-1 metadata parser. The
-    actual manifest must include mission, timing, type and polarization evidence.
-    """
+def parse_manifest_xml(raw):
+    """Parse bounded SAFE manifest XML without resolving external references."""
     from defusedxml import ElementTree
-    path = data / "manifest.safe"
-    require(path.stat().st_size <= MAX_MANIFEST_BYTES, "Oversized manifest.safe")
+    require(len(raw) <= MAX_MANIFEST_BYTES, "Oversized manifest.safe")
     try:
-        xml = ElementTree.fromstring(path.read_bytes(), forbid_dtd=True, forbid_entities=True, forbid_external=True)
+        xml = ElementTree.fromstring(raw, forbid_dtd=True, forbid_entities=True, forbid_external=True)
     except Exception:
         raise ValueError("Invalid or unsafe manifest.safe XML") from None
+    require(localname(xml) == "XFDU", "Expected SAFE XFDU manifest")
+    return xml
+
+
+def manifest_identity(xml, product):
+    """Validate packaging identity independently of local measurement files."""
     match = SENTINEL1_PATTERN.fullmatch(product.scene_id)
     require(match is not None, "Expected full product name")
-    require(localname(xml) == "XFDU", "Expected SAFE XFDU manifest")
     platform = children(xml, "platform")
     require(len(platform) == 1 and {v.upper() for v in direct_texts(platform[0], "familyName")} == {"SENTINEL-1"} and
             direct_texts(platform[0], "number") == {match["satellite"][-1]}, "SAFE platform identity mismatch")
@@ -132,6 +132,16 @@ def manifest_evidence(data, product, inventory):
     if take:
         require(len(take) == 1 and next(iter(take)).isdigit() and
                 int(next(iter(take))) == int(match["data_take_id"], 16), "SAFE data-take identity mismatch")
+    return dict(platform=match["satellite"], product_type="GRD", mode="IW", polarizations=["VV","VH"],
+                absolute_orbit=int(match["absolute_orbit"]), mission_data_take_id=int(next(iter(take))) if take else None, **timing)
+
+
+def manifest_evidence(data, product, inventory):
+    """Validate packaging identity and each declared asset against extracted files."""
+    path = data / "manifest.safe"
+    require(path.stat().st_size <= MAX_MANIFEST_BYTES, "Oversized manifest.safe")
+    xml = parse_manifest_xml(path.read_bytes())
+    identity = manifest_identity(xml, product)
     indexed = {r["relative_path"]: r for r in inventory}
     refs = {}
     for stream in children(xml, "byteStream"):
@@ -172,9 +182,7 @@ def manifest_evidence(data, product, inventory):
                        r.lower().endswith(suffix)]
             require(len(matches) == 1 and indexed[matches[0]]["size_bytes"] > 0,
                     f"Missing or ambiguous required {pol.upper()} SAFE asset in {prefix}")
-    return dict(platform=match["satellite"], product_type="GRD", mode="IW", polarizations=["VV","VH"],
-                absolute_orbit=int(match["absolute_orbit"]), mission_data_take_id=int(next(iter(take))) if take else None, **timing,
-                references=[refs[k] for k in sorted(refs)],
+    return dict(**identity, references=[refs[k] for k in sorted(refs)],
                 unreferenced_files=sorted(set(indexed)-set(refs)-{"manifest.safe"}))
 
 

@@ -163,12 +163,27 @@ def secure_prompt(label):
             raise ServiceError("Secure prompt unavailable; use transient local environment credentials") from None
 
 
-def token_request(data):
+def manual_session():
+    """Disable Requests' implicit redirect-body consumption.
+
+    Even allow_redirects=False can run resolve_redirects to prepare Response.next,
+    which reads the entire redirect response body. This transport owns redirects
+    explicitly and must not read those bytes outside our payload limits.
+    """
     import requests
+
+    class ManualRedirectSession(requests.Session):
+        def resolve_redirects(self, *args, **kwargs):
+            return iter(())
+
+    return ManualRedirectSession()
+
+
+def token_request(data):
     with quiet_transport():
         try:
             # Never follow a redirect with a password, refresh token or TOTP.
-            with requests.Session() as session:
+            with manual_session() as session:
                 session.trust_env = False  # no netrc or implicit proxy credentials
                 with session.post(IDENTITY, data=data, timeout=(20, 40), stream=True,
                                   allow_redirects=False) as response:
@@ -258,11 +273,26 @@ def download_url(product):
     return f"{DOWNLOAD}({product.uuid})/$value"
 
 
-@contextmanager
+def manifest_url(product):
+    """Request only the small original SAFE manifest, never the product ZIP."""
+    from uuid import UUID
+    require(str(UUID(product.uuid)) == product.uuid and SENTINEL1_PATTERN.fullmatch(product.scene_id),
+            "Expected exact product UUID and full scene name")
+    return f"{DOWNLOAD}({product.uuid})/Nodes({product.safe_name})/Nodes(manifest.safe)/$value"
+
+
 def open_download(product, token, headers):
+    return _open_url(download_url(product), token, headers)
+
+
+def open_manifest(product, token):
+    return _open_url(manifest_url(product), token, {"Accept": "application/xml, text/xml, application/octet-stream"})
+
+
+@contextmanager
+def _open_url(url, token, headers):
     import requests
-    url = download_url(product)
-    with quiet_transport(), requests.Session() as session:
+    with quiet_transport(), manual_session() as session:
         # Avoid implicit netrc credentials; no forwarding to arbitrary hosts.
         session.trust_env = False
         for _ in range(5):

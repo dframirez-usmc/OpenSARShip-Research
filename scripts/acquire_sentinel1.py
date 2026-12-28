@@ -9,7 +9,7 @@ import zipfile
 from opensarship import acquisition as acq
 from opensarship.ossdd.acquisition import directory
 from opensarship.ossdd.console import print_metrics
-from opensarship.sentinel1 import acquisition, cdse, planning
+from opensarship.sentinel1 import access, acquisition, cdse, planning
 
 
 def receipt_output(root, path, result):
@@ -33,6 +33,7 @@ def main(argv=None):
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--dry-run", action="store_true", help="Default: offline read-only preview")
     modes.add_argument("--catalogue", action="store_true", help="Explicit public metadata-only exact-name lookup")
+    modes.add_argument("--probe-access", action="store_true", help="Fetch only exact SAFE manifest XML (2 MiB cap per scene); no imagery or full archives")
     modes.add_argument("--check-auth", action="store_true", help="Check CDSE authentication only; no imagery")
     modes.add_argument("--download", action="store_true", help="Explicit acquisition; also requires separate authorization and byte budget")
     modes.add_argument("--offline", action="store_true", help="Rehash and validate complete published acquisition; no network or credentials")
@@ -48,14 +49,14 @@ def main(argv=None):
             parser.error("--download requires --authorize-download and positive --max-download-bytes")
     elif args.authorize_download or args.max_download_bytes is not None or args.restart_partial:
         parser.error("Transfer authorization, budget and restart require --download")
-    if args.prompt_auth and not (args.download or args.check_auth):
-        parser.error("--prompt-auth requires --download or --check-auth")
+    if args.prompt_auth and not (args.download or args.check_auth or args.probe_access):
+        parser.error("--prompt-auth requires --download, --check-auth or --probe-access")
     if args.check_auth:
         if args.output or args.scene_plan:
             parser.error("--check-auth is authentication only; no scene plan or receipt")
     elif args.scene_plan is None:
         parser.error("Specify an exact --scene-plan")
-    preview = not (args.catalogue or args.download or args.offline or args.check_auth)
+    preview = not (args.catalogue or args.download or args.offline or args.check_auth or args.probe_access)
     if preview and args.output:
         parser.error("Dry-run is read-only; no receipt writes")
     root = Path(__file__).resolve().parents[1]
@@ -77,6 +78,16 @@ def main(argv=None):
                 print(f"{p['scene_id']}\nUUID: {p['uuid']} | catalogue estimate: {p['snapshot_bytes']:,} bytes"
                       f" | candidate links: {p['candidate_patches']:,}\n\n{p['archive']}\n",flush=True)
             return 0
+        if args.probe_access:
+            result = access.run(root,args.scene_plan,selection=args.selection,prompt_auth=args.prompt_auth)
+            if args.output:
+                receipt_output(root,args.output,result)
+            print_metrics("Sentinel-1 metadata-only access probe", result["metrics"],json_output=args.json,
+                          paths=[("Access probe",result["local"]["access_probe"]),("Catalogue",result["local"]["catalogue"])])
+            for r in result["records"]:
+                code = f" (HTTP {r['http_status']})" if r["http_status"] is not None else ""
+                print(r["scene_id"] + " | " + r["status"] + code,flush=True)
+            return 0 if result["metrics"]["manifest_access_confirmed"] == result["metrics"]["selected_products"] else 1
         result = acquisition.run(root,args.scene_plan,selection=args.selection,
             mode="download" if args.download else "catalogue" if args.catalogue else "offline",
             authorize_download=args.authorize_download,max_download_bytes=args.max_download_bytes,

@@ -14,7 +14,7 @@ import pytest
 import requests
 
 from opensarship import acquisition as acq
-from opensarship.sentinel1 import acquisition as s1, cdse, planning, safe
+from opensarship.sentinel1 import access, acquisition as s1, cdse, planning, safe
 from opensarship.split_exports import digest, write_json, read_json
 
 
@@ -386,3 +386,213 @@ def test_supplied_access_token_not_verified(monkeypatch):
     tokens = cdse.Tokens(request=forbidden)
     assert tokens.get() == "synthetic-token"
     assert tokens.service_token_issued is False
+
+
+# Metadata-only product access: independent of full ZIP acquisition.
+
+
+def manifest_bytes(product, **kwargs):
+    with zipfile.ZipFile(io.BytesIO(safe_bytes(product, **kwargs))) as zf:
+        return zf.read(product.safe_name + "/manifest.safe")
+
+
+def manifest_opener(responses, calls):
+    @contextmanager
+    def open_response(p, token):
+        assert token == "synthetic-secret"
+        calls.append(p.uuid)
+        yield responses.pop(0)
+    return open_response
+
+
+def test_manifest_endpoint_exact_product(product):
+    url = cdse.manifest_url(product)
+    assert url == (f"{cdse.DOWNLOAD}({product.uuid})/Nodes({product.safe_name})/"
+                   "Nodes(manifest.safe)/$value")
+    assert url != cdse.download_url(product)
+    assert cdse.allowed_url(url)
+
+
+def test_probe_access_preserves_manifest_without_archive(tmp_path, plan, product):
+    raw = manifest_bytes(product)
+    calls = []
+    result = access.run(tmp_path, plan, lookup=lambda p: cdse.normalize(p, catalogue(p)),
+                        tokens=Token(), opener=manifest_opener([Response(raw)], calls))
+    assert calls == [product.uuid]
+    assert result["metrics"]["manifest_access_confirmed"] == 1
+    assert result["metrics"]["metadata_payload_bytes"] == len(raw)
+    assert result["metrics"]["archive_payload_bytes"] == 0
+    assert result["metrics"]["verified_archive_products"] == 0
+    assert result["metrics"]["verified_registrations"] == 0
+    assert not (tmp_path / "downloads").exists()
+    dest = acq.filesystem_path(result["local"]["access_probe"])
+    row = result["records"][0]
+    assert row["identity"]["absolute_orbit"] == 10568
+    assert row["metadata_sha256"] == hashlib.sha256(raw).hexdigest()
+    assert (dest / row["metadata_file"]).read_bytes() == raw
+    assert "synthetic-secret" not in (dest / "records.json").read_text()
+    from opensarship.split_exports import verify_manifest
+    verify_manifest(dest, access.SCHEMA)
+
+
+@pytest.mark.parametrize("status,expected", [(403,"forbidden"), (404,"manifest_endpoint_not_found"),
+                                                (429,"rate_limited"), (503,"service_error")])
+def test_probe_http_error_never_reads_body(product, status, expected):
+    response = Response(b"provider secret", status=status)
+    response.raw = type("ForbiddenRead", (), {"read": staticmethod(no_network)})()
+    row, raw = access.probe_one(product, Token(), manifest_opener([response], []))
+    assert row["status"] == expected and row["http_status"] == status
+    assert row["metadata_payload_bytes"] == 0 and raw is None
+
+
+def test_probe_401_refresh_only_once(product):
+    tokens = Token()
+    calls = []
+    row, raw = access.probe_one(product, tokens, manifest_opener([
+        Response(b"secret error", status=401), Response(manifest_bytes(product))], calls))
+    assert tokens.calls == [False, True]
+    assert len(calls) == 2 and row["status"] == "manifest_access_confirmed"
+    assert raw == manifest_bytes(product)
+
+
+def test_probe_repeated_401_stops(product):
+    calls = []
+    tokens = Token()
+    row, raw = access.probe_one(product, tokens, manifest_opener([
+        Response(b"secret", status=401), Response(b"secret", status=401)], calls))
+    assert row["status"] == "unauthorized" and row["metadata_payload_bytes"] == 0
+    assert tokens.calls == [False, True] and raw is None and len(calls) == 2
+
+
+@pytest.mark.parametrize("headers,status", [
+    ({"Content-Length": str(2*1024**2)}, "metadata_size_rejected"),
+    ({"Content-Length": "1700000000"}, "metadata_size_rejected"),
+    ({"Content-Length": "abc"}, "invalid_content_length"),
+    ({"Content-Encoding": "gzip"}, "unsupported_content_encoding"),
+])
+def test_probe_rejects_invalid_or_giant_response_before_read(product, headers, status):
+    response = Response(b"", headers=headers)
+    response.raw = type("ForbiddenRead", (), {"read": staticmethod(no_network)})()
+    row, raw = access.probe_one(product, Token(), manifest_opener([response], []))
+    assert row["status"] == status and raw is None and row["metadata_payload_bytes"] == 0
+
+
+def test_probe_chunked_hard_cap(product, monkeypatch):
+    monkeypatch.setattr(access, "MAX_METADATA_BYTES", 100)
+    monkeypatch.setattr(access, "CHUNK_BYTES", 32)
+    stream = io.BytesIO(b"x"*1000)
+    response = Response(b"", headers={})
+    response.raw = stream
+    row, raw = access.probe_one(product, Token(), manifest_opener([response], []))
+    assert row["status"] == "metadata_byte_cap_reached"
+    assert raw is None and stream.tell() == row["metadata_payload_bytes"] == 100
+
+
+def test_probe_truncated_response(product):
+    data = manifest_bytes(product)
+    row, raw = access.probe_one(product, Token(), manifest_opener([
+        Response(data[:10], headers={"Content-Length": str(len(data))})], []))
+    assert row["status"] == "metadata_length_mismatch" and raw is None
+    assert row["metadata_payload_bytes"] == 10
+
+
+@pytest.mark.parametrize("raw", [b"<html>not a SAFE</html>", b"PK\x03\x04", b'<bad/>',
+                                b'<!DOCTYPE XFDU [<!ENTITY a "x">]><XFDU>&a;</XFDU>'])
+def test_probe_invalid_metadata_never_retained(product, raw):
+    row, payload = access.probe_one(product, Token(), manifest_opener([Response(raw)], []))
+    assert row["status"] == "invalid_safe_manifest" and payload is None
+    assert row["metadata_sha256"] is None
+
+
+def test_probe_identity_unverified_preserves_review_evidence(tmp_path, plan, product):
+    data = manifest_bytes(product, wrong_time=True)
+    result = access.run(tmp_path, plan, lookup=lambda p: cdse.normalize(p,catalogue(p)),
+                        tokens=Token(), opener=manifest_opener([Response(data)], []))
+    row = result["records"][0]
+    assert row["status"] == "manifest_identity_unverified"
+    assert result["metrics"]["valid_xfdu_manifests"] == 1
+    assert result["metrics"]["manifest_access_confirmed"] == 0
+    assert (acq.filesystem_path(result["local"]["access_probe"]) / row["metadata_file"]).read_bytes() == data
+    assert not (tmp_path / "downloads").exists()
+
+
+def test_probe_catalogue_blocked_no_credentials(tmp_path, plan):
+    result=access.run(tmp_path, plan,
+                      lookup=lambda p: cdse.normalize(p,catalogue(p,Online=False)),
+                      tokens=type("NoToken", (), {"get": staticmethod(no_network)})(), opener=no_network)
+    assert result["records"][0]["status"] == "catalogue_blocked"
+    assert result["metrics"]["metadata_payload_bytes"] == 0
+    assert not (tmp_path / "downloads").exists()
+
+
+def test_probe_pilot_exact_roster(tmp_path, plan):
+    products=planning.parse_plan(tmp_path,plan,"pilot")[1]
+    calls=[]
+    result=access.run(tmp_path,plan,selection="pilot",
+                      lookup=lambda p:cdse.normalize(p,catalogue(p)),tokens=Token(),
+                      opener=manifest_opener([Response(manifest_bytes(p)) for p in products],calls))
+    assert calls == [p.uuid for p in products]
+    assert result["metrics"]["manifest_access_confirmed"] == 3
+    assert result["metrics"]["archive_payload_bytes"] == 0
+
+
+def test_probe_transport_sanitizes_failure(product):
+    @contextmanager
+    def failing_opener(*args):
+        raise cdse.ServiceError("synthetic private URL")
+        yield  # pragma: no cover
+    row, raw = access.probe_one(product, Token(), failing_opener)
+    assert row["status"] == "transport_failed" and raw is None
+    assert "private URL" not in json.dumps(row)
+
+
+def test_manual_session_does_not_consume_redirect_body(monkeypatch):
+    # Requests normally prepares Response.next by consuming the redirect body,
+    # even when allow_redirects=False and stream=True.
+    def respond(self, request, **kwargs):
+        response = requests.Response()
+        response.status_code = 302
+        response.headers["Location"] = "https://zipper.dataspace.copernicus.eu/next"
+        response.url = request.url
+        response.request = request
+        response.raw = type("UnreadBody", (), {"read": staticmethod(no_network),
+            "stream": staticmethod(no_network), "close": lambda self: None})()
+        return response
+    monkeypatch.setattr(requests.adapters.HTTPAdapter, "send", respond)
+    with cdse.manual_session() as session:
+        with session.get("https://download.dataspace.copernicus.eu/example",
+                         stream=True, allow_redirects=False) as response:
+            assert response.status_code == 302
+            assert response.next is None
+
+
+@pytest.mark.parametrize("flag", ["--download", "--authorize-download","--restart-partial"])
+def test_probe_cli_rejects_large_transfer_options(flag, monkeypatch):
+    import importlib.util
+    script = Path(__file__).resolve().parents[1] / "scripts" / "acquire_sentinel1.py"
+    spec = importlib.util.spec_from_file_location("test_acquire_sentinel1_cli",script)
+    cli = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cli)
+    monkeypatch.setattr(access, "run", no_network)
+    monkeypatch.setattr(s1, "run", no_network)
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["--scene-plan","unused.csv","--probe-access",flag])
+    assert exc.value.code == 2
+
+
+def test_probe_redirect_outside_allowlist_never_followed(product, monkeypatch):
+    calls = []
+    def respond(self, request, **kwargs):
+        calls.append(request.url)
+        response = requests.Response()
+        response.status_code = 302
+        response.headers["Location"] = "https://untrusted.example/redirect"
+        response.url = request.url
+        response.request = request
+        response.raw = type("UnreadBody", (), {"read": staticmethod(no_network),
+            "stream": staticmethod(no_network), "close": lambda self: None})()
+        return response
+    monkeypatch.setattr(requests.adapters.HTTPAdapter, "send", respond)
+    row, raw = access.probe_one(product, Token())
+    assert calls == [cdse.manifest_url(product)]
+    assert row["status"] == "transport_failed" and raw is None

@@ -1,3 +1,10 @@
+# v0.22.1 — Bounded original SAFE metadata access probe
+
+- Record researcher-reported workstation preflight: verified scene plan, 3/3 eligible catalogue products (5,158,836,600 estimated bytes; 776 candidate patch links), 281,187,135,488 bytes free on the shared volume, successful CDSE service token issuance. This is not evidence of actual imagery access or completed acquisition.
+- Add explicit `--probe-access` for the exact original `manifest.safe` node only, with a strict 2 MiB application-level metadata cap per selected product, fresh catalogue identity gate, separate metadata receipt/hash and identity consistency diagnostics. No measurement or full product transfer occurs. Reuse the packaging identity checks without weakening extracted SAFE validation.
+- Prevent Requests' implicit redirect-body consumption for bounded CDSE operations. Document general-user access and the possible NASA ASF fallback, without implementing provider substitution or changing D01.
+- Separate researcher authorization and workstation verification remain required for large imagery transfer; no canonical, VTOR, scientific label or benchmark change.
+
 # v0.22.0.post1 — Windows long-path validation repair
 
 - Correct synthetic Sentinel-1 test filesystem access: restore the extended-length Windows namespace for displayed receipt and SAFE paths, failed-extraction checks and abandoned-partial enumeration/readback. Assert that the verified asset exists before deliberate corruption.

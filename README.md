@@ -190,7 +190,7 @@ or benchmark output. No network access or source writes.
 
 ### v0.22 — Sentinel-1 original scene acquisition and spatial registration
 
-v0.22.0 adds optional, explicitly authorized original GRD acquisition for
+v0.22 adds optional, explicitly authorized original GRD acquisition for
 the three researcher-selected pilot products. Start with an offline preview
 and public metadata-only lookup from the exact earlier final review:
 
@@ -198,6 +198,8 @@ and public metadata-only lookup from the exact earlier final review:
 PLAN="reports/ossdd_final/<identity>/scene_plan.csv"
 python scripts/acquire_sentinel1.py --scene-plan "$PLAN" --selection pilot --dry-run
 python scripts/acquire_sentinel1.py --scene-plan "$PLAN" --selection pilot --catalogue
+# Optional authenticated metadata-only probe; no imagery acquisition.
+python scripts/acquire_sentinel1.py --scene-plan "$PLAN" --selection first --probe-access --prompt-auth
 ```
 
 See [the acquisition and validation guide](docs/v0.22_sentinel1_registration.md)
