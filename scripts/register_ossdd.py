@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Search native OSSDD and canonical GRD pixels for reviewable registration evidence."""
 import argparse
-import json
 from pathlib import Path
 
 from opensarship.ossdd.association import build
 from opensarship.split_exports import write_json
+from opensarship.ossdd.console import print_metrics
 
 
 def main(argv=None):
@@ -14,6 +14,7 @@ def main(argv=None):
     p.add_argument("--base-model", required=True, type=Path)
     p.add_argument("--max-patches", type=int, help="Deterministic prefix/split pilot; omit for all patches")
     p.add_argument("--output", type=Path)
+    p.add_argument("--json",action="store_true",help="Print metrics as JSON")
     args = p.parse_args(argv)
     if args.max_patches is not None and args.max_patches <= 0:
         p.error("--max-patches must be positive")
@@ -21,8 +22,8 @@ def main(argv=None):
                    max_patches=args.max_patches)
     if args.output:
         write_json(args.output,result)
-    print(json.dumps(result["metrics"],indent=2),flush=True)
-    print("\nVerified OSSDD association candidates:\n\n"+result["local"]["association"]+"\n")
+    paths=[("Verified OSSDD association candidates",result["local"]["association"])]
+    print_metrics("OSSDD registration candidates",result["metrics"],json_output=args.json,paths=paths)
     return 0
 
 

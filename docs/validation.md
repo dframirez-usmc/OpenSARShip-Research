@@ -82,3 +82,17 @@ The detailed receipt is `ossdd-review.json` within the validation run;
 its local paths identify the content-addressed report in `reports/ossdd`.
 No acquisition, registration rerun, publication or canonical writes.
 See [methodology and interpretation](ossdd_integration.md#v0218-quantitative-review).
+
+
+## OSSDD candidate and mask concordance (v0.21.9)
+
+The local-only `ossdd-candidates` validation profile accepts exactly
+`--ossdd-review reports/ossdd/<identity>`. It verifies the previous review
+and its bound parents, then audits each source mask and constructs
+review-only native-pixel VQA candidate relations. The run receipt
+`ossdd-candidates.json` records exact output paths and manifest hash.
+No canonical writes, source downloads, training export or combined split.
+See [methodology](ossdd_integration.md#v0219-mask-concordance-and-research-vqa-candidates).
+For Git Bash, auto mode recognizes MSYS; `--progress never --color never`
+gives plain completion lines. Machine receipts remain JSON; readable
+console summaries replace deep JSON dumps; explicit CLI `--json` is available.

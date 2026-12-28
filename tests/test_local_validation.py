@@ -27,6 +27,8 @@ def test_fixed_plan(profile, tmp_path):
     kwargs = {'ossdd_catalog': tmp_path / 'source-catalog'} if profile == 'ossdd-vtor' else {}
     if profile in ("ossdd-association","ossdd-metadata"):
         kwargs = dict(ossdd_component=tmp_path/"component",ossdd_base_model=tmp_path/"model")
+    if profile=="ossdd-candidates":
+        kwargs=dict(ossdd_review=tmp_path/"review")
     if profile=="ossdd-review":
         kwargs=dict(ossdd_component=tmp_path/"component",ossdd_geometry=tmp_path/"geometry",
                     ossdd_association=tmp_path/"association",ossdd_metadata=tmp_path/"metadata")
@@ -531,3 +533,28 @@ def test_ossdd_review_requires_exact_artifact_paths(tmp_path):
         vr.make_plan("ossdd-review",tmp_path,**kw,ossdd_base_model=tmp_path/"model")
     with pytest.raises(ValueError,match="require ossdd-review"):
         vr.make_plan("unit-tests",tmp_path,ossdd_geometry=kw["ossdd_geometry"])
+
+
+def test_ossdd_candidates_profile_exact_review_local_only(tmp_path):
+    path=tmp_path/"review"
+    plan=vr.make_plan("ossdd-candidates",tmp_path,ossdd_review=path)
+    assert [p["name"] for p in plan]==["pip-check","pytest","compile","ossdd-candidates"]
+    assert plan[-1]["argv"][2]=="reports/review_ossdd_candidates.py"
+    assert plan[-1]["argv"][3:5]==["--review",str(path)]
+    assert not pv.public_profile_valid("ossdd-candidates")
+    with pytest.raises(ValueError,match="exact --ossdd-review only"):
+        vr.make_plan("ossdd-candidates",tmp_path,ossdd_review=path,ossdd_component=path)
+    with pytest.raises(ValueError,match="requires ossdd-candidates"):
+        vr.make_plan("unit-tests",tmp_path,ossdd_review=path)
+
+
+def test_ossdd_redirected_progress_has_single_completion(tmp_path,monkeypatch):
+    script=tmp_path/"review_ossdd_candidates.py"
+    script.write_text("from opensarship.runtime import progress\nfor _ in progress(range(5),desc='Audit masks'): pass\n",encoding="utf-8")
+    out=[]
+    monkeypatch.setattr(vr,"emit",out.append)
+    log=tmp_path/"progress.log"
+    assert vr.run_command([sys.executable,"-u",str(script)],log,root=tmp_path,progress="never",color="never")==0
+    content=log.read_text()
+    assert content.count("Audit masks")==1 and "5/5" in content
+    assert "\x1b" not in content and "@VTOR_PROGRESS" not in content

@@ -1,3 +1,10 @@
+# v0.21.9 — OSSDD rotated-mask concordance and research-only VQA candidates
+
+- Acknowledge the successful v0.21.8 workstation run (678 tests; 48,698 unflagged unique envelope pairs, median IoU 0.9231, median center residual 0 px; 4,736 flagged, 1,251 patch count disagreements, four shared UID prefixes and zero cross-split exact SAR byte groups). No accepted observation correspondence or calibrated measurements.
+- Audit every native mask against a clipped integer-pixel-center RBB union, using explicit binary-value validation, 8-connected components, overlap links, merged/fragmented/mask-only evidence, component area, centroid, pixel extents and conditional undirected moment geometry. Official OSSDD masks encode RBBs; no independent hull measurements. Separate mask-only validation/test boundary components compatible with the paper's RBB removal policy from other unresolved mask-only components.
+- Publish a separate local candidate inventory in reports only: RBB major/minor pixel extent and modulo-180 image axis proposals for unique unflagged box pairs with unique mask concordance; block flagged, unresolved, cross-split UID-prefix and exact-SAR-byte-overlap cases. Preserve source split as provenance, no new split, cross-corpus leakage unresolved, zero accepted labels or benchmark rows.
+- Add `reports/review_ossdd_candidates.py`, matching notebook, local-only `ossdd-candidates` profile, exact-parent logical review replay and per-mask byte validation. Add readable grouped OSSDD summaries, explicit `--json` compatibility, consistent console paths, Git Bash color/progress and plain durable logs.
+
 # v0.21.8 — OSSDD quantitative agreement and diagnostic review
 
 - Record the successful v0.21.7 workstation validation (671 tests) and exact-name CDSE lookup (20/20 local hypotheses returned consistent catalogue records; no verified patch registration or new metric calibration).

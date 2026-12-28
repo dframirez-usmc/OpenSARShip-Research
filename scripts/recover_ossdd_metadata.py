@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Recover satellite and GeoTIFF metadata candidates; no full scene download."""
 import argparse
-import json
 from pathlib import Path
 
 from opensarship.ossdd.metadata import build
 from opensarship.split_exports import write_json
+from opensarship.ossdd.console import print_metrics
 
 
 def main(argv=None):
@@ -16,15 +16,16 @@ def main(argv=None):
     group.add_argument("--lookup-cdse",action="store_true",help="Explicit public exact-name metadata-only network queries")
     group.add_argument("--cdse-snapshot",type=Path,help="Replay an exact previous local CDSE snapshot offline")
     parser.add_argument("--output",type=Path)
+    parser.add_argument("--json",action="store_true",help="Print metrics as JSON")
     args=parser.parse_args(argv)
     result=build(Path(__file__).resolve().parents[1],args.component,args.base_model,
                  cdse_snapshot=args.cdse_snapshot,lookup_cdse=args.lookup_cdse)
     if args.output:
         write_json(args.output,result)
-    print(json.dumps(result["metrics"],indent=2),flush=True)
-    print("\nVerified OSSDD metadata evidence:\n\n"+result["local"]["metadata"]+"\n")
+    paths=[("Verified OSSDD metadata evidence",result["local"]["metadata"])]
     if "cdse_snapshot" in result["local"]:
-        print("Verified CDSE metadata snapshot:\n\n"+result["local"]["cdse_snapshot"]+"\n")
+        paths.append(("Verified CDSE metadata snapshot",result["local"]["cdse_snapshot"]))
+    print_metrics("OSSDD satellite metadata evidence",result["metrics"],json_output=args.json,paths=paths)
     return 0
 
 

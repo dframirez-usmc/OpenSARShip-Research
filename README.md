@@ -79,7 +79,7 @@ Complete enhanced validation also performs an independent, read-only benchmark a
 
 Open `reports/validation/<run-id>/validation_report.md` and `dataset-pipeline.json` for the exact catalog/output locations, counts, fingerprints, timings and class-coverage results. This validation profile is local only. TRAIN retains all emitted classes; TEST coverage is best effort when leakage groups are indivisible. The benchmark does not claim acquisition disjointness or perfect physical-vessel identification.
 
-### v0.21.8 optional OSSDD acquisition, evidence and analytical review
+### v0.21.9 optional OSSDD acquisition, evidence and research candidate review
 
 The canonical v0.20.3 scientific baseline remains unchanged. Download and
 verify the independent OSSDD source only when explicitly requested:
@@ -153,6 +153,19 @@ python tools/validate_release.py --profile ossdd-review \
 See `reports/ossdd/<identity>/report.md` and aggregate CSVs/figures.
 Same-patch overlap is candidate agreement, not independent vessel truth.
 See [review methodology](docs/ossdd_integration.md#v0218-quantitative-review).
+
+Audit binary rotated-box masks and enumerate isolated native-pixel VQA proposals
+from the exact existing analytical review:
+
+```bash
+python tools/validate_release.py --profile ossdd-candidates \
+  --ossdd-review reports/ossdd/<identity> --yes
+```
+
+The report is local, **not a benchmark or accepted vessel-label export**.
+It verifies all original mask bytes and replays the analytical review's typed
+tables. No full scene downloads, new split or canonical writes. See
+[mask concordance and candidate policy](docs/ossdd_integration.md#v0219-mask-concordance-and-research-vqa-candidates).
 
 ### First setup or archive-backed recovery
 

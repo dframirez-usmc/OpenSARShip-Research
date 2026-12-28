@@ -79,7 +79,7 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
               mode="enhanced", catalog_only=False, skip_split=False, seed=42, test_fraction=.2, compare_receipt=None,
               ossdd_catalog=None, ossdd_base_model=None, verify_ossdd_source=False,
               ossdd_component=None, ossdd_max_patches=None, ossdd_cdse_snapshot=None,
-              ossdd_geometry=None, ossdd_association=None, ossdd_metadata=None):
+              ossdd_geometry=None, ossdd_association=None, ossdd_metadata=None, ossdd_review=None):
     """No command is read from remote metadata or evaluated as a shell string."""
     profile = canonical_profile(profile)
     ops = operations(profile)
@@ -102,10 +102,20 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
     # Every validation profile starts with software checks.
     plan += [step("pip-check", ["-m", "pip", "check"]),
                  step("pytest", ["-m", "pytest", "-q", "--junitxml", str(run / "pytest.xml")]),
-                 step("compile", ["-m", "compileall", "-q", "src", "scripts", "tools", "reports/generate_reports.py","reports/review_ossdd.py"])]
+                 step("compile", ["-m", "compileall", "-q", "src", "scripts", "tools", "reports/generate_reports.py","reports/review_ossdd.py","reports/review_ossdd_candidates.py"])]
     review_inputs=(ossdd_geometry,ossdd_association,ossdd_metadata)
     if profile!="ossdd-review" and any(x is not None for x in review_inputs):
         raise ValueError("OSSDD review artifacts require ossdd-review")
+    if profile!="ossdd-candidates" and ossdd_review is not None:
+        raise ValueError("--ossdd-review requires ossdd-candidates")
+    if profile=="ossdd-candidates":
+        if (ossdd_review is None or any(x is not None for x in (ossdd_component,ossdd_base_model,ossdd_catalog,
+                ossdd_max_patches,ossdd_cdse_snapshot,*review_inputs)) or verify_ossdd_source):
+            raise ValueError("ossdd-candidates requires exact --ossdd-review only")
+        dest=run/"ossdd-candidates.json"
+        plan.append(step("ossdd-candidates",["reports/review_ossdd_candidates.py","--review",str(ossdd_review),
+                    "--output",str(dest)],dest))
+        return plan
     if profile=="ossdd-review":
         if (ossdd_component is None or any(x is None for x in review_inputs) or
                 any(x is not None for x in (ossdd_catalog,ossdd_base_model,ossdd_max_patches,ossdd_cdse_snapshot)) or verify_ossdd_source):
@@ -322,20 +332,26 @@ class LiveProgress:
 def run_command(argv, log, *, root=ROOT, silence_seconds=30, color="auto", progress="auto"):
     """Tee child output, tracking complete stage labels even across pipe chunks."""
     vtor = any(arg in VTOR_PROFILES or Path(arg).name in ("build_dataset.py", "audit_benchmark.py") for arg in argv)
+    ossdd = any(Path(arg).name in ("setup_ossdd.py","build_ossdd_vtor.py","register_ossdd.py",
+                                  "measure_ossdd.py","recover_ossdd_metadata.py","review_ossdd.py","review_ossdd_candidates.py")
+                for arg in argv)
+    structured = vtor or ossdd
     env = child_environment()
-    live = vtor and (progress == "always" or (progress == "auto" and sys.stdout.isatty()
+    if ossdd:
+        env["OPENSARSHIP_STRUCTURED_PROGRESS"]="ossdd"
+    live = structured and (progress == "always" or (progress == "auto" and sys.stdout.isatty()
                                              and os.environ.get("TERM") != "dumb"))
     env["OPENSARSHIP_LIVE_PROGRESS"] = "1" if live else "0"
     display = LiveProgress()
     with Path(log).open("xb") as sink:
         with subprocess.Popen(argv, cwd=root, shell=False, stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=-1 if vtor else 0,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=-1 if structured else 0,
                               env=env) as child:
             chunks = queue.Queue(maxsize=128)
             def reader():
                 try:
                     while True:
-                        data = child.stdout.readline() if vtor else child.stdout.read(8192)
+                        data = child.stdout.readline() if structured else child.stdout.read(8192)
                         if not data:
                             break
                         chunks.put(data)
@@ -362,7 +378,7 @@ def run_command(argv, log, *, root=ROOT, silence_seconds=30, color="auto", progr
                         break
                     state = "RUNNING" if heartbeat else None
                     if live and data.startswith(b"@VTOR_PROGRESS "):
-                        data = display.update(data, activity[0] if activity else "[VTOR]")
+                        data = display.update(data, activity[0] if activity else "[OSSDD]" if ossdd else "[VTOR]")
                         if data is None:
                             continue
                     else:
@@ -385,7 +401,7 @@ def run_command(argv, log, *, root=ROOT, silence_seconds=30, color="auto", progr
                     sink.flush()
                     if activity and not state:
                         data = concise_stage(data, *activity)
-                    if vtor or state:
+                    if structured or state:
                         # Color every recognized status in terminal output only.
                         data = re.sub(rb"\b(?:"+b"|".join(k.encode() for k in STATUS_COLORS)+rb")\b",
                                       lambda m: status_text(m[0].decode(), color).encode(), data)
@@ -512,6 +528,7 @@ def parse_options():
     p.add_argument("--ossdd-geometry",type=Path,help="Exact previously verified OSSDD geometry artifact (review only)")
     p.add_argument("--ossdd-association",type=Path,help="Exact previously verified OSSDD association artifact (review only)")
     p.add_argument("--ossdd-metadata",type=Path,help="Exact previously verified OSSDD metadata artifact (review only)")
+    p.add_argument("--ossdd-review",type=Path,help="Exact verified OSSDD analytical review (candidates only)")
     p.add_argument("--ossdd-cdse-snapshot",type=Path,help="Exact previously retrieved CDSE metadata snapshot (offline replay only)")
     p.add_argument("--ossdd-max-patches", type=int, help="Positive deterministic pilot patch limit")
     p.add_argument("--verify-ossdd-source", action="store_true", help="Also rehash pinned OSSDD ZIP and extracted files")
@@ -545,7 +562,13 @@ def parse_options():
         p.error("CDSE snapshot requires ossdd-metadata")
     if a.profile not in ("ossdd-association","ossdd-geometry","ossdd-metadata","ossdd-review") and (a.ossdd_component is not None or a.ossdd_max_patches is not None):
         p.error("OSSDD component/pilot options require ossdd-association or ossdd-geometry")
-    if a.profile=="ossdd-review":
+    if a.profile!="ossdd-candidates" and a.ossdd_review is not None:
+        p.error("--ossdd-review requires ossdd-candidates")
+    if a.profile=="ossdd-candidates":
+        if (a.ossdd_review is None or any(x is not None for x in (a.ossdd_component,a.ossdd_base_model,a.ossdd_catalog,
+                a.ossdd_max_patches,a.ossdd_cdse_snapshot,*review_inputs)) or a.verify_ossdd_source):
+            p.error("ossdd-candidates requires exact --ossdd-review only")
+    elif a.profile=="ossdd-review":
         if (a.ossdd_component is None or any(x is None for x in review_inputs) or
                 any(x is not None for x in (a.ossdd_catalog,a.ossdd_base_model,a.ossdd_max_patches,a.ossdd_cdse_snapshot)) or a.verify_ossdd_source):
             p.error("ossdd-review requires exact --ossdd-component, --ossdd-geometry, --ossdd-association and --ossdd-metadata only")
@@ -588,14 +611,14 @@ def parse_options():
     if a.yes is None:
         a.yes=rebuild
     # MSYS terminals can appear as pipes to Windows Python.
-    live = rebuild and "MSYSTEM" in os.environ and os.environ.get("TERM") != "dumb"
+    live = (rebuild or a.profile.startswith("ossdd")) and "MSYSTEM" in os.environ and os.environ.get("TERM") != "dumb"
     a.progress = a.progress or ("always" if live else "auto")
     a.color = a.color or ("always" if live and "NO_COLOR" not in os.environ else "auto")
     ops = operations(a.profile)
     if set(ops).intersection({"split-data","vqa","vqa-unsplit"}):
         p.error("Historical split/VQA execution is retired. Use dataset-pipeline (optionally --skip-split) or the exact-model scripts.")
     if a.enhancement_version is None:
-        a.enhancement_version = "unsplit_v1" if (LOCAL_ONLY - {"ossdd", "ossdd-vtor", "ossdd-association", "ossdd-geometry", "ossdd-metadata", "ossdd-review"}).intersection(ops) else "v1"
+        a.enhancement_version = "unsplit_v1" if (LOCAL_ONLY - {"ossdd", "ossdd-vtor", "ossdd-association", "ossdd-geometry", "ossdd-metadata", "ossdd-review", "ossdd-candidates"}).intersection(ops) else "v1"
     if LOCAL_ONLY.intersection(ops) and a.publish:
         p.error(f"{a.profile} is local only. No publication authorized.")
     if a.canonical_only and "setup" not in ops:
@@ -643,8 +666,11 @@ def main():
                      ossdd_base_model=a.ossdd_base_model, verify_ossdd_source=a.verify_ossdd_source,
                      ossdd_component=a.ossdd_component, ossdd_max_patches=a.ossdd_max_patches,
                      ossdd_cdse_snapshot=a.ossdd_cdse_snapshot, ossdd_geometry=a.ossdd_geometry,
-                     ossdd_association=a.ossdd_association, ossdd_metadata=a.ossdd_metadata)
-    print(f"OpenSARShip Local Validation\nBranch: {branch}\nCommit: {sha}\nPython\n{display_path(sys.executable)}\nWorking directory\n{display_path(ROOT)}\nProfile: {a.profile}\n")
+                     ossdd_association=a.ossdd_association, ossdd_metadata=a.ossdd_metadata, ossdd_review=a.ossdd_review)
+    print(f"OpenSARShip | Local validation\n{'='*42}\n"
+          f"Branch       : {branch}\nCommit       : {sha}\n"
+          f"\nPython\n{display_path(sys.executable)}\n\nWorking directory\n{display_path(ROOT)}\n"
+          f"Profile: {a.profile}\n\nValidation plan")
     for i, step in enumerate(plan, 1):
         detail = "" if a.yes and not a.dry_run else ": " + command_text(step["argv"])
         print(f"{i}. {step['name']}{detail}")

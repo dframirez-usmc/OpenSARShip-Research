@@ -8,6 +8,7 @@ from opensarship.ossdd import setup
 from opensarship.ossdd.catalog import check_annotations
 from opensarship.ossdd.acquisition import HubAccessError, check_access, plan, token_for_download
 from opensarship.split_exports import write_json
+from opensarship.ossdd.console import print_metrics
 
 
 def main(argv=None):
@@ -22,6 +23,7 @@ def main(argv=None):
     auth.add_argument("--prompt-token", action="store_true", help="Hidden token input (blank = anonymous)")
     auth.add_argument("--anonymous", action="store_true", help="Do not use any saved or environment credential")
     parser.add_argument("--output", type=Path, help="Local JSON receipt for validation")
+    parser.add_argument("--json",action="store_true",help="Print metrics as JSON")
     args = parser.parse_args(argv)
     if args.offline and args.prompt_token:
         parser.error("--offline cannot prompt for a token")
@@ -48,9 +50,11 @@ def main(argv=None):
         return 1
     if args.output and not args.dry_run:
         write_json(args.output, result)
-    print(json.dumps(result.get("metrics", result), indent=2, ensure_ascii=False))
-    if not args.dry_run:
-        print("\nVerified OSSDD catalog:\n\n" + result["local"]["catalog"] + "\n")
+    if args.dry_run:
+        print(json.dumps(result,indent=2,ensure_ascii=False))
+    else:
+        print_metrics("OSSDD source catalog",result["metrics"],json_output=args.json,
+                      paths=[("Verified OSSDD catalog",result["local"]["catalog"])])
     return 0
 
 

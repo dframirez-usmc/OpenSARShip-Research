@@ -84,11 +84,11 @@ class _LineProgress:
         if LOOPS.get() is not None and count and elapsed >= 1:
             LOOPS.get().append(dict(operation=self.label, items=count, seconds=round(elapsed, 3),
                                     items_per_second=round(count/elapsed, 2)))
-        if live and last != started:
+        if live and (last != started or os.environ.get("OPENSARSHIP_STRUCTURED_PROGRESS")=="ossdd"):
             self.update(count, elapsed, True)
-        elif elapsed >= 1:
+        elif elapsed >= 1 or os.environ.get("OPENSARSHIP_STRUCTURED_PROGRESS")=="ossdd":
             total = f"/{self.total:,}" if self.total is not None else ""
-            print(f"{STAGE.get()} PROGRESS | {self.label} | {count:,}{total}{self.details} | {elapsed:.1f} s", flush=True)
+            print(f"{STAGE.get() or '[OSSDD]'} PROGRESS | {self.label} | {count:,}{total}{self.details} | {elapsed:.1f} s", flush=True)
 
     def update(self, count, elapsed, done):
         event = [self.label, count, self.total, self.details, round(elapsed, 2), done]
@@ -96,7 +96,7 @@ class _LineProgress:
 
 
 def progress(iterable, *, total=None, desc=None):
-    if STAGE.get() and PROGRESS.get():
+    if (STAGE.get() or os.environ.get("OPENSARSHIP_STRUCTURED_PROGRESS")=="ossdd") and PROGRESS.get():
         return _LineProgress(iterable, total, desc)
     return tqdm(iterable,total=total,desc=desc,unit='item',disable=not PROGRESS.get(),mininterval=1,leave=True)
 

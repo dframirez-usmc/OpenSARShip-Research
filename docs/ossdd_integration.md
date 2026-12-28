@@ -633,3 +633,117 @@ checks the saved file hashes, and verifies selected raster bytes even on
 warm reuse. An execution pass is not a scientific endorsement. Review
 agreement/error tails, flagged overlays and split overlap before any
 benchmark integration or label promotion (D16/D17 remain deferred).
+
+
+## v0.21.9 mask concordance and research VQA candidates
+
+The v0.21.8 workstation validation at 5316e549c086edeec4c85bd9bc204ca366fa8982
+(run 20261228T025736Z-7f89fa76) passed all 678 tests and analytical review.
+There were 48,698 unflagged unique review pairs (median envelope IoU 0.9231,
+P05 0.75, median center residual 0 px, P95 0.7071 px), 4,736 flagged pairs
+(median IoU 0.7941, median center residual 1.5811 px), 4,128 paired rows with
+different source indices, 1,251 AABB/RBB count-disagreement patches, four
+shared UID prefixes and zero cross-split exact SAR byte-duplicate groups.
+The 128-patch association pilot searched 63 patches and registered none.
+The selected overlays show some bright returns outside annotated boxes,
+including ee88_1739_245, a known source-count-warning patch. Without
+independent adjudication these are not verified ships or verified negatives.
+
+The [OSSDD paper, sections 4.1 and 5](https://arxiv.org/html/2608.01963v1)
+describes heuristic VH thresholding, connected components, manual review,
+box extraction and final RBB rasterization. Small or narrow components,
+merged neighboring signatures, ambiguous bright returns and certain strong
+ship scatterers were excluded rather than assigned questionable boxes.
+For center-cropped validation/test patches, AABBs and masks were cropped,
+but any RBB with a vertex outside the crop was discarded. The 1,251
+observed AABB/RBB row-count disagreement patches are entirely in test
+(1,037/3,036) and validation (214/1,459), consistent with that procedure.
+This aggregate finding does not explain every individual missing label.
+In particular, the illustrated train patch is not a validation/test crop.
+
+The official [OSSDD dataset card](https://huggingface.co/datasets/sylviaHoch/OpenSARShip-Ship-Detection-Dataset)
+describes the 8-bit binary masks as representations of the rotated boxes,
+not independent pixel-level hull labels. Do not count mask geometry as an
+independent measurement or interpret foreground as physical hull coverage.
+
+### Mask audit
+
+Use the exact existing review product (including the chosen CDSE metadata
+snapshot through its parent manifests):
+
+```bash
+python tools/validate_release.py --profile ossdd-candidates \
+  --ossdd-review reports/ossdd/<identity> --yes
+```
+
+Standalone: `python reports/review_ossdd_candidates.py --review <directory>`.
+The notebook `notebooks/Review_OSSDD_Candidates.ipynb` exposes the same API.
+All original mask TIFFs are byte-verified against the source inventory;
+the exact review is logically replayed from the component, geometry,
+association and metadata parents. There is no new scene download or
+registration. Mask comparisons require a common declared raster shape,
+not a verified geographic transform. Missing, unreadable, nonbinary or
+shape-inconsistent masks remain explicit statuses; a hash mismatch fails.
+The supported binary encodings are 0/1 or 0/255 (including all-zero masks);
+unknown grayscale or mixed nonzero encodings are not thresholded.
+
+- Rasterize each convex four-corner RBB at integer pixel centers, including
+  its boundary, clipping only the rasterization window to the patch. Take
+  the union (no double counting) and compare foreground, overlap and
+  mask-only/RBB-only pixels. Empty union has null IoU, not a perfect score.
+  Rasterization differences may reflect rounding/convention rather than an
+  annotation error.
+- Label 8-connected foreground components. Record area (pixel count),
+  centroid, occupied x/y pixel extent, touching boundary and all positive
+  component/box intersections. A component may represent multiple boxes,
+  a box may overlap multiple components, or either may lack correspondence.
+  A mask-only component touching the validation/test patch boundary is
+  separately marked as compatible with the documented crop policy, not
+  a proven annotation defect; other mask-only components remain unresolved.
+- Estimate a component's undirected moment principal axis only if its
+  covariance eigenvalue ratio is at least 1.21 (standard-deviation ratio
+  1.1), or if it is nondegenerate and rank one. Report principal and
+  perpendicular occupied-square projected extents, not hull dimensions.
+  Near-isotropic/point geometries have null axes and projected extents.
+- Unique mask concordance requires exactly one positive component overlap
+  for the RBB and exactly one RBB overlap for that component, pixel IoU >=
+  0.80. This strict initial threshold is diagnostic, not empirically
+  calibrated. Compare unique links' centroids, projected extents and
+  undirected axial difference to the RBB geometry. Pixel-square extents
+  and continuous box edge lengths are different conventions.
+
+### Candidate-only VQA and leakage containment
+
+The local research proposals use **RBB** longer/shorter continuous extents
+in pixels and nonambiguous undirected image-frame axis modulo 180 degrees.
+The question references the annotation-derived target center in native
+pixel coordinates, rounded to one decimal; the exact center and source
+VV/VH file IDs/hashes are kept. Mask PNG/TIFFs and boxes are not answer-bearing
+image inputs. No rendered model images or crops are exported. SAR file
+hashes are provenance references and must be verified on future consumption;
+this audit rehashes masks, not all SAR TIFFs. Retain all RBB eligibility
+rows and explicit blockers; only complete, shape-consistent patches with
+unique unflagged AABB/RBB pairs and unique mask concordance enter dimension
+candidate rows. Axis proposals additionally require a usable RBB axis.
+
+Withhold all candidates from any prefix shared across source splits or
+patch in an exact cross-split SAR-byte duplicate group. These safeguards do
+not establish scene isolation, vessel isolation, or freedom from near
+duplicates or cross-corpus leakage. Source split is provenance only; no
+train/validation/test export, combined benchmark or canonical modification.
+All proposals carry `review_only_cross_corpus_leakage_unresolved` and zero
+accepted physical labels. No vessel count, length in meters, heading,
+course, direction of motion, identity or inferred missing ships.
+
+### Local report products
+
+`reports/ossdd_candidates/<identity>/` includes hash-verified
+`summary.json`, `report.md`, and five typed Parquet relations:
+mask_patches, mask_components, mask_rbb_links, rbb_eligibility and
+vqa_candidates. Summary covers mask and component populations,
+concordance statistics, blockers, candidate support by split and task.
+Replaying the same review verifies typed tables, original masks and summary;
+production VQA authorization is a separate scientific decision (D16/D17).
+All OSSDD build CLIs show formatted counts and grouped summaries by default;
+`--json` restores JSON metrics output; machine-readable local receipts remain
+unchanged. Preflight dry-run/auth/annotation-check behavior is unchanged.

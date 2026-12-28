@@ -79,3 +79,12 @@ includes coverage/geometry/agreement/prefix CSVs, nine typed Parquet
 relations, summary, manifest, Markdown and native diagnostic PNG overlays.
 The report is local, not a new benchmark, and never modifies canonical data.
 See [OSSDD review methodology](../docs/ossdd_integration.md#v0218-quantitative-review).
+
+
+## OSSDD mask concordance and review-only VQA inventory (v0.21.9)
+
+Use `python reports/review_ossdd_candidates.py --review reports/ossdd/<identity>`
+or local validation profile `ossdd-candidates`. Five typed Parquet tables,
+summary JSON and Markdown in `reports/ossdd_candidates/<identity>/` describe
+mask components, RBB overlap, eligibility and native-pixel proposals.
+No independent hull measurement or benchmark labels are established.

@@ -5,9 +5,9 @@ No profile text is evaluated or passed as a shell command.
 VTOR_PROFILES = ("vtor-rebuild",)
 ENHANCEMENT_CHECKS = ("ground-plane", "ground-plane-quality", "directional-recovery",
                       "vtor", "vtor-identity", "vtor-graph", "vtor-vessel", *VTOR_PROFILES)
-PROFILES = ("dataset-pipeline", "ossdd", "ossdd-vtor", "ossdd-association", "ossdd-geometry", "ossdd-metadata", "ossdd-review", "unit-tests", "integrity", "setup", "enhancements", "split-data", "geometry",
+PROFILES = ("dataset-pipeline", "ossdd", "ossdd-vtor", "ossdd-association", "ossdd-geometry", "ossdd-metadata", "ossdd-review", "ossdd-candidates", "unit-tests", "integrity", "setup", "enhancements", "split-data", "geometry",
             "angular", "vqa", "vqa-unsplit", *ENHANCEMENT_CHECKS, "full")
-LOCAL_ONLY = frozenset({"dataset-pipeline", "ossdd", "ossdd-vtor", "ossdd-association", "ossdd-geometry", "ossdd-metadata", "ossdd-review", "vtor-vessel", *VTOR_PROFILES})
+LOCAL_ONLY = frozenset({"dataset-pipeline", "ossdd", "ossdd-vtor", "ossdd-association", "ossdd-geometry", "ossdd-metadata", "ossdd-review", "ossdd-candidates", "vtor-vessel", *VTOR_PROFILES})
 PROFILE_ALIASES = {"unit": "unit-tests", "benchmark": "split-data", "split": "split-data", "experimental-split": "split-data"}
 FIXED = {p:(p,) for p in PROFILES}
 FIXED["unit-tests"]=()
