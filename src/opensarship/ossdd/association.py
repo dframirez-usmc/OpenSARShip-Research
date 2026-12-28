@@ -4,17 +4,19 @@ from pathlib import Path
 import re
 import tempfile
 
+import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 import tifffile
 
 from .. import acquisition as acq, dataset_model, vtor_canonical
-from ..products import SENTINEL1_PATTERN
+from ..products import SENTINEL1_PATTERN, POLARIZATION_MAP
 from ..runtime import progress
 from ..split_exports import digest, read_json, require, verify_manifest, write_json
 from . import acquisition as source, registration as reg, vtor as ov
 
-SCHEMA = "opensarship-ossdd-association-v1"
+LEGACY_SCHEMA = "opensarship-ossdd-association-v1"
+SCHEMA = "opensarship-ossdd-association-v2"
 FAMILY = ov.FAMILY + ("associations",)
 S, I, F, B = pa.string(), pa.int64(), pa.float64(), pa.bool_()
 SPECS = {
@@ -38,6 +40,14 @@ SPECS = {
 }
 
 
+# Preserve read access to previously verified association candidates.
+LEGACY_SPECS = dict(SPECS)
+for name in ("template_inventory", "registrations"):
+    SPECS[name] = SPECS[name].append(pa.field("canonical_channel_index", I)).append(
+        pa.field("canonical_source_polarization", S)).append(pa.field("polarization_evidence", S))
+SPECS["template_inventory"] = SPECS["template_inventory"].append(pa.field("canonical_channel_count", I))
+
+
 def prefix(key):
     m = re.fullmatch(r"([0-9a-fA-F]{4})_\d+(?:_\d+)?", key)
     return m[1].lower() if m else None
@@ -54,7 +64,7 @@ def select_patches(patches, limit):
     for p in patches:
         groups[(prefix(p["patch_key"]) or "", p["source_split"] or "")].append(p["patch_id"])
     for ids in groups.values():
-        ids.sort(key=lambda x: digest([SCHEMA, x]), reverse=True)
+        ids.sort(key=lambda x: digest([LEGACY_SCHEMA, x]), reverse=True)
     if limit is None:
         return {p["patch_id"] for p in patches}
     result = set()
@@ -69,21 +79,112 @@ def select_patches(patches, limit):
 
 
 def source_templates(observations, records, rasters):
-    """Only OpenSARShip-1 physical numerical GRD TIFFs of known polarization."""
+    """Numeric original v1 GRD TIFFs; product membership is not band order."""
     obs = {r["observation_id"]: r for r in observations}
     v1 = {r["observation_id"] for r in records if r["dataset"] == "OpenSARShip-1"}
-    groups = defaultdict(list)
+    groups, screening = defaultdict(list), Counter()
     for r in rasters:
         oid = r["observation_id"]
         o = obs[oid]
         pre = uid(o["scene_id"])
-        if (oid in v1 and o["product_type"] == "GRD" and pre and
-            r["relative_path"].startswith("dataset/OpenSARShip_1/") and
-            r["kind"] == "native" and r["representation"] in ("Patch", "Patch_Cal") and
-            r["polarization"] in ("VV", "VH") and
-            Path(r["relative_path"]).suffix.lower() in (".tif", ".tiff")):
-            groups[(pre, r["polarization"])].append(dict(r, scene_id=o["scene_id"]))
-    return groups
+        if not (oid in v1 and o["product_type"] == "GRD" and pre and
+                r["relative_path"].startswith("dataset/OpenSARShip_1/") and r["kind"] == "native"):
+            screening["outside_original_grd_cohort"] += 1
+            continue
+        if r["representation"] not in ("Patch", "Patch_Cal"):
+            screening["not_numeric_representation"] += 1
+            continue
+        if Path(r["relative_path"]).suffix.lower() not in (".tif", ".tiff"):
+            screening["non_tiff_numeric"] += 1
+            continue
+        product = SENTINEL1_PATTERN.fullmatch(o["scene_id"])
+        bands = tuple(p for p in POLARIZATION_MAP[product["polarization_code"]] if p in ("VV","VH"))
+        if not bands:
+            screening["no_compatible_product_polarization"] += 1
+            continue
+        if r["polarization"] is not None and r["polarization"] not in bands:
+            screening["source_polarization_conflict"] += 1
+            continue
+        screening["numeric_candidate_with_label" if r["polarization"] else "numeric_candidate_without_label"] += 1
+        groups[pre].append(dict(r, scene_id=o["scene_id"], product_bands=bands))
+    return groups, dict(screening)
+
+
+def native_channels(path, width, height, count):
+    """Decode scalar/multichannel numerical TIFF without assuming band identity.
+
+    Match characterization's supported YX, explicit S/C axes and homogeneous
+    page stacks; reject complex, ambiguous layouts, excess channels, and
+    mismatches with verified canonical dimensions/channel count.
+    """
+    if not width or not height or count not in (1,2):
+        return None
+    try:
+        with tifffile.TiffFile(path) as tf:
+            series = list(tf.series)
+            if not series or sum(int(np.prod(s.shape,dtype=np.int64)) for s in series) > 16_000_000:
+                return None
+            if len(series) > 1:
+                if len(series) != count or not all(s.axes=="YX" and s.shape==series[0].shape and
+                                                    s.dtype==series[0].dtype for s in series):
+                    return None
+                a = np.stack([s.asarray() for s in series],axis=-1)
+            else:
+                s = series[0]
+                axes = s.axes
+                a = s.asarray()
+                if axes == "YX" and a.ndim == 2:
+                    a = a[...,None]
+                elif a.ndim == 3 and len(axes)==3 and axes.count("Y")==axes.count("X")==1:
+                    other = next(i for i,axis in enumerate(axes) if axis not in "YX")
+                    if axes[other] not in "SC" and not (axes[other] in "QI" and len(s.pages)==a.shape[other]):
+                        return None
+                    a = np.moveaxis(a,(axes.index("Y"),axes.index("X"),other),(0,1,2))
+                else:
+                    return None
+    except (ValueError, OSError, RuntimeError, NotImplementedError):
+        return None
+    if a.shape != (height,width,count) or a.dtype.kind not in "uif":
+        return None
+    return a
+
+
+def index_templates(root, prefix_value, candidates, files, inventory):
+    """Hash/read each native raster once per prefix and index its channels."""
+    cache = {p: ({}, {}) for p in ("VV","VH")}
+    for r in sorted(candidates,key=lambda r:r["raster_id"]):
+        rid = r["raster_id"]
+        record = files[r["relative_path"].removeprefix("dataset/")]
+        require(record["sha256"] == r["sha256"], "Canonical raster source hash differs")
+        cp = ov.owned(root, root/r["relative_path"], ("dataset","OpenSARShip_1"))
+        require(cp.stat().st_size == record["size_bytes"] and source.sha256(cp) == record["sha256"],
+                "Canonical raster bytes differ: " + r["relative_path"])
+        count = r["channel_count"]
+        a = native_channels(cp,r["width_px"],r["height_px"],count)
+        # An explicit label restricts only a single-channel source. Never
+        # propagate a raster-level label to every channel in a multiband file.
+        labelled = count == 1 and r["polarization"] in r["product_bands"]
+        bands = (r["polarization"],) if labelled else r["product_bands"]
+        evidence = "explicit_single_channel_label" if labelled else "pixel_content_candidate_only"
+        channels = range(count) if a is not None else (None,)
+        for channel in channels:
+            plane = a[...,channel] if channel is not None else None
+            points = reg.anchors(plane) if plane is not None else []
+            status = ("unsupported_layout_or_dtype" if plane is None else
+                      "indexed" if len(points)>=reg.POLICY["minimum_anchors"] else "insufficient_texture")
+            for pol in bands:
+                record = dict(canonical_raster_id=rid, observation_id=r["observation_id"],
+                              scene_id=r["scene_id"],prefix=prefix_value,polarization=pol,
+                              status=status,anchors=len(points),canonical_channel_index=channel,
+                              canonical_channel_count=count,canonical_source_polarization=r["polarization"],
+                              polarization_evidence=evidence)
+                inventory.append(record)
+                if status == "indexed":
+                    key = ov.catalog.stable_id("native-channel",rid,channel)
+                    templates, infos = cache[pol]
+                    templates[key] = (plane,points)
+                    infos[key] = dict(r,canonical_channel_index=channel,polarization_evidence=evidence)
+    return cache
 
 
 def image(path, width, height):
@@ -124,7 +225,10 @@ def evidence_rows(patches, detections, registrations, patch_search):
         rows = by_box[did]
         obs = {r["observation_id"] for r in rows}
         if not rows:
-            state = "not_evaluated" if search[pid]["status"] == "not_evaluated" else "unmatched_in_search"
+            patch_state=search[pid]["status"]
+            state = (patch_state if patch_state=="not_evaluated" else
+                     "unsearched_"+patch_state if patch_state in ("no_usable_templates","no_product_uid_candidate") else
+                     "unmatched_in_search")
         elif len(obs) != 1 or any(len(geometry[(pid, r["observation_id"])]) != 1 or
                 len(by_observation_kind[(pid,r["observation_id"],d["annotation_kind"])]) != 1 for r in rows):
             state = "ambiguous_candidate"
@@ -154,7 +258,7 @@ def derive(root, component, canonical, limit):
     source_files = ov.indexed(component.read("source_files").to_pylist(), "file_id")
     cf = ov.indexed(canonical.read("source_files").to_pylist(), "relative_path")
     observations = canonical.read("observations").to_pylist()
-    groups = source_templates(observations, canonical.read("source_records").to_pylist(),
+    groups, screening = source_templates(observations, canonical.read("source_records").to_pylist(),
                               canonical.read("rasters").to_pylist())
     meta = ov.indexed(canonical.read("observation_metadata", columns=["observation_id",
         "sar_upper_left_x","sar_upper_left_y","sar_lower_right_x","sar_lower_right_y","center_x","center_y"]).to_pylist(),
@@ -170,7 +274,7 @@ def derive(root, component, canonical, limit):
                        ("enhancements","ossdd","source"), direct=True)
     require(ov.ref(root, extract) == component.inputs["extracted_inventory"], "Extracted inventory changed")
     tables = {k: [] for k in SPECS}
-    cache, cached_prefix = {}, None
+    cache, cached_prefix = {}, object()
     for p in progress(ordered, total=len(ordered), desc="Register OSSDD patches"):
         pid, pre = p["patch_id"], prefix(p["patch_key"])
         scene_ids = sorted(scenes[pre])
@@ -180,27 +284,10 @@ def derive(root, component, canonical, limit):
         if pid in selected:
             state = "no_product_uid_candidate" if not scene_ids else "no_usable_templates"
             if cached_prefix != pre:
-                cache, cached_prefix = {}, pre
+                cache = index_templates(root,pre,groups.get(pre,[]),cf,tables["template_inventory"])
+                cached_prefix = pre
             for pr in sorted(patch_rasters[pid], key=lambda r:r["role"]):
                 pol = pr["role"].upper()
-                if pol not in cache:
-                    templates, infos = {}, {}
-                    for r in sorted(groups[(pre, pol)], key=lambda r:r["raster_id"]):
-                        rid = r["raster_id"]
-                        record = cf[r["relative_path"].removeprefix("dataset/")]
-                        require(record["sha256"] == r["sha256"], "Canonical raster source hash differs")
-                        cp = ov.owned(root, root/r["relative_path"], ("dataset","OpenSARShip_1"))
-                        require(cp.stat().st_size == record["size_bytes"] and source.sha256(cp) == record["sha256"],
-                                "Canonical raster bytes differ: " + r["relative_path"])
-                        a = image(cp, r["width_px"], r["height_px"])
-                        pts = reg.anchors(a) if a is not None else []
-                        if len(pts) >= reg.POLICY["minimum_anchors"]:
-                            templates[rid] = (a, pts)
-                            infos[rid] = r
-                        tables["template_inventory"].append(dict(canonical_raster_id=rid,
-                            observation_id=r["observation_id"],scene_id=r["scene_id"],prefix=pre,polarization=pol,
-                            status="indexed" if rid in templates else "unsupported_or_insufficient_texture",anchors=len(pts)))
-                    cache[pol] = templates, infos
                 templates, infos = cache[pol]
                 stats = dict(common_anchor_codes=0, capped_templates=0, proposals_tested=0)
                 band_state = "no_usable_templates"
@@ -216,9 +303,11 @@ def derive(root, component, canonical, limit):
                         matches, stats = reg.search(a, templates)
                         band_state = "search_completed_with_caps" if stats["common_anchor_codes"] or stats["capped_templates"] else "search_completed"
                         for result in matches:
-                            rid = result.pop("raster_id")
-                            r = infos[rid]
-                            h,w = templates[rid][0].shape
+                            key = result.pop("raster_id")
+                            r = infos[key]
+                            rid = r["raster_id"]
+                            channel = r["canonical_channel_index"]
+                            h,w = templates[key][0].shape
                             x,y = result["offset_x"],result["offset_y"]
                             anchor = reg.crop_anchor(meta[r["observation_id"]],w,h)
                             target_x,target_y,origin_x,origin_y = (None,)*4
@@ -226,9 +315,11 @@ def derive(root, component, canonical, limit):
                                 ax,ay,ox,oy = anchor
                                 target_x,target_y,origin_x,origin_y = x+ax,y+ay,ox-x,oy-y
                             tables["registrations"].append(dict(
-                                registration_id=ov.catalog.stable_id("registration",pid,pr["raster_id"],rid,x,y),
+                                registration_id=ov.catalog.stable_id("registration",pid,pr["raster_id"],rid,channel,x,y),
                                 patch_id=pid,patch_raster_id=pr["raster_id"],canonical_raster_id=rid,
                                 observation_id=r["observation_id"],scene_id=r["scene_id"],polarization=pol,
+                                canonical_channel_index=channel,canonical_source_polarization=r["polarization"],
+                                polarization_evidence=r["polarization_evidence"],
                                 width=w,height=h,target_x=target_x,target_y=target_y,
                                 candidate_scene_origin_x=origin_x,candidate_scene_origin_y=origin_y,**result))
                 capped += stats["capped_templates"]
@@ -249,6 +340,10 @@ def derive(root, component, canonical, limit):
                    patch_status=dict(Counter(r["status"] for r in tables["patch_search"])),
                    raster_status=dict(Counter(r["status"] for r in tables["raster_search"])),
                    template_status=dict(Counter(r["status"] for r in tables["template_inventory"])),
+                   canonical_raster_screening=screening,
+                   selected_prefixes_with_numeric_templates=len({prefix(p["patch_key"]) for p in patches
+                           if p["patch_id"] in selected and groups.get(prefix(p["patch_key"]))}),
+                   registrations_by_polarization_evidence=dict(Counter(r["polarization_evidence"] for r in tables["registrations"])),
                    registration_candidates=len(tables["registrations"]),
                    registrations_by_polarization=dict(Counter(r["polarization"] for r in tables["registrations"])),
                    exact_pixel_registrations=sum(r["exact_pixels"] for r in tables["registrations"]),
@@ -323,7 +418,10 @@ class Catalog:
     def __init__(self, root, directory):
         self.root = acq.filesystem_root(Path(root))
         self.directory = ov.owned(self.root, directory, FAMILY, direct=True)
-        self.manifest = verify_manifest(self.directory, SCHEMA)
+        self.schema = read_json(self.directory/"manifest.json")["schema"]
+        require(self.schema in (SCHEMA,LEGACY_SCHEMA),"Unsupported association schema")
+        self.specs = SPECS if self.schema==SCHEMA else LEGACY_SPECS
+        self.manifest = verify_manifest(self.directory, self.schema)
         self.sha = source.sha256(self.directory/"manifest.json")
         ident = self.manifest["identity"]
         for key, family in (("component",ov.FAMILY+("components",)),
@@ -331,17 +429,17 @@ class Catalog:
                             ("canonical",("enhancements","vtor","canonical"))):
             path = ov.owned(self.root,ident[key]["path"],family)
             require(ov.ref(self.root,path)==ident[key],"Association input manifest differs: "+key)
-        require(set(self.manifest["counts"])==set(SPECS) and
-                set(self.manifest["files"])=={n+".parquet" for n in SPECS}|{"summary.json"},
+        require(set(self.manifest["counts"])==set(self.specs) and
+                set(self.manifest["files"])=={n+".parquet" for n in self.specs}|{"summary.json"},
                 "Association relation inventory differs")
 
     def read(self, relation, *, columns=None, filters=None):
-        require(relation in SPECS,"Unknown association relation")
+        require(relation in self.specs,"Unknown association relation")
         require(source.sha256(self.directory/"manifest.json")==self.sha,"Association manifest changed")
         file=relation+".parquet"
-        verify_manifest(self.directory,SCHEMA,only=[file])
+        verify_manifest(self.directory,self.schema,only=[file])
         path=self.directory/file
-        require(pq.read_schema(path).equals(SPECS[relation]) and
+        require(pq.read_schema(path).equals(self.specs[relation]) and
                 pq.ParquetFile(path).metadata.num_rows==self.manifest["counts"][relation],
                 "Association relation schema/count differs")
         return pq.read_table(path,columns=columns,filters=filters)

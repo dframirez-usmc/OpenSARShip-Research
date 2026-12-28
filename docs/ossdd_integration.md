@@ -270,7 +270,7 @@ python tools/validate_release.py --profile ossdd-association \
 
 The deterministic pilot cycles through prefix/split groups (not a random or
 representative benchmark sample); omit the patch limit for the entire source
-after pilot review. The search groups same-polarization numerical
+after pilot review. The search initially grouped explicitly same-polarization numerical
 OpenSARShip-1 GRD `Patch` and `Patch_Cal` TIFFs by four-hex product UID
 hypothesis. The Sentinel-1 full product name is preserved, including suffix
 collisions. Neither filename similarity nor TIFF tags alone establish
@@ -357,3 +357,73 @@ Report patch-level and instance-level counts, paired-band coverage, exact/ambigu
 A future unified benchmark must prevent leakage from overlapping windows, shared Sentinel-1 products/data takes, repeated known vessels and identical content across OSSDD and OpenSARShip. Preserve source split for reproducing the paper, then construct a distinct explicitly versioned joint split if feasible; do not alter the current frozen classification split. Evaluate detection, classification of matched instances, and later detection-conditioned VQA separately. Noncommercial/share-alike constraints must remain attached to adapted OSSDD annotations even if imagery is independently regenerated. The public-release gate is separate from research acceptance.
 
 Sources checked 2026-12-07: [paper](https://arxiv.org/abs/2608.01963), [dataset card, schema and license](https://huggingface.co/datasets/sylviaHoch/OpenSARShip-Ship-Detection-Dataset), [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+## v0.21.6 independent box dimensions and axial orientation
+
+The v0.21.5.post2 workstation run (commit
+`cc65415d46735f1d2e0246fc40bf4abe21063e27`, run
+`20261228T001913Z-1c9fa114`) passed all 644 tests and the association profile.
+However, 65 of 128 pilot patches lacked a product UID candidate and 63 lacked
+usable templates; there were zero registrations. This validates execution,
+not correspondence. The native inventory commonly lacks a per-file
+polarization label for numeric Patch/Patch_Cal. v0.21.6 keeps compatible
+original GRD TIFF candidates irrespective of missing labels, decodes supported
+scalar and two-channel numerical layouts with verified dimensions, and searches
+each eligible channel against compatible OSSDD bands. An explicit single-band
+label constrains the search; otherwise the observed pixel correspondence is
+candidate evidence only. Product polarization membership is not TIFF channel
+order. Channel indices, source labels, screening and per-band template
+diagnostics are recorded in association schema v2; v1 remains readable.
+Unsearched detections are distinguished from searched-but-unmatched detections.
+The controlled pilot uses the same selection salt as v1. No full scene
+resolution or registration acceptance is implied; review remains required.
+
+Geometry is independent of any registration and covers all source rows
+(55,120 AABB and 53,442 RBB in the verified acquisition). It measures:
+
+- AABB coordinate extent dx, dy and dx × dy, without +1 pixel correction;
+  no vessel axis or major/minor dimensions are inferred.
+- RBB strict convex quadrilateral from the four distinct corners, ordered
+  cyclically for evaluation only. Invalid shapes retain their original row.
+  Record quadrilateral area, center, opposite-side means, vector closure
+  errors and orthogonality. Only rectangle-like boxes yield major/minor
+  side candidates (the larger/smaller of the two opposite-side means).
+- Image axial angle clockwise from +x (right), with +y down, modulo 180°.
+  It is not a directed heading, course, true-north bearing or motion estimate.
+- Conditional rounding sensitivity assumes coordinate deviations of ±0.5 px:
+  AABB axis extents ±1 px; RBB side means ±sqrt(2) px. Opposite vectors must
+  close within 2 sqrt(2) px; orthogonality must be within the combined
+  angular sensitivity of the two averaged side vectors. Major/minor bounded
+  intervals, aspect bounds and axial angle sensitivity are recorded. A major
+  minus minor difference ≤2 sqrt(2) px makes axis identity ambiguous and
+  angle null; an unresolved minor interval gives no finite upper aspect
+  bound. These are engineering sensitivity bounds, not confidence intervals
+  or proof of the annotation process.
+- Incomplete source patches, uncertain paired shapes, original geometry
+  flags and center discrepancies under the same sensitivity assumption
+  remain explicit. Flagged candidate values are retained for review, not
+  silently clipped or repaired. AABBs and RBBs are not paired or deduplicated.
+
+Run geometry alone, or geometry plus the same pilot:
+
+```bash
+python tools/validate_release.py --profile ossdd-geometry \
+  --ossdd-component enhancements/vtor/ossdd/components/<identity> \
+  --ossdd-base-model enhancements/vtor/models/canonical/<identity> \
+  --ossdd-max-patches 128 --yes
+```
+
+Without the last two input options only geometry is run. The pilot option
+limits registration only; all detections are measured. The standalone
+`scripts/measure_ossdd.py --component <directory>` supports an explicit
+`--nominal-spacing-m` for square spacing sensitivity on unflagged RBBs.
+No nominal spacing is assumed by default and all verified-metric columns
+are null. Nominal values are not ground truth, georeferenced dimensions,
+or VQA labels. Independent replay compares sorted Parquet rows, schema,
+summary and immutable component binding at
+`enhancements/vtor/ossdd/geometry/<identity>/`. Use
+`opensarship.ossdd.geometry.Catalog(ROOT, directory).read()` or
+`notebooks/Measure_OSSDD.ipynb` for exploration. This feature does not modify
+the original boxes, canonical data, model or existing benchmark. Require
+workstation geometry coverage and registration/overlay review before
+scientific promotion or v0.21.7 collection metadata recovery.

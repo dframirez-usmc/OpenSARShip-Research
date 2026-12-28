@@ -1,3 +1,11 @@
+# v0.21.6 — OSSDD independent annotation geometry and native channel registration
+
+- Measure all AABB coordinate extents and valid RBB major/minor sides, area, aspect and modulo-180 image axial orientation independently of registration. Retain all source detections, geometry warnings, ambiguous axes and invalid quadrilateral diagnostics.
+- Record explicit conditional rounding sensitivity, not a confidence interval. No assumed metric spacing, verified physical dimensions, direction or vessel label promotion; an explicit optional nominal square spacing is separate from verified metrics.
+- Correct native GRD template screening for unlabeled numerical Patch/Patch_Cal TIFFs and supported two-channel layouts without assuming polarization order. Preserve channel-level provenance in association v2, read legacy v1, distinguish unsearched from unmatched, and report screening diagnostics.
+- Add `scripts/measure_ossdd.py`, companion notebook, immutable geometry catalog and local-only `ossdd-geometry` validation profile (optional combined association pilot). Source, canonical and VQA/benchmark outputs are unchanged.
+- Acknowledge the v0.21.5.post2 workstation pass (644 tests, zero registrations); real geometry coverage and registration pilot review remain pending.
+
 # v0.21.5.post2 — Canonical versioned artifact layout
 
 - Use the canonical writer's declared version directory in the association artifact-family guard, retaining Windows path normalization and direct-child, containment and reparse-point validation.

@@ -79,7 +79,7 @@ Complete enhanced validation also performs an independent, read-only benchmark a
 
 Open `reports/validation/<run-id>/validation_report.md` and `dataset-pipeline.json` for the exact catalog/output locations, counts, fingerprints, timings and class-coverage results. This validation profile is local only. TRAIN retains all emitted classes; TEST coverage is best effort when leakage groups are indivisible. The benchmark does not claim acquisition disjointness or perfect physical-vessel identification.
 
-### v0.21.5 optional OSSDD acquisition, structure and registration
+### v0.21.6 optional OSSDD acquisition, structure, registration and box geometry
 
 The canonical v0.20.3 scientific baseline remains unchanged. Download and
 verify the independent OSSDD source only when explicitly requested:
@@ -109,6 +109,21 @@ the canonical model or VQA/split products. Use `--base-model` with an exact
 existing dataset model directory to publish an attachment. Use the
 local-only `ossdd-vtor` validation profile with `--ossdd-catalog` for full
 software checks and structural replay. No scene/observation association is inferred.
+
+The `ossdd-geometry` profile measures every original detection in pixel
+coordinates and retains questionable/degenerate boxes with explicit flags.
+With a base model, it also reruns the registration pilot using native TIFF
+channels without assuming band order:
+
+```bash
+python tools/validate_release.py --profile ossdd-geometry \
+  --ossdd-component enhancements/vtor/ossdd/components/<identity> \
+  --ossdd-base-model enhancements/vtor/models/canonical/<identity> \
+  --ossdd-max-patches 128 --yes
+```
+
+Omit the base model and patch limit for geometry alone. No acquisition,
+accepted vessel association, verified metric dimensions or benchmark write.
 
 ### First setup or archive-backed recovery
 

@@ -104,7 +104,7 @@ def test_pilot_deterministic_and_group_spread():
     assert a.select_patches(p,None)=={r["patch_id"] for r in p}
 
 
-@pytest.mark.parametrize("path_form", ["ordinary", "extended", "relative"])
+@pytest.mark.parametrize("path_form", ["ordinary", "extended", "relative", "multiband"])
 def test_build_actual_tiffs_and_replay(tmp_path, monkeypatch, path_form):
     """Actual pixel matching, exact hashed source paths and durable artifact replay."""
     from io import BytesIO
@@ -121,16 +121,19 @@ def test_build_actual_tiffs_and_replay(tmp_path, monkeypatch, path_form):
     chip = random_chip()
     raster = np.random.default_rng(9).uniform(1,100,(700,700)).astype(np.float32)
     raster[16:35,29:52] = chip
+    vh_chip=random_chip(91) if path_form=="multiband" else chip
+    vh_raster=raster.copy()
+    vh_raster[16:35,29:52]=vh_chip
     def tiff(array):
         buf=BytesIO()
-        tifffile.imwrite(buf,array)
+        tifffile.imwrite(buf,array, **({"metadata":{"axes":"CYX"},"photometric":"minisblack"} if array.ndim==3 else {}))
         return buf.getvalue()
     archive=tmp_path/"downloads/ossdd"/src.ARCHIVE
     archive.parent.mkdir(parents=True)
     with zipfile.ZipFile(archive,"w") as z:
         z.writestr("OSSDD/metadata.csv","file_name,split,class\n5cd4_7.tif,train,water\n")
         for band in ("VV","VH"):
-            z.writestr(f"OSSDD/Chip_{band}/Chip_{band}_5cd4_7.tif",tiff(raster))
+            z.writestr(f"OSSDD/Chip_{band}/Chip_{band}_5cd4_7.tif",tiff(raster if band=="VV" else vh_raster))
         z.writestr("OSSDD/Rotated_Masks/Rotated_Mask_5cd4_7.tif",tiff(np.zeros_like(raster,dtype=np.uint8)))
         z.writestr("OSSDD/Metadata_aabb/Metadata_aabb_5cd4_7.txt","1\n1 32 18 47 31\n")
         z.writestr("OSSDD/Metadata_rbb/Metadata_rbb_5cd4_7.txt","1\n1 32 18 47 18 47 31 32 31 40 23\n")
@@ -148,8 +151,11 @@ def test_build_actual_tiffs_and_replay(tmp_path, monkeypatch, path_form):
                   sar_lower_right_x=122,sar_lower_right_y=168,center_x=111,center_y=156)
     images[0]["relative_path"]=scene+"/Patch/a_vv.tif"
     chars[0].update(image_width_px=23,image_height_px=19)
+    if path_form=="multiband":
+        images[0].update(relative_path=scene+"/Patch/a.tif",resolved_polarization=None)
+        chars[0]["image_channel_count"]=2
     canonical,_=make_canonical(tmp_path,monkeypatch,records=records,
-                                image_bytes={images[0]["image_id"]:tiff(chip)})
+                                image_bytes={images[0]["image_id"]:tiff(np.stack([vh_chip,chip]) if path_form=="multiband" else chip)})
     model=a.dataset_model.publish(tmp_path,canonical)
     bound_manifests={p:src.sha256(p/"manifest.json") for p in (canonical,model)}
     path=tmp_path/"dataset"/"OpenSARShip_1"/images[0]["relative_path"]
@@ -158,7 +164,7 @@ def test_build_actual_tiffs_and_replay(tmp_path, monkeypatch, path_form):
     # Preserve genuine model and manifest verification. Only vary the spelling
     # of the verified return path to retain the Windows namespace regressions.
     # The extended case uses the real open_model result without wrapping it.
-    if path_form != "extended":
+    if path_form not in ("extended","multiband"):
         open_model=a.dataset_model.open_model
         def alternate_path(*args):
             mode, paths=open_model(*args)
@@ -167,7 +173,7 @@ def test_build_actual_tiffs_and_replay(tmp_path, monkeypatch, path_form):
         monkeypatch.setattr(a.dataset_model,"open_model",alternate_path)
     result=a.build(tmp_path,comp,model)
     # References must remain portable, independent of API path spelling.
-    assert result["metrics"]["registration_candidates"]==1
+    assert result["metrics"]["registration_candidates"]==(2 if path_form=="multiband" else 1)
     assert result["metrics"]["detections_by_status"]=={"unique_review_candidate":2}
     assert result["metrics"]["accepted_associations"]==0
     assert a.build(tmp_path,comp,model)==result
@@ -176,14 +182,19 @@ def test_build_actual_tiffs_and_replay(tmp_path, monkeypatch, path_form):
     catalog=a.Catalog(tmp_path,dest)
     assert catalog.manifest["identity"]["canonical"]["path"] == canonical_rel
     assert catalog.read("detection_status").num_rows==2
-    assert catalog.graph().number_of_edges()==5
-    row=catalog.read("registrations").to_pylist()[0]
+    assert catalog.graph().number_of_edges()==(10 if path_form=="multiband" else 5)
+    rows=catalog.read("registrations").to_pylist()
+    if path_form=="multiband":
+        assert {r["polarization"]:r["canonical_channel_index"] for r in rows}=={"VV":1,"VH":0}
+        assert {r["polarization_evidence"] for r in rows}=={"pixel_content_candidate_only"}
+        assert all(r["canonical_source_polarization"] is None for r in rows)
+    row=rows[0]
     assert (row["offset_x"],row["offset_y"],row["target_x"],row["target_y"])==(29,16,40,22)
     assert (row["candidate_scene_origin_x"],row["candidate_scene_origin_y"])==(71,134)
     # Manifest rehash alone cannot bypass independent replay.
     file=dest/"registrations.parquet"
     table=pq.read_table(file)
-    pq.write_table(pa.Table.from_pylist([dict(row,offset_x=30)],schema=table.schema),file)
+    pq.write_table(pa.Table.from_pylist([dict(row,offset_x=30)]+rows[1:],schema=table.schema),file)
     m=read_json(dest/"manifest.json")
     m["files"][file.name]=src.sha256(file)
     write_json(dest/"manifest.json",m)
@@ -192,3 +203,23 @@ def test_build_actual_tiffs_and_replay(tmp_path, monkeypatch, path_form):
     path.write_bytes(b"changed")
     with pytest.raises(ValueError,match="Canonical raster bytes differ"):
         a.build(tmp_path,comp,model)
+
+
+def test_no_search_is_not_unmatched():
+    for state in ("no_usable_templates","no_product_uid_candidate"):
+        _,status,_=a.evidence_rows([patch("p")],[detection("d","p")],[],[search("p",0,state)])
+        assert status[0]["status"]=="unsearched_"+state
+
+
+def test_native_channel_layouts(tmp_path):
+    import tifffile
+    array=np.stack([random_chip(),random_chip(42)],axis=-1)
+    p=tmp_path/"native.tif"
+    tifffile.imwrite(p,array,photometric="minisblack",metadata={"axes":"YXS"},planarconfig="contig")
+    assert np.array_equal(a.native_channels(p,23,19,2),array)
+    assert a.native_channels(p,23,19,1) is None
+    assert a.native_channels(p,19,23,2) is None
+    tifffile.imwrite(p,np.moveaxis(array,-1,0),photometric="minisblack")
+    assert np.array_equal(a.native_channels(p,23,19,2),array)
+    tifffile.imwrite(p,array[...,0].astype(np.complex64))
+    assert a.native_channels(p,23,19,1) is None

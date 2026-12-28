@@ -102,9 +102,19 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
     plan += [step("pip-check", ["-m", "pip", "check"]),
                  step("pytest", ["-m", "pytest", "-q", "--junitxml", str(run / "pytest.xml")]),
                  step("compile", ["-m", "compileall", "-q", "src", "scripts", "tools", "reports/generate_reports.py"])]
-    if profile != "ossdd-association" and (ossdd_component is not None or ossdd_max_patches is not None):
-        raise ValueError("OSSDD association options require ossdd-association")
-    if profile == "ossdd-association":
+    if profile not in ("ossdd-association","ossdd-geometry") and (ossdd_component is not None or ossdd_max_patches is not None):
+        raise ValueError("OSSDD component/pilot options require ossdd-association or ossdd-geometry")
+    if profile == "ossdd-geometry":
+        if ossdd_component is None or ossdd_catalog is not None or verify_ossdd_source:
+            raise ValueError("ossdd-geometry requires exact --ossdd-component")
+        if ossdd_max_patches is not None and ossdd_base_model is None:
+            raise ValueError("OSSDD pilot limit requires --ossdd-base-model")
+        dest = run / "ossdd-geometry.json"
+        plan.append(step("ossdd-geometry", ["scripts/measure_ossdd.py", "--component", str(ossdd_component),
+                                           "--output", str(dest)],dest))
+        if ossdd_base_model is None:
+            return plan
+    if profile in ("ossdd-association","ossdd-geometry"):
         if ossdd_component is None or ossdd_base_model is None or ossdd_catalog is not None or verify_ossdd_source:
             raise ValueError("ossdd-association requires exact --ossdd-component and --ossdd-base-model only")
         if ossdd_max_patches is not None and (type(ossdd_max_patches) is not int or ossdd_max_patches <= 0):
@@ -474,7 +484,7 @@ def parse_options():
     p.add_argument("--test-fraction",type=float,help="Approximate TEST fraction (default 0.2)")
     p.add_argument("--ossdd-catalog", type=Path, help="Exact existing OSSDD source catalog (ossdd-vtor only)")
     p.add_argument("--ossdd-base-model", type=Path, help="Optional exact existing VTOR model for composition")
-    p.add_argument("--ossdd-component", type=Path, help="Exact structural component for OSSDD registration")
+    p.add_argument("--ossdd-component", type=Path, help="Exact structural component for OSSDD registration or geometry")
     p.add_argument("--ossdd-max-patches", type=int, help="Positive deterministic pilot patch limit")
     p.add_argument("--verify-ossdd-source", action="store_true", help="Also rehash pinned OSSDD ZIP and extracted files")
     p.add_argument("--compare-receipt", type=Path, help="Compare the complete enhanced benchmark against an earlier dataset-pipeline.json")
@@ -500,9 +510,14 @@ def parse_options():
         a.profile="vtor-rebuild" if a.repeat or a.release else "dataset-pipeline"
     if a.profile=="full":
         a.profile="dataset-pipeline"
-    if a.profile != "ossdd-association" and (a.ossdd_component is not None or a.ossdd_max_patches is not None):
-        p.error("OSSDD association options require ossdd-association")
-    if a.profile == "ossdd-association":
+    if a.profile not in ("ossdd-association","ossdd-geometry") and (a.ossdd_component is not None or a.ossdd_max_patches is not None):
+        p.error("OSSDD component/pilot options require ossdd-association or ossdd-geometry")
+    if a.profile == "ossdd-geometry":
+        if a.ossdd_component is None or a.ossdd_catalog is not None or a.verify_ossdd_source:
+            p.error("ossdd-geometry requires exact --ossdd-component")
+        if a.ossdd_max_patches is not None and (a.ossdd_base_model is None or a.ossdd_max_patches <= 0):
+            p.error("OSSDD pilot limit must be positive and requires --ossdd-base-model")
+    elif a.profile == "ossdd-association":
         if a.ossdd_component is None or a.ossdd_base_model is None or a.ossdd_catalog is not None or a.verify_ossdd_source:
             p.error("ossdd-association requires exact --ossdd-component and --ossdd-base-model")
         if a.ossdd_max_patches is not None and a.ossdd_max_patches <= 0:
@@ -540,7 +555,7 @@ def parse_options():
     if set(ops).intersection({"split-data","vqa","vqa-unsplit"}):
         p.error("Historical split/VQA execution is retired. Use dataset-pipeline (optionally --skip-split) or the exact-model scripts.")
     if a.enhancement_version is None:
-        a.enhancement_version = "unsplit_v1" if (LOCAL_ONLY - {"ossdd", "ossdd-vtor", "ossdd-association"}).intersection(ops) else "v1"
+        a.enhancement_version = "unsplit_v1" if (LOCAL_ONLY - {"ossdd", "ossdd-vtor", "ossdd-association", "ossdd-geometry"}).intersection(ops) else "v1"
     if LOCAL_ONLY.intersection(ops) and a.publish:
         p.error(f"{a.profile} is local only. No publication authorized.")
     if a.canonical_only and "setup" not in ops:

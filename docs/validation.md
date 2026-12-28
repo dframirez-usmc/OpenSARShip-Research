@@ -52,3 +52,11 @@ It produces `ossdd-association.json`, verifies consumed raster bytes against
 their bound inventories, compares content-addressed outputs on replay, and
 does not modify source/canonical/benchmark data. A successful run is software
 and candidate-evidence validation, not confirmation of scientific links.
+
+The local-only `ossdd-geometry` profile emits `ossdd-geometry.json` for
+all source detections from an exact `--ossdd-component`. Set
+`--ossdd-base-model` and `--ossdd-max-patches 128` to append a repeatable
+registration pilot using the v2 native-channel search; the limit does not
+affect geometry coverage. Both steps are offline, content-addressed and
+non-promoting. Geometry uses image-space evidence only by default; do not
+interpret a software pass as calibrated dimensions or accepted associations.

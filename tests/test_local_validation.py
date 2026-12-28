@@ -27,6 +27,8 @@ def test_fixed_plan(profile, tmp_path):
     kwargs = {'ossdd_catalog': tmp_path / 'source-catalog'} if profile == 'ossdd-vtor' else {}
     if profile == "ossdd-association":
         kwargs = dict(ossdd_component=tmp_path/"component",ossdd_base_model=tmp_path/"model")
+    if profile == "ossdd-geometry":
+        kwargs = dict(ossdd_component=tmp_path/"component")
     plan = vr.make_plan(profile, tmp_path, **kwargs)
     assert plan and all(s["argv"][:2] == [sys.executable, "-u"] for s in plan)
     assert all(isinstance(s["argv"], list) for s in plan)
@@ -490,3 +492,15 @@ def test_ossdd_profile_is_offline_local_only(tmp_path):
     assert plan[-1]["argv"][-4:] == ["scripts/setup_ossdd.py", "--offline", "--output", str(tmp_path / "ossdd.json")]
     assert "ossdd" in vr.LOCAL_ONLY
     assert not pv.public_profile_valid("ossdd")
+
+
+def test_ossdd_geometry_combined_plan(tmp_path):
+    c=tmp_path/"component"
+    b=tmp_path/"model"
+    plan=vr.make_plan("ossdd-geometry",tmp_path,ossdd_component=c)
+    assert [p["name"] for p in plan][-1:]==["ossdd-geometry"]
+    plan=vr.make_plan("ossdd-geometry",tmp_path,ossdd_component=c,ossdd_base_model=b,ossdd_max_patches=128)
+    assert [p["name"] for p in plan][-2:]==["ossdd-geometry","ossdd-association"]
+    assert plan[-1]["argv"][-2:]==["--max-patches","128"]
+    with pytest.raises(ValueError,match="pilot limit requires"):
+        vr.make_plan("ossdd-geometry",tmp_path,ossdd_component=c,ossdd_max_patches=128)
