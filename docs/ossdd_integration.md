@@ -238,6 +238,12 @@ v0.21.5 registration/spatial association.
 
 ## v0.21.5 native GRD registration and association candidates
 
+**v0.21.5.post2:** the canonical artifact family includes the version directory
+`enhancements/vtor/canonical/canonical_v1/<identity>`. Association validates
+that exact writer layout and retains the Windows normalization below. The
+registration regression now builds and opens genuine canonical/model artifacts
+from synthetic source data, including actual TIFF bytes and verified manifests.
+
 **v0.21.5.post1:** canonical component paths are normalized to the trusted
 workspace filesystem namespace before hashing portable references. This fixes
 the Windows ordinary/extended-length path mismatch reported during the

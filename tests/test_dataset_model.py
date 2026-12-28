@@ -11,8 +11,14 @@ from opensarship.pipeline import sha256_file
 from opensarship.split_exports import digest, write_json, verify_manifest
 from test_vtor import fixture
 
-def make_canonical(root,monkeypatch):
-    f=fixture()
+def make_canonical(root,monkeypatch,*,records=None,image_bytes=None):
+    """Build real canonical artifacts from small synthetic source records.
+
+    Optional source records and payloads support downstream consumer tests
+    without mocking the production canonical writer/reader or manifests.
+    """
+    f=fixture() if records is None else records
+    image_bytes={} if image_bytes is None else image_bytes
     obs,images,raw,scenes,takes,edges,pairs,chars,*_=f
     # Four separate candidate vessels for stratification.
     for i,r in enumerate(obs):
@@ -20,7 +26,7 @@ def make_canonical(root,monkeypatch):
                  split_group_acquisition_id="acq",split_group_vessel_id="g"+str(i),split_group_id="all")
     source_files=[]
     for i,(im,x) in enumerate(zip(images,raw)):
-        for kind,rel,data in (("image",im["relative_path"],bytes([i+1])*5),
+        for kind,rel,data in (("image",im["relative_path"],image_bytes.get(im["image_id"],bytes([i+1])*5)),
                               ("xml",x["scene_id"]+"/Ship.xml",f'<Ship><unmapped attr="x">{i}</unmapped></Ship>'.encode())):
             path=root/"dataset"/"OpenSARShip_1"/rel
             path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(data)
@@ -137,6 +143,7 @@ def test_sample_scan_guards_image_hashes_and_donors(tmp_path):
     assert labels["a"]=={("ais_taxonomy_type","cargo")}
 
 def test_pipeline_plan_and_modes(tmp_path,monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]/"tools"))
     import validate_release as runner
     p=runner.make_plan("dataset-pipeline",tmp_path,mode="canonical",workers=2)
     assert [s["name"] for s in p]==["pip-check","pytest","compile","dataset-pipeline"]

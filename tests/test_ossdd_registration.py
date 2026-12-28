@@ -108,12 +108,15 @@ def test_pilot_deterministic_and_group_spread():
 def test_build_actual_tiffs_and_replay(tmp_path, monkeypatch, path_form):
     """Actual pixel matching, exact hashed source paths and durable artifact replay."""
     from io import BytesIO
+    from pathlib import Path
     import zipfile
     import pyarrow as pa
     import pyarrow.parquet as pq
     import tifffile
     from opensarship.ossdd import acquisition as src, setup, vtor as ov
     from opensarship.split_exports import read_json,write_json
+    from test_dataset_model import make_canonical
+    from test_vtor import fixture
 
     chip = random_chip()
     raster = np.random.default_rng(9).uniform(1,100,(700,700)).astype(np.float32)
@@ -133,47 +136,45 @@ def test_build_actual_tiffs_and_replay(tmp_path, monkeypatch, path_form):
         z.writestr("OSSDD/Metadata_rbb/Metadata_rbb_5cd4_7.txt","1\n1 32 18 47 18 47 31 32 31 40 23\n")
     monkeypatch.setattr(src,"ARCHIVE_SHA256",src.sha256(archive))
     comp=ov.run(tmp_path,setup(tmp_path,offline=True)["local"]["catalog"])["local"]["component"]
-    model=tmp_path/"enhancements/vtor/models/canonical/model"
-    canonical=tmp_path/"enhancements/vtor/canonical/canon"
-    for path in (model,canonical):
-        path.mkdir(parents=True)
-        write_json(path/"manifest.json",{"test":True})
+    # Build the actual canonical artifact and model with their real writers,
+    # schemas, manifests, versioned directory layout and verified readers.
+    # Only the pre-canonical source inputs are synthetic.
     scene="S1A_IW_GRDH_1SDV_20170101T123456_20170101T123521_012345_012ABC_5CD4"
-    rel="OpenSARShip_1/"+scene+"/Patch/a_vv.tif"
-    path=tmp_path/"dataset"/rel
-    path.parent.mkdir(parents=True)
-    path.write_bytes(tiff(chip))
-    sha=src.sha256(path)
-    data={
-        "source_files":[dict(relative_path=rel,sha256=sha,size_bytes=path.stat().st_size)],
-        "observations":[dict(observation_id="o",scene_id=scene,product_type="GRD")],
-        "source_records":[dict(observation_id="o",dataset="OpenSARShip-1")],
-        "rasters":[dict(raster_id="r",observation_id="o",relative_path="dataset/"+rel,kind="native",
-                        representation="Patch",polarization="VV",width_px=23,height_px=19,sha256=sha)],
-        "observation_metadata":[dict(observation_id="o",sar_upper_left_x=100,sar_upper_left_y=150,
-            sar_lower_right_x=122,sar_lower_right_y=168,center_x=111,center_y=156)],
-    }
-    class Catalog:
-        def read(self,name,columns=None):
-            table=pa.Table.from_pylist(data[name])
-            return table.select(columns) if columns else table
-    # Simulate an upstream reader returning either filesystem namespace.
-    # On Windows the ordinary path caused a relative_to() drive mismatch;
-    # the relative form exercises the same normalization boundary on POSIX.
-    returned_path = {"ordinary": canonical, "extended": a.acq.filesystem_path(canonical),
-                     "relative": canonical.relative_to(tmp_path)}[path_form]
-    monkeypatch.setattr(a.dataset_model,"open_model",lambda *_:("canonical",{"canonical":returned_path}))
-    monkeypatch.setattr(a.vtor_canonical,"Catalog",lambda *_:Catalog())
+    records=fixture()
+    obs, images, raw, scenes, _, _, _, chars, _, _=records
+    for row in (obs[0],raw[0],scenes[0]):
+        row["scene_id"]=scene
+    obs[0].update(sar_upper_left_x=100,sar_upper_left_y=150,
+                  sar_lower_right_x=122,sar_lower_right_y=168,center_x=111,center_y=156)
+    images[0]["relative_path"]=scene+"/Patch/a_vv.tif"
+    chars[0].update(image_width_px=23,image_height_px=19)
+    canonical,_=make_canonical(tmp_path,monkeypatch,records=records,
+                                image_bytes={images[0]["image_id"]:tiff(chip)})
+    model=a.dataset_model.publish(tmp_path,canonical)
+    bound_manifests={p:src.sha256(p/"manifest.json") for p in (canonical,model)}
+    path=tmp_path/"dataset"/"OpenSARShip_1"/images[0]["relative_path"]
+    canonical_rel=canonical.relative_to(a.acq.filesystem_root(tmp_path)).as_posix()
+    assert canonical_rel == f"enhancements/vtor/canonical/{a.vtor_canonical.VERSION}/{canonical.name}"
+    # Preserve genuine model and manifest verification. Only vary the spelling
+    # of the verified return path to retain the Windows namespace regressions.
+    # The extended case uses the real open_model result without wrapping it.
+    if path_form != "extended":
+        open_model=a.dataset_model.open_model
+        def alternate_path(*args):
+            mode, paths=open_model(*args)
+            returned_path=Path(a.acq.ordinary_path(paths["canonical"])) if path_form=="ordinary" else Path(canonical_rel)
+            return mode,dict(paths,canonical=returned_path)
+        monkeypatch.setattr(a.dataset_model,"open_model",alternate_path)
     result=a.build(tmp_path,comp,model)
     # References must remain portable, independent of API path spelling.
     assert result["metrics"]["registration_candidates"]==1
     assert result["metrics"]["detections_by_status"]=={"unique_review_candidate":2}
     assert result["metrics"]["accepted_associations"]==0
     assert a.build(tmp_path,comp,model)==result
-    from pathlib import Path
+    assert {p:src.sha256(p/"manifest.json") for p in bound_manifests} == bound_manifests
     dest=Path(result["local"]["association"])
     catalog=a.Catalog(tmp_path,dest)
-    assert catalog.manifest["identity"]["canonical"]["path"] == "enhancements/vtor/canonical/canon"
+    assert catalog.manifest["identity"]["canonical"]["path"] == canonical_rel
     assert catalog.read("detection_status").num_rows==2
     assert catalog.graph().number_of_edges()==5
     row=catalog.read("registrations").to_pylist()[0]

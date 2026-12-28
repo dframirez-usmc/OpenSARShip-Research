@@ -274,8 +274,11 @@ def build(root, component_path, base_model, *, max_patches=None):
     # root before relative_to() hashes their portable manifest references.
     # Windows ordinary and extended-length paths can identify the same
     # directory while pathlib treats their drives as different.
+    # Canonical writer adds its schema-version directory before the identity.
+    # Validate that exact family rather than treating the identity as an
+    # immediate child of canonical/ (the unversioned synthetic layout).
     canonical_path = ov.owned(root, paths["canonical"],
-                              ("enhancements","vtor","canonical"), direct=True)
+                              ("enhancements","vtor","canonical",vtor_canonical.VERSION), direct=True)
     canonical = vtor_canonical.Catalog(root, canonical_path)
     ident = dict(schema=SCHEMA, component=ov.ref(root,comp.directory),base_model=model_ref,
                  canonical=ov.ref(root,canonical_path),policy=reg.POLICY,max_patches=max_patches,

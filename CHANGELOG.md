@@ -1,3 +1,10 @@
+# v0.21.5.post2 — Canonical versioned artifact layout
+
+- Use the canonical writer's declared version directory in the association artifact-family guard, retaining Windows path normalization and direct-child, containment and reparse-point validation.
+- Replace mocked canonical catalog/model artifacts in the TIFF registration regression with genuine canonical/model writers, Parquet schemas, manifests and verified readers over synthetic source inputs. Exercise real native, ordinary and relative path forms, byte-hash rejection, replay and manifest immutability.
+- Addresses the v0.21.5.post1 workstation failure after all 644 tests passed: production canonical artifacts reside under `enhancements/vtor/canonical/canonical_v1/<identity>`, not directly under `canonical/`.
+- No canonical, structural OSSDD or source artifact regeneration, registration algorithm or scientific-policy change. Only the new association generator identity changes.
+
 # v0.21.5.post1 — Windows association path normalization
 
 - Normalize the canonical model component path at the association boundary before hashing relative manifest references, including ordinary, extended-length and workspace-relative paths. Maintain containment and reparse-point checks.
