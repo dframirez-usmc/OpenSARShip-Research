@@ -178,6 +178,27 @@ def test_slc_component_end_to_end(tmp_path,model,monkeypatch):
     legacy,ls=s.run(root,plan,mp,pilot=True,radius=3,strategy="reported",reserve=1_000_000_000)
     assert legacy!=dest and ls["pixel_transform_candidates"]==ls["scored_candidates"]==0
     assert ls["raster_no_scored_component_hypotheses"]==1
+    from opensarship.sentinel1 import slc_batch
+    residuals=pq.read_table(dest/"center_residuals.parquet").to_pylist()
+    assert len(residuals)==2 and all(r["exact_i_fraction"]==r["exact_q_fraction"]==1 for r in residuals)
+    assert all(r["reported_to_source_dx"]==30-25077 and r["reported_to_grid_m"]<.01 for r in residuals)
+    assert all(r["band_center_separation_m"]==0 for r in residuals)
+    offsets=pq.read_table(dest/"scene_offsets.parquet").to_pylist()
+    assert len(offsets)==2 and all(r["supporting_observations"]==1 and r["status"]=="insufficient_independent_observations" for r in offsets)
+    cold,cs=slc_batch.run(root,plan,mp,radius=4,reserve=1_000_000_000)
+    assert cs["computed_scene_checkpoints"]==1 and cs["checkpoint_complete_scenes"]==1 and cs["exact_complex_transforms"]==2
+    def no_materialize(*args,**kwargs):
+        raise AssertionError("Verified checkpoint replay should not reopen source pixels")
+    monkeypatch.setattr(registration,"measurement_array",no_materialize)
+    warm,ws=slc_batch.run(root,plan,mp,radius=4,reserve=1_000_000_000)
+    assert cold==warm and ws["reused_scene_checkpoints"]==1 and ws["computed_scene_checkpoints"]==0
+    row=pq.read_table(cold/"scenes.parquet").to_pylist()[0]
+    assert row["scene_id"]==SLC and row["exact_complex_transforms"]==2
+    checkpoint=root/row["component_path"]
+    (checkpoint/"summary.json").write_text("{}")
+    with pytest.raises(ValueError,match="hash mismatch"):
+        slc_batch.run(root,plan,mp,radius=4,reserve=1_000_000_000)
+
 
 
 def test_geographic_inverse_overlapping_bursts():
@@ -237,3 +258,52 @@ def test_distinct_high_burst_hypotheses_are_ambiguous():
     assert len(rows)==2 and len(detail)==4
     assert all(r["status"]=="geographic_prior_ambiguous" for r in rows)
     assert s.select([dict(r,swath="IW1",polarization="VV",measurement_sha256="src") for r in rows],1)[0]==[]
+
+def test_reported_offsets_count_independent_observations_and_conflicts():
+    from opensarship.sentinel1 import slc_diagnostics as d
+    rows=[]
+    for oid in ("a","b","c","a"):
+        rid=str(len(rows))
+        for pol in ("VV","VH"):
+            rows.append(dict(scene_id="s",swath="IW2",raster_id=rid,observation_id=oid,polarization=pol,
+                 latitude=10.,longitude=20.,burst_index=6,reported_to_source_dx=-19914.,reported_to_source_dy=149.,
+                 status="exact_complex_center_candidate"))
+    groups=d.summarize(rows)
+    assert len(groups)==2 and all(r["supporting_observations"]==3 and r["max_residual_px"]==0 and r["status"]=="consistent_exact_translation_candidate" for r in groups)
+    rows[-1]["reported_to_source_dx"]=-19913.
+    groups=d.summarize(rows)
+    assert all(r["supporting_observations"]==2 and r["conflicting_observations"]==1 and r["status"]=="offset_conflict_review" for r in groups)
+
+
+def test_coarse_scene_search_transposed_non_square_patch():
+    from opensarship.sentinel1 import ossdd_coarse as oc
+    rng=np.random.default_rng(991)
+    src=rng.integers(1,65535,(139,163),dtype=np.uint16)
+    x,y=37,29;h,w=35,44
+    native=src[y:y+h,x:x+w][:,::-1].T.copy()
+    coarse=oc.block_means(src,4)
+    props,info,state=oc.coarse_proposals(native,coarse,4)
+    assert state=="coarse_index_completed" and info["orientations_indexed"]==8
+    candidates=[]
+    for orientation,cx,cy,score in props:
+        img=dict(oc.orientations(native))[orientation]
+        r=oc.refine(src,img,cx,cy,4)
+        if r:candidates.append((orientation,r))
+    exact=[r for o,r in candidates if o=="transpose_flip_x" and r["refine_ncc"]>0.999999]
+    assert len(exact)==1 and exact[0]["source_x0"]==x and exact[0]["source_y0"]==y
+    row=dict(source_x0=x,source_y0=y,chip_width=native.shape[1],chip_height=native.shape[0],orientation="transpose_flip_x")
+    t=oc.affine(row)
+    from opensarship.sentinel1 import geolocation as geo
+    assert geo.source_xy(t,0,0)==(x+w-1,y)
+    assert geo.source_xy(t,native.shape[1]-1,native.shape[0]-1)==(x,y+h-1)
+
+
+def test_coarse_ncc_rejects_nonfinite_and_constant():
+    from opensarship.sentinel1 import ossdd_coarse as oc
+    src=np.arange(100,dtype=float).reshape(10,10)**2
+    chip=src[2:6,3:7].copy()
+    src[0,0]=np.nan
+    scores=oc.ncc_map(src,chip)
+    assert scores[2,3]==pytest.approx(1.) and not np.isfinite(scores[0,0])
+    assert not oc.ncc_map(src,np.ones((4,4))).size
+    assert not np.isfinite(oc.ncc_map(np.ones((10,10)),chip)).any()

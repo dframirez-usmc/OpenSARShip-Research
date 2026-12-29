@@ -352,3 +352,7 @@ def test_direct_ossdd_source_component_synthetic(tmp_path,plan,monkeypatch):
     assert diag!=dest_wide and sd["dual_band_transform_candidates"]==1 and sd["anchors_with_hits"]>0
     assert sd["maximum_anchor_votes"]>=3
     assert all(r["chip_dtype"]=="float32" and r["source_dtype"]=="uint16" and r["global_min_votes"]==1 for r in pq.read_table(diag/"searches.parquet").to_pylist())
+    coarse,sc=o.run(root,plan,mp,cat_path,gp,scene=GRD,reserve=1_000_000_000,strategy="coarse",coarse_factor=4)
+    assert coarse!=diag and sc["dual_band_transform_candidates"]==1 and sc["coarse_proposals"]>0
+    assert all(r["orientations_indexed"]==8 for r in pq.read_table(coarse/"searches.parquet").to_pylist())
+    assert {r["source_x0"] for r in pq.read_table(coarse/"transforms.parquet").to_pylist()}=={17}

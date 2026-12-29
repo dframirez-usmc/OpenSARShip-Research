@@ -89,6 +89,7 @@ def test_ossdd_band_consensus_and_overlap():
     assert o.band_candidates([a,b],ss)[1]=="provisional_dual_band_transform"
     assert o.band_candidates([a,dict(b,source_x0=11)],ss)[1]=="independent_band_transform_disagreement"
     assert o.band_candidates([a,b],[ss[0],dict(status="search_completed_with_limits")])[0]==[]
+    assert o.band_candidates([a,b,dict(a,status="coarse_refinement_ambiguity_review")],ss)[0]==[]
     t=dict(patch_id="p",raster_id="r",scene_id="s",polarization="VV",measurement_sha256="x",
         source_x0=10,source_y0=20,width_px=20,height_px=20,affine_a=-1,affine_c=29,affine_e=1,affine_f=20)
     n=dict(t,observation_id="o",raster_id="n",source_x0=15,source_y0=25,width_px=5,height_px=5)
@@ -166,3 +167,20 @@ def test_slc_terminal_boundary_rejects_other_defects(defect):
     elif defect=="bad_interior":p[0]["status"]="review"
     assert metadata.classify_slc_terminal(p,10,20,lines,10,bursts)==0
     assert not any(r["status"]=="slc_terminal_boundary_support" for r in p)
+
+
+def test_transposed_source_transform_and_overlap():
+    row=dict(scene_id="s",raster_id="r",polarization="VV",measurement_path="m",measurement_sha256="source",
+             source_x0=20,source_y0=30,chip_width=5,chip_height=8,source_width_px=8,source_height_px=5,
+             orientation="transpose_flip_xy",ncc=1.,exact_pixel_fraction=1.)
+    m=dict(status="metadata_parsed",measurement_sha256="source",polarization="VV",width_px=28,height_px=35)
+    t=o.source_transform(row,m)
+    assert g.source_xy(t,0,0)==(27,34) and g.source_xy(t,4,7)==(20,30)
+    assert (t["width_px"],t["height_px"],t["source_width_px"],t["source_height_px"])==(5,8,8,5)
+    t["patch_id"]="p"
+    native=dict(scene_id="s",polarization="VV",measurement_sha256="source",source_x0=26,source_y0=33,
+                width_px=2,height_px=2,observation_id="obs",raster_id="native")
+    overlap=list(o.overlap_rows([t],[native]))[0]
+    assert overlap["intersection_pixels"]==4 and overlap["native_center_inside"]
+    assert overlap["native_center_ossdd_x"]==overlap["native_center_ossdd_y"]==.5
+    with pytest.raises(ValueError):o.source_transform(dict(row,source_width_px=5,source_height_px=8),m)

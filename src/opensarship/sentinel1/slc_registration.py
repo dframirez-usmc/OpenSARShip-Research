@@ -19,10 +19,10 @@ from ..ossdd.association import native_channels
 from ..ossdd.vtor import ref
 from ..runtime import progress
 from ..split_exports import require
-from . import bulk, geolocation as geo, registration as reg, slc_geometry as sg, snapshots, inverse_grid as ig
+from . import bulk, geolocation as geo, registration as reg, slc_geometry as sg, snapshots, inverse_grid as ig, slc_diagnostics as sd
 
-SCHEMA="opensarship-sentinel1-slc-registration-v2"
-POLICY="bounded geographic inverse or reported-center candidate prior; raw real/imaginary comparison; independent I/Q and polarization; all available swaths; valid single-burst windows; no calibrated accuracy or acceptance"
+SCHEMA="opensarship-sentinel1-slc-registration-v3"
+POLICY="bounded geographic inverse or reported-center candidate prior; raw real/imaginary comparison; independent I/Q and polarization; all available swaths; valid single-burst windows; no calibrated accuracy or acceptance; exact dual-band center-offset diagnostics only (3 observations, .25 pixel tolerance)"
 BASE="scene_id:s observation_id:s raster_id:s chip_sha256:s native_channel_count:i native_polarization:s"
 MEAS="measurement_path:s measurement_sha256:s polarization:s swath:s"
 PRIOR="prior_method:s prior_position_id:s prior_index:i prior_burst_index:i prior_center_x:f prior_center_y:f prior_roundtrip_m:f"
@@ -34,6 +34,8 @@ SPECS={
     "raster_evidence":BASE+" expected_native_components:i compared_hypotheses:i high_hypotheses:i selected_bands:i status:s",
     "transforms":BASE+" "+MEAS+" native_i_channel:i native_q_channel:i source_x0:i source_y0:i width_px:i height_px:i orientation:s affine_a:i affine_b:i affine_c:i affine_d:i affine_e:i affine_f:i i_ncc:f q_ncc:f status:s",
     "coordinates":BASE+" "+MEAS+" point_kind:s chip_x:f chip_y:f source_x:f source_y:f "+sg.COORD_FIELDS,
+    "center_residuals":BASE+" "+MEAS+" "+sd.CENTER_FIELDS,
+    "scene_offsets":sd.OFFSET_FIELDS,
     "source_groups":sg.MEAS+" rasters:i inverse_cells:i inverse_skipped_cells:i scored_candidates:i status:s error:s",
 }
 FAILURE={"source_measurement_review","native_raster_review","reported_center_missing","burst_geometry_unavailable","component_comparison_review","nonfinite_or_constant_patch_review","nonfinite_residual_review","geographic_prior_unavailable","geographic_prior_ambiguous","prior_comparison_incomplete"}
@@ -258,8 +260,12 @@ def run(root,plan_path,metadata_path,*,scene=None,pilot=False,radius=64,strategy
                 w,h=t["width_px"],t["height_px"]
                 for kind,x,y in (("chip_center",(w-1)/2,(h-1)/2),("upper_left_center",0.,0.),("upper_right_center",w-1.,0.),("lower_left_center",0.,h-1.),("lower_right_center",w-1.,h-1.)):
                     sx,sy=geo.source_xy(t,x,y)
+                    point=sg.locate(burst,grid,sx,sy)
                     tables["coordinates"].append(dict(**b,**{k:t[k] for k in ("measurement_path","measurement_sha256","polarization","swath")},point_kind=kind,
-                                                      chip_x=x,chip_y=y,source_x=sx,source_y=sy,**sg.locate(burst,grid,sx,sy)))
+                                                      chip_x=x,chip_y=y,source_x=sx,source_y=sy,**point))
+                    if kind=="chip_center":
+                        tables["center_residuals"].append(sd.center_row(b,t,i,q,point,reported_position(positions[c["observation_id"]])))
+    tables["scene_offsets"]=sd.summarize(tables["center_residuals"])
     require(ref(root,mp)==mr and ref(root,cp)==cr,"Registration parent changed")
     summary=dict(selected_slc_products=len(selected),selected_scene=scene,search_strategy=strategy,
         search_prior_candidates=sum(r.get("prior_center_x") is not None for r in tables["search_priors"]),
@@ -268,7 +274,17 @@ def run(root,plan_path,metadata_path,*,scene=None,pilot=False,radius=64,strategy
         scored_candidates=sum(r.get("ncc") is not None for r in tables["registrations"]),high_concordance_candidates=sum(r["status"]=="provisional_high_concordance" for r in tables["registrations"]),
         rasters_with_transform_candidates=sum(r["selected_bands"]>0 for r in tables["raster_evidence"]),pixel_transform_candidates=len(tables["transforms"]),
         geolocation_candidates=sum(r["status"]=="slc_time_grid_interpolation_candidate" for r in tables["coordinates"]),
-        coordinates_review=sum(r["status"]!="slc_time_grid_interpolation_candidate" for r in tables["coordinates"]),verified_registrations=0,labels_transferred=0)
+        coordinates_review=sum(r["status"]!="slc_time_grid_interpolation_candidate" for r in tables["coordinates"]),
+        exact_complex_transforms=sum(r["status"]=="exact_complex_center_candidate" for r in tables["center_residuals"]),
+        source_complete_scenes=sum(complete.values()),source_review_scenes=len(complete)-sum(complete.values()),
+        consistent_swath_offset_candidates=sum(r["scope"]=="swath" and r["status"]=="consistent_exact_translation_candidate" for r in tables["scene_offsets"]),
+        consistent_burst_offset_candidates=sum(r["scope"]=="burst" and r["status"]=="consistent_exact_translation_candidate" for r in tables["scene_offsets"]),
+        verified_registrations=0,labels_transferred=0)
+    for field in ("reported_to_grid_m","band_center_separation_m"):
+        values=[r[field] for r in tables["center_residuals"] if r.get(field) is not None]
+        summary[field+"_count"]=len(values)
+        summary[field+"_median"]=float(np.median(values)) if values else None
+        summary[field+"_max"]=max(values) if values else None
     summary.update({"prior_"+s:n for s,n in sorted(Counter(r["status"] for r in tables["search_priors"]).items())})
     summary.update({"component_"+s:n for s,n in sorted(Counter(r["status"] for r in tables["registrations"]).items())})
     summary.update({"raster_"+s:n for s,n in sorted(Counter(r["status"] for r in tables["raster_evidence"]).items())})
