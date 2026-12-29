@@ -18,13 +18,14 @@ from ..split_exports import require
 from . import bulk, geolocation as geo, metadata, registration, snapshots
 
 LEGACY_SCHEMA="opensarship-sentinel1-ossdd-registration-v1"
-SCHEMA="opensarship-sentinel1-ossdd-registration-v2"
+SCHEMA="opensarship-sentinel1-ossdd-registration-v3"
 POLICY=dict(anchors=12,minimum_anchors=3,max_occurrences=256,max_proposals=128,tile=768,
             center_radius=8,center_max_origins=250_000,center_top_per_orientation=2,center_coarse_threshold=.995,
             orientations=list(registration.ORIENTATIONS),minimum_ncc=.999,max_affine_residual=.045,
+            global_scan="lossless 28-bit prefix screen then matching 28-bit suffix",
             interpretation="center-prior sparse screen or wide ordinal proposal search, independently score entire source patch; conditional candidates, no global uniqueness or calibration")
 SPECS={
-    "searches":"patch_id:s raster_id:s scene_id:s polarization:s chip_sha256:s measurement_path:s measurement_sha256:s search_scope:s orientations_indexed:i anchors:i capped_anchor_codes:i usable_anchor_orientations:i source_centers:i center_radius_px:i coarse_origins:i coarse_hypotheses:i coarse_peak_ncc:f proposals:i scored:i high_candidates:i status:s error:s",
+    "searches":"patch_id:s raster_id:s scene_id:s polarization:s chip_sha256:s measurement_path:s measurement_sha256:s search_scope:s orientations_indexed:i anchors:i capped_anchor_codes:i usable_anchor_orientations:i source_centers:i center_radius_px:i coarse_origins:i coarse_hypotheses:i coarse_peak_ncc:f proposals:i scored:i high_candidates:i best_scored_ncc:f status:s error:s",
     "registrations":"patch_id:s raster_id:s scene_id:s polarization:s chip_sha256:s measurement_path:s measurement_sha256:s chip_width:i chip_height:i source_x0:i source_y0:i orientation:s proposal_method:s anchor_support:i coarse_ncc:f ncc:f affine_normalized_rmse:f gain:f intercept:f exact_pixel_fraction:f status:s",
     "patch_consistency":"patch_id:s candidate_scene_count:i searched_bands:i high_candidates:i search_scope:s status:s scene_id:s source_x0:i source_y0:i orientation:s",
     "transforms":"patch_id:s "+geo.TRANSFORM_FIELDS,
@@ -40,12 +41,12 @@ HALO_Y=max(y for y,x in SAMPLES);HALO_X=max(x for y,x in SAMPLES)
 INVALID=np.uint64(2**64-1)
 
 
-def ordinal(samples):
+def ordinal(samples,pairs=PAIRS):
     code=np.zeros(samples[0].shape,dtype=np.uint64)
     valid=np.ones(code.shape,dtype=bool)
     for a in samples:
         valid &= np.isfinite(a)
-    for i,j in PAIRS:
+    for i,j in pairs:
         a,b=samples[i],samples[j]
         valid &= a!=b
         code <<= np.uint64(1)
@@ -96,7 +97,8 @@ def scan(source,keys,tile=None):
     Memory independent of scene size, except bounded query/hit collections.
     """
     tile=tile or POLICY["tile"]
-    q=np.array(sorted(set(keys)),dtype=np.uint64)
+    q=np.array(sorted(set(keys)-{int(INVALID)}),dtype=np.uint64)
+    prefix=np.unique(q>>np.uint64(28))
     hits=defaultdict(list);capped=set()
     if not len(q):
         return hits,capped
@@ -104,18 +106,27 @@ def scan(source,keys,tile=None):
     for y in progress(range(0,max(0,h-HALO_Y),tile),desc="Scan GRD anchor tiles"):
         for x in range(0,max(0,w-HALO_X),tile):
             a=source[y:min(y+tile+HALO_Y,h),x:min(x+tile+HALO_X,w)]
-            codes=field(a)
-            flat=codes.ravel()
-            pos=np.searchsorted(q,flat)
-            matched=(pos<len(q))&(q[np.minimum(pos,len(q)-1)]==flat)
-            ii=np.flatnonzero(matched)
-            for i in ii:
-                key=int(q[pos[i]])
-                if key in capped:
-                    continue
+            # The first 28 bits are a necessary condition for a full
+            # signature hit. Evaluate the second strict ordering only for
+            # matching prefixes, without changing the set of 56-bit hits.
+            hh,ww=a.shape[0]-HALO_Y,a.shape[1]-HALO_X
+            first=ordinal([a[dy:dy+hh,dx:dx+ww] for dy,dx in SAMPLES[:8]],PAIRS[:28])
+            flat=first.ravel()
+            pos=np.searchsorted(prefix,flat)
+            ii=np.flatnonzero((pos<len(prefix))&(prefix[np.minimum(pos,len(prefix)-1)]==flat))
+            if not len(ii):continue
+            yy,xx=np.divmod(ii,ww)
+            suffix=ordinal([a[yy+dy,xx+dx] for dy,dx in SAMPLES[8:]],PAIRS[:28])
+            ok=suffix!=INVALID
+            full=(flat[ii]<<np.uint64(28))|suffix
+            idx=np.searchsorted(q,full)
+            keep=ok&(idx<len(q))&(q[np.minimum(idx,len(q)-1)]==full)
+            for row,col,key in zip(yy[keep],xx[keep],full[keep]):
+                key=int(key)
+                if key in capped:continue
                 if len(hits[key])>=POLICY["max_occurrences"]:
                     capped.add(key);del hits[key];continue
-                yy,xx=divmod(int(i),codes.shape[1]);hits[key].append((x+xx,y+yy))
+                hits[key].append((x+int(col),y+int(row)))
     return hits,capped
 
 
@@ -397,6 +408,8 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
                                 tables["registrations"].append(dict(**{k:row[k] for k in ("patch_id","raster_id","scene_id","polarization","chip_sha256","measurement_path","measurement_sha256")},
                                     chip_width=w,chip_height=h,source_x0=x,source_y0=y,orientation=o,proposal_method=scope,anchor_support=support,coarse_ncc=coarse,**r))
                                 row["scored"]+=r.get("ncc") is not None;row["high_candidates"]+=r["status"]=="provisional_high_concordance"
+                                if r.get("ncc") is not None:
+                                    row["best_scored_ncc"]=max(row.get("best_scored_ncc",-1.),r["ncc"])
                             row["status"]=state if row["scored"]==len(candidates) else "unscored_proposal_review"
                         except (OSError,ValueError,KeyError,RuntimeError) as exc:
                             row.update(status="patch_search_review",error=str(exc)[:240])
@@ -441,6 +454,12 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
         high_concordance_candidates=sum(s["high_candidates"] for s in tables["searches"]),
         dual_band_transform_candidates=sum(r["status"]=="provisional_dual_band_transform" for r in tables["patch_consistency"]),
         common_source_window_overlaps=len(tables["overlaps"]),verified_registrations=0,labels_transferred=0)
+    band_scores={}
+    for pol in ("VV","VH"):
+        values=[s["best_scored_ncc"] for s in tables["searches"] if s["polarization"]==pol and s.get("best_scored_ncc") is not None]
+        band_scores[pol]=dict(scored_band_searches=len(values),median_best_ncc=float(np.median(values)) if values else None,
+                              maximum_best_ncc=max(values) if values else None)
+    summary["band_score_diagnostics"]=band_scores
     summary.update({"search_"+s:n for s,n in sorted(Counter(r["status"] for r in tables["searches"]).items())})
     summary.update({"patch_"+s:n for s,n in sorted(Counter(r["status"] for r in tables["patch_consistency"]).items())})
     return snapshots.publish(root,("enhancements","sentinel1","ossdd_registration"),SCHEMA,

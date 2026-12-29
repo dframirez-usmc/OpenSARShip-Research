@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Offline independent I/Q registration of native SLC chips to original SAFE."""
+import argparse
+from pathlib import Path
+import sys
+
+from opensarship import acquisition as acq
+from opensarship.ossdd.console import print_metrics
+from opensarship.sentinel1 import slc_registration
+
+
+def main(argv=None):
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--plan",type=Path,required=True)
+    p.add_argument("--metadata",type=Path,required=True)
+    select=p.add_mutually_exclusive_group()
+    select.add_argument("--scene",help="Exact canonical SLC scene")
+    select.add_argument("--pilot",action="store_true",help="Smallest nonempty canonical SLC scene by observation count")
+    p.add_argument("--search-radius",type=int,default=16)
+    p.add_argument("--min-free-bytes",type=int,default=25_000_000_000)
+    a=p.parse_args(argv)
+    try:
+        path,s=slc_registration.run(Path(__file__).resolve().parents[1],a.plan,a.metadata,scene=a.scene,pilot=a.pilot,
+                                    radius=a.search_radius,reserve=a.min_free_bytes)
+        print_metrics("Native SLC I/Q registration candidates",s,paths=[("SLC registration component",acq.ordinary_path(path))])
+        return 0 if s["scored_candidates"] else 1
+    except (ValueError,OSError,KeyError) as exc:
+        print("ERROR: "+str(exc),file=sys.stderr);return 1
+
+
+if __name__=="__main__":
+    raise SystemExit(main())

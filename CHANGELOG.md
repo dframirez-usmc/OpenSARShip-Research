@@ -1,3 +1,11 @@
+# v0.22.8 — Original SLC burst-aware geometry and independent I/Q registration
+
+- Researcher-reported v0.22.7 metadata: 87/87 products, 303/303 measurements parsed, 65,184 geolocation knots, 6,370 orbit vectors and 1,855 bursts, zero review knots, 3,402 classified terminal tie points. Centered OSSDD search: 5,158 band searches, 1,217,512,084 coarse hypotheses, 42,135 full-patch scores (all 2,579 linked patches) in 5:44, no high-concordance or dual-band candidates; three capped searches. Median best full scores approximately 0.064 VV and 0.066 VH, maximum 0.651 VV and 0.507 VH. No threshold relaxation or identity claim.
+- Implement separate SLC burst geometry: complete sample validity intervals, local burst timing with azimuth overlap, annotation tie-point interpolation in actual azimuth time and range knots rather than concatenated raster lines, no extrapolation. Record valid sample counts, overlap and support; no orbit inversion or calibrated accuracy.
+- Implement candidate native SLC registration: safely decode original complex TIFF (including packed signed CINT via explicit decoding), independent scalar I/Q and band hypotheses in each sub-swath, bounded reported-center prior, strict raw-value scores and distinct-component/shared-transform consensus. Preserve invalid/cross-burst/review candidates; no amplitude-only or phase-fitted promotion. Publish separate immutable SLC transform and geographic evidence.
+- OSSDD global scan v3 uses lossless 28-bit prefix filtering before the second 28-bit ordering, preserving full 56-bit hits across tiles and explicit caps; record best full-patch score diagnostics. Actual source-scene registration, SLC geometry and pilot results require workstation testing.
+- Defer 26 supplemental archives until geolocation registration is perfected. No new downloads, canonical/label changes or scientific acceptance.
+
 # v0.22.7 — SLC terminal tie-point semantics and hierarchical OSSDD source search
 
 - Researcher-reported v0.22.6: 10,220/10,270 native GRD raster transform candidates, 20,101 band transforms and 100,505 geographic point candidates with no coordinate reviews. All 3,402 reviewed SLC grid points were complete terminal rows (21 knots × 162 measurements). All 5,158 OSSDD band searches were limited with zero full-patch scores.

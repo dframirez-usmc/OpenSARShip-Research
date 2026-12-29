@@ -110,14 +110,15 @@ def source_templates(observations, records, rasters):
     return groups, dict(screening)
 
 
-def native_channels(path, width, height, count):
+def native_channels(path, width, height, count, *, allow_complex=False, max_channels=2):
     """Decode scalar/multichannel numerical TIFF without assuming band identity.
 
     Match characterization's supported YX, explicit S/C axes and homogeneous
-    page stacks; reject complex, ambiguous layouts, excess channels, and
+    page stacks; the default rejects complex samples. SLC callers may opt into
+    bounded complex/paired scalar layouts; reject ambiguous layouts and
     mismatches with verified canonical dimensions/channel count.
     """
-    if not width or not height or count not in (1,2):
+    if not width or not height or type(count) is not int or not 1<=count<=max_channels:
         return None
     try:
         with tifffile.TiffFile(path) as tf:
@@ -144,7 +145,7 @@ def native_channels(path, width, height, count):
                     return None
     except (ValueError, OSError, RuntimeError, NotImplementedError):
         return None
-    if a.shape != (height,width,count) or a.dtype.kind not in "uif":
+    if a.shape != (height,width,count) or a.dtype.kind not in ("uifc" if allow_complex else "uif"):
         return None
     return a
 

@@ -108,7 +108,7 @@ def match(source,chip,cx,cy,radius=64):
 
 
 @contextmanager
-def measurement_array(root,product,measurement,temp_parent,reserve):
+def measurement_array(root,product,measurement,temp_parent,reserve,*,complex_source=False):
     """Materialize one measurement temporarily and verify its original SHA-256.
 
     Source ZIP remains immutable. Decode to disk rather than holding the full
@@ -133,9 +133,13 @@ def measurement_array(root,product,measurement,temp_parent,reserve):
             with tifffile.TiffFile(path) as tif:
                 series=tif.series[0]
                 shape=(measurement["height_px"],measurement["width_px"])
-                require(series.shape==shape and len(tif.series)==1 and series.dtype.kind in "uif",
+                require(series.shape==shape and len(tif.series)==1 and series.dtype.kind in ("c" if complex_source else "uif"),
                         "Native TIFF shape/type differs from SAFE annotation")
                 try:
+                    # Packed complex integers store two integer components, not
+                    # NumPy's complex floating-point byte representation.
+                    if complex_source and any(int(page.sampleformat)==5 for page in series.pages):
+                        raise ValueError("Packed complex integer TIFF requires decoding")
                     array=tifffile.memmap(path,mode="r")
                 except ValueError:
                     require(free_space(temp_parent)>=math.prod(shape)*series.dtype.itemsize+reserve,

@@ -1,0 +1,169 @@
+"""Synthetic SLC time-domain and I/Q tests; no external imagery."""
+from collections import defaultdict
+from contextlib import contextmanager
+import json
+from pathlib import Path
+
+import numpy as np
+import pyarrow as pa
+import pyarrow.parquet as pq
+import pytest
+import tifffile
+
+from opensarship import acquisition as acq, dataset_model, vtor_canonical
+from opensarship.sentinel1 import bulk, metadata, registration, slc_geometry as g, slc_registration as s, snapshots, ossdd_registration as o
+from opensarship.split_exports import digest, read_json, write_json
+from test_sentinel1_bulk import model, SLC, lookup
+
+T=g.stamp("2016-03-28T09:54:21+00:00")
+
+
+def geometry(pol="VV",swath="IW1",height=80,width=80):
+    m=dict(scene_id=SLC,measurement_path=f"{swath}-{pol}.tiff",measurement_sha256=f"source-{swath}-{pol}",
+           annotation_path=f"{swath}-{pol}.xml",annotation_sha256=f"annotation-{swath}-{pol}",polarization=pol,swath=swath,
+           width_px=width,height_px=height,azimuth_time_interval_s=.1,bursts=2,status="metadata_parsed")
+    base=dict(scene_id=SLC,measurement_path=m["measurement_path"],member_path=m["annotation_path"],member_sha256=m["annotation_sha256"])
+    n=height//2
+    # Burst 2 begins before burst 1 ends: concatenated row 40 is not time=4s.
+    start=(T,T+3)
+    bursts=[dict(**base,burst_index=i,azimuth_time_utc=g.iso(t),first_valid_samples_json=json.dumps([0]*n),
+                 last_valid_samples_json=json.dumps([width-1]*n),status="present") for i,t in enumerate(start)]
+    pts=[dict(**base,line=y,pixel=x,latitude=10+(t-T)*.01,longitude=20+x*.001,
+              azimuth_time_utc=g.iso(t),status="slc_terminal_boundary_support" if y==height else "present")
+         for y,t in zip((0,n,height),(T,T+3,T+7)) for x in (0,width-1)]
+    return m,bursts,pts
+
+
+def test_burst_time_overlap_and_terminal():
+    m,b,p=geometry();burst=g.BurstGeometry(m,b);grid=g.TimeGrid(m,p)
+    first=g.locate(burst,grid,10,35);second=g.locate(burst,grid,10,45)
+    assert first["latitude"]==pytest.approx(second["latitude"]) # same physical azimuth time
+    assert first["burst_index"]==0 and second["burst_index"]==1
+    assert second["burst_local_line"]==5 and first["azimuth_time_utc"]==second["azimuth_time_utc"]
+    assert list(burst.rows())[0]["overlap_next_s"]==pytest.approx(1)
+    assert g.locate(burst,grid,10,39.5)["status"]=="fractional_cross_burst_review"
+    assert g.locate(burst,grid,10,80)["status"]=="outside_raster_support"
+    assert not burst.window_valid(10,39,3,3)
+    assert g.locate(burst,grid,10,79)["status"]=="slc_time_grid_interpolation_candidate"
+
+
+def test_burst_validity_and_no_time_extrapolation():
+    m,b,p=geometry();first=[0]*40;last=[79]*40;first[6]=12;last[6]=20
+    b[0].update(first_valid_samples_json=json.dumps(first),last_valid_samples_json=json.dumps(last))
+    burst=g.BurstGeometry(m,b);grid=g.TimeGrid(m,p)
+    assert g.locate(burst,grid,10,5.5)["status"]=="outside_burst_valid_samples"
+    assert not burst.window_valid(10,4,4,4)
+    assert grid.interpolate(10,T-1)["status"]=="outside_time_grid_support"
+    with pytest.raises(ValueError):g.TimeGrid(m,p[:-1])
+    with pytest.raises(ValueError):g.TimeGrid(m,[dict(p[0],member_sha256="bad"),*p[1:]])
+    with pytest.raises(ValueError):g.BurstGeometry(m,[dict(b[0],member_sha256="wrong"),b[1]])
+
+
+def test_time_grid_independent_column_times_and_antimeridian():
+    m,b,p=geometry()
+    for r in p:
+        r["longitude"]=179 if r["pixel"]==0 else -179
+        if r["pixel"]>0:r["azimuth_time_utc"]=g.iso(g.stamp(r["azimuth_time_utc"])+.2)
+    grid=g.TimeGrid(m,p)
+    assert abs(grid.interpolate(39.5,T+1)["longitude"])==pytest.approx(180)
+    assert grid.interpolate(10,T+.1)["status"]=="outside_time_grid_support"
+
+
+def complex_sources():
+    rng=np.random.default_rng(42)
+    return {pol:(rng.integers(-16000,16000,(80,80))+1j*rng.integers(-16000,16000,(80,80))).astype(np.complex64) for pol in ("VV","VH")}
+
+
+@pytest.mark.parametrize("layout",["complex","scalar"])
+def test_independent_complex_and_scrambled_scalar_channels(layout):
+    src=complex_sources();vv,vh=[src[p][12:21,25:36][:,::-1] for p in ("VV","VH")]
+    a=np.stack([vh,vv],axis=-1) if layout=="complex" else np.stack([vh.imag,vv.real,vh.real,vv.imag],axis=-1)
+    records=[]
+    for pol,source in src.items():
+        m,b,p=geometry(pol)
+        records.extend(dict(swath=m["swath"],polarization=pol,measurement_sha256=m["measurement_sha256"],native_polarization=None,**r)
+                       for r in s.compare(source,a,g.BurstGeometry(m,b),30,16,3))
+    chosen,status=s.select(records,a.shape[-1])
+    assert status=="provisional_dual_band_complex_transform"
+    assert len(chosen)==2
+    assert all(r["source_x0"]==25 and r["source_y0"]==12 and r["orientation"]=="flip_x" for pair in chosen for r in pair)
+    assert all(r["exact_pixel_fraction"]==1 for pair in chosen for r in pair)
+    assert s.select(records,a.shape[-1],False)[0]==[]
+    assert s.select(records+[dict(chosen[0][0],swath="IW2")],a.shape[-1])[0]==[]
+
+
+def test_high_correlation_invalid_burst_rejected():
+    src=complex_sources()["VV"];m,b,p=geometry()
+    a=src[37:44,10:17,None]
+    rows=list(s.compare(src,a,g.BurstGeometry(m,b),13,40,3))
+    assert all(r["status"]=="high_concordance_burst_window_review" for r in rows)
+
+
+def test_packed_complex_int_tiff_decoding(tmp_path,monkeypatch):
+    """Real packed CINT TIFF: never reinterpret signed I/Q as float bytes."""
+    import hashlib,zipfile
+    root=acq.filesystem_root(tmp_path);path=root/"packed.tiff"
+    raw=np.empty((8,8),dtype="<i4");parts=raw.view("<i2").reshape(8,8,2);parts[:,:,0]=np.arange(64).reshape(8,8);parts[:,:,1]=-123
+    expected=parts[:,:,0].astype(np.float32)+1j*parts[:,:,1]
+    tifffile.imwrite(path,raw,byteorder="<",metadata=None)
+    with tifffile.TiffFile(path,mode="r+b") as tf:tf.pages[0].tags["SampleFormat"].overwrite(5)
+    data=path.read_bytes();archive=root/"src.zip"
+    with zipfile.ZipFile(archive,"w") as z:z.writestr("packed.tiff",data)
+    m=dict(width_px=8,height_px=8,measurement_path="packed.tiff",measurement_sha256=hashlib.sha256(data).hexdigest(),polarization="VV")
+    record=dict(member_name="packed.tiff",size_bytes=len(data),hashes={"sha256":m["measurement_sha256"]})
+    @contextmanager
+    def verified(*args):yield archive,None,None,{"packed.tiff":record},None
+    monkeypatch.setattr(metadata,"verified_zip",verified)
+    from test_sentinel1_bulk import product
+    with registration.measurement_array(root,product(SLC),m,root,1,complex_source=True) as a:
+        assert isinstance(a,np.memmap) and np.array_equal(a,expected)
+
+
+def test_global_prefix_filter_matches_full_ordinal_scan():
+    rng=np.random.default_rng(88)
+    src=rng.integers(0,65535,(61,81),dtype=np.uint16);src[20:40,20:40]=2
+    keys=set(int(x) for x in o.field(src).ravel()[::5] if x!=o.INVALID)
+    hits,capped=o.scan(src,keys,tile=13)
+    expected=defaultdict(list)
+    for j,row in enumerate(o.field(src)):
+        for i,k in enumerate(row):
+            if int(k) in keys:expected[int(k)].append((i,j))
+    assert not capped and {k:set(r) for k,r in hits.items()}=={k:set(r) for k,r in expected.items()}
+
+
+def test_slc_component_end_to_end(tmp_path,model,monkeypatch):
+    root=acq.filesystem_root(tmp_path)
+    original=root/read_json(model/"manifest.json")["identity"]["components"]["canonical"]["path"]
+    ident=dict(schema=vtor_canonical.SCHEMA,fixture="slc-registration")
+    cp=original.parent/digest(ident);cp.mkdir()
+    src=complex_sources();path=root/"dataset"/"slc.tiff";path.parent.mkdir()
+    vv,vh=[src[p][12:21,25:36] for p in ("VV","VH")]
+    tifffile.imwrite(path,np.stack([vh.imag,vv.real,vh.real,vv.imag],axis=0),metadata={"axes":"CYX"},photometric="minisblack")
+    files={};counts={}
+    for name in (*bulk.RELATIONS,"rasters"):
+        if name=="rasters":
+            values=[dict(raster_id="slc",observation_id="b",kind="native",representation="Patch",polarization=None,width_px=11,height_px=9,
+                         channel_count=4,relative_path=path.relative_to(root).as_posix(),sha256=acq.hash_file(path))]
+        else:
+            values=pq.read_table(original/(name+".parquet")).to_pylist()
+            if name=="observations":
+                for r in values:r["evidence_json"]=json.dumps(dict(center_x=30,center_y=16))
+        f=cp/(name+".parquet");pq.write_table(pa.Table.from_pylist(values),f);files[f.name]=acq.hash_file(f);counts[name]=len(values)
+    write_json(cp/"manifest.json",dict(schema=vtor_canonical.SCHEMA,identity=ident,identity_sha256=cp.name,files=files,counts=counts))
+    plan,_=bulk.discover(root,dataset_model.publish(root,cp),lookup=lookup)
+    p=bulk.open_plan(root,plan);parent=bulk._plan_ref(root,p)
+    relations={k:[] for k in ("measurements","bursts","geolocation_points")}
+    for pol in src:
+        m,b,k=geometry(pol);relations["measurements"].append(m);relations["bursts"].extend(b);relations["geolocation_points"].extend(k)
+    mp,_=snapshots.publish(root,("enhancements","sentinel1","metadata"),metadata.SCHEMA,dict(plan=parent),
+        {k:metadata.SPECS[k] for k in relations},relations,{})
+    dest,sm=g.run(root,plan,mp)
+    assert sm["time_grid_candidates"]==2 and sm["burst_geometry_candidates"]==4
+    @contextmanager
+    def materialize(root,product,m,scratch,reserve,*,complex_source=False):
+        assert complex_source;yield src[m["polarization"]]
+    monkeypatch.setattr(registration,"measurement_array",materialize)
+    dest,sm=s.run(root,plan,mp,pilot=True,radius=3,reserve=1_000_000_000)
+    assert sm["native_rasters"]==1 and sm["pixel_transform_candidates"]==2 and sm["geolocation_candidates"]==10
+    assert sm["verified_registrations"]==sm["labels_transferred"]==0
+    assert s.run(root,plan,mp,pilot=True,radius=3,reserve=1_000_000_000)[0]==dest
