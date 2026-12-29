@@ -1,3 +1,9 @@
+# v0.22.4 — Same-take catalogue discovery, SAFE metadata and GRD registration candidates
+
+- Researcher reported apparent completion of the canonical acquisitions; independent full 87-source offline audit remains workstation evidence. Discover standard Level-1 sibling products through public bounded data-take queries, with exact names/UUIDs, temporal overlap, polarization compatibility, catalogue footprints and distinct review statuses. Produce candidate and group Parquet/CSV evidence, no new archive transfers or label inheritance.
+- Recover native Level-1 sensor annotation, original member hashes, field-level provenance and units, zero-based geolocation grids, orbit vectors and SLC valid-sample burst bounds directly from audited SAFE ZIPs. Rehash accessed XML; preserve original measurement bytes and receipt lineage. Calibration/noise vector-list evidence only; no calibration LUT evaluation.
+- Add bounded translation/axis-flip native GRD Patch correlation and raw residual/ambiguity evidence, independent polarization comparison and temporary per-band verified TIFF materialization, separate Parquet registration component, no accepted registrations or label modifications. Provisional thresholds and actual historical SAFE/registration results need workstation review. D13 and D17–D19 remain deferred.
+
 # v0.22.3 — Persistent local CDSE credentials and long-session renewal
 
 - Record researcher-reported canonical retrieval: 87/87 exact eligible (52 GRD, 35 SLC), 65 verified (52 GRD, 13 SLC; 189,958,205,228 bytes), one authentication failure and 21 deferred SLC products. Exact service rejection cause was not logged in v0.22.2.

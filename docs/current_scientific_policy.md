@@ -27,7 +27,10 @@ The researcher approved development policy D01–D20; D13 and D17–D19
 are deferred. v0.22.2 expands original-source acquisition to the canonical
 OpenSARShip roster with independent archive-only integrity evidence. v0.22.3 records the reported
 65/87 archive completion and enables native OS-vault password storage and
-long-session reauthentication without changing scientific artifacts.
+long-session reauthentication without changing scientific artifacts. v0.22.4
+adds separate same-take catalogue nominations, verified XML metadata evidence
+and provisional native GRD candidate registration; no label transfer or
+scientific acceptance from temporal overlap or raw correlation alone.
 The researcher authorized this full source-product scope; no unapproved
 provider/product substitution. Metadata access and source archive/SAFE
 integrity are distinct from registration or scientific acceptance; canonical

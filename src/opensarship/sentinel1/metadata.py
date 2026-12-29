@@ -1,0 +1,350 @@
+"""Recover source sensor geometry from verified native SAFE XML, not chip labels.
+
+Only selected XML members are decompressed and individually rehashed against
+the original receipt-bound inventory. Measurement rasters are not extracted.
+"""
+from collections import Counter
+from contextlib import contextmanager
+import hashlib
+import json
+import math
+from pathlib import Path
+import zipfile
+
+from .. import acquisition as acq
+from ..ossdd.acquisition import directory
+from ..products import SENTINEL1_PATTERN, POLARIZATION_MAP
+from ..runtime import progress
+from ..split_exports import read_json, require
+from . import acquisition, bulk, safe, snapshots
+from .planning import Product, paths as pilot_paths
+
+SCHEMA="opensarship-sentinel1-source-metadata-v1"
+MAX_XML_BYTES=64*1024**2
+POLICY="verified-member-sha256; SAFE zero-based pixel centers; no calibration or geolocation correction"
+SPECS={
+    "products":"scene_id:s uuid:s product_type:s archive_path:s archive_sha256:s inventory_sha256:s status:s error:s measurement_count:i",
+    "measurements":"scene_id:s uuid:s measurement_path:s measurement_sha256:s annotation_path:s annotation_sha256:s calibration_path:s calibration_sha256:s noise_path:s noise_sha256:s polarization:s swath:s width_px:i height_px:i range_pixel_spacing_m:f azimuth_pixel_spacing_m:f azimuth_time_interval_s:f slant_range_time_s:f incidence_mid_deg:f pixel_value:s status:s geolocation_points:i bursts:i",
+    "fields":"scene_id:s measurement_path:s member_path:s member_sha256:s xpath:s field:s raw_value:s numeric_value:f text_value:s unit:s status:s",
+    "geolocation_points":"scene_id:s measurement_path:s member_path:s member_sha256:s xpath:s line:i pixel:i latitude:f longitude:f height_m:f incidence_deg:f elevation_deg:f azimuth_time_utc:s slant_range_time_s:f raw_fields_json:s status:s",
+    "orbit_vectors":"scene_id:s measurement_path:s member_path:s member_sha256:s xpath:s time_utc:s position_x_m:f position_y_m:f position_z_m:f velocity_x_m_s:f velocity_y_m_s:f velocity_z_m_s:f raw_fields_json:s status:s",
+    "bursts":"scene_id:s measurement_path:s member_path:s member_sha256:s xpath:s burst_index:i azimuth_time_utc:s azimuth_anx_time_s:f first_valid_samples_json:s last_valid_samples_json:s raw_fields_json:s status:s",
+}
+
+
+def parse_xml(raw):
+    from defusedxml import ElementTree
+    require(len(raw)<=MAX_XML_BYTES,"SAFE XML exceeds bounded metadata read")
+    try:
+        return ElementTree.fromstring(raw,forbid_dtd=True,forbid_entities=True,forbid_external=True)
+    except Exception:
+        raise ValueError("Malformed or unsafe SAFE XML") from None
+
+
+def children(node,name):
+    return [n for n in node if safe.localname(n)==name]
+
+
+def locate(node,path):
+    nodes=[node]
+    for name in path.split("/"):
+        nodes=[c for n in nodes for c in children(n,name)]
+    return nodes
+
+
+def raw_text(node):
+    return node.text.strip() if node.text and node.text.strip() else None
+
+
+def normalized(raw,kind):
+    if raw is None:
+        return None
+    try:
+        if kind=="float":
+            v=float(raw)
+            return v if math.isfinite(v) else None
+        if kind=="int":
+            return int(raw)
+        if kind=="time":
+            return safe.timestamp(raw).isoformat()
+        return raw
+    except (ValueError,TypeError,OverflowError):
+        return None
+
+
+def value(node,path,kind):
+    nodes=locate(node,path)
+    if len(nodes)!=1:
+        return None
+    return normalized(raw_text(nodes[0]),kind)
+
+
+def provenance(scene,measurement,member,sha):
+    return dict(scene_id=scene,measurement_path=measurement,member_path=member,member_sha256=sha)
+
+
+def field_row(node,path,name,kind,unit,base):
+    nodes=locate(node,path)
+    vals=[raw_text(n) for n in nodes]
+    raw=vals[0] if len(vals)==1 else json.dumps(vals) if vals else None
+    parsed=normalized(raw,kind) if len(vals)==1 else None
+    status="missing" if not vals else "ambiguous" if len(vals)>1 else "invalid" if parsed is None else "present"
+    row=dict(**base,xpath="/"+safe.localname(node)+"/"+path,field=name,raw_value=raw,
+             numeric_value=parsed if kind in ("int","float") else None,
+             text_value=parsed if kind not in ("int","float") else None,unit=unit,status=status)
+    return row,parsed
+
+
+# Paths are exact relative to the standard Level-1 product annotation root.
+# Historic omissions stay null; unrelated repeated XML tags are not guessed.
+ANNOTATION_FIELDS={
+    "mission_id":("adsHeader/missionId","text",None),
+    "product_type":("adsHeader/productType","text",None),
+    "polarization":("adsHeader/polarisation","text",None),
+    "mode":("adsHeader/mode","text",None),
+    "swath":("adsHeader/swath","text",None),
+    "absolute_orbit":("adsHeader/absoluteOrbitNumber","int",None),
+    "data_take_id":("adsHeader/missionDataTakeId","int",None),
+    "start_utc":("adsHeader/startTime","time","UTC"),
+    "stop_utc":("adsHeader/stopTime","time","UTC"),
+    "width_px":("imageAnnotation/imageInformation/numberOfSamples","int","px"),
+    "height_px":("imageAnnotation/imageInformation/numberOfLines","int","px"),
+    "range_pixel_spacing_m":("imageAnnotation/imageInformation/rangePixelSpacing","float","m"),
+    "azimuth_pixel_spacing_m":("imageAnnotation/imageInformation/azimuthPixelSpacing","float","m"),
+    "azimuth_time_interval_s":("imageAnnotation/imageInformation/azimuthTimeInterval","float","s"),
+    "slant_range_time_s":("imageAnnotation/imageInformation/slantRangeTime","float","s"),
+    "incidence_mid_deg":("imageAnnotation/imageInformation/incidenceAngleMidSwath","float","deg"),
+    "pixel_value":("imageAnnotation/imageInformation/pixelValue","text",None),
+    "projection":("imageAnnotation/imageInformation/projection","text",None),
+    "first_line_utc":("imageAnnotation/imageInformation/productFirstLineUtcTime","time","UTC"),
+    "last_line_utc":("imageAnnotation/imageInformation/productLastLineUtcTime","time","UTC"),
+    "radar_frequency_hz":("generalAnnotation/productInformation/radarFrequency","float","Hz"),
+    "range_sampling_rate_hz":("generalAnnotation/productInformation/rangeSamplingRate","float","Hz"),
+    "pass_direction":("generalAnnotation/productInformation/pass","text",None),
+    "azimuth_steering_rate_deg_s":("generalAnnotation/productInformation/azimuthSteeringRate","float","deg/s"),
+    "lines_per_burst":("swathTiming/linesPerBurst","int","px"),
+    "samples_per_burst":("swathTiming/samplesPerBurst","int","px"),
+}
+
+
+def collection(node,path):
+    containers=locate(node,path.rsplit("/",1)[0])
+    if not containers:
+        return [],"missing"
+    if len(containers)!=1:
+        return [],"ambiguous"
+    items=children(containers[0],path.rsplit("/",1)[1])
+    raw_count=containers[0].get("count")
+    count=normalized(raw_count,"int")
+    return items,"present" if (raw_count is None or count==len(items)) and items else "count_or_empty_review"
+
+
+def row_values(node,paths):
+    raw={k:[raw_text(n) for n in locate(node,p)] for k,(p,t) in paths.items()}
+    parsed={k:normalized(v[0],paths[k][1]) if len(v)==1 else None for k,v in raw.items()}
+    return parsed,json.dumps(raw,sort_keys=True)
+
+
+def point_rows(node,base,width,height):
+    path="geolocationGrid/geolocationGridPointList/geolocationGridPoint"
+    items,status=collection(node,path)
+    specs={"line":("line","int"),"pixel":("pixel","int"),"latitude":("latitude","float"),
+           "longitude":("longitude","float"),"height_m":("height","float"),
+           "incidence_deg":("incidenceAngle","float"),"elevation_deg":("elevationAngle","float"),
+           "azimuth_time_utc":("azimuthTime","time"),"slant_range_time_s":("slantRangeTime","float")}
+    result=[]
+    for i,element in enumerate(items,1):
+        v,raw=row_values(element,specs)
+        a,b,lat,lon=(v[k] for k in ("line","pixel","latitude","longitude"))
+        valid=all(x is not None for x in (a,b,lat,lon,width,height)) and 0<=a<height and 0<=b<width and -90<=lat<=90 and -180<=lon<=180
+        result.append(dict(**base,xpath="/product/"+path+f"[{i}]",**v,raw_fields_json=raw,
+                           status="present" if valid and status=="present" else "review"))
+    keys=Counter((r["line"],r["pixel"]) for r in result)
+    for r in result:
+        if keys[r["line"],r["pixel"]]>1:
+            r["status"]="duplicate_coordinate_review"
+    return result
+
+
+def orbit_rows(node,base):
+    path="generalAnnotation/orbitList/orbit"
+    items,status=collection(node,path)
+    specs={"time_utc":("time","time")}
+    specs.update({f"position_{a}_m":("position/"+a,"float") for a in "xyz"})
+    specs.update({f"velocity_{a}_m_s":("velocity/"+a,"float") for a in "xyz"})
+    out=[]
+    for i,e in enumerate(items,1):
+        v,raw=row_values(e,specs)
+        out.append(dict(**base,xpath="/product/"+path+f"[{i}]",**v,raw_fields_json=raw,
+                        status="present" if status=="present" and all(x is not None for x in v.values()) else "review"))
+    return out
+
+
+def burst_rows(node,base,lines,samples):
+    path="swathTiming/burstList/burst"
+    items,status=collection(node,path)
+    specs={"azimuth_time_utc":("azimuthTime","time"),"azimuth_anx_time_s":("azimuthAnxTime","float"),
+           "first":("firstValidSample","text"),"last":("lastValidSample","text")}
+    result=[]
+    for i,e in enumerate(items):
+        v,raw=row_values(e,specs)
+        try:
+            first,last=([int(x) for x in (v.pop(k) or "").split()] for k in ("first","last"))
+        except ValueError:
+            first,last=[],[]
+            v.pop("first",None);v.pop("last",None)
+        valid=lines is not None and samples is not None and len(first)==len(last)==lines and all(
+            (a==b==-1) or 0<=a<=b<samples for a,b in zip(first,last))
+        result.append(dict(**base,xpath="/product/"+path+f"[{i+1}]",burst_index=i,**v,
+            first_valid_samples_json=json.dumps(first),last_valid_samples_json=json.dumps(last),raw_fields_json=raw,
+            status="present" if valid and status=="present" else "review"))
+    return result
+
+
+def annotation(raw,product,measurement,annotation_path,sha):
+    node=parse_xml(raw)
+    require(safe.localname(node)=="product","Unexpected Level-1 annotation root")
+    base=provenance(product.scene_id,measurement,annotation_path,sha)
+    fields=[]; v={}
+    for name,(path,kind,unit) in ANNOTATION_FIELDS.items():
+        row,parsed=field_row(node,path,name,kind,unit,base)
+        fields.append(row);v[name]=parsed
+    m=SENTINEL1_PATTERN.fullmatch(product.scene_id)
+    pol=next((p for p in POLARIZATION_MAP[m["polarization_code"]] if f"-{p.lower()}-" in measurement.lower()),None)
+    kind="GRD" if m["product_code"].startswith("GRD") else "SLC"
+    expected={"mission_id":m["satellite"],"product_type":kind,"mode":m["acquisition_mode"],
+              "absolute_orbit":int(m["absolute_orbit"]),"polarization":pol,"data_take_id":int(m["data_take_id"],16)}
+    identity_conflict=any(v[k] is not None and v[k]!=x for k,x in expected.items())
+    # The field can be absent in historic annotations. Do not infer missing
+    # geometry or accept a conflicting header for downstream registration.
+    essential=("mission_id","product_type","mode","polarization","swath","width_px","height_px","range_pixel_spacing_m","azimuth_pixel_spacing_m")
+    geometry_ok=all(v[k] is not None for k in essential) and all(v[k]>0 for k in essential[-4:])
+    points=point_rows(node,base,v["width_px"],v["height_px"])
+    orbits=orbit_rows(node,base)
+    bursts=burst_rows(node,base,v["lines_per_burst"],v["samples_per_burst"])
+    status=("annotation_identity_conflict" if identity_conflict else "metadata_parsed" if geometry_ok and points and
+        all(p["status"]=="present" for p in points) and (kind!="SLC" or bursts and all(b["status"]=="present" for b in bursts)) else "partial_metadata")
+    accepted={k:v[k] for k in ("swath","width_px","height_px","range_pixel_spacing_m","azimuth_pixel_spacing_m",
+                               "azimuth_time_interval_s","slant_range_time_s","incidence_mid_deg","pixel_value")}
+    accepted["polarization"]=pol
+    return accepted,fields,points,orbits,bursts,status
+
+
+@contextmanager
+def verified_zip(root,product):
+    """Read either bulk or previously verified legacy pilot source without copying."""
+    folder=bulk._folder(root,product)/product.uuid
+    if folder.exists() or folder.is_symlink():
+        r=bulk.verify_receipt(root,folder,product)
+        inv=read_json(folder/"inventory.json")
+    else:
+        folder=pilot_paths(root,product)[0]
+        require(folder.is_dir(),"Verified source archive not retained")
+        acq.check_plain(folder)
+        acq.check_plain(folder/"receipt.json")
+        old=read_json(folder/"receipt.json")
+        p=Product(**old["product"])
+        require(p.scene_id==product.scene_id and p.uuid==product.uuid,"Pilot source identity differs")
+        r,inv=acquisition.verify_published(root,folder,p,old["parent"])
+    archive=folder/product.archive_name
+    indexed={x["relative_path"]:x for x in inv["files"]}
+    with zipfile.ZipFile(archive) as zf:
+        entries=safe.members(zf,product,max_bytes=safe.MAX_ARCHIVE_AUDIT_BYTES)
+        require(set(entries)==set(indexed),"SAFE ZIP directory differs from verified inventory")
+        for name,entry in entries.items():
+            i=indexed[name]
+            require(i["size_bytes"]==entry.file_size and i["crc32"]==f"{entry.CRC:08x}" and
+                i["member_name"]==entry.filename,"SAFE ZIP member directory differs")
+        def read(name):
+            row=indexed[name]; entry=entries[name]
+            require(entry.file_size<=MAX_XML_BYTES,"SAFE XML exceeds bounded metadata read")
+            raw=zf.read(entry)
+            require(hashlib.sha256(raw).hexdigest()==row["hashes"]["sha256"],"SAFE XML member hash differs")
+            return raw
+        yield archive,r,inv,indexed,read
+
+
+def recover_one(root,product):
+    tables={k:[] for k in SPECS}
+    with verified_zip(root,product) as (archive,r,inv,indexed,read):
+        manifest=read("manifest.safe")
+        identity=safe.manifest_identity(safe.parse_manifest_xml(manifest),product)
+        product_row=dict(scene_id=product.scene_id,uuid=product.uuid,product_type=identity["product_type"],
+            archive_path=archive.relative_to(root).as_posix(),archive_sha256=r["archive_sha256"],
+            inventory_sha256=inv["inventory_sha256"],status="metadata_parsed",error=None,measurement_count=0)
+        # Preserve manifest field-level evidence via exact indexed local-name XML paths.
+        xml=safe.parse_manifest_xml(manifest)
+        manifest_fields={"familyName","number","productType","mode","transmitterReceiverPolarisation",
+            "startTime","stopTime","orbitNumber","relativeOrbitNumber","missionDataTakeID","pass","sliceNumber","totalSlices"}
+        base=provenance(product.scene_id,None,"manifest.safe",indexed["manifest.safe"]["hashes"]["sha256"])
+        def walk(node,path):
+            name=safe.localname(node)
+            if name in manifest_fields and raw_text(node):
+                tables["fields"].append(dict(**base,xpath=path,field="manifest."+name,raw_value=raw_text(node),
+                    numeric_value=None,text_value=raw_text(node),unit=None,status="present"))
+            counts=Counter()
+            for child in node:
+                n=safe.localname(child);counts[n]+=1;walk(child,path+"/"+n+f"[{counts[n]}]")
+        walk(xml,"/XFDU")
+        refs={x["relative_path"] for x in inv["safe_evidence"]["references"]}
+        measurements=[n for n in sorted(refs) if n.startswith("measurement/") and n.lower().endswith((".tif",".tiff"))]
+        for name in measurements:
+            stem=Path(name).stem
+            a="annotation/"+stem+".xml"
+            c="annotation/calibration/calibration-"+stem+".xml"
+            n="annotation/calibration/noise-"+stem+".xml"
+            measurement=dict(scene_id=product.scene_id,uuid=product.uuid,measurement_path=name,
+                measurement_sha256=indexed[name]["hashes"]["sha256"], annotation_path=a,
+                annotation_sha256=indexed[a]["hashes"]["sha256"],calibration_path=c,
+                calibration_sha256=indexed[c]["hashes"]["sha256"],noise_path=n,noise_sha256=indexed[n]["hashes"]["sha256"])
+            try:
+                v,fields,points,orbits,bursts,status=annotation(read(a),product,name,a,measurement["annotation_sha256"])
+                # Calibration and noise vectors remain in original SAFE. Verify
+                # the member bytes, record vector-list counts and source paths.
+                for companion,sha in ((c,measurement["calibration_sha256"]),(n,measurement["noise_sha256"])):
+                    node=parse_xml(read(companion))
+                    for child in node:
+                        tag=safe.localname(child)
+                        if tag.endswith("VectorList"):
+                            raw=child.get("count"); count=normalized(raw,"int")
+                            fields.append(dict(**provenance(product.scene_id,name,companion,sha),
+                                xpath="/"+safe.localname(node)+"/"+tag+"/@count",field=tag+".count",
+                                raw_value=raw,numeric_value=count,text_value=None,unit="vectors",
+                                status="present" if count==len(child) else "review"))
+                measurement.update(v,status=status,geolocation_points=len(points),bursts=len(bursts))
+                for k,rows in (("fields",fields),("geolocation_points",points),("orbit_vectors",orbits),("bursts",bursts)):
+                    tables[k].extend(rows)
+            except (ValueError,KeyError,OSError,zipfile.BadZipFile):
+                measurement.update(status="metadata_member_review",geolocation_points=0,bursts=0)
+            tables["measurements"].append(measurement)
+        product_row["measurement_count"]=len(measurements)
+        if not measurements or any(r["status"]!="metadata_parsed" for r in tables["measurements"]):
+            product_row["status"]="partial_metadata"
+        tables["products"].append(product_row)
+    return tables
+
+
+def run(root,plan_path):
+    root=acq.filesystem_root(Path(root))
+    plan=bulk.open_plan(root,plan_path)
+    tables={k:[] for k in SPECS}
+    for row,cat in progress(list(zip(plan["rows"],plan["records"])),desc="Recover verified SAFE metadata"):
+        if cat["status"]!="eligible":
+            tables["products"].append(dict(scene_id=row["scene_id"],product_type=row["product_type"],status="catalogue_blocked"))
+            continue
+        p=bulk._product(row,cat)
+        try:
+            recovered=recover_one(root,p)
+            for k in tables:
+                tables[k].extend(recovered[k])
+        except (OSError,ValueError,KeyError,zipfile.BadZipFile):
+            tables["products"].append(dict(scene_id=p.scene_id,uuid=p.uuid,product_type=row["product_type"],
+                status="source_archive_unverified",error="missing archive, receipt, inventory or member integrity"))
+    summary=dict(canonical_products=len(plan["rows"]),products_with_verified_metadata_source=sum(bool(r.get("archive_sha256")) for r in tables["products"]),
+        products_metadata_parsed=sum(r["status"]=="metadata_parsed" for r in tables["products"]),
+        products_review=sum(r["status"]!="metadata_parsed" for r in tables["products"]),
+        measurement_assets=len(tables["measurements"]),measurements_metadata_parsed=sum(r["status"]=="metadata_parsed" for r in tables["measurements"]),
+        geolocation_grid_points=len(tables["geolocation_points"]),orbit_vectors=len(tables["orbit_vectors"]),
+        slc_bursts=len(tables["bursts"]),field_provenance_rows=len(tables["fields"]),archive_payload_bytes=0,verified_registrations=0)
+    return snapshots.publish(root,("enhancements","sentinel1","metadata"),SCHEMA,
+        dict(plan=bulk._plan_ref(root,plan),policy=POLICY),SPECS,tables,summary,csv_tables=("products","measurements"))
