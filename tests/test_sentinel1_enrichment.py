@@ -316,7 +316,7 @@ def test_direct_ossdd_source_component_synthetic(tmp_path,plan,monkeypatch):
             member_sha256=m["annotation_sha256"],line=y,pixel=x,latitude=10+y/100,longitude=20+x/100,status="present")
             for y in (0,79) for x in (0,79))
         native.append(dict(scene_id=GRD,raster_id="native",observation_id="vessel",polarization=pol,measurement_sha256=m["measurement_sha256"],
-            source_x0=20,source_y0=20,width_px=4,height_px=4))
+            source_x0=20,source_y0=20,width_px=4,height_px=4,status="provisional_pixel_transform"))
     mp,_=snapshots.publish(root,("enhancements","sentinel1","metadata"),metadata.SCHEMA,dict(plan=parent),
         {k:metadata.SPECS[k] for k in ("measurements","geolocation_points")},{"measurements":measures,"geolocation_points":points},{})
     gp,_=snapshots.publish(root,("enhancements","sentinel1","geolocation"),g.SCHEMA,dict(plan=parent,metadata=ref(root,mp)),
@@ -340,7 +340,11 @@ def test_direct_ossdd_source_component_synthetic(tmp_path,plan,monkeypatch):
     def materialize(root,product,measurement,scratch,reserve):
         yield src[measurement["polarization"]]
     monkeypatch.setattr(registration,"measurement_array",materialize)
-    dest,s=o.run(root,plan,mp,cat_path,gp,scene=GRD,reserve=1_000_000_000)
+    dest,s=o.run(root,plan,mp,cat_path,gp,scene=GRD,reserve=1_000_000_000,center_radius=12)
     assert s["dual_band_transform_candidates"]==1 and s["common_source_window_overlaps"]==2
     assert s["verified_registrations"]==s["labels_transferred"]==0
     assert {r["source_x0"] for r in pq.read_table(dest/"transforms.parquet").to_pylist()}=={17}
+
+    assert s["patches_with_scores"]==1 and s["coarse_hypotheses"]>0
+    dest_wide,s_wide=o.run(root,plan,mp,cat_path,gp,scene=GRD,reserve=1_000_000_000,strategy="global")
+    assert dest_wide!=dest and s_wide["dual_band_transform_candidates"]==1

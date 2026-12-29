@@ -3,7 +3,7 @@
 Only selected XML members are decompressed and individually rehashed against
 the original receipt-bound inventory. Measurement rasters are not extracted.
 """
-from collections import Counter
+from collections import Counter, defaultdict
 from contextlib import contextmanager
 import hashlib
 import json
@@ -21,13 +21,14 @@ from .planning import Product, paths as pilot_paths
 
 LEGACY_SCHEMA="opensarship-sentinel1-source-metadata-v1"
 V2_SCHEMA="opensarship-sentinel1-source-metadata-v2"
-SCHEMA="opensarship-sentinel1-source-metadata-v3"
-SUPPORTED_SCHEMAS=(LEGACY_SCHEMA,V2_SCHEMA,SCHEMA)
+V3_SCHEMA="opensarship-sentinel1-source-metadata-v3"
+SCHEMA="opensarship-sentinel1-source-metadata-v4"
+SUPPORTED_SCHEMAS=(LEGACY_SCHEMA,V2_SCHEMA,V3_SCHEMA,SCHEMA)
 MAX_XML_BYTES=64*1024**2
-POLICY="verified-member-sha256; SAFE zero-based pixel centers; no calibration or geolocation correction"
+POLICY="verified-member-sha256; SAFE zero-based pixel centers; SLC complete terminal burst tie-point row preserved as non-raster boundary support; no calibration or geolocation correction"
 SPECS={
     "products":"scene_id:s uuid:s product_type:s archive_path:s archive_sha256:s inventory_sha256:s status:s error:s measurement_count:i",
-    "measurements":"scene_id:s uuid:s measurement_path:s measurement_sha256:s annotation_path:s annotation_sha256:s calibration_path:s calibration_sha256:s noise_path:s noise_sha256:s polarization:s swath:s width_px:i height_px:i range_pixel_spacing_m:f azimuth_pixel_spacing_m:f azimuth_time_interval_s:f slant_range_time_s:f incidence_mid_deg:f pixel_value:s status:s review_reasons:s geolocation_points:i bursts:i",
+    "measurements":"scene_id:s uuid:s measurement_path:s measurement_sha256:s annotation_path:s annotation_sha256:s calibration_path:s calibration_sha256:s noise_path:s noise_sha256:s polarization:s swath:s width_px:i height_px:i range_pixel_spacing_m:f azimuth_pixel_spacing_m:f azimuth_time_interval_s:f slant_range_time_s:f incidence_mid_deg:f pixel_value:s status:s review_reasons:s geolocation_points:i geolocation_terminal_boundary_points:i bursts:i",
     "fields":"scene_id:s measurement_path:s member_path:s member_sha256:s xpath:s field:s raw_value:s numeric_value:f text_value:s unit:s status:s",
     "geolocation_points":"scene_id:s measurement_path:s member_path:s member_sha256:s xpath:s line:i pixel:i latitude:f longitude:f height_m:f incidence_deg:f elevation_deg:f azimuth_time_utc:s slant_range_time_s:f raw_fields_json:s status:s review_reasons:s",
     "orbit_vectors":"scene_id:s measurement_path:s member_path:s member_sha256:s xpath:s time_utc:s position_x_m:f position_y_m:f position_z_m:f velocity_x_m_s:f velocity_y_m_s:f velocity_z_m_s:f raw_fields_json:s status:s",
@@ -184,6 +185,39 @@ def point_rows(node,base,width,height):
     return result
 
 
+def classify_slc_terminal(points,width,height,lines_per_burst,samples_per_burst,bursts):
+    """Classify a complete source-native terminal row without changing coordinates.
+
+    The SLC geolocation annotation's last row describes the end of the last
+    burst (S1-RS-MDA-52-7441, geolocation grid DSR). The row at line=height
+    is *not* an addressable raster pixel center. Require coherent burst
+    dimensions, a rectangular grid spanning full range, and no other defect.
+    Do not generalize this exception to GRD, nonterminal points, or SLC
+    interpolation across burst overlaps.
+    """
+    if not (width and height and lines_per_burst and samples_per_burst==width and
+            bursts and all(b["status"]=="present" for b in bursts) and
+            height==lines_per_burst*len(bursts)):
+        return 0
+    terminal=[p for p in points if p["line"]==height]
+    if not terminal or any(p["status"]!="review" or p["review_reasons"]!="geolocation_line_one_past_end" for p in terminal):
+        return 0
+    interior=[p for p in points if p["line"]!=height]
+    if not interior or any(p["status"]!="present" for p in interior):
+        return 0
+    columns=sorted(p["pixel"] for p in terminal)
+    rows=defaultdict(list)
+    for p in interior:rows[p["line"]].append(p["pixel"])
+    # Each native azimuth grid row must use exactly the same unique
+    # full-width range knots. Preserve the vendor terminal coordinates.
+    if (len(columns)<2 or columns[0]!=0 or columns[-1]!=width-1 or len(set(columns))!=len(columns)
+            or len(rows)!=len(bursts) or min(rows)!=0 or any(sorted(v)!=columns for v in rows.values())):
+        return 0
+    for p in terminal:
+        p.update(status="slc_terminal_boundary_support",review_reasons=None)
+    return len(terminal)
+
+
 def orbit_rows(node,base):
     path="generalAnnotation/orbitList/orbit"
     items,status=collection(node,path)
@@ -240,11 +274,13 @@ def annotation(raw,product,measurement,annotation_path,sha):
     points=point_rows(node,base,v["width_px"],v["height_px"])
     orbits=orbit_rows(node,base)
     bursts=burst_rows(node,base,v["lines_per_burst"],v["samples_per_burst"])
+    boundary=classify_slc_terminal(points,v["width_px"],v["height_px"],v["lines_per_burst"],v["samples_per_burst"],bursts) if kind=="SLC" and not identity_conflict and geometry_ok else 0
     status=("annotation_identity_conflict" if identity_conflict else "metadata_parsed" if geometry_ok and points and
-        all(p["status"]=="present" for p in points) and (kind!="SLC" or bursts and all(b["status"]=="present" for b in bursts)) else "partial_metadata")
+        all(p["status"] in ("present","slc_terminal_boundary_support") for p in points) and (kind!="SLC" or bursts and all(b["status"]=="present" for b in bursts)) else "partial_metadata")
     accepted={k:v[k] for k in ("swath","width_px","height_px","range_pixel_spacing_m","azimuth_pixel_spacing_m",
                                "azimuth_time_interval_s","slant_range_time_s","incidence_mid_deg","pixel_value")}
     accepted["polarization"]=pol
+    accepted["geolocation_terminal_boundary_points"]=boundary
     reasons=[]
     if identity_conflict:
         reasons.extend("identity_"+k for k,x in expected.items() if v[k] is not None and v[k]!=x)
@@ -388,8 +424,11 @@ def run(root,plan_path):
         for r in (m.get("review_reasons") or "").split(";") if r).items())})
     # Persist compact point-level diagnostics separately for review without exporting
     # the entire field provenance relation as CSV.
-    tables["geolocation_review"]=[r for r in tables["geolocation_points"] if r["status"]!="present"]
-    specs=dict(SPECS,geolocation_review=SPECS["geolocation_points"])
+    tables["geolocation_review"]=[r for r in tables["geolocation_points"] if r["status"] not in ("present","slc_terminal_boundary_support")]
+    tables["slc_terminal_boundary"]=[r for r in tables["geolocation_points"] if r["status"]=="slc_terminal_boundary_support"]
+    specs=dict(SPECS,geolocation_review=SPECS["geolocation_points"],slc_terminal_boundary=SPECS["geolocation_points"])
     summary["geolocation_review_points"]=len(tables["geolocation_review"])
+    summary["slc_terminal_boundary_points"]=len(tables["slc_terminal_boundary"])
+    summary["slc_terminal_boundary_measurements"]=sum(bool(m.get("geolocation_terminal_boundary_points")) for m in tables["measurements"])
     return snapshots.publish(root,("enhancements","sentinel1","metadata"),SCHEMA,
-        dict(plan=bulk._plan_ref(root,plan),policy=POLICY),specs,tables,summary,csv_tables=("products","measurements","geolocation_review"))
+        dict(plan=bulk._plan_ref(root,plan),policy=POLICY),specs,tables,summary,csv_tables=("products","measurements","geolocation_review","slc_terminal_boundary"))

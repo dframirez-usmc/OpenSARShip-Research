@@ -105,3 +105,64 @@ def test_metadata_precise_grid_review_reasons():
     assert set(r["review_reasons"].split(";"))=={"geolocation_list_count_or_empty","geolocation_line_one_past_end",
         "geolocation_pixel_one_past_end","geolocation_latitude_out_of_bounds"}
     assert r["status"]=="review"
+
+
+def test_center_prior_exact_flip_and_full_patch_independent_evidence():
+    rng=np.random.default_rng(19)
+    source=rng.integers(1,65000,size=(120,130),dtype=np.uint16)
+    chip=source[31:61,42:82][::-1,::-1].astype(float)*3+15
+    idx=o.centered_index(source,[(60,45),(90,80)],chip.shape,4)
+    proposals,info,status=o.centered_proposals(chip,idx)
+    assert status=="center_search_completed" and info["coarse_hypotheses"]>0
+    full=[(name,x,y,o.score(dict(o.orientations(chip))[name],source[y:y+30,x:x+40])) for name,x,y,_ in proposals]
+    high=[r for r in full if r[-1]["status"]=="provisional_high_concordance"]
+    assert len(high)==1 and high[0][:3]==("flip_xy",42,31)
+    # Sparse features alone can be identical, yet full patch evidence rejects.
+    altered=chip.copy()
+    yy,xx=o.sample_positions(chip.shape)
+    keep=np.zeros(chip.shape,dtype=bool);keep[yy,xx]=True
+    altered[~keep]=rng.integers(0,100,size=np.count_nonzero(~keep))
+    assert o.score(altered[::-1,::-1],source[31:61,42:82])["status"]=="search_candidate_review"
+
+
+def test_center_prior_caps_and_no_valid_origins(monkeypatch):
+    source=np.arange(10000).reshape(100,100)
+    chip=source[20:50,20:50]
+    no=o.centered_index(source,[],chip.shape,8)
+    assert o.centered_proposals(chip,no)[2]=="center_no_valid_origins"
+    monkeypatch.setitem(o.POLICY,"center_max_origins",1)
+    cap=o.centered_index(source,[(34.5,34.5)],chip.shape,8)
+    assert o.centered_proposals(chip,cap)[2]=="center_origin_cap_review"
+    monkeypatch.setitem(o.POLICY,"center_max_origins",250_000)
+    monkeypatch.setitem(o.POLICY,"max_proposals",2)
+    idx=o.centered_index(source,[(34.5,34.5)],chip.shape,2)
+    assert o.centered_proposals(chip,idx)[2]=="center_proposal_cap_review"
+
+
+def terminal_grid():
+    return [dict(line=y,pixel=x,status="review" if y==20 else "present",
+                 review_reasons="geolocation_line_one_past_end" if y==20 else None)
+            for y in (0,10,20) for x in (0,5,9)]
+
+
+def test_complete_slc_terminal_boundary_preserved():
+    p=terminal_grid();bursts=[dict(status="present")]*2
+    assert metadata.classify_slc_terminal(p,10,20,10,10,bursts)==3
+    assert [r["line"] for r in p if r["status"]=="slc_terminal_boundary_support"]==[20]*3
+    assert all(r["review_reasons"] is None for r in p)
+    # This is not an addressable raster coordinate or a generic GRD grid.
+    with pytest.raises(ValueError):
+        g.Grid([dict(r,latitude=0,longitude=0) for r in p],10,20)
+
+
+@pytest.mark.parametrize("defect",["missing","duplicate","bad_reason","burst_size","bad_burst","bad_interior"])
+def test_slc_terminal_boundary_rejects_other_defects(defect):
+    p=terminal_grid();bursts=[dict(status="present")]*2;lines=10
+    if defect=="missing":p.pop()
+    elif defect=="duplicate":p.append(p[-1].copy())
+    elif defect=="bad_reason":p[-1]["review_reasons"]+=";other"
+    elif defect=="burst_size":lines=9
+    elif defect=="bad_burst":bursts[0]=dict(status="review")
+    elif defect=="bad_interior":p[0]["status"]="review"
+    assert metadata.classify_slc_terminal(p,10,20,lines,10,bursts)==0
+    assert not any(r["status"]=="slc_terminal_boundary_support" for r in p)

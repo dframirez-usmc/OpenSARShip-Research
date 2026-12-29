@@ -1,7 +1,7 @@
-"""Offline direct OSSDD-to-original GRD registration, no canonical chip seeds.
+"""Offline direct OSSDD-to-original GRD registration.
 
-Ordinal anchors propose integer translations in a tiled source scan; full
-patch affine radiometric agreement is separately scored. No label transfer.
+Native chip centers can bound proposals; the wide ordinal scan uses no centers.
+Both independently score full-patch source radiometry. No label transfer.
 """
 from collections import Counter, defaultdict
 from itertools import combinations
@@ -17,21 +17,26 @@ from ..runtime import progress
 from ..split_exports import require
 from . import bulk, geolocation as geo, metadata, registration, snapshots
 
-SCHEMA="opensarship-sentinel1-ossdd-registration-v1"
-POLICY=dict(anchors=8,minimum_anchors=3,max_occurrences=128,max_proposals=128,tile=768,
+LEGACY_SCHEMA="opensarship-sentinel1-ossdd-registration-v1"
+SCHEMA="opensarship-sentinel1-ossdd-registration-v2"
+POLICY=dict(anchors=12,minimum_anchors=3,max_occurrences=256,max_proposals=128,tile=768,
+            center_radius=8,center_max_origins=250_000,center_top_per_orientation=2,center_coarse_threshold=.995,
             orientations=list(registration.ORIENTATIONS),minimum_ncc=.999,max_affine_residual=.045,
-            interpretation="conditional ordinal proposal search and complete positive-affine pixel agreement; no global uniqueness or calibration")
+            interpretation="center-prior sparse screen or wide ordinal proposal search, independently score entire source patch; conditional candidates, no global uniqueness or calibration")
 SPECS={
-    "searches":"patch_id:s raster_id:s scene_id:s polarization:s chip_sha256:s measurement_path:s measurement_sha256:s orientations_indexed:i anchors:i capped_anchor_codes:i proposals:i scored:i high_candidates:i status:s error:s",
-    "registrations":"patch_id:s raster_id:s scene_id:s polarization:s chip_sha256:s measurement_path:s measurement_sha256:s chip_width:i chip_height:i source_x0:i source_y0:i orientation:s anchor_support:i ncc:f affine_normalized_rmse:f gain:f intercept:f exact_pixel_fraction:f status:s",
-    "patch_consistency":"patch_id:s candidate_scene_count:i searched_bands:i high_candidates:i status:s scene_id:s source_x0:i source_y0:i orientation:s",
+    "searches":"patch_id:s raster_id:s scene_id:s polarization:s chip_sha256:s measurement_path:s measurement_sha256:s search_scope:s orientations_indexed:i anchors:i capped_anchor_codes:i usable_anchor_orientations:i source_centers:i center_radius_px:i coarse_origins:i coarse_hypotheses:i coarse_peak_ncc:f proposals:i scored:i high_candidates:i status:s error:s",
+    "registrations":"patch_id:s raster_id:s scene_id:s polarization:s chip_sha256:s measurement_path:s measurement_sha256:s chip_width:i chip_height:i source_x0:i source_y0:i orientation:s proposal_method:s anchor_support:i coarse_ncc:f ncc:f affine_normalized_rmse:f gain:f intercept:f exact_pixel_fraction:f status:s",
+    "patch_consistency":"patch_id:s candidate_scene_count:i searched_bands:i high_candidates:i search_scope:s status:s scene_id:s source_x0:i source_y0:i orientation:s",
     "transforms":"patch_id:s "+geo.TRANSFORM_FIELDS,
     "coordinates":"patch_id:s "+geo.POINT_FIELDS,
     "overlaps":"patch_id:s ossdd_raster_id:s observation_id:s native_raster_id:s scene_id:s polarization:s measurement_sha256:s intersection_pixels:i native_center_ossdd_x:f native_center_ossdd_y:f native_center_inside:b status:s",
 }
-# Eleven fixed positions in a 3x4 neighborhood; 55 strict pair bits.
-SAMPLES=tuple((y,x) for y in range(3) for x in range(4) if (y,x)!=(1,1))
-PAIRS=tuple(combinations(range(len(SAMPLES)),2))
+# Two disjoint 8-sample orderings spanning a 17x17 footprint (56 bits).
+# Widely separated samples reduce strongly correlated adjacent-raster codes.
+SAMPLES=((0,0),(0,11),(5,5),(5,16),(10,0),(10,11),(16,5),(16,16),
+         (0,5),(0,16),(5,0),(5,11),(10,5),(10,16),(16,0),(16,11))
+PAIRS=tuple(combinations(range(8),2))+tuple(combinations(range(8,16),2))
+HALO_Y=max(y for y,x in SAMPLES);HALO_X=max(x for y,x in SAMPLES)
 INVALID=np.uint64(2**64-1)
 
 
@@ -51,7 +56,7 @@ def ordinal(samples):
 
 def field(a):
     h,w=a.shape
-    return ordinal([a[y:y+h-2,x:x+w-3] for y,x in SAMPLES])
+    return ordinal([a[y:y+h-HALO_Y,x:x+w-HALO_X] for y,x in SAMPLES])
 
 
 def orientations(a):
@@ -61,19 +66,22 @@ def orientations(a):
 def anchors(a):
     """Spatially spread deterministic sample of distinctive, strict orderings."""
     h,w=a.shape
-    if h<3 or w<4 or not np.isfinite(a).all():
+    if h<=HALO_Y or w<=HALO_X or not np.isfinite(a).all():
         return []
-    yy,xx=np.meshgrid(np.unique(np.linspace(0,h-3,min(h-2,24),dtype=int)),
-                      np.unique(np.linspace(0,w-4,min(w-3,24),dtype=int)),indexing="ij")
+    yy,xx=np.meshgrid(np.unique(np.linspace(0,h-HALO_Y-1,min(h-HALO_Y,32),dtype=int)),
+                      np.unique(np.linspace(0,w-HALO_X-1,min(w-HALO_X,32),dtype=int)),indexing="ij")
     y,x=yy.ravel(),xx.ravel()
     samples=[a[y+dy,x+dx] for dy,dx in SAMPLES]
     codes=ordinal(samples)
     contrast=np.ptp(np.stack(samples).astype(np.float64),axis=0)
-    order=np.lexsort((x,y,-contrast))
+    _,inv,frequency=np.unique(codes,return_inverse=True,return_counts=True)
+    # Prefer rare local signatures over the extreme-contrast bias of v1.
+    order=np.lexsort((x,y,-contrast,frequency[inv]))
+    spacing=max(1,min(8,(min(h,w)-max(HALO_X,HALO_Y))//4))
     result=[];seen=set()
     for i in order:
         k=int(codes[i]);xi,yi=int(x[i]),int(y[i])
-        if k==int(INVALID) or k in seen or any(max(abs(xi-u),abs(yi-v))<8 for _,u,v in result):
+        if k==int(INVALID) or k in seen or any(max(abs(xi-u),abs(yi-v))<spacing for _,u,v in result):
             continue
         result.append((k,xi,yi));seen.add(k)
         if len(result)==POLICY["anchors"]:
@@ -93,9 +101,9 @@ def scan(source,keys,tile=None):
     if not len(q):
         return hits,capped
     h,w=source.shape
-    for y in progress(range(0,max(0,h-2),tile),desc="Scan GRD anchor tiles"):
-        for x in range(0,max(0,w-3),tile):
-            a=source[y:min(y+tile+2,h),x:min(x+tile+3,w)]
+    for y in progress(range(0,max(0,h-HALO_Y),tile),desc="Scan GRD anchor tiles"):
+        for x in range(0,max(0,w-HALO_X),tile):
+            a=source[y:min(y+tile+HALO_Y,h),x:min(x+tile+HALO_X,w)]
             codes=field(a)
             flat=codes.ravel()
             pos=np.searchsorted(q,flat)
@@ -127,17 +135,111 @@ def proposals(anchor_sets,hits,capped,shape,chip_shape):
     return out,cap_count
 
 
+def sample_positions(shape):
+    """Same stratified relative sample coordinates for every patch of a shape."""
+    h,w=shape
+    yy,xx=np.meshgrid(np.unique(np.linspace(0,h-1,min(8,h),dtype=int)),
+                      np.unique(np.linspace(0,w-1,min(8,w),dtype=int)),indexing="ij")
+    return yy.ravel(),xx.ravel()
+
+
+def centered_index(source,centers,shape,radius):
+    """Bounded source-window screen around measured native chip centers.
+
+    Only geometric proposal locations are inherited; all intensity evidence
+    is computed from absolute original source pixels and the OSSDD patch.
+    Return candidate origins and normalized source feature rows; capped search
+    is explicitly withheld, not silently truncated.
+    """
+    h,w=shape;sh,sw=source.shape
+    origins=set()
+    for cx,cy in centers:
+        x=float(cx)-(w-1)/2;y=float(cy)-(h-1)/2
+        for j in range(max(0,math.floor(y)-radius),min(sh-h,math.ceil(y)+radius)+1):
+            for i in range(max(0,math.floor(x)-radius),min(sw-w,math.ceil(x)+radius)+1):
+                origins.add((i,j))
+                if len(origins)>POLICY["center_max_origins"]:
+                    return None,None,None,"center_origin_cap_review"
+    if not origins:
+        return None,None,None,"center_no_valid_origins"
+    xy=np.asarray(sorted(origins),dtype=np.int32)
+    yy,xx=sample_positions(shape)
+    features=np.empty((len(xy),len(yy)),dtype=np.float32)
+    valid=np.zeros(len(xy),dtype=bool)
+    for start in range(0,len(xy),8192):
+        end=min(start+8192,len(xy));q=xy[start:end]
+        a=np.asarray(source[q[:,1,None]+yy,q[:,0,None]+xx],dtype=np.float32)
+        finite=np.isfinite(a).all(axis=1)
+        a-=a.mean(axis=1,keepdims=True)
+        norm=np.linalg.norm(a,axis=1)
+        ok=finite & np.isfinite(norm) & (norm>0)
+        features[start:end]=np.divide(a,norm[:,None],out=np.zeros_like(a),where=ok[:,None])
+        valid[start:end]=ok
+    return xy,features,valid,"center_indexed"
+
+
+def centered_proposals(chip,index):
+    """Score sparse source samples and shortlist full-patch evaluations.
+
+    Keep top hypotheses even at poor coarse NCC so failure can be diagnosed;
+    additionally retain all promising hypotheses, subject to explicit cap.
+    """
+    xy,features,valid,state=index
+    info=dict(coarse_origins=0,coarse_hypotheses=0,coarse_peak_ncc=None)
+    if state!="center_indexed":return [],info,state
+    yy,xx=sample_positions(chip.shape)
+    info["coarse_origins"]=len(xy)
+    pending=[];coarse_high=0;orient_count=0
+    for orientation,a in orientations(chip):
+        v=np.asarray(a[yy,xx],dtype=np.float32)
+        v-=v.mean();norm=np.linalg.norm(v)
+        if not np.isfinite(norm) or norm<=0:continue
+        v/=norm
+        scores=np.einsum("ij,j->i",features,v)
+        scores[~valid]=-np.inf
+        finite=np.flatnonzero(np.isfinite(scores))
+        if not len(finite):continue
+        orient_count+=1
+        info["coarse_hypotheses"]+=len(finite)
+        peak=float(np.clip(np.max(scores[finite]),-1,1))
+        info["coarse_peak_ncc"]=peak if info["coarse_peak_ncc"] is None else max(info["coarse_peak_ncc"],peak)
+        hot=finite[scores[finite]>=POLICY["center_coarse_threshold"]]
+        coarse_high+=len(hot)
+        if coarse_high>POLICY["max_proposals"]:return [],info,"center_proposal_cap_review"
+        # Deterministic shortlist including ties at the top threshold.
+        k=min(len(finite),POLICY["center_top_per_orientation"])
+        threshold=np.partition(scores[finite],len(finite)-k)[len(finite)-k]
+        top=finite[scores[finite]>=threshold]
+        picks=np.union1d(top,hot)
+        if len(pending)+len(picks)>POLICY["max_proposals"]:return [],info,"center_proposal_cap_review"
+        for ix in picks:
+            x,y=map(int,xy[ix])
+            pending.append((orientation,x,y,float(np.clip(scores[ix],-1,1))))
+    if not pending:return [],info,"center_no_finite_coarse_scores"
+    return pending,info,"center_search_completed" if orient_count==4 else "center_search_incomplete_review"
+
+
+def native_centers(native):
+    groups=defaultdict(set)
+    for r in native:
+        if r.get("status")!="provisional_pixel_transform":continue
+        x=r["source_x0"]+(r["width_px"]-1)/2;y=r["source_y0"]+(r["height_px"]-1)/2
+        groups[(r["scene_id"],r["polarization"],r["measurement_sha256"])].add((x,y))
+    return {k:sorted(v) for k,v in groups.items()}
+
+
 def score(chip,window):
     a=np.asarray(chip,dtype=np.float64).ravel();b=np.asarray(window,dtype=np.float64).ravel()
     if a.size<64 or a.shape!=b.shape or not (np.isfinite(a).all() and np.isfinite(b).all()):
         return dict(status="nonfinite_or_small_window_review")
     am,bm=float(a.mean()),float(b.mean())
     aa,bb=a-am,b-bm
-    va,vb=float(np.dot(aa,aa)),float(np.dot(bb,bb))
+    va,vb=float(np.einsum("i,i->",aa,aa)),float(np.einsum("i,i->",bb,bb))
     if not (va>0 and vb>0 and math.isfinite(va) and math.isfinite(vb)):
         return dict(status="constant_or_invalid_window_review")
-    ab=float(np.dot(aa,bb));ncc=float(np.clip(ab/math.sqrt(va*vb),-1,1));gain=ab/vb
-    residual=float(np.linalg.norm(aa-gain*bb)/math.sqrt(va))
+    ab=float(np.einsum("i,i->",aa,bb));ncc=float(np.clip(ab/math.sqrt(va*vb),-1,1));gain=ab/vb
+    err=aa-gain*bb
+    residual=math.sqrt(float(np.einsum("i,i->",err,err))/va)
     high=gain>0 and ncc>=POLICY["minimum_ncc"] and residual<=POLICY["max_affine_residual"]
     return dict(ncc=ncc,affine_normalized_rmse=residual,gain=gain,intercept=am-gain*bm,
                 exact_pixel_fraction=float(np.mean(a==b)),status="provisional_high_concordance" if high else "search_candidate_review")
@@ -145,7 +247,7 @@ def score(chip,window):
 
 def band_candidates(rows,searches):
     """Strict independent band consensus, retaining all ambiguities and caps."""
-    if not searches or any(s["status"]!="search_completed" for s in searches):
+    if not searches or any(s["status"] not in ("search_completed","search_completed_filtered_anchors","center_search_completed") for s in searches):
         return [],"incomplete_search_review"
     bands=defaultdict(list)
     for r in rows:
@@ -188,9 +290,11 @@ def overlap_rows(ossdd,native):
                 status="provisional_common_source_window_overlap")
 
 
-def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scene=None,reserve=25_000_000_000):
+def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scene=None,reserve=25_000_000_000,strategy="centered",center_radius=8):
     import pyarrow.parquet as pq
     root=acq.filesystem_root(Path(root));plan=bulk.open_plan(root,plan_path)
+    require(strategy in ("centered","global"),"Unsupported source search strategy")
+    require(type(center_radius) is int and 0<=center_radius<=32,"Center radius must be 0–32 pixels")
     require(type(reserve) is int and reserve>=1_000_000_000,"Scratch reserve must be at least 1 GB")
     mp,_,mr=geo.component(root,metadata_path,"metadata",metadata.SUPPORTED_SCHEMAS,plan)
     gp,gm,gr=geo.component(root,geolocation_path,"geolocation",(geo.SCHEMA,),plan)
@@ -216,6 +320,10 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
         if m["status"]=="metadata_parsed":
             by_band[m["scene_id"],m["polarization"]].append(m)
     grids=geo.grids_for(measures,pq.read_table(mp/"geolocation_points.parquet").to_pylist())
+    native=pq.read_table(gp/"transforms.parquet").to_pylist()
+    center_groups=native_centers(native)
+    # Bind the search strategy and scope in every row and the new manifest.
+    scope="native_center_prior" if strategy=="centered" else "wide_ordinal_global"
     tables={k:[] for k in SPECS}
     links=defaultdict(set);groups=defaultdict(list)
     for link in catalog.read("product_candidates").to_pylist():
@@ -236,36 +344,62 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
         for pr in sorted(prs,key=lambda r:r["raster_id"]):
             rid=pr["raster_id"];f=files[pr["file_id"]]
             row=dict(patch_id=pr["patch_id"],raster_id=rid,scene_id=sid,polarization=pol,chip_sha256=f["sha256"],
-                     orientations_indexed=0,anchors=0,capped_anchor_codes=0,proposals=0,scored=0,high_candidates=0)
+                     search_scope=scope,orientations_indexed=0,anchors=0,capped_anchor_codes=0,usable_anchor_orientations=0,
+                     source_centers=0,center_radius_px=center_radius if strategy=="centered" else None,coarse_origins=0,coarse_hypotheses=0,
+                     proposals=0,scored=0,high_candidates=0)
             base[rid]=row;searches.append(row)
             if len(ms)!=1 or cat["status"]!="eligible":
                 row.update(status="source_measurement_unavailable");continue
             row.update(measurement_path=ms[0]["measurement_path"],measurement_sha256=ms[0]["measurement_sha256"])
             try:
                 a=read_patch(root,extract,pr,f)
-                sets={o:pts for o,b in orientations(a) if len(pts:=anchors(b))>=POLICY["minimum_anchors"]}
-                row.update(orientations_indexed=len(sets),anchors=sum(map(len,sets.values())),status="indexed" if sets else "insufficient_anchors")
-                if sets:
+                sets={o:pts for o,b in orientations(a) if len(pts:=anchors(b))>=POLICY["minimum_anchors"]} if strategy=="global" else {}
+                row.update(orientations_indexed=len(sets) if strategy=="global" else 4,anchors=sum(map(len,sets.values())),
+                           status="indexed" if sets or strategy=="centered" else "insufficient_anchors")
+                if sets or strategy=="centered":
                     query[rid]=(pr,sets,a.shape)
             except (OSError,ValueError,KeyError,RuntimeError) as exc:
                 row.update(status="patch_raster_review",error=str(exc)[:240])
         if query:
             try:
                 with registration.measurement_array(root,bulk._product(source_row,cat),ms[0],scratch,reserve) as source:
-                    hits,capped=scan(source,{k for _,sets,_ in query.values() for pts in sets.values() for k,_,_ in pts})
-                    for rid,(pr,sets,shape) in progress(sorted(query.items()),desc="Score OSSDD patch proposals"):
-                        row=base[rid];ps,cc=proposals(sets,hits,capped,source.shape,shape)
-                        row.update(proposals=len(ps),capped_anchor_codes=cc)
-                        if len(ps)>POLICY["max_proposals"]:
-                            row.update(status="proposal_cap_review");continue
-                        a=read_patch(root,extract,pr,files[pr["file_id"]])
-                        imgs=dict(orientations(a));h,w=a.shape
-                        for o,x,y,support in ps:
-                            r=score(imgs[o],source[y:y+h,x:x+w])
-                            tables["registrations"].append(dict(**{k:row[k] for k in ("patch_id","raster_id","scene_id","polarization","chip_sha256","measurement_path","measurement_sha256")},
-                                chip_width=w,chip_height=h,source_x0=x,source_y0=y,orientation=o,anchor_support=support,**r))
-                            row["scored"]+=r.get("ncc") is not None;row["high_candidates"]+=r["status"]=="provisional_high_concordance"
-                        row["status"]="search_completed" if not cc and len(sets)==4 and row["scored"]==len(ps) else "search_completed_with_limits"
+                    if strategy=="global":
+                        hits,capped=scan(source,{k for _,sets,_ in query.values() for pts in sets.values() for k,_,_ in pts})
+                    centers=center_groups.get((sid,pol,ms[0]["measurement_sha256"]),())
+                    # One shape cache at a time prevents memory scaling with
+                    # the number of distinct patch dimensions.
+                    current_shape=None;index=None
+                    ordered=sorted(query.items(),key=lambda item:(item[1][2],item[0]))
+                    for rid,(pr,sets,shape) in progress(ordered,desc="Score OSSDD patch proposals"):
+                        row=base[rid]
+                        try:
+                            a=read_patch(root,extract,pr,files[pr["file_id"]])
+                            imgs=dict(orientations(a));h,w=a.shape
+                            if strategy=="centered":
+                                row["source_centers"]=len(centers)
+                                if shape!=current_shape:
+                                    index=centered_index(source,centers,shape,center_radius)
+                                    current_shape=shape
+                                ps,info,state=centered_proposals(a,index)
+                                row.update(info,status=state)
+                                candidates=[(o,x,y,None,coarse) for o,x,y,coarse in ps]
+                            else:
+                                ps,cc=proposals(sets,hits,capped,source.shape,shape)
+                                usable=sum(sum(k not in capped for k,_,_ in pts)>=POLICY["minimum_anchors"] for pts in sets.values())
+                                row.update(capped_anchor_codes=cc,usable_anchor_orientations=usable)
+                                if len(ps)>POLICY["max_proposals"]:
+                                    row.update(proposals=len(ps),status="proposal_cap_review");continue
+                                state=("search_completed_filtered_anchors" if cc else "search_completed") if usable==4 else "search_completed_with_limits"
+                                candidates=[(o,x,y,support,None) for o,x,y,support in ps]
+                            row["proposals"]=len(candidates)
+                            for o,x,y,support,coarse in candidates:
+                                r=score(imgs[o],source[y:y+h,x:x+w])
+                                tables["registrations"].append(dict(**{k:row[k] for k in ("patch_id","raster_id","scene_id","polarization","chip_sha256","measurement_path","measurement_sha256")},
+                                    chip_width=w,chip_height=h,source_x0=x,source_y0=y,orientation=o,proposal_method=scope,anchor_support=support,coarse_ncc=coarse,**r))
+                                row["scored"]+=r.get("ncc") is not None;row["high_candidates"]+=r["status"]=="provisional_high_concordance"
+                            row["status"]=state if row["scored"]==len(candidates) else "unscored_proposal_review"
+                        except (OSError,ValueError,KeyError,RuntimeError) as exc:
+                            row.update(status="patch_search_review",error=str(exc)[:240])
             except (OSError,ValueError,KeyError,RuntimeError) as exc:
                 for rid in query:
                     base[rid].update(status="source_or_patch_search_review",error=str(exc)[:240])
@@ -285,7 +419,7 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
         elif not patches[pid]["complete"] or not patches[pid]["pair_shape_agrees"]:
             chosen=[];status="source_patch_structure_review"
         summary=dict(patch_id=pid,candidate_scene_count=len(links[pid]),searched_bands=len(ss),
-                     high_candidates=sum(r["status"]=="provisional_high_concordance" for r in rows),status=status)
+                     high_candidates=sum(r["status"]=="provisional_high_concordance" for r in rows),search_scope=scope,status=status)
         if chosen:
             r=chosen[0];summary.update(scene_id=r["scene_id"],source_x0=r["source_x0"],source_y0=r["source_y0"],orientation=r["orientation"])
         tables["patch_consistency"].append(summary)
@@ -296,15 +430,19 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
             t=geo.transform(dict(r,peak_margin=None,normalized_rmse=None),measures[key])
             tables["transforms"].append(dict(patch_id=pid,**t))
             tables["coordinates"].extend(dict(patch_id=pid,**p) for p in geo.coordinate_rows(t,grids.get(key)))
-    tables["overlaps"]=list(overlap_rows(tables["transforms"],pq.read_table(gp/"transforms.parquet").to_pylist()))
+    tables["overlaps"]=list(overlap_rows(tables["transforms"],native))
     require(ov.ref(root,mp)==mr and ov.ref(root,gp)==gr and ov.ref(root,catalog.directory)["sha256"]==catalog.sha and ov.ref(root,comp.directory)==ident["component"],
             "Registration inputs changed")
-    summary=dict(patches=len(patches),patch_band_searches=len(tables["searches"]),scored_candidates=sum(s["scored"] for s in tables["searches"]),
+    summary=dict(patches=len(patches),patch_band_searches=len(tables["searches"]),
+        coarse_hypotheses=sum(s["coarse_hypotheses"] for s in tables["searches"]),
+        patches_with_scores=len({s["patch_id"] for s in tables["searches"] if s["scored"]}),
+        patches_with_high_candidates=len({s["patch_id"] for s in tables["searches"] if s["high_candidates"]}),
+        scored_candidates=sum(s["scored"] for s in tables["searches"]),
         high_concordance_candidates=sum(s["high_candidates"] for s in tables["searches"]),
         dual_band_transform_candidates=sum(r["status"]=="provisional_dual_band_transform" for r in tables["patch_consistency"]),
         common_source_window_overlaps=len(tables["overlaps"]),verified_registrations=0,labels_transferred=0)
     summary.update({"search_"+s:n for s,n in sorted(Counter(r["status"] for r in tables["searches"]).items())})
     summary.update({"patch_"+s:n for s,n in sorted(Counter(r["status"] for r in tables["patch_consistency"]).items())})
     return snapshots.publish(root,("enhancements","sentinel1","ossdd_registration"),SCHEMA,
-        dict(plan=bulk._plan_ref(root,plan),metadata=mr,geolocation=gr,ossdd_metadata=ov.ref(root,catalog.directory),scene=scene,policy=POLICY),
+        dict(plan=bulk._plan_ref(root,plan),metadata=mr,geolocation=gr,ossdd_metadata=ov.ref(root,catalog.directory),scene=scene,strategy=strategy,center_radius=center_radius if strategy=="centered" else None,policy=POLICY),
         SPECS,tables,summary,csv_tables=("searches","registrations","patch_consistency","transforms","overlaps"))

@@ -1,3 +1,10 @@
+# v0.22.7 — SLC terminal tie-point semantics and hierarchical OSSDD source search
+
+- Researcher-reported v0.22.6: 10,220/10,270 native GRD raster transform candidates, 20,101 band transforms and 100,505 geographic point candidates with no coordinate reviews. All 3,402 reviewed SLC grid points were complete terminal rows (21 knots × 162 measurements). All 5,158 OSSDD band searches were limited with zero full-patch scores.
+- Metadata v4 distinguishes a structurally consistent SLC terminal burst boundary row at line=height from malformed raster-addressed points. Preserve original coordinates and hashes; publish separate terminal-boundary evidence, without relaxing GRD bounds, allowing raster access at line=height, or implementing SLC interpolation.
+- OSSDD registration v2 adds a bounded native-center proposal prior, deterministic sparse source-window screening and independent full-patch positive-affine scores in each band, with explicit scope, caps and diagnostic outcomes. A wider full-scene ordinal option uses two separated orderings (56 bits) and retains usable uncapped anchors. Independent VV/VH geometry agreement is still mandatory; all candidates remain provisional, not global uniqueness or accepted labels.
+- The 26 supplemental same-take archives remain deferred until geolocation registration is perfected. No downloads, data rewrites or canonical/VQA/label promotion. Exact historical data evaluation, SLC burst-aware mapping and calibrated geolocation remain pending.
+
 # v0.22.6 — Native GRD geolocation and direct OSSDD common-source registration
 
 - Record workstation v0.22.5 results: 52 scenes, 102/102 source measurement groups, 40,059 scores for 10,269/10,270 native Patch rasters, 20,149 high-concordance hypotheses, 9,881 dual-polarization consistency candidates, zero disagreements reported. One chip in scene 1A44 produced four review rows. These are candidate evidence, not accepted registrations. All 162 SLC measurement reviews concern the geolocation grid; burst-validity issues were not reported.
