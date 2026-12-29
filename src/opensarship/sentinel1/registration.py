@@ -227,7 +227,7 @@ def run(root,plan_path,metadata_path,*,scene=None,radius=64,reserve=25_000_000_0
     acq.check_plain(metadata_path)
     acq.check_plain(metadata_path/"manifest.json")
     schema=read_json(metadata_path/"manifest.json")["schema"]
-    require(schema in (metadata.SCHEMA,metadata.LEGACY_SCHEMA),"Unsupported source metadata schema")
+    require(schema in metadata.SUPPORTED_SCHEMAS,"Unsupported source metadata schema")
     meta=snapshots.bulk_verify(metadata_path,schema)
     require(meta["identity"]["parents"]["plan"]==bulk._plan_ref(root,plan),"Metadata parent plan differs")
     mbefore=acq.hash_file(metadata_path/"manifest.json")

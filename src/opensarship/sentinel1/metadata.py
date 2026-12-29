@@ -20,14 +20,16 @@ from . import acquisition, bulk, safe, snapshots
 from .planning import Product, paths as pilot_paths
 
 LEGACY_SCHEMA="opensarship-sentinel1-source-metadata-v1"
-SCHEMA="opensarship-sentinel1-source-metadata-v2"
+V2_SCHEMA="opensarship-sentinel1-source-metadata-v2"
+SCHEMA="opensarship-sentinel1-source-metadata-v3"
+SUPPORTED_SCHEMAS=(LEGACY_SCHEMA,V2_SCHEMA,SCHEMA)
 MAX_XML_BYTES=64*1024**2
 POLICY="verified-member-sha256; SAFE zero-based pixel centers; no calibration or geolocation correction"
 SPECS={
     "products":"scene_id:s uuid:s product_type:s archive_path:s archive_sha256:s inventory_sha256:s status:s error:s measurement_count:i",
     "measurements":"scene_id:s uuid:s measurement_path:s measurement_sha256:s annotation_path:s annotation_sha256:s calibration_path:s calibration_sha256:s noise_path:s noise_sha256:s polarization:s swath:s width_px:i height_px:i range_pixel_spacing_m:f azimuth_pixel_spacing_m:f azimuth_time_interval_s:f slant_range_time_s:f incidence_mid_deg:f pixel_value:s status:s review_reasons:s geolocation_points:i bursts:i",
     "fields":"scene_id:s measurement_path:s member_path:s member_sha256:s xpath:s field:s raw_value:s numeric_value:f text_value:s unit:s status:s",
-    "geolocation_points":"scene_id:s measurement_path:s member_path:s member_sha256:s xpath:s line:i pixel:i latitude:f longitude:f height_m:f incidence_deg:f elevation_deg:f azimuth_time_utc:s slant_range_time_s:f raw_fields_json:s status:s",
+    "geolocation_points":"scene_id:s measurement_path:s member_path:s member_sha256:s xpath:s line:i pixel:i latitude:f longitude:f height_m:f incidence_deg:f elevation_deg:f azimuth_time_utc:s slant_range_time_s:f raw_fields_json:s status:s review_reasons:s",
     "orbit_vectors":"scene_id:s measurement_path:s member_path:s member_sha256:s xpath:s time_utc:s position_x_m:f position_y_m:f position_z_m:f velocity_x_m_s:f velocity_y_m_s:f velocity_z_m_s:f raw_fields_json:s status:s",
     "bursts":"scene_id:s measurement_path:s member_path:s member_sha256:s xpath:s burst_index:i azimuth_time_utc:s azimuth_anx_time_s:f first_valid_samples_json:s last_valid_samples_json:s raw_fields_json:s status:s",
 }
@@ -157,13 +159,28 @@ def point_rows(node,base,width,height):
     for i,element in enumerate(items,1):
         v,raw=row_values(element,specs)
         a,b,lat,lon=(v[k] for k in ("line","pixel","latitude","longitude"))
-        valid=all(x is not None for x in (a,b,lat,lon,width,height)) and 0<=a<height and 0<=b<width and -90<=lat<=90 and -180<=lon<=180
+        reasons=[]
+        if status!="present":
+            reasons.append("geolocation_list_count_or_empty")
+        for name,coordinate,size in (("line",a,height),("pixel",b,width)):
+            if coordinate is None or size is None or size<=0:
+                reasons.append("geolocation_"+name+"_or_dimension_missing_invalid")
+            elif coordinate==size:
+                reasons.append("geolocation_"+name+"_one_past_end")
+            elif not 0<=coordinate<size:
+                reasons.append("geolocation_"+name+"_out_of_bounds")
+        for name,coordinate,limit in (("latitude",lat,90),("longitude",lon,180)):
+            if coordinate is None:
+                reasons.append("geolocation_"+name+"_missing_invalid")
+            elif not -limit<=coordinate<=limit:
+                reasons.append("geolocation_"+name+"_out_of_bounds")
         result.append(dict(**base,xpath="/product/"+path+f"[{i}]",**v,raw_fields_json=raw,
-                           status="present" if valid and status=="present" else "review"))
+                           status="present" if not reasons else "review",review_reasons=";".join(reasons) or None))
     keys=Counter((r["line"],r["pixel"]) for r in result)
     for r in result:
         if keys[r["line"],r["pixel"]]>1:
             r["status"]="duplicate_coordinate_review"
+            r["review_reasons"]=";".join(filter(None,(r["review_reasons"],"geolocation_duplicate_coordinates")))
     return result
 
 
@@ -235,10 +252,7 @@ def annotation(raw,product,measurement,annotation_path,sha):
         reasons.extend("geometry_"+k for k in essential if v[k] is None or (k in essential[-4:] and v[k]<=0))
     if not points:
         reasons.append("geolocation_empty")
-    if any(p["status"]=="duplicate_coordinate_review" for p in points):
-        reasons.append("geolocation_duplicate_coordinates")
-    if any(p["status"]=="review" for p in points):
-        reasons.append("geolocation_bounds_values_or_count")
+    reasons.extend(sorted({reason for point in points for reason in (point.get("review_reasons") or "").split(";") if reason}))
     if kind=="SLC":
         if not bursts:
             reasons.append("burst_empty")
@@ -372,5 +386,10 @@ def run(root,plan_path):
         slc_bursts=len(tables["bursts"]),field_provenance_rows=len(tables["fields"]),archive_payload_bytes=0,verified_registrations=0)
     summary.update({"review_"+reason:n for reason,n in sorted(Counter(r for m in tables["measurements"]
         for r in (m.get("review_reasons") or "").split(";") if r).items())})
+    # Persist compact point-level diagnostics separately for review without exporting
+    # the entire field provenance relation as CSV.
+    tables["geolocation_review"]=[r for r in tables["geolocation_points"] if r["status"]!="present"]
+    specs=dict(SPECS,geolocation_review=SPECS["geolocation_points"])
+    summary["geolocation_review_points"]=len(tables["geolocation_review"])
     return snapshots.publish(root,("enhancements","sentinel1","metadata"),SCHEMA,
-        dict(plan=bulk._plan_ref(root,plan),policy=POLICY),SPECS,tables,summary,csv_tables=("products","measurements"))
+        dict(plan=bulk._plan_ref(root,plan),policy=POLICY),specs,tables,summary,csv_tables=("products","measurements","geolocation_review"))

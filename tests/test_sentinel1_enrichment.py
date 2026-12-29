@@ -241,7 +241,7 @@ def test_metadata_review_reasons():
     raw=annotation_xml(product_type="SLC",swath="IW1",burst=True).replace(b"<line>0</line>",b"<line>8</line>").replace(b"<lastValidSample>7 -1</lastValidSample>",b"<lastValidSample>8 -1</lastValidSample>")
     v,*_,status=metadata.annotation(raw,product(SLC),"measurement/s1a-iw1-slc-vv-example.tiff","a.xml","sha")
     assert status=="partial_metadata"
-    assert set(v["review_reasons"].split(";"))=={"geolocation_bounds_values_or_count","burst_valid_samples_or_count"}
+    assert set(v["review_reasons"].split(";"))=={"geolocation_line_one_past_end","burst_valid_samples_or_count"}
 
 def test_reversed_unlabelled_channels_match_independently(tmp_path):
     root=acq.filesystem_root(tmp_path)
@@ -260,3 +260,87 @@ def test_reversed_unlabelled_channels_match_independently(tmp_path):
             evidence.append(dict(scene_id="s",observation_id="o",raster_id="r",native_channel_index=i,polarization=pol,**r))
     assert {(r["native_channel_index"],r["polarization"]) for r in evidence if r["status"]=="provisional_high_concordance"}=={(0,"VH"),(1,"VV")}
     assert registration.polarization_consistency(evidence)[0]["status"]=="provisional_consistent"
+
+
+def test_geolocation_component_binds_original_registration(tmp_path,plan):
+    from opensarship.sentinel1 import geolocation as g,snapshots
+    from opensarship.ossdd.vtor import ref
+    root=acq.filesystem_root(tmp_path)
+    p=bulk.open_plan(root,plan);parent=bulk._plan_ref(root,p)
+    measurement=dict(scene_id=GRD,measurement_path="measurement/vv.tiff",measurement_sha256="source",
+        annotation_path="annotation/vv.xml",annotation_sha256="annotation",polarization="VV",width_px=11,height_px=11,status="metadata_parsed")
+    points=[dict(scene_id=GRD,measurement_path=measurement["measurement_path"],member_path=measurement["annotation_path"],
+        member_sha256=measurement["annotation_sha256"],line=y,pixel=x,latitude=10+y/10,longitude=20+x/10,status="present")
+        for y in (0,10) for x in (0,10)]
+    mp,_=snapshots.publish(root,("enhancements","sentinel1","metadata"),metadata.SCHEMA,dict(plan=parent),
+        {k:metadata.SPECS[k] for k in ("measurements","geolocation_points")},{"measurements":[measurement],"geolocation_points":points},{})
+    row=dict(scene_id=GRD,observation_id="a",raster_id="r",native_channel_index=0,native_channel_count=1,native_polarization="VV",
+        polarization="VV",measurement_path=measurement["measurement_path"],measurement_sha256="source",
+        chip_width=3,chip_height=3,source_x0=4,source_y0=4,orientation="identity",ncc=1.,exact_pixel_fraction=1.,
+        peak_margin=.8,normalized_rmse=0.,status="provisional_high_concordance")
+    rp,_=snapshots.publish(root,("enhancements","sentinel1","registration"),registration.SCHEMA,
+        dict(plan=parent,metadata_path=mp.relative_to(root).as_posix(),metadata_manifest_sha256=ref(root,mp)["sha256"]),
+        {"registrations":registration.SPECS["registrations"]},{"registrations":[row]},{})
+    dest,s=g.run(root,plan,mp,rp)
+    assert s["pixel_transform_candidates"]==1 and s["geolocation_candidates"]==5
+    center=next(r for r in pq.read_table(dest/"coordinates.parquet").to_pylist() if r["point_kind"]=="chip_center")
+    assert center["latitude"]==pytest.approx(10.5) and center["longitude"]==pytest.approx(20.5)
+    assert g.run(root,plan,mp,rp)[0]==dest
+
+
+def test_direct_ossdd_source_component_synthetic(tmp_path,plan,monkeypatch):
+    """Run orchestration, real extracted TIFF hashes and tiled search on tiny sources."""
+    from contextlib import contextmanager
+    import pyarrow as pa
+    from opensarship.sentinel1 import geolocation as g,ossdd_registration as o,snapshots
+    from opensarship.ossdd.vtor import ref
+    from opensarship.split_exports import write_json
+    root=acq.filesystem_root(tmp_path)
+    p=bulk.open_plan(root,plan);parent=bulk._plan_ref(root,p)
+    rng=np.random.default_rng(88)
+    src={pol:rng.choice(np.arange(15000),size=(80,80),replace=False).astype(np.uint16) for pol in ("VV","VH")}
+    extract=root/"enhancements/ossdd/source/fixture";(extract/"files").mkdir(parents=True)
+    comp_path=root/"enhancements/vtor/ossdd/components/fixture";comp_path.mkdir(parents=True)
+    cat_path=root/"enhancements/vtor/ossdd/metadata/fixture";cat_path.mkdir(parents=True)
+    for d in (extract,comp_path,cat_path):write_json(d/"manifest.json",{"fixture":True})
+    files=[];rasters=[];measures=[];points=[];native=[]
+    for pol,a in src.items():
+        fid="f"+pol;rid="r"+pol;rel=pol+".tiff";path=extract/"files"/rel
+        tifffile.imwrite(path,a[15:45,17:47].astype(np.float32)*2+10)
+        files.append(dict(file_id=fid,relative_path=rel,size_bytes=path.stat().st_size,sha256=acq.hash_file(path)))
+        rasters.append(dict(raster_id=rid,patch_id="patch",file_id=fid,role=pol.lower(),width_px=30,height_px=30))
+        m=dict(scene_id=GRD,measurement_path=pol+".tiff",measurement_sha256="source-"+pol,annotation_path=pol+".xml",
+            annotation_sha256="annotation-"+pol,polarization=pol,width_px=80,height_px=80,status="metadata_parsed")
+        measures.append(m)
+        points.extend(dict(scene_id=GRD,measurement_path=m["measurement_path"],member_path=m["annotation_path"],
+            member_sha256=m["annotation_sha256"],line=y,pixel=x,latitude=10+y/100,longitude=20+x/100,status="present")
+            for y in (0,79) for x in (0,79))
+        native.append(dict(scene_id=GRD,raster_id="native",observation_id="vessel",polarization=pol,measurement_sha256=m["measurement_sha256"],
+            source_x0=20,source_y0=20,width_px=4,height_px=4))
+    mp,_=snapshots.publish(root,("enhancements","sentinel1","metadata"),metadata.SCHEMA,dict(plan=parent),
+        {k:metadata.SPECS[k] for k in ("measurements","geolocation_points")},{"measurements":measures,"geolocation_points":points},{})
+    gp,_=snapshots.publish(root,("enhancements","sentinel1","geolocation"),g.SCHEMA,dict(plan=parent,metadata=ref(root,mp)),
+        {"transforms":g.SPECS["transforms"]},{"transforms":native},{})
+    class FakeComp:
+        directory=comp_path
+        inputs={"extracted_inventory":ref(root,extract)}
+        def read(self,name):
+            rows={"source_files":files,"rasters":rasters,"patches":[dict(patch_id="patch",complete=True,pair_shape_agrees=True)]}
+            return pa.Table.from_pylist(rows[name])
+    class FakeCatalog:
+        directory=cat_path
+        sha=ref(root,cat_path)["sha256"]
+        manifest={"identity":{"canonical":ref(root,root/p["parent"]["canonical_path"]),"component":ref(root,comp_path)}}
+        def read(self,name):
+            assert name=="product_candidates"
+            return pa.Table.from_pylist([dict(patch_id="patch",scene_id=GRD)])
+    monkeypatch.setattr(o.om,"Catalog",lambda *args:FakeCatalog())
+    monkeypatch.setattr(o.ov,"Component",lambda *args:FakeComp())
+    @contextmanager
+    def materialize(root,product,measurement,scratch,reserve):
+        yield src[measurement["polarization"]]
+    monkeypatch.setattr(registration,"measurement_array",materialize)
+    dest,s=o.run(root,plan,mp,cat_path,gp,scene=GRD,reserve=1_000_000_000)
+    assert s["dual_band_transform_candidates"]==1 and s["common_source_window_overlaps"]==2
+    assert s["verified_registrations"]==s["labels_transferred"]==0
+    assert {r["source_x0"] for r in pq.read_table(dest/"transforms.parquet").to_pylist()}=={17}
