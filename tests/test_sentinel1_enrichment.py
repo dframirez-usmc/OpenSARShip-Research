@@ -170,7 +170,13 @@ def test_registration_component_end_to_end(tmp_path,model):
         path.parent.mkdir(exist_ok=True)
         tifffile.imwrite(path,np.arange(64,dtype=np.uint16).reshape(8,8)[2:5,2:5].copy())
         raster_rows.append(dict(raster_id=pol,observation_id="a",kind="native",representation="Patch",
-            polarization=pol,relative_path=path.relative_to(root).as_posix(),sha256=acq.hash_file(path)))
+            polarization=pol,width_px=3,height_px=3,channel_count=1,relative_path=path.relative_to(root).as_posix(),sha256=acq.hash_file(path)))
+    # Real numeric native patches need not have a filename polarization.
+    path=root/"dataset"/"native-unlabelled.tiff"
+    a=np.arange(64,dtype=np.uint16).reshape(8,8)[2:5,2:5].copy()
+    tifffile.imwrite(path,np.stack([a,a],axis=0),metadata={"axes":"CYX"})
+    raster_rows.append(dict(raster_id="unlabelled",observation_id="c",kind="native",representation="Patch",
+        polarization=None,width_px=3,height_px=3,channel_count=2,relative_path=path.relative_to(root).as_posix(),sha256=acq.hash_file(path)))
     files={};counts={}
     for name in bulk.RELATIONS:
         values=pq.read_table(original/(name+".parquet")).to_pylist()
@@ -193,11 +199,13 @@ def test_registration_component_end_to_end(tmp_path,model):
     assert r["metrics"]["verified_this_run"]==1
     dest,_=metadata.run(root,plan_path)
     dest,s=registration.run(root,plan_path,dest,scene=GRD,radius=1,reserve=1_000_000_000)
-    assert s["candidate_rows"]==2 and s["verified_registrations"]==0
+    assert s["candidate_rows"]==6 and s["native_patch_rasters"]==3 and s["verified_registrations"]==0
+    assert s["scored_candidates"]==6 and s["source_measurement_groups_opened"]==2
     rows=pq.read_table(dest/"registrations.parquet").to_pylist()
     assert {r["polarization"] for r in rows}=={"VV","VH"}
     assert all(r["source_x0"] is not None and r["source_y0"] is not None for r in rows)
-    assert pq.read_table(dest/"polarization_consistency.parquet").num_rows==1
+    assert pq.read_table(dest/"polarization_consistency.parquet").num_rows==2
+    assert {(r["native_channel_index"],r["polarization"]) for r in rows if r["raster_id"]=="unlabelled"}=={(0,"VV"),(1,"VV"),(0,"VH"),(1,"VH")}
 
 
 def test_catalogue_footprint_bounded_and_antimeridian():
@@ -210,3 +218,45 @@ def test_catalogue_footprint_bounded_and_antimeridian():
     assert siblings.envelope_overlap(a,c) is False
     assert siblings.catalogue_footprint(polygon(200)) is None
     assert siblings.envelope_overlap(a,None) is None
+
+
+def test_channel_hypotheses_and_independent_evidence():
+    c={"channel_count":2,"polarization":None}
+    h,error=registration.channel_hypotheses(c,["VV","VH"])
+    assert error is None and len(h)==4
+    h,error=registration.channel_hypotheses({"channel_count":1,"polarization":None},["HH"])
+    assert h==[(0,"HH","pixel_content_candidate_only")]
+    assert registration.channel_hypotheses({"channel_count":1,"polarization":"HV"},["HH"])[1]
+    def row(i,p,high):
+        return dict(scene_id="s",observation_id="o",raster_id="r",native_channel_index=i,polarization=p,
+            status="provisional_high_concordance" if high else "search_candidate_review",ncc=1 if high else .3,
+            source_center_x=20,source_center_y=30)
+    rows=[row(0,"VH",True),row(0,"VV",False),row(1,"VV",True),row(1,"VH",False)]
+    assert registration.polarization_consistency(rows)[0]["status"]=="provisional_consistent"
+    assert registration.polarization_consistency(rows[:1]+[row(0,"VV",True)]+rows[2:])[0]["status"]=="polarization_ambiguity_review"
+    assert registration.polarization_consistency(rows[:1]+[dict(rows[1],ncc=None)]+rows[2:])[0]["status"]=="insufficient_independent_evidence"
+
+
+def test_metadata_review_reasons():
+    raw=annotation_xml(product_type="SLC",swath="IW1",burst=True).replace(b"<line>0</line>",b"<line>8</line>").replace(b"<lastValidSample>7 -1</lastValidSample>",b"<lastValidSample>8 -1</lastValidSample>")
+    v,*_,status=metadata.annotation(raw,product(SLC),"measurement/s1a-iw1-slc-vv-example.tiff","a.xml","sha")
+    assert status=="partial_metadata"
+    assert set(v["review_reasons"].split(";"))=={"geolocation_bounds_values_or_count","burst_valid_samples_or_count"}
+
+def test_reversed_unlabelled_channels_match_independently(tmp_path):
+    root=acq.filesystem_root(tmp_path)
+    (root/"dataset").mkdir()
+    path=root/"dataset"/"reversed.tiff"
+    rng=np.random.default_rng(24)
+    vv,vh=(rng.integers(0,60000,(80,80),dtype=np.uint16) for _ in range(2))
+    tifffile.imwrite(path,np.stack([vh[25:34,30:39],vv[25:34,30:39]],axis=0),metadata={"axes":"CYX"})
+    chip=dict(relative_path="dataset/reversed.tiff",sha256=acq.hash_file(path),
+        width_px=9,height_px=9,channel_count=2,polarization=None)
+    obs=dict(evidence_json=json.dumps(dict(center_x=33,center_y=29)))
+    evidence=[]
+    for pol,src in (("VV",vv),("VH",vh)):
+        outcomes=registration.register_channels(root,src,obs,chip,[0,1],3)
+        for i,r in outcomes.items():
+            evidence.append(dict(scene_id="s",observation_id="o",raster_id="r",native_channel_index=i,polarization=pol,**r))
+    assert {(r["native_channel_index"],r["polarization"]) for r in evidence if r["status"]=="provisional_high_concordance"}=={(0,"VH"),(1,"VV")}
+    assert registration.polarization_consistency(evidence)[0]["status"]=="provisional_consistent"

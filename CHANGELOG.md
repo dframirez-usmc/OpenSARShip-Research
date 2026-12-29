@@ -1,3 +1,9 @@
+# v0.22.5 — Native channel registration and metadata review diagnostics
+
+- Researcher reported 57/57 complete data takes, 87 canonical source archives represented in metadata recovery, 26 high-priority noncanonical Level-1 candidates (3 GRD, 23 SLC; 177,330,450,169 estimated bytes), and 54 fully parsed products (52 GRD and 2 SLC). The 33 remaining SLC products require review.
+- Fix unlabeled numeric native Patch registration: independently test canonical native channels against the applicable SAFE source bands, never assume dual-channel order, retain explicit labels only for single-channel files, and record band/channel hypotheses, source-group failures, attempted comparisons, scored candidates, and status counts. Prevent an unscored or same-channel alternative from yielding dual-polarization agreement. Return nonzero when no hypotheses yield pixel scores.
+- Preserve partial annotation evidence independently of companion XML failures and report SLC metadata review reasons without relaxing geometry or burst validation. Accept v1 or v2 metadata evidence for GRD registration; write new immutable v2 outputs. No extra downloads, canonical changes, accepted registrations or label transfers.
+
 # v0.22.4 — Same-take catalogue discovery, SAFE metadata and GRD registration candidates
 
 - Researcher reported apparent completion of the canonical acquisitions; independent full 87-source offline audit remains workstation evidence. Discover standard Level-1 sibling products through public bounded data-take queries, with exact names/UUIDs, temporal overlap, polarization compatibility, catalogue footprints and distinct review statuses. Produce candidate and group Parquet/CSV evidence, no new archive transfers or label inheritance.

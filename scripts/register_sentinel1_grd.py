@@ -21,6 +21,9 @@ def main(argv=None):
             scene=args.scene,radius=args.search_radius,reserve=args.min_free_bytes)
         print_metrics("Native GRD registration candidates",summary,
                       paths=[("Registration component",acq.ordinary_path(path))])
+        if not summary["scored_candidates"]:
+            print("ERROR: No pixel comparisons yielded a score; inspect source_groups.csv and registrations.csv.",file=sys.stderr)
+            return 1
         return 0
     except (ValueError,OSError,KeyError) as exc:
         print("ERROR: "+str(exc),file=sys.stderr)

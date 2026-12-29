@@ -190,12 +190,12 @@ or benchmark output. No network access or source writes.
 
 ### v0.22 — Sentinel-1 original scene acquisition and spatial registration
 
-v0.22.4 supports original GRD/SLC archive acquisition for the full canonical
+v0.22.5 supports original GRD/SLC archive acquisition for the full canonical
 OpenSARShip source-product roster (87 products in the accepted baseline).
 Use the [bulk acquisition guide](docs/v0.22_sentinel1_registration.md#bulk-opensarship-v1v2-original-source-acquisition-v0222)
 for exact catalogue discovery, bounded transfer and archive-only verification.
 For same-take sibling nominations, original SAFE metadata recovery and independent
-GRD registration candidates see [v0.22.4 enrichment](docs/v0.22_sentinel1_registration.md#v0224-acquisition-enrichment-and-grd-candidate-registration).
+GRD registration candidates see [v0.22.5 workstation rerun](docs/v0.22_sentinel1_registration.md#v0225-workstation-rerun).
 For one-time local CDSE secret storage and automatic long-session renewal, see
 [credential setup and continuation](docs/v0.22_sentinel1_registration.md#one-time-local-cdse-credentials-and-continuation-v0223).
 The earlier three-product pilot remains available; start with an offline preview

@@ -19,12 +19,13 @@ from ..split_exports import read_json, require
 from . import acquisition, bulk, safe, snapshots
 from .planning import Product, paths as pilot_paths
 
-SCHEMA="opensarship-sentinel1-source-metadata-v1"
+LEGACY_SCHEMA="opensarship-sentinel1-source-metadata-v1"
+SCHEMA="opensarship-sentinel1-source-metadata-v2"
 MAX_XML_BYTES=64*1024**2
 POLICY="verified-member-sha256; SAFE zero-based pixel centers; no calibration or geolocation correction"
 SPECS={
     "products":"scene_id:s uuid:s product_type:s archive_path:s archive_sha256:s inventory_sha256:s status:s error:s measurement_count:i",
-    "measurements":"scene_id:s uuid:s measurement_path:s measurement_sha256:s annotation_path:s annotation_sha256:s calibration_path:s calibration_sha256:s noise_path:s noise_sha256:s polarization:s swath:s width_px:i height_px:i range_pixel_spacing_m:f azimuth_pixel_spacing_m:f azimuth_time_interval_s:f slant_range_time_s:f incidence_mid_deg:f pixel_value:s status:s geolocation_points:i bursts:i",
+    "measurements":"scene_id:s uuid:s measurement_path:s measurement_sha256:s annotation_path:s annotation_sha256:s calibration_path:s calibration_sha256:s noise_path:s noise_sha256:s polarization:s swath:s width_px:i height_px:i range_pixel_spacing_m:f azimuth_pixel_spacing_m:f azimuth_time_interval_s:f slant_range_time_s:f incidence_mid_deg:f pixel_value:s status:s review_reasons:s geolocation_points:i bursts:i",
     "fields":"scene_id:s measurement_path:s member_path:s member_sha256:s xpath:s field:s raw_value:s numeric_value:f text_value:s unit:s status:s",
     "geolocation_points":"scene_id:s measurement_path:s member_path:s member_sha256:s xpath:s line:i pixel:i latitude:f longitude:f height_m:f incidence_deg:f elevation_deg:f azimuth_time_utc:s slant_range_time_s:f raw_fields_json:s status:s",
     "orbit_vectors":"scene_id:s measurement_path:s member_path:s member_sha256:s xpath:s time_utc:s position_x_m:f position_y_m:f position_z_m:f velocity_x_m_s:f velocity_y_m_s:f velocity_z_m_s:f raw_fields_json:s status:s",
@@ -227,6 +228,23 @@ def annotation(raw,product,measurement,annotation_path,sha):
     accepted={k:v[k] for k in ("swath","width_px","height_px","range_pixel_spacing_m","azimuth_pixel_spacing_m",
                                "azimuth_time_interval_s","slant_range_time_s","incidence_mid_deg","pixel_value")}
     accepted["polarization"]=pol
+    reasons=[]
+    if identity_conflict:
+        reasons.extend("identity_"+k for k,x in expected.items() if v[k] is not None and v[k]!=x)
+    if not geometry_ok:
+        reasons.extend("geometry_"+k for k in essential if v[k] is None or (k in essential[-4:] and v[k]<=0))
+    if not points:
+        reasons.append("geolocation_empty")
+    if any(p["status"]=="duplicate_coordinate_review" for p in points):
+        reasons.append("geolocation_duplicate_coordinates")
+    if any(p["status"]=="review" for p in points):
+        reasons.append("geolocation_bounds_values_or_count")
+    if kind=="SLC":
+        if not bursts:
+            reasons.append("burst_empty")
+        if any(b["status"]!="present" for b in bursts):
+            reasons.append("burst_valid_samples_or_count")
+    accepted["review_reasons"]=";".join(reasons) or None
     return accepted,fields,points,orbits,bursts,status
 
 
@@ -299,23 +317,29 @@ def recover_one(root,product):
                 calibration_sha256=indexed[c]["hashes"]["sha256"],noise_path=n,noise_sha256=indexed[n]["hashes"]["sha256"])
             try:
                 v,fields,points,orbits,bursts,status=annotation(read(a),product,name,a,measurement["annotation_sha256"])
-                # Calibration and noise vectors remain in original SAFE. Verify
-                # the member bytes, record vector-list counts and source paths.
-                for companion,sha in ((c,measurement["calibration_sha256"]),(n,measurement["noise_sha256"])):
+                measurement.update(v,status=status,geolocation_points=len(points),bursts=len(bursts))
+                for k,rows in (("fields",fields),("geolocation_points",points),("orbit_vectors",orbits),("bursts",bursts)):
+                    tables[k].extend(rows)
+            except (ValueError,KeyError,OSError,zipfile.BadZipFile) as exc:
+                measurement.update(status="metadata_member_review",geolocation_points=0,bursts=0,
+                    review_reasons="annotation_member_"+type(exc).__name__)
+            # A malformed companion must not erase valid annotation evidence.
+            for companion,sha in ((c,measurement["calibration_sha256"]),(n,measurement["noise_sha256"])):
+                try:
                     node=parse_xml(read(companion))
                     for child in node:
                         tag=safe.localname(child)
                         if tag.endswith("VectorList"):
                             raw=child.get("count"); count=normalized(raw,"int")
-                            fields.append(dict(**provenance(product.scene_id,name,companion,sha),
+                            tables["fields"].append(dict(**provenance(product.scene_id,name,companion,sha),
                                 xpath="/"+safe.localname(node)+"/"+tag+"/@count",field=tag+".count",
                                 raw_value=raw,numeric_value=count,text_value=None,unit="vectors",
                                 status="present" if count==len(child) else "review"))
-                measurement.update(v,status=status,geolocation_points=len(points),bursts=len(bursts))
-                for k,rows in (("fields",fields),("geolocation_points",points),("orbit_vectors",orbits),("bursts",bursts)):
-                    tables[k].extend(rows)
-            except (ValueError,KeyError,OSError,zipfile.BadZipFile):
-                measurement.update(status="metadata_member_review",geolocation_points=0,bursts=0)
+                except (ValueError,KeyError,OSError,zipfile.BadZipFile) as exc:
+                    if measurement["status"]=="metadata_parsed":
+                        measurement["status"]="metadata_member_review"
+                    reason=("calibration" if companion==c else "noise")+"_member_"+type(exc).__name__
+                    measurement["review_reasons"]=";".join(filter(None,(measurement.get("review_reasons"),reason)))
             tables["measurements"].append(measurement)
         product_row["measurement_count"]=len(measurements)
         if not measurements or any(r["status"]!="metadata_parsed" for r in tables["measurements"]):
@@ -346,5 +370,7 @@ def run(root,plan_path):
         measurement_assets=len(tables["measurements"]),measurements_metadata_parsed=sum(r["status"]=="metadata_parsed" for r in tables["measurements"]),
         geolocation_grid_points=len(tables["geolocation_points"]),orbit_vectors=len(tables["orbit_vectors"]),
         slc_bursts=len(tables["bursts"]),field_provenance_rows=len(tables["fields"]),archive_payload_bytes=0,verified_registrations=0)
+    summary.update({"review_"+reason:n for reason,n in sorted(Counter(r for m in tables["measurements"]
+        for r in (m.get("review_reasons") or "").split(";") if r).items())})
     return snapshots.publish(root,("enhancements","sentinel1","metadata"),SCHEMA,
         dict(plan=bulk._plan_ref(root,plan),policy=POLICY),SPECS,tables,summary,csv_tables=("products","measurements"))
