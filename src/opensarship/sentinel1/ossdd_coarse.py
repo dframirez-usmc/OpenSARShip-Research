@@ -71,10 +71,12 @@ def distinct_peaks(scores,count,radius):
     return rows
 
 
-def coarse_proposals(chip,source_coarse,factor):
+def coarse_proposals(chip,source_coarse,factor,orientation_names=ORIENTATIONS):
     """One shortlist per orientation. Keep weak proposals for diagnosis."""
     proposals=[];hypotheses=0;orient_count=0;peak=None
+    require(bool(orientation_names) and set(orientation_names)<=set(ORIENTATIONS),"Invalid coarse orientation subset")
     for orientation,img in orientations(chip):
+        if orientation not in orientation_names:continue
         t=block_means(img,factor)
         scores=ncc_map(source_coarse,t)
         finite=int(np.isfinite(scores).sum())
@@ -84,7 +86,7 @@ def coarse_proposals(chip,source_coarse,factor):
             peak=ncc if peak is None else max(peak,ncc)
             proposals.append((orientation,x*factor,y*factor,ncc))
     info=dict(orientations_indexed=orient_count,coarse_hypotheses=hypotheses,coarse_peak_ncc=peak,coarse_proposals=len(proposals))
-    return proposals,info,("coarse_index_completed" if orient_count==len(ORIENTATIONS) else "coarse_index_incomplete_review")
+    return proposals,info,("coarse_index_completed" if orient_count==len(orientation_names) else "coarse_index_incomplete_review")
 
 
 def refine(source,img,x,y,factor):

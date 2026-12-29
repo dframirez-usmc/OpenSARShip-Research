@@ -194,6 +194,10 @@ def test_slc_component_end_to_end(tmp_path,model,monkeypatch):
     assert cold==warm and ws["reused_scene_checkpoints"]==1 and ws["computed_scene_checkpoints"]==0
     row=pq.read_table(cold/"scenes.parquet").to_pylist()[0]
     assert row["scene_id"]==SLC and row["exact_complex_transforms"]==2
+    from opensarship.sentinel1 import slc_recovery
+    recovery,rs=slc_recovery.run(root,plan,mp,cold,radius=4,reserve=1_000_000_000,plan_only=True)
+    assert rs["baseline_transform_rasters"]==1 and rs["unresolved_rasters"]==0
+    assert rs["new_exact_candidate_rasters"]==0
     checkpoint=root/row["component_path"]
     (checkpoint/"summary.json").write_text("{}")
     with pytest.raises(ValueError,match="hash mismatch"):
@@ -307,3 +311,50 @@ def test_coarse_ncc_rejects_nonfinite_and_constant():
     assert scores[2,3]==pytest.approx(1.) and not np.isfinite(scores[0,0])
     assert not oc.ncc_map(src,np.ones((4,4))).size
     assert not np.isfinite(oc.ncc_map(np.ones((10,10)),chip)).any()
+
+
+def test_leave_one_observation_out_burst_priors_and_conflicts():
+    from opensarship.sentinel1 import slc_recovery as r
+    m,b,p=geometry();burst=g.BurstGeometry(m,b)
+    centers=[]
+    for oid in ("a","b","c","target"):
+        for pol in ("HH","HV"):
+            centers.append(dict(scene_id="s",raster_id=oid,observation_id=oid,swath="IW2",burst_index=0,
+                polarization=pol,status="exact_complex_center_candidate",exact_i_fraction=1.,exact_q_fraction=1.,
+                reported_to_source_dx=3.,reported_to_source_dy=5.))
+    groups=r.independent_groups(centers)
+    priors=r.prior_candidates(groups,burst,"IW2","target",7.,15.)
+    assert len(priors)==1 and priors[0]["supporting_observations"]==3
+    assert (priors[0]["prior_center_x"],priors[0]["prior_center_y"])==(10.,20.)
+    assert r.offset(groups["IW2",0],"target")["median_dx"]==3.
+    groups["IW2",0]["b"].add((4.,5.))
+    assert r.offset(groups["IW2",0],"target") is None
+    assert r.offset({"a":{(3.,5.)},"b":{(3.,5.)},"target":{(3.,5.)}},"target") is None
+    base=dict(measurement_path="m",native_channel_index=0,native_component="I",source_component="I",source_y0=1,
+        orientation="identity",status="provisional_high_concordance",exact_pixel_fraction=1.,ncc=1.)
+    old=dict(base,source_x0=2);new=dict(base,source_x0=3)
+    combined,error=r.combine([old],[new],[old])
+    assert not combined and error=="conflicting_prior_high_review"
+
+
+def test_recovery_combines_real_raw_components_without_promoting_wrong_prior():
+    from opensarship.sentinel1 import slc_recovery as r
+    src=complex_sources()
+    vv,vh=[src[p][12:21,25:36] for p in ("VV","VH")]
+    chip=np.stack([vh.imag,vv.real,vh.real,vv.imag],axis=-1)
+    old=[];windows=[];new=[]
+    for pol,source in src.items():
+        m,b,_=geometry(pol);burst=g.BurstGeometry(m,b)
+        base=dict(measurement_path=m["measurement_path"],measurement_sha256=m["measurement_sha256"],swath="IW1",polarization=pol,native_polarization=None)
+        wrong=[dict(prior_method="geographic",prior_center_x=60.,prior_center_y=16.,prior_burst_index=0)]
+        correct=[dict(prior_method="leave_one_observation_out_burst_offset",prior_center_x=30.,prior_center_y=16.,prior_burst_index=0)]
+        initial,all_initial=s.compare_windows(source,chip,burst,wrong,25077,16,4)
+        recovered,_=s.compare_windows(source,chip,burst,correct,25077,16,4)
+        old.extend(dict(**base,**q) for q in initial);windows.extend(dict(**base,**q) for q in all_initial)
+        new.extend(dict(**base,**q) for q in recovered)
+    assert not s.select(old,4)[0]
+    combined,err=r.combine(old,new,windows)
+    assert err is None
+    chosen,status=s.select(combined,4)
+    assert status=="provisional_dual_band_complex_transform" and len(chosen)==2
+    assert all(q["exact_pixel_fraction"]==1 and q["prior_method"]=="leave_one_observation_out_burst_offset" for pair in chosen for q in pair)

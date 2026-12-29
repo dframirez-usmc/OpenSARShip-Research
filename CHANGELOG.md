@@ -1,3 +1,11 @@
+# v0.22.11 — Resumable OSSDD registration and independent SLC burst-offset recovery
+
+- Researcher-reported full canonical SLC run: 35/35 complete scene checkpoints, 201/201 opened measurement groups, 4,773/5,427 rasters with provisional transforms (4,443 dual-band, 330 single-band); 654 unresolved. 9,213/9,216 band transforms have exact complex pixels. 270 consistent burst offset groups and one consistent swath offset group; 32 geographic point reviews. Reported-SAR-to-grid median 23.28 m, p95 50.66 m; not calibrated accuracy.
+- OSSDD coarse pilot: 8/8 independent dual-band patch transform candidates, 16/16 selected bands exact (NCC 1, raw gain 1, intercept 0), all transposed; 24 band-level common-source window overlaps, not vessel associations.
+- Add resumable all-linked-scene OSSDD batch, exact-parent checkpoint replay, complete patch/band/hash roster and source failure review, explicit cross-product ambiguity preservation. Adaptive exact transpose-first shortlist with eight-orientation fallback if no single exact qualified match; shortlist scope explicitly recorded per band, no global uniqueness. Full eight-orientation coarse mode remains available.
+- Add separate unresolved-only SLC recovery using exact dual-polarization burst evidence (VV/VH or HH/HV), leave-one-observation-out support from at least three distinct other observations within 0.25 pixel, valid burst center and bounded raw-component search. Preserve previous conflicting geographic highs and require exact I/Q and shared geometry for new provisional candidates. Plan-only audit available; existing batch never overwritten.
+- No new archive downloads, canonical/RBB/identity/label/VQA changes, or validated registration/accuracy claims. Real-data recovery and full OSSDD batch pending workstation results.
+
 # v0.22.10 — Resumable SLC batch and coarse-to-fine OSSDD registration
 
 - Researcher-reported v0.22.9 SLC pilot: all nine native rasters in scene 3FF3 produce eighteen independent-band complex transforms, 36 exact I/Q component matches (100% exact pixels, normalized raw RMSE 0), 90 geographic candidates, zero coordinate reviews. One IW2 translation of (-19,914, +149) pixels is observed for every reported chip center; not a general SLC coordinate conversion.

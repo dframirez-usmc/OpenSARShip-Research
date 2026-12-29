@@ -356,3 +356,21 @@ def test_direct_ossdd_source_component_synthetic(tmp_path,plan,monkeypatch):
     assert coarse!=diag and sc["dual_band_transform_candidates"]==1 and sc["coarse_proposals"]>0
     assert all(r["orientations_indexed"]==8 for r in pq.read_table(coarse/"searches.parquet").to_pylist())
     assert {r["source_x0"] for r in pq.read_table(coarse/"transforms.parquet").to_pylist()}=={17}
+
+    # Adaptive coarse falls back for the non-exact positive-affine fixture.
+    from opensarship.sentinel1 import ossdd_batch
+    batch,b=ossdd_batch.run(root,plan,mp,cat_path,gp,strategy="adaptive",coarse_factor=4,reserve=1_000_000_000)
+    assert b["dual_band_transform_candidates"]==1 and b["adaptive_exact_band_searches"]==0
+    assert b["computed_scene_checkpoints"]==1 and b["linked_canonical_grd_patches"]==1
+    def no_materialize(*args,**kwargs):
+        raise AssertionError("Complete OSSDD checkpoint must be reused")
+    monkeypatch.setattr(registration,"measurement_array",no_materialize)
+    warm,w=ossdd_batch.run(root,plan,mp,cat_path,gp,strategy="adaptive",coarse_factor=4,reserve=1_000_000_000)
+    assert warm==batch and w["reused_scene_checkpoints"]==1
+    # The old exhaustive coarse checkpoint remains reusable, too.
+    old,b_old=ossdd_batch.run(root,plan,mp,cat_path,gp,strategy="coarse",coarse_factor=4,reserve=1_000_000_000)
+    assert b_old["reused_scene_checkpoints"]==1 and b_old["pixel_transform_candidates"]==2
+    scene=pq.read_table(batch/"scenes.parquet").to_pylist()[0]
+    (root/scene["component_path"]/"summary.json").write_text("{}")
+    with pytest.raises(ValueError,match="hash mismatch"):
+        ossdd_batch.run(root,plan,mp,cat_path,gp,strategy="adaptive",coarse_factor=4,reserve=1_000_000_000)

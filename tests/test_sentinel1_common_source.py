@@ -184,3 +184,19 @@ def test_transposed_source_transform_and_overlap():
     assert overlap["intersection_pixels"]==4 and overlap["native_center_inside"]
     assert overlap["native_center_ossdd_x"]==overlap["native_center_ossdd_y"]==.5
     with pytest.raises(ValueError):o.source_transform(dict(row,source_width_px=5,source_height_px=8),m)
+
+
+def test_transpose_first_exact_and_fallback():
+    from opensarship.sentinel1 import ossdd_coarse as oc
+    rng=np.random.default_rng(721)
+    source=rng.integers(0,20000,(96,104),dtype=np.uint16)
+    coarse=oc.block_means(source,4)
+    chip=source[24:56,32:68].T.copy()
+    rows,info,status=o.coarse_rows(chip,source,coarse,4,True)
+    high=[r for r in rows if r["status"]=="provisional_high_concordance"]
+    assert status=="adaptive_exact_transpose_completed" and info["orientations_indexed"]==1
+    assert len(high)==1 and high[0]["orientation"]=="transpose" and high[0]["exact_pixel_fraction"]==1
+    assert (high[0]["source_x0"],high[0]["source_y0"])==(32,24)
+    rows,info,status=o.coarse_rows(chip.T,source,coarse,4,True)
+    assert status=="coarse_search_completed" and info["orientations_indexed"]==8
+    assert any(r["orientation"]=="identity" and r["exact_pixel_fraction"]==1 for r in rows)

@@ -25,6 +25,7 @@ POLICY=dict(anchors=12,minimum_anchors=3,max_occurrences=256,max_proposals=128,t
             global_scan="lossless 28-bit prefix screen then matching 28-bit suffix",
             diagnostic_min_votes=(1,2,3),coarse=oc.POLICY,
             interpretation="center-prior sparse screen, wide ordinal or block-mean proposal search; independently score entire source patch; conditional candidates, no global uniqueness or calibration")
+ADAPTIVE_POLICY=dict(POLICY,adaptive="Transpose-first coarse search; stop only on one exact, unambiguous fully refined shortlist match per band; otherwise search all remaining orientations. Conditional search, not global uniqueness.")
 SPECS={
     "searches":"patch_id:s raster_id:s scene_id:s polarization:s chip_sha256:s measurement_path:s measurement_sha256:s search_scope:s orientations_indexed:i anchors:i capped_anchor_codes:i usable_anchor_orientations:i anchors_with_hits:i anchor_occurrences:i max_anchor_votes:i voted_origins:i global_min_votes:i chip_dtype:s chip_sample_count:i chip_sample_zero_fraction:f chip_sample_integer_fraction:f chip_sample_p01:f chip_sample_p50:f chip_sample_p99:f source_dtype:s source_sample_count:i source_sample_zero_fraction:f source_sample_integer_fraction:f source_sample_p01:f source_sample_p50:f source_sample_p99:f source_centers:i center_radius_px:i coarse_factor:i coarse_proposals:i refine_failures:i coarse_origins:i coarse_hypotheses:i coarse_peak_ncc:f proposals:i scored:i high_candidates:i best_scored_ncc:f best_aligned_block_ncc:f status:s error:s",
     "registrations":"patch_id:s raster_id:s scene_id:s polarization:s chip_sha256:s measurement_path:s measurement_sha256:s chip_width:i chip_height:i source_width_px:i source_height_px:i source_x0:i source_y0:i orientation:s proposal_method:s anchor_support:i coarse_ncc:f coarse_origin_x:i coarse_origin_y:i refine_ncc:f refine_peak_margin:f refine_boundary:b aligned_block_ncc:f ncc:f affine_normalized_rmse:f gain:f intercept:f exact_pixel_fraction:f status:s",
@@ -278,9 +279,52 @@ def score(chip,window):
                 exact_pixel_fraction=float(np.mean(a==b)),status="provisional_high_concordance" if high else "search_candidate_review")
 
 
+def coarse_rows(a,source,source_coarse,factor,adaptive=False):
+    """Evaluate a transpose-first shortlist, falling back to all other axes.
+
+    The early exit requires exact full-window pixels, an unambiguous refinement
+    and a complete scored transpose shortlist. It is not global uniqueness.
+    """
+    imgs=dict(oc.orientations(a));h,w=a.shape
+    info=dict(orientations_indexed=0,coarse_hypotheses=0,coarse_proposals=0,refine_failures=0)
+    rows=[];complete=True
+    stages=[("transpose",),tuple(o for o in oc.ORIENTATIONS if o!="transpose")] if adaptive else [oc.ORIENTATIONS]
+    for names in stages:
+        ps,stats,state=oc.coarse_proposals(a,source_coarse,factor,names)
+        complete &= state=="coarse_index_completed"
+        for k in ("orientations_indexed","coarse_hypotheses","coarse_proposals"):info[k]+=stats[k]
+        if stats["coarse_peak_ncc"] is not None:info["coarse_peak_ncc"]=max(info.get("coarse_peak_ncc",-1.),stats["coarse_peak_ncc"])
+        refined={}
+        for o,cx,cy,coarse in ps:
+            result=oc.refine(source,imgs[o],cx,cy,factor)
+            if result is None:
+                info["refine_failures"]+=1;complete=False;continue
+            x,y=result.pop("source_x0"),result.pop("source_y0")
+            extra=dict(result,coarse_origin_x=cx,coarse_origin_y=cy)
+            key=(o,x,y)
+            rank=(not extra["refine_boundary"],extra["refine_peak_margin"] if extra["refine_peak_margin"] is not None else -1,coarse)
+            if key not in refined or rank>refined[key][0]:refined[key]=(rank,coarse,extra)
+        for (o,x,y),(_,coarse,extra) in sorted(refined.items()):
+            sh,sw=imgs[o].shape;window=source[y:y+sh,x:x+sw]
+            r=score(imgs[o],window)
+            extra["aligned_block_ncc"]=oc.aligned_block_ncc(imgs[o],window,factor)
+            if extra["aligned_block_ncc"] is not None:info["best_aligned_block_ncc"]=max(info.get("best_aligned_block_ncc",-1.),extra["aligned_block_ncc"])
+            if r["status"]=="provisional_high_concordance" and (extra["refine_boundary"] or extra["refine_peak_margin"] is None or extra["refine_peak_margin"]<oc.POLICY["minimum_refine_margin"]):
+                r["status"]="coarse_refinement_ambiguity_review"
+            rows.append(dict(chip_width=w,chip_height=h,source_width_px=sw,source_height_px=sh,source_x0=x,source_y0=y,orientation=o,
+                anchor_support=None,coarse_ncc=coarse,**extra,**r))
+        if adaptive and names==("transpose",) and complete and rows and all(r.get("ncc") is not None and r["status"]!="coarse_refinement_ambiguity_review" for r in rows):
+            highs=[r for r in rows if r["status"]=="provisional_high_concordance"]
+            if len(highs)==1 and highs[0]["exact_pixel_fraction"]==1:
+                return rows,info,"adaptive_exact_transpose_completed"
+    # Keep the legacy ordering and coarse manifest stable for checkpoint replay.
+    rows.sort(key=lambda r:(r["orientation"],r["source_x0"],r["source_y0"]))
+    return rows,info,"coarse_search_completed" if complete else "coarse_search_incomplete_review"
+
+
 def band_candidates(rows,searches):
     """Strict independent band consensus, retaining all ambiguities and caps."""
-    if not searches or any(s["status"] not in ("search_completed","search_completed_filtered_anchors","center_search_completed","coarse_search_completed") for s in searches):
+    if not searches or any(s["status"] not in ("search_completed","search_completed_filtered_anchors","center_search_completed","coarse_search_completed","adaptive_exact_transpose_completed") for s in searches):
         return [],"incomplete_search_review"
     if not any(r.get("ncc") is not None or r["status"]=="provisional_high_concordance" for r in rows):
         return [],"no_scored_band_hypotheses"
@@ -342,11 +386,11 @@ def source_transform(r,m):
 def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scene=None,reserve=25_000_000_000,strategy="centered",center_radius=8,global_min_votes=3,coarse_factor=16):
     import pyarrow.parquet as pq
     root=acq.filesystem_root(Path(root));plan=bulk.open_plan(root,plan_path)
-    require(strategy in ("centered","global","coarse"),"Unsupported source search strategy")
+    require(strategy in ("centered","global","coarse","adaptive"),"Unsupported source search strategy")
     require(type(global_min_votes) is int and 1<=global_min_votes<=3,"Global minimum votes must be 1–3")
     require(strategy=="global" or global_min_votes==3,"Global minimum votes require global strategy")
     require(type(coarse_factor) is int and coarse_factor in oc.POLICY["factors"],"Unsupported coarse block factor")
-    require(strategy=="coarse" or coarse_factor==oc.POLICY["default_factor"],"Coarse factor requires coarse strategy")
+    require(strategy in ("coarse","adaptive") or coarse_factor==oc.POLICY["default_factor"],"Coarse factor requires coarse strategy")
     require(type(center_radius) is int and 0<=center_radius<=32,"Center radius must be 0–32 pixels")
     require(type(reserve) is int and reserve>=1_000_000_000,"Scratch reserve must be at least 1 GB")
     mp,_,mr=geo.component(root,metadata_path,"metadata",metadata.SUPPORTED_SCHEMAS,plan)
@@ -376,7 +420,7 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
     native=pq.read_table(gp/"transforms.parquet").to_pylist()
     center_groups=native_centers(native)
     # Bind the search strategy and scope in every row and the new manifest.
-    scope={"centered":"native_center_prior","global":"wide_ordinal_global","coarse":"wide_block_mean_coarse_to_fine"}[strategy]
+    scope={"centered":"native_center_prior","global":"wide_ordinal_global","coarse":"wide_block_mean_coarse_to_fine","adaptive":"transpose_first_exact_or_eight_orientation_fallback"}[strategy]
     tables={k:[] for k in SPECS}
     links=defaultdict(set);groups=defaultdict(list)
     for link in catalog.read("product_candidates").to_pylist():
@@ -398,7 +442,7 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
             rid=pr["raster_id"];f=files[pr["file_id"]]
             row=dict(patch_id=pr["patch_id"],raster_id=rid,scene_id=sid,polarization=pol,chip_sha256=f["sha256"],
                      search_scope=scope,orientations_indexed=0,anchors=0,capped_anchor_codes=0,usable_anchor_orientations=0,
-                     global_min_votes=global_min_votes if strategy=="global" else None,source_centers=0,center_radius_px=center_radius if strategy=="centered" else None,coarse_factor=coarse_factor if strategy=="coarse" else None,coarse_proposals=0,refine_failures=0,coarse_origins=0,coarse_hypotheses=0,
+                     global_min_votes=global_min_votes if strategy=="global" else None,source_centers=0,center_radius_px=center_radius if strategy=="centered" else None,coarse_factor=coarse_factor if strategy in ("coarse","adaptive") else None,coarse_proposals=0,refine_failures=0,coarse_origins=0,coarse_hypotheses=0,
                      proposals=0,scored=0,high_candidates=0)
             base[rid]=row;searches.append(row)
             if len(ms)!=1 or cat["status"]!="eligible":
@@ -408,7 +452,7 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
                 a=read_patch(root,extract,pr,f)
                 row.update(raster_profile(a,"chip"))
                 sets={o:pts for o,b in orientations(a) if len(pts:=anchors(b))>=POLICY["minimum_anchors"]} if strategy=="global" else {}
-                row.update(orientations_indexed=len(sets) if strategy=="global" else 0 if strategy=="coarse" else 4,anchors=sum(map(len,sets.values())),
+                row.update(orientations_indexed=len(sets) if strategy=="global" else 0 if strategy in ("coarse","adaptive") else 4,anchors=sum(map(len,sets.values())),
                            status="indexed" if sets or strategy!="global" else "insufficient_anchors")
                 if sets or strategy!="global":
                     query[rid]=(pr,sets,a.shape)
@@ -420,7 +464,7 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
                     source_profile=raster_profile(source,"source")
                     if strategy=="global":
                         hits,capped=scan(source,{k for _,sets,_ in query.values() for pts in sets.values() for k,_,_ in pts})
-                    coarse_source=oc.block_means(source,coarse_factor) if strategy=="coarse" else None
+                    coarse_source=oc.block_means(source,coarse_factor) if strategy in ("coarse","adaptive") else None
                     centers=center_groups.get((sid,pol,ms[0]["measurement_sha256"]),())
                     # One shape cache at a time prevents memory scaling with
                     # the number of distinct patch dimensions.
@@ -431,7 +475,7 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
                         row.update(source_profile)
                         try:
                             a=read_patch(root,extract,pr,files[pr["file_id"]])
-                            imgs=dict(oc.orientations(a) if strategy=="coarse" else orientations(a));h,w=a.shape
+                            imgs=dict(oc.orientations(a) if strategy in ("coarse","adaptive") else orientations(a));h,w=a.shape
                             if strategy=="centered":
                                 row["source_centers"]=len(centers)
                                 if shape!=current_shape:
@@ -440,25 +484,18 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
                                 ps,info,state=centered_proposals(a,index)
                                 row.update(info,status=state)
                                 candidates=[(o,x,y,None,coarse,{}) for o,x,y,coarse in ps]
-                            elif strategy=="coarse":
-                                ps,info,state=oc.coarse_proposals(a,coarse_source,coarse_factor)
-                                row.update(info,status=state)
-                                refined={}
-                                for o,cx,cy,coarse in ps:
-                                    result=oc.refine(source,imgs[o],cx,cy,coarse_factor)
-                                    if result is None:
-                                        row["refine_failures"]+=1;continue
-                                    x,y=result.pop("source_x0"),result.pop("source_y0")
-                                    extra=dict(result,coarse_origin_x=cx,coarse_origin_y=cy)
-                                    key=(o,x,y)
-                                    # Overlapping coarse windows may refine to the same
-                                    # native transform. Keep the strongest nonboundary
-                                    # evidence; never count it as two alternatives.
-                                    rank=(not extra["refine_boundary"],extra["refine_peak_margin"] if extra["refine_peak_margin"] is not None else -1,coarse)
-                                    if key not in refined or rank>refined[key][0]:
-                                        refined[key]=(rank,coarse,extra)
-                                candidates=[(o,x,y,None,coarse,extra) for (o,x,y),(_,coarse,extra) in sorted(refined.items())]
-                                state="coarse_search_completed" if state=="coarse_index_completed" and not row["refine_failures"] else "coarse_search_incomplete_review"
+                            elif strategy in ("coarse","adaptive"):
+                                scored,info,state=coarse_rows(a,source,coarse_source,coarse_factor,strategy=="adaptive")
+                                row.update(info,proposals=len(scored))
+                                if strategy=="adaptive":
+                                    row["search_scope"]="transpose_only_coarse_shortlist" if state=="adaptive_exact_transpose_completed" else "eight_orientation_coarse_fallback"
+                                for r in scored:
+                                    tables["registrations"].append(dict(**{k:row[k] for k in ("patch_id","raster_id","scene_id","polarization","chip_sha256","measurement_path","measurement_sha256")},proposal_method=row["search_scope"],**r))
+                                    row["scored"]+=r.get("ncc") is not None
+                                    row["high_candidates"]+=r["status"]=="provisional_high_concordance"
+                                    if r.get("ncc") is not None:row["best_scored_ncc"]=max(row.get("best_scored_ncc",-1.),r["ncc"])
+                                row["status"]=state if row["scored"]==len(scored) else "unscored_proposal_review"
+                                continue
                             else:
                                 ps,cc=proposals(sets,hits,capped,source.shape,shape,minimum_votes=global_min_votes,diagnostics=row)
                                 usable=sum(sum(k not in capped for k,_,_ in pts)>=POLICY["minimum_anchors"] for pts in sets.values())
@@ -471,12 +508,6 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
                             for o,x,y,support,coarse,extra in candidates:
                                 sh,sw=imgs[o].shape;window=source[y:y+sh,x:x+sw]
                                 r=score(imgs[o],window)
-                                if strategy=="coarse":
-                                    extra["aligned_block_ncc"]=oc.aligned_block_ncc(imgs[o],window,coarse_factor)
-                                    if extra["aligned_block_ncc"] is not None:
-                                        row["best_aligned_block_ncc"]=max(row.get("best_aligned_block_ncc",-1.),extra["aligned_block_ncc"])
-                                    if r["status"]=="provisional_high_concordance" and (extra["refine_boundary"] or extra["refine_peak_margin"] is None or extra["refine_peak_margin"]<oc.POLICY["minimum_refine_margin"]):
-                                        r["status"]="coarse_refinement_ambiguity_review"
                                 tables["registrations"].append(dict(**{k:row[k] for k in ("patch_id","raster_id","scene_id","polarization","chip_sha256","measurement_path","measurement_sha256")},
                                     chip_width=w,chip_height=h,source_width_px=sw,source_height_px=sh,source_x0=x,source_y0=y,orientation=o,proposal_method=scope,anchor_support=support,coarse_ncc=coarse,**extra,**r))
                                 row["scored"]+=r.get("ncc") is not None;row["high_candidates"]+=r["status"]=="provisional_high_concordance"
@@ -520,7 +551,7 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
             "Registration inputs changed")
     summary=dict(patches=len(patches),patch_band_searches=len(tables["searches"]),
         coarse_hypotheses=sum(s["coarse_hypotheses"] for s in tables["searches"]),
-        coarse_factor=coarse_factor if strategy=="coarse" else None,
+        coarse_factor=coarse_factor if strategy in ("coarse","adaptive") else None,
         coarse_proposals=sum(s["coarse_proposals"] for s in tables["searches"]),
         refine_failures=sum(s["refine_failures"] for s in tables["searches"]),
         global_min_votes=global_min_votes if strategy=="global" else None,
@@ -539,7 +570,7 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
         values=[s["best_scored_ncc"] for s in tables["searches"] if s["polarization"]==pol and s.get("best_scored_ncc") is not None]
         band_scores[pol]=dict(scored_band_searches=len(values),median_best_ncc=float(np.median(values)) if values else None,
                               maximum_best_ncc=max(values) if values else None)
-        if strategy=="coarse":
+        if strategy in ("coarse","adaptive"):
             for key,label in (("coarse_peak_ncc","coarse_peak_ncc"),("best_aligned_block_ncc","aligned_block_ncc")):
                 v=[s[key] for s in tables["searches"] if s["polarization"]==pol and s.get(key) is not None]
                 band_scores[pol].update({"median_"+label:float(np.median(v)) if v else None,"maximum_"+label:max(v) if v else None})
@@ -547,5 +578,5 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
     summary.update({"search_"+s:n for s,n in sorted(Counter(r["status"] for r in tables["searches"]).items())})
     summary.update({"patch_"+s:n for s,n in sorted(Counter(r["status"] for r in tables["patch_consistency"]).items())})
     return snapshots.publish(root,("enhancements","sentinel1","ossdd_registration"),SCHEMA,
-        dict(plan=bulk._plan_ref(root,plan),metadata=mr,geolocation=gr,ossdd_metadata=ov.ref(root,catalog.directory),scene=scene,strategy=strategy,center_radius=center_radius if strategy=="centered" else None,global_min_votes=global_min_votes if strategy=="global" else None,coarse_factor=coarse_factor if strategy=="coarse" else None,policy=POLICY),
+        dict(plan=bulk._plan_ref(root,plan),metadata=mr,geolocation=gr,ossdd_metadata=ov.ref(root,catalog.directory),scene=scene,strategy=strategy,center_radius=center_radius if strategy=="centered" else None,global_min_votes=global_min_votes if strategy=="global" else None,coarse_factor=coarse_factor if strategy in ("coarse","adaptive") else None,policy=ADAPTIVE_POLICY if strategy=="adaptive" else POLICY),
         SPECS,tables,summary,csv_tables=("searches","registrations","patch_consistency","transforms","overlaps"))
