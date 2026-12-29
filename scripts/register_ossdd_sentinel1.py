@@ -14,10 +14,11 @@ def main(argv=None):
     p.add_argument("--scene",help="Exact canonical scene for a bounded pilot")
     p.add_argument("--strategy",choices=("centered","global"),default="centered",help="Measured native-center prior (default), or independent wide ordinal full-scene scan")
     p.add_argument("--center-radius",type=int,default=8,help="Bounded radius in source pixels around native chip-center prior")
+    p.add_argument("--global-min-votes",type=int,choices=(1,2,3),default=3,help="Minimum exact ordinal anchors per global proposal (1 for diagnosis; full-patch criteria unchanged)")
     p.add_argument("--min-free-bytes",type=int,default=25_000_000_000)
     a=p.parse_args(argv)
     try:
-        path,s=ossdd_registration.run(Path(__file__).resolve().parents[1],a.plan,a.metadata,a.ossdd_metadata,a.geolocation,scene=a.scene,reserve=a.min_free_bytes,strategy=a.strategy,center_radius=a.center_radius)
+        path,s=ossdd_registration.run(Path(__file__).resolve().parents[1],a.plan,a.metadata,a.ossdd_metadata,a.geolocation,scene=a.scene,reserve=a.min_free_bytes,strategy=a.strategy,center_radius=a.center_radius,global_min_votes=a.global_min_votes)
         print_metrics("Independent OSSDD original GRD registration",s,paths=[("OSSDD source registration component",acq.ordinary_path(path))])
         return 0 if s["scored_candidates"] else 1
     except (ValueError,OSError,KeyError) as exc:

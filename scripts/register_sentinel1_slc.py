@@ -16,12 +16,13 @@ def main(argv=None):
     select=p.add_mutually_exclusive_group()
     select.add_argument("--scene",help="Exact canonical SLC scene")
     select.add_argument("--pilot",action="store_true",help="Smallest nonempty canonical SLC scene by observation count")
-    p.add_argument("--search-radius",type=int,default=16)
+    p.add_argument("--strategy",choices=("geographic","reported"),default="geographic",help="SAR-reported geographic inverse prior (default) or legacy pixel center prior")
+    p.add_argument("--search-radius",type=int,default=64)
     p.add_argument("--min-free-bytes",type=int,default=25_000_000_000)
     a=p.parse_args(argv)
     try:
         path,s=slc_registration.run(Path(__file__).resolve().parents[1],a.plan,a.metadata,scene=a.scene,pilot=a.pilot,
-                                    radius=a.search_radius,reserve=a.min_free_bytes)
+                                    radius=a.search_radius,strategy=a.strategy,reserve=a.min_free_bytes)
         print_metrics("Native SLC I/Q registration candidates",s,paths=[("SLC registration component",acq.ordinary_path(path))])
         return 0 if s["scored_candidates"] else 1
     except (ValueError,OSError,KeyError) as exc:

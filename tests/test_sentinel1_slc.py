@@ -140,14 +140,17 @@ def test_slc_component_end_to_end(tmp_path,model,monkeypatch):
     vv,vh=[src[p][12:21,25:36] for p in ("VV","VH")]
     tifffile.imwrite(path,np.stack([vh.imag,vv.real,vh.real,vv.imag],axis=0),metadata={"axes":"CYX"},photometric="minisblack")
     files={};counts={}
-    for name in (*bulk.RELATIONS,"rasters"):
+    for name in (*bulk.RELATIONS,"rasters","position_evidence"):
         if name=="rasters":
             values=[dict(raster_id="slc",observation_id="b",kind="native",representation="Patch",polarization=None,width_px=11,height_px=9,
                          channel_count=4,relative_path=path.relative_to(root).as_posix(),sha256=acq.hash_file(path))]
+        elif name=="position_evidence":
+            values=[dict(position_id="sar-b",observation_id="b",kind="sar_center",frame="reported_geographic",status="available",latitude=10.016,longitude=20.03),
+                    dict(position_id="ais-b",observation_id="b",kind="ais_reported",frame="reported_geographic",status="available",latitude=0.,longitude=0.)]
         else:
             values=pq.read_table(original/(name+".parquet")).to_pylist()
             if name=="observations":
-                for r in values:r["evidence_json"]=json.dumps(dict(center_x=30,center_y=16))
+                for r in values:r["evidence_json"]=json.dumps(dict(center_x=25077,center_y=16))
         f=cp/(name+".parquet");pq.write_table(pa.Table.from_pylist(values),f);files[f.name]=acq.hash_file(f);counts[name]=len(values)
     write_json(cp/"manifest.json",dict(schema=vtor_canonical.SCHEMA,identity=ident,identity_sha256=cp.name,files=files,counts=counts))
     plan,_=bulk.discover(root,dataset_model.publish(root,cp),lookup=lookup)
@@ -167,3 +170,70 @@ def test_slc_component_end_to_end(tmp_path,model,monkeypatch):
     assert sm["native_rasters"]==1 and sm["pixel_transform_candidates"]==2 and sm["geolocation_candidates"]==10
     assert sm["verified_registrations"]==sm["labels_transferred"]==0
     assert s.run(root,plan,mp,pilot=True,radius=3,reserve=1_000_000_000)[0]==dest
+
+    assert sm["search_prior_candidates"]==2
+    assert sm["window_comparisons_scored"]==16
+    priors=pq.read_table(dest/"search_priors.parquet").to_pylist()
+    assert all(r["prior_position_id"]=="sar-b" and r["prior_center_x"]==pytest.approx(30) and r["prior_center_y"]==pytest.approx(16) for r in priors)
+    legacy,ls=s.run(root,plan,mp,pilot=True,radius=3,strategy="reported",reserve=1_000_000_000)
+    assert legacy!=dest and ls["pixel_transform_candidates"]==ls["scored_candidates"]==0
+    assert ls["raster_no_scored_component_hypotheses"]==1
+
+
+def test_geographic_inverse_overlapping_bursts():
+    from opensarship.sentinel1 import inverse_grid as ig
+    m,b,p=geometry()
+    grid=g.TimeGrid(m,p);burst=g.BurstGeometry(m,b);inv=ig.TimeInverse(grid)
+    point=grid.interpolate(10,T+3.5)
+    hits=ig.burst_priors(burst,inv,point["latitude"],point["longitude"])
+    assert [h["burst_index"] for h in hits]==[0,1]
+    assert [h["source_y"] for h in hits]==pytest.approx([35,45])
+    assert all(h["roundtrip_residual_m"]<=ig.ROUNDTRIP_M for h in hits)
+    assert not inv.locate(0,0)
+    b[0]["first_valid_samples_json"]=json.dumps([11]*40)
+    assert ig.burst_priors(g.BurstGeometry(m,b),inv,point["latitude"],point["longitude"])[0]["status"]=="outside_burst_valid_samples"
+
+
+def test_inverse_unequal_time_knots_and_antimeridian():
+    from opensarship.sentinel1 import inverse_grid as ig
+    m,b,p=geometry()
+    for row in p:
+        row["longitude"]=179 if row["pixel"]==0 else -179
+        if row["pixel"]>0:row["azimuth_time_utc"]=g.iso(g.stamp(row["azimuth_time_utc"])+.2)
+    grid=g.TimeGrid(m,p);inv=ig.TimeInverse(grid)
+    for x,t in ((39.5,T+1),(15,T+3.1),(50,T+5.5)):
+        q=grid.interpolate(x,t);hits=inv.locate(q["latitude"],q["longitude"])
+        assert len(hits)==1 and hits[0]["source_x"]==pytest.approx(x) and hits[0]["azimuth_time_s"]==pytest.approx(t,abs=1e-6)
+    assert not inv.locate(-20,180)
+    assert ig.coefficients([(0,0),(1,1),(1,0),(0,1)]) is None
+
+
+def test_prior_never_substitutes_ais():
+    row=dict(kind="sar_center",status="available",frame="reported_geographic",latitude=10,longitude=20)
+    assert s.reported_position([row])==row
+    assert s.reported_position([row,row]) is None
+    assert s.reported_position([dict(row,kind="ais_reported")]) is None
+    assert s.reported_position([dict(row,latitude=float("nan"))]) is None
+
+
+def test_single_anchor_diagnostics_distinguish_no_hits_disagreement():
+    sets={"identity":[(1,0,0),(2,3,4),(3,5,6)]}
+    diag={}
+    assert o.proposals(sets,{1:[(10,10)],2:[(25,25)]},set(),(80,80),(20,20),diagnostics=diag)==([],0)
+    assert diag==dict(anchors_with_hits=2,anchor_occurrences=2,max_anchor_votes=1,voted_origins=2)
+    proposals,_=o.proposals(sets,{1:[(10,10)],2:[(25,25)]},set(),(80,80),(20,20),minimum_votes=1)
+    assert proposals==[("identity",10,10,1),("identity",22,21,1)]
+    assert o.raster_profile(np.array([[0.,1.25,2.,np.nan]]),"chip")["chip_sample_integer_fraction"]==pytest.approx(2/3)
+
+def test_distinct_high_burst_hypotheses_are_ambiguous():
+    source=complex_sources()["VV"]
+    # Identical content at two distinct valid burst locations.
+    source[44:51,10:17]=source[14:21,10:17]
+    a=source[14:21,10:17,None]
+    m,b,p=geometry();burst=g.BurstGeometry(m,b)
+    priors=[dict(prior_method="geographic",prior_index=i,prior_burst_index=i,prior_center_x=13,prior_center_y=y)
+            for i,y in enumerate((17,47))]
+    rows,detail=s.compare_windows(source,a,burst,priors,13,17,2)
+    assert len(rows)==2 and len(detail)==4
+    assert all(r["status"]=="geographic_prior_ambiguous" for r in rows)
+    assert s.select([dict(r,swath="IW1",polarization="VV",measurement_sha256="src") for r in rows],1)[0]==[]

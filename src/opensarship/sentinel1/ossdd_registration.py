@@ -18,14 +18,15 @@ from ..split_exports import require
 from . import bulk, geolocation as geo, metadata, registration, snapshots
 
 LEGACY_SCHEMA="opensarship-sentinel1-ossdd-registration-v1"
-SCHEMA="opensarship-sentinel1-ossdd-registration-v3"
+SCHEMA="opensarship-sentinel1-ossdd-registration-v4"
 POLICY=dict(anchors=12,minimum_anchors=3,max_occurrences=256,max_proposals=128,tile=768,
             center_radius=8,center_max_origins=250_000,center_top_per_orientation=2,center_coarse_threshold=.995,
             orientations=list(registration.ORIENTATIONS),minimum_ncc=.999,max_affine_residual=.045,
             global_scan="lossless 28-bit prefix screen then matching 28-bit suffix",
+            diagnostic_min_votes=(1,2,3),
             interpretation="center-prior sparse screen or wide ordinal proposal search, independently score entire source patch; conditional candidates, no global uniqueness or calibration")
 SPECS={
-    "searches":"patch_id:s raster_id:s scene_id:s polarization:s chip_sha256:s measurement_path:s measurement_sha256:s search_scope:s orientations_indexed:i anchors:i capped_anchor_codes:i usable_anchor_orientations:i source_centers:i center_radius_px:i coarse_origins:i coarse_hypotheses:i coarse_peak_ncc:f proposals:i scored:i high_candidates:i best_scored_ncc:f status:s error:s",
+    "searches":"patch_id:s raster_id:s scene_id:s polarization:s chip_sha256:s measurement_path:s measurement_sha256:s search_scope:s orientations_indexed:i anchors:i capped_anchor_codes:i usable_anchor_orientations:i anchors_with_hits:i anchor_occurrences:i max_anchor_votes:i voted_origins:i global_min_votes:i chip_dtype:s chip_sample_count:i chip_sample_zero_fraction:f chip_sample_integer_fraction:f chip_sample_p01:f chip_sample_p50:f chip_sample_p99:f source_dtype:s source_sample_count:i source_sample_zero_fraction:f source_sample_integer_fraction:f source_sample_p01:f source_sample_p50:f source_sample_p99:f source_centers:i center_radius_px:i coarse_origins:i coarse_hypotheses:i coarse_peak_ncc:f proposals:i scored:i high_candidates:i best_scored_ncc:f status:s error:s",
     "registrations":"patch_id:s raster_id:s scene_id:s polarization:s chip_sha256:s measurement_path:s measurement_sha256:s chip_width:i chip_height:i source_x0:i source_y0:i orientation:s proposal_method:s anchor_support:i coarse_ncc:f ncc:f affine_normalized_rmse:f gain:f intercept:f exact_pixel_fraction:f status:s",
     "patch_consistency":"patch_id:s candidate_scene_count:i searched_bands:i high_candidates:i search_scope:s status:s scene_id:s source_x0:i source_y0:i orientation:s",
     "transforms":"patch_id:s "+geo.TRANSFORM_FIELDS,
@@ -130,20 +131,41 @@ def scan(source,keys,tile=None):
     return hits,capped
 
 
-def proposals(anchor_sets,hits,capped,shape,chip_shape):
+def proposals(anchor_sets,hits,capped,shape,chip_shape,*,minimum_votes=None,diagnostics=None):
     h,w=chip_shape;sh,sw=shape
-    out=[];cap_count=0
+    minimum_votes=POLICY["minimum_anchors"] if minimum_votes is None else minimum_votes
+    require(type(minimum_votes) is int and 1<=minimum_votes<=POLICY["minimum_anchors"],"Invalid anchor vote threshold")
+    out=[];cap_count=0;anchors_with_hits=occurrences=max_votes=voted_origins=0
     for orientation,points in anchor_sets.items():
         votes=defaultdict(set)
         for k,x,y in points:
             if k in capped:
                 cap_count+=1;continue
-            for sx,sy in hits.get(k,()):
+            matching=hits.get(k,())
+            anchors_with_hits+=bool(matching);occurrences+=len(matching)
+            for sx,sy in matching:
                 dx,dy=sx-x,sy-y
                 if 0<=dx<=sw-w and 0<=dy<=sh-h:
                     votes[dx,dy].add(k)
-        out.extend((orientation,x,y,len(v)) for (x,y),v in sorted(votes.items()) if len(v)>=POLICY["minimum_anchors"])
+        voted_origins+=len(votes);max_votes=max(max_votes,max(map(len,votes.values()),default=0))
+        out.extend((orientation,x,y,len(v)) for (x,y),v in sorted(votes.items()) if len(v)>=minimum_votes)
+    if diagnostics is not None:
+        diagnostics.update(anchors_with_hits=anchors_with_hits,anchor_occurrences=occurrences,max_anchor_votes=max_votes,voted_origins=voted_origins)
     return out,cap_count
+
+
+def raster_profile(a,prefix):
+    """Bounded deterministic samples; distributions are diagnostic, not equivalent windows."""
+    y,x=(max(1,math.ceil(n/256)) for n in a.shape)
+    sample=np.asarray(a[::y,::x],dtype=np.float64).ravel()
+    sample=sample[np.isfinite(sample)]
+    row={prefix+"_dtype":str(a.dtype),prefix+"_sample_count":len(sample)}
+    if len(sample):
+        q=np.percentile(sample,[1,50,99])
+        for k,v in zip(("p01","p50","p99"),q):row[prefix+"_sample_"+k]=float(v)
+        row[prefix+"_sample_zero_fraction"]=float(np.mean(sample==0))
+        row[prefix+"_sample_integer_fraction"]=float(np.mean(sample==np.rint(sample)))
+    return row
 
 
 def sample_positions(shape):
@@ -260,6 +282,8 @@ def band_candidates(rows,searches):
     """Strict independent band consensus, retaining all ambiguities and caps."""
     if not searches or any(s["status"] not in ("search_completed","search_completed_filtered_anchors","center_search_completed") for s in searches):
         return [],"incomplete_search_review"
+    if not any(r.get("ncc") is not None or r["status"]=="provisional_high_concordance" for r in rows):
+        return [],"no_scored_band_hypotheses"
     bands=defaultdict(list)
     for r in rows:
         if r["status"]=="provisional_high_concordance":
@@ -301,10 +325,12 @@ def overlap_rows(ossdd,native):
                 status="provisional_common_source_window_overlap")
 
 
-def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scene=None,reserve=25_000_000_000,strategy="centered",center_radius=8):
+def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scene=None,reserve=25_000_000_000,strategy="centered",center_radius=8,global_min_votes=3):
     import pyarrow.parquet as pq
     root=acq.filesystem_root(Path(root));plan=bulk.open_plan(root,plan_path)
     require(strategy in ("centered","global"),"Unsupported source search strategy")
+    require(type(global_min_votes) is int and 1<=global_min_votes<=3,"Global minimum votes must be 1–3")
+    require(strategy=="global" or global_min_votes==3,"Global minimum votes require global strategy")
     require(type(center_radius) is int and 0<=center_radius<=32,"Center radius must be 0–32 pixels")
     require(type(reserve) is int and reserve>=1_000_000_000,"Scratch reserve must be at least 1 GB")
     mp,_,mr=geo.component(root,metadata_path,"metadata",metadata.SUPPORTED_SCHEMAS,plan)
@@ -356,7 +382,7 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
             rid=pr["raster_id"];f=files[pr["file_id"]]
             row=dict(patch_id=pr["patch_id"],raster_id=rid,scene_id=sid,polarization=pol,chip_sha256=f["sha256"],
                      search_scope=scope,orientations_indexed=0,anchors=0,capped_anchor_codes=0,usable_anchor_orientations=0,
-                     source_centers=0,center_radius_px=center_radius if strategy=="centered" else None,coarse_origins=0,coarse_hypotheses=0,
+                     global_min_votes=global_min_votes if strategy=="global" else None,source_centers=0,center_radius_px=center_radius if strategy=="centered" else None,coarse_origins=0,coarse_hypotheses=0,
                      proposals=0,scored=0,high_candidates=0)
             base[rid]=row;searches.append(row)
             if len(ms)!=1 or cat["status"]!="eligible":
@@ -364,6 +390,7 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
             row.update(measurement_path=ms[0]["measurement_path"],measurement_sha256=ms[0]["measurement_sha256"])
             try:
                 a=read_patch(root,extract,pr,f)
+                row.update(raster_profile(a,"chip"))
                 sets={o:pts for o,b in orientations(a) if len(pts:=anchors(b))>=POLICY["minimum_anchors"]} if strategy=="global" else {}
                 row.update(orientations_indexed=len(sets) if strategy=="global" else 4,anchors=sum(map(len,sets.values())),
                            status="indexed" if sets or strategy=="centered" else "insufficient_anchors")
@@ -374,6 +401,7 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
         if query:
             try:
                 with registration.measurement_array(root,bulk._product(source_row,cat),ms[0],scratch,reserve) as source:
+                    source_profile=raster_profile(source,"source")
                     if strategy=="global":
                         hits,capped=scan(source,{k for _,sets,_ in query.values() for pts in sets.values() for k,_,_ in pts})
                     centers=center_groups.get((sid,pol,ms[0]["measurement_sha256"]),())
@@ -383,6 +411,7 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
                     ordered=sorted(query.items(),key=lambda item:(item[1][2],item[0]))
                     for rid,(pr,sets,shape) in progress(ordered,desc="Score OSSDD patch proposals"):
                         row=base[rid]
+                        row.update(source_profile)
                         try:
                             a=read_patch(root,extract,pr,files[pr["file_id"]])
                             imgs=dict(orientations(a));h,w=a.shape
@@ -395,7 +424,7 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
                                 row.update(info,status=state)
                                 candidates=[(o,x,y,None,coarse) for o,x,y,coarse in ps]
                             else:
-                                ps,cc=proposals(sets,hits,capped,source.shape,shape)
+                                ps,cc=proposals(sets,hits,capped,source.shape,shape,minimum_votes=global_min_votes,diagnostics=row)
                                 usable=sum(sum(k not in capped for k,_,_ in pts)>=POLICY["minimum_anchors"] for pts in sets.values())
                                 row.update(capped_anchor_codes=cc,usable_anchor_orientations=usable)
                                 if len(ps)>POLICY["max_proposals"]:
@@ -448,6 +477,11 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
             "Registration inputs changed")
     summary=dict(patches=len(patches),patch_band_searches=len(tables["searches"]),
         coarse_hypotheses=sum(s["coarse_hypotheses"] for s in tables["searches"]),
+        global_min_votes=global_min_votes if strategy=="global" else None,
+        anchors_with_hits=sum(s.get("anchors_with_hits",0) for s in tables["searches"]),
+        anchor_occurrences=sum(s.get("anchor_occurrences",0) for s in tables["searches"]),
+        voted_origins=sum(s.get("voted_origins",0) for s in tables["searches"]),
+        maximum_anchor_votes=max((s.get("max_anchor_votes",0) for s in tables["searches"]),default=0),
         patches_with_scores=len({s["patch_id"] for s in tables["searches"] if s["scored"]}),
         patches_with_high_candidates=len({s["patch_id"] for s in tables["searches"] if s["high_candidates"]}),
         scored_candidates=sum(s["scored"] for s in tables["searches"]),
@@ -463,5 +497,5 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
     summary.update({"search_"+s:n for s,n in sorted(Counter(r["status"] for r in tables["searches"]).items())})
     summary.update({"patch_"+s:n for s,n in sorted(Counter(r["status"] for r in tables["patch_consistency"]).items())})
     return snapshots.publish(root,("enhancements","sentinel1","ossdd_registration"),SCHEMA,
-        dict(plan=bulk._plan_ref(root,plan),metadata=mr,geolocation=gr,ossdd_metadata=ov.ref(root,catalog.directory),scene=scene,strategy=strategy,center_radius=center_radius if strategy=="centered" else None,policy=POLICY),
+        dict(plan=bulk._plan_ref(root,plan),metadata=mr,geolocation=gr,ossdd_metadata=ov.ref(root,catalog.directory),scene=scene,strategy=strategy,center_radius=center_radius if strategy=="centered" else None,global_min_votes=global_min_votes if strategy=="global" else None,policy=POLICY),
         SPECS,tables,summary,csv_tables=("searches","registrations","patch_consistency","transforms","overlaps"))
