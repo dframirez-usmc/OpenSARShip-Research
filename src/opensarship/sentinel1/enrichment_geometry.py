@@ -12,6 +12,7 @@ import zipfile
 import numpy as np
 
 from .. import acquisition as acq
+from ..ossdd.acquisition import directory
 from ..ossdd import vtor as ov
 from ..runtime import counted_operation, progress
 from ..split_exports import digest, read_json, require

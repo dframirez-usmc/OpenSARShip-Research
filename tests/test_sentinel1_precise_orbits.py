@@ -101,8 +101,8 @@ def test_interpolation_quality_and_holdout():
     assert np.allclose(p,[1.]) and np.allclose(v,[3.])
 
 
-def test_acquire_verify_reuse_and_tamper(tmp_path,monkeypatch):
-    raw=eof();p=fixture_inventory(tmp_path,monkeypatch,raw)
+def fixture_acquire_orbit(tmp_path,p,raw):
+    """Real retained EOF, receipt and precise-orbit component; mock only HTTP."""
     class Tokens:
         def get(self,force=False):return "secret"
     class Response:
@@ -113,15 +113,29 @@ def test_acquire_verify_reuse_and_tamper(tmp_path,monkeypatch):
     def opener(product,token,headers):
         assert product.uuid==UID3 and token=="secret"
         yield Response()
-    dest,s=po.run(tmp_path,p,mode="download",max_download_bytes=2*len(raw),tokens=Tokens(),
+    tokens=Tokens()
+    dest,s=po.run(tmp_path,p,mode="download",max_download_bytes=2*len(raw),tokens=tokens,
         fetcher=lambda _:data([catalogue_orbit(raw)]),opener=opener)
+    return dest,s,tokens
+
+
+def test_acquire_verify_reuse_and_tamper(tmp_path,monkeypatch):
+    raw=eof();p=fixture_inventory(tmp_path,monkeypatch,raw)
+    dest,s,tokens=fixture_acquire_orbit(tmp_path,p,raw)
     assert s["downloaded_bytes"]==len(raw) and s["source_coverage"]=={"nominal_bracketed":2}
     assert s["orbit_status"]=={"locally_verified_eof":1}
     assert len(sv.rows(dest,"orbit_vectors"))==30
     assert po.run(tmp_path,p,mode="offline",fetcher=lambda _:pytest.fail("network"),opener=lambda *_:pytest.fail("network"))[0]==dest
-    assert po.run(tmp_path,p,mode="download",max_download_bytes=2*len(raw),tokens=Tokens(),fetcher=lambda _:pytest.fail("network"))[1]["downloaded_bytes"]==0
+    assert po.run(tmp_path,p,mode="download",max_download_bytes=2*len(raw),tokens=tokens,fetcher=lambda _:pytest.fail("network"))[1]["downloaded_bytes"]==0
     assert "secret" not in (tmp_path/"downloads/sentinel1/enrichment/poeorb"/UID3/"receipt.json").read_text()
+    root=po.acq.filesystem_root(tmp_path)
+    inventory_ref=geo.ov.ref(root,p)
+    ref,orbits,hashes,links=geo.open_orbits(root,dest,inventory_ref)
+    assert ref==geo.ov.ref(root,dest) and len(orbits)==len(hashes)==1
+    assert set(links)=={S1,S2}
     file=tmp_path/"downloads/sentinel1/enrichment/poeorb"/UID3/"payload.bin";file.write_bytes(raw.replace(b"7000000",b"7000001"))
+    # Geometry must not consume a stale locally verified component after a byte mutation.
+    with pytest.raises(ValueError):geo.open_orbits(root,dest,inventory_ref)
     _,s=po.run(tmp_path,p,mode="offline")
     assert s["orbit_status"]=={"payload_or_verification_review":1}
     assert s["source_coverage"]=={"payload_or_verification_review":2}
@@ -169,16 +183,20 @@ def test_geometry_component_roundtrip(tmp_path,monkeypatch):
     first,s=geo.run(tmp_path,p)
     assert s["grid_pairs"]==1 and s["grid_knots"]==1 and s["embedded_vectors"]==0
     assert geo.run(tmp_path,p)==(first,s)
-    h,rows=po.parse_eof(eof(),ORBIT);o=po.Orbit(h,rows)
-    monkeypatch.setattr(geo,"open_orbits",lambda *args: ({"path":"orbit","sha256":"hash"},{"a":o},{"a":"eofhash"},
-        {s["scene_id"]:dict(asset_id="a",status="nominal_bracketed") for s in sources()}))
+    orbit_path,_,_=fixture_acquire_orbit(tmp_path,p,eof())
+    # Do not mock open_orbits: verify the actual manifest, receipt, payload,
+    # EOF parse, trajectory reconstruction and scene coverage at the boundary.
     @contextmanager
     def fakezip(*args,**kwargs):yield None,{"archive_sha256":"hash"},None,None,lambda _:raw
     monkeypatch.setattr(metadata,"verified_zip",fakezip)
-    second,s=geo.run(tmp_path,p,orbit_path="fixture")
+    second,s=geo.run(tmp_path,p,orbit_path=orbit_path)
     assert s["compared_vectors"]==4 and s["range_doppler_knot_status"]=={"zero_ellipsoid_diagnostic":4}
     assert s["max_position_delta_m"]<1e-6 and second!=first
-    assert geo.run(tmp_path,p,orbit_path="fixture")== (second,s)
+    assert s["holdout_samples"]>0 and s["holdout_max_position_residual_m"]<1e-6
+    assets=sv.rows(orbit_path,"orbit_assets")
+    assert {r["asset_id"] for r in sv.rows(second,"embedded_comparisons")}=={assets[0]["asset_id"]}
+    assert {r["eof_sha256"] for r in sv.rows(second,"range_doppler_knots")}=={assets[0]["eof_sha256"]}
+    assert geo.run(tmp_path,p,orbit_path=orbit_path)== (second,s)
 
 
 @pytest.mark.parametrize("ordinary", [r"D:\Code\OpenSARShip\OpenSARShip-Research", r"\\server\share\OpenSARShip"])

@@ -1,3 +1,7 @@
+# v0.23.3 — Precise-orbit geometry reopening fix
+
+- Import the existing verified-path directory helper in the orbit geometry reader. Exercise actual retained EOF bytes, receipt hashes, orbit component lineage and trajectory reconstruction in the geometry roundtrip and check that changed payloads are rejected. No prior acquisition, artifact identities or scientific thresholds changed.
+
 # v0.23.2 — Windows family discovery path compatibility
 
 - Normalize the family discovery root to the same extended-length Windows namespace as the verified inventory, before deriving relative lineage paths. Preserve all existing manifest identity, path ownership and hash checks. Add cross-platform Windows drive/UNC regression tests and display ordinary paths in all three v0.23.1 entry points. No scientific or acquisition-scope changes.
