@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import sys
 
+from opensarship import acquisition as acq
 from opensarship.ossdd.console import print_metrics
 from opensarship.sentinel1 import enrichment_discovery as discovery
 
@@ -17,7 +18,7 @@ def main():
     a=p.parse_args()
     try:
         path,s=discovery.run(Path(__file__).resolve().parents[1],a.inventory,lookup=a.lookup,replay=a.replay,workers=a.workers)
-        print_metrics("Sentinel-1 independent family discovery",s,paths=[("Family inventory",str(path))] if path else [])
+        print_metrics("Sentinel-1 independent family discovery",s,paths=[("Family inventory",acq.ordinary_path(path))] if path else [])
         return int(bool(s.get("incomplete_queries")))
     except (ValueError,OSError,KeyError) as exc:
         print("ERROR: "+str(exc),file=sys.stderr)

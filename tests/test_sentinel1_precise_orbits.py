@@ -179,3 +179,26 @@ def test_geometry_component_roundtrip(tmp_path,monkeypatch):
     assert s["compared_vectors"]==4 and s["range_doppler_knot_status"]=={"zero_ellipsoid_diagnostic":4}
     assert s["max_position_delta_m"]<1e-6 and second!=first
     assert geo.run(tmp_path,p,orbit_path="fixture")== (second,s)
+
+
+@pytest.mark.parametrize("ordinary", [r"D:\Code\OpenSARShip\OpenSARShip-Research", r"\\server\share\OpenSARShip"])
+def test_family_discovery_normalizes_windows_root_before_lineage(monkeypatch,ordinary):
+    """Reproduce mixed ordinary/extended paths with Windows pathlib semantics on any OS."""
+    from pathlib import PureWindowsPath
+    from opensarship import acquisition as acq
+    normalized=PureWindowsPath(acq.windows_extended_path(ordinary))
+    artifact=normalized.joinpath(*inv.FAMILY,"a"*64)
+    roster=sources()
+    specs=inv.query_specs(roster)
+    # Actual v1 query result structure, with complete precise-orbit scopes.
+    rs=results(specs,lambda _:[])
+    monkeypatch.setattr(discovery.acq,"filesystem_root",lambda root:normalized)
+    monkeypatch.setattr(discovery,"open_inventory",lambda root,path:(artifact,{},roster,specs,rs))
+    # Preserve the production relative_to() logic; mock only filesystem I/O.
+    monkeypatch.setattr(discovery.ov.source,"check_file",lambda path:None)
+    monkeypatch.setattr(discovery.ov.source,"sha256",lambda path:"hash")
+    path,summary=discovery.run(ordinary,artifact)
+    assert path is None
+    assert summary["reused_orbit_queries"]==4
+    assert summary["pending_queries"]==3
+    assert summary["downloaded_bytes"]==0

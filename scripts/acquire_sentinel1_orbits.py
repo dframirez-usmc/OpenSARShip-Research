@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import sys
 
+from opensarship import acquisition as acq
 from opensarship.ossdd.console import print_metrics
 from opensarship.sentinel1 import precise_orbits as orbit, cdse, credentials
 
@@ -26,7 +27,7 @@ def main():
         mode="download" if a.download else "offline" if a.offline else "preview"
         path,s=orbit.run(Path(__file__).resolve().parents[1],a.inventory,mode=mode,max_download_bytes=a.max_download_bytes,
                          prompt_auth=a.prompt_auth,restart_partial=a.restart_partial)
-        print_metrics("Sentinel-1 precise orbit evidence",s,paths=[("Orbit component",str(path))] if path else [])
+        print_metrics("Sentinel-1 precise orbit evidence",s,paths=[("Orbit component",acq.ordinary_path(path))] if path else [])
         return int(path is not None and s.get("source_coverage",{}).get("nominal_bracketed",0)!=s["source_products"])
     except (ValueError,OSError,KeyError,cdse.ServiceError,credentials.CredentialError) as exc:
         print("ERROR: "+str(exc),file=sys.stderr);return 1

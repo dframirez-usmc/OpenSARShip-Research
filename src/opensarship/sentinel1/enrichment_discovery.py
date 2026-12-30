@@ -8,6 +8,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from .. import acquisition as acq
 from ..ossdd import vtor as ov
 from ..runtime import counted_operation, progress
 from ..split_exports import digest, read_json, require
@@ -71,7 +72,9 @@ def row_diagnostics(specs,results,version):
 
 @counted_operation
 def run(root,inventory,*,lookup=False,replay=None,workers=4,fetcher=cdse.fetch_catalogue):
-    root=Path(root)
+    # Match ov.owned() and the other Sentinel-1 workflows: on Windows
+    # these paths use the extended-length namespace, including lineage refs.
+    root=acq.filesystem_root(Path(root))
     path,manifest,roster,old_specs,old_results=open_inventory(root,inventory)
     specs=targeted_specs(roster,old_specs)
     prior={r["query_id"]:r for r in old_results}

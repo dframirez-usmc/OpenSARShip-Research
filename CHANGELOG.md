@@ -1,3 +1,7 @@
+# v0.23.2 — Windows family discovery path compatibility
+
+- Normalize the family discovery root to the same extended-length Windows namespace as the verified inventory, before deriving relative lineage paths. Preserve all existing manifest identity, path ownership and hash checks. Add cross-platform Windows drive/UNC regression tests and display ordinary paths in all three v0.23.1 entry points. No scientific or acquisition-scope changes.
+
 # v0.23.1 — Independent orbit acquisition and geometry diagnostics
 
 - Record workstation v0.23.0 catalogue evidence: all 146 orbit queries completed; 57 take queries returned 601 rows, including 156 normalization failures. Reuse verified orbit queries and isolate OCN, ETAD and alternate native-resolution GRD discovery; preserve the original v1 inventory and audit exact sanitized row dispositions, including recognized COG representations.

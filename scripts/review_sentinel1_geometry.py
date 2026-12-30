@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import sys
 
+from opensarship import acquisition as acq
 from opensarship.ossdd.console import print_metrics
 from opensarship.sentinel1 import enrichment_geometry as geometry
 
@@ -14,7 +15,7 @@ def main():
     a=p.parse_args()
     try:
         path,s=geometry.run(Path(__file__).resolve().parents[1],a.inventory,orbit_path=a.orbits)
-        print_metrics("Sentinel-1 independent geometry review",s,paths=[("Geometry component",str(path))])
+        print_metrics("Sentinel-1 independent geometry review",s,paths=[("Geometry component",acq.ordinary_path(path))])
         return 0
     except (ValueError,OSError,KeyError) as exc:
         print("ERROR: "+str(exc),file=sys.stderr);return 1
