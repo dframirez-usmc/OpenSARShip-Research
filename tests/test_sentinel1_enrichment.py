@@ -92,7 +92,7 @@ def test_metadata_conflict_and_malformed_xml():
         metadata.parse_xml(b'<!DOCTYPE x [<!ENTITY x "x">]><product>&x;</product>')
 
 
-def native_grd_archive(p):
+def native_grd_archive(p,annotation_factory=annotation_xml):
     raw=safe_bytes(p)
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         assets={name.split("/",1)[1]:z.read(name) for name in z.namelist()}
@@ -105,7 +105,7 @@ def native_grd_archive(p):
         elif name.startswith("annotation/calibration/"):
             assets[name]=b'<calibration><calibrationVectorList count="0"/></calibration>'
         elif name.startswith("annotation/"):
-            assets[name]=annotation_xml("VV" if "-vv-" in name else "VH")
+            assets[name]=annotation_factory("VV" if "-vv-" in name else "VH")
     refs="".join(f'<dataObject ID="a{i}"><byteStream size="{len(b)}"><fileLocation href="./{n}"/><checksum checksumName="MD5">{hashlib.md5(b,usedforsecurity=False).hexdigest()}</checksum></byteStream></dataObject>' for i,(n,b) in enumerate(assets.items()))
     assets["manifest.safe"]=(manifest.split("<dataObjectSection>")[0]+"<dataObjectSection>"+refs+"</dataObjectSection></xfdu:XFDU>").encode()
     out=io.BytesIO()

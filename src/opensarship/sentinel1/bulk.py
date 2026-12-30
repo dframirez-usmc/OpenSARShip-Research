@@ -18,7 +18,7 @@ from .. import acquisition as acq, dataset_model, vtor_canonical
 from ..ossdd.acquisition import check_file, directory
 from ..products import SENTINEL1_PATTERN, PRODUCT_TYPE_MAP, POLARIZATION_MAP
 from ..split_exports import digest, read_json, require, write_json, verify_manifest
-from ..runtime import progress
+from ..runtime import progress, counted_operation
 from . import acquisition, cdse, safe
 from .planning import Product, free_space, RESERVE, paths as pilot_paths
 
@@ -310,6 +310,7 @@ def _status(row, cat, status, **kwargs):
                 catalogue_status=cat["status"],**kwargs)
 
 
+@counted_operation
 def run(root, plan_path, *, mode="status", scope="all", authorize_download=False,
         max_download_bytes=None, min_free_bytes=MIN_FREE_BYTES, prompt_auth=False,
         restart_partial=False, tokens=None, lookup=cdse.lookup, opener=cdse.open_download,
@@ -335,7 +336,7 @@ def run(root, plan_path, *, mode="status", scope="all", authorize_download=False
     selected=[(r,c) for r,c in zip(plan["rows"],plan["records"]) if scope=="all" or r["product_type"]==scope]
     for index,(row,cat) in enumerate(selected,1):
         if mode=="download":
-            print(f"\n[{index}/{len(selected)}] {row['scene_id']} | done {index-1:,}/{len(selected):,} | to-do {len(selected)-index+1:,}",flush=True)
+            print(f"\n{row['scene_id']} | START | done {index-1:,}/{len(selected):,}",flush=True)
         if cat["status"]!="eligible":
             result.append(_status(row,cat,"catalogue_blocked"))
             continue
@@ -438,6 +439,8 @@ def run(root, plan_path, *, mode="status", scope="all", authorize_download=False
             detail=" ".join(detail.split())[:300]
             print("Preserved product for review: "+p.scene_id+" | "+detail,flush=True)
             result.append(_status(row,cat,"failed_preserved",error_type=type(exc).__name__))
+    if mode=="download":
+        print(f"Archive processing | COMPLETE | done {len(result):,}/{len(selected):,}",flush=True)
     metrics=dict(**(sp.summary(plan) if supplemental else summary(plan)),selected_products=len(result),
                  verified_this_run=sum(r["status"]=="verified_archive" for r in result),
                  cached_receipt_products=sum(r["status"]=="cached_receipt_not_rehashed" for r in result),

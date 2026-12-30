@@ -120,3 +120,43 @@ def burst_priors(burst,inverse,lat,lon):
             rows.append(dict(source_x=x,source_y=y,burst_index=k,azimuth_time_s=t,
                 roundtrip_residual_m=q["roundtrip_residual_m"],status="geographic_prior_candidate" if status=="burst_sample_candidate" else status))
     return sorted(rows,key=lambda r:(r["burst_index"],r["source_y"],r["source_x"]))
+
+
+class PixelInverse:
+    """Bounded inverse of the native GRD bilinear pixel-center grid."""
+    def __init__(self,grid):
+        self.grid=grid
+        self.cells=[]
+        self.skipped_cells=0
+        for x0,x1 in zip(grid.xs,grid.xs[1:]):
+            for y0,y1 in zip(grid.ys,grid.ys[1:]):
+                points=[grid.knots[y,x] for x,y in ((x0,y0),(x1,y0),(x0,y1),(x1,y1))]
+                ref=points[0][1]
+                corners=[(lat,unwrap(lon,ref)) for lat,lon in points]
+                lats,lons=zip(*corners)
+                coef=coefficients(corners)
+                if coef is None or max(lons)-min(lons)>=180:
+                    self.skipped_cells+=1
+                    continue
+                self.cells.append((x0,x1,y0,y1,ref,min(lats),max(lats),min(lons),max(lons),coef))
+        self.bounds=np.array([c[4:9] for c in self.cells],dtype=float).reshape(-1,5)
+
+    def locate(self,lat,lon):
+        if not (math.isfinite(lat) and math.isfinite(lon) and -90<=lat<=90 and -180<=lon<=180):return []
+        if not len(self.cells):return []
+        ref,mnlat,mxlat,mnlon,mxlon=self.bounds.T
+        targetlon=unwrap(lon,ref)
+        idx=np.flatnonzero((mnlat-TOL<=lat)&(lat<=mxlat+TOL)&(mnlon-TOL<=targetlon)&(targetlon<=mxlon+TOL))
+        found=[]
+        for i in idx:
+            x0,x1,y0,y1,*_,coef=self.cells[int(i)]
+            uv=inverse_bilinear(coef,(lat,targetlon[i]))
+            if uv is None:continue
+            u,v=uv;x=x0+u*(x1-x0);y=y0+v*(y1-y0)
+            p=self.grid.interpolate(x,y)
+            if p["status"]!="grid_interpolation_candidate":continue
+            residual=geo.distance_m((lat,lon),(p["latitude"],p["longitude"]))
+            if residual>ROUNDTRIP_M:continue
+            if not any(abs(x-r["source_x"])<1e-5 and abs(y-r["source_y"])<1e-5 for r in found):
+                found.append(dict(source_x=x,source_y=y,roundtrip_residual_m=residual,status="geographic_prior_candidate"))
+        return sorted(found,key=lambda r:(r["source_y"],r["source_x"]))

@@ -1,3 +1,10 @@
+# v0.22.13 — Supplemental metadata and geographic correspondence
+
+- Recover verified SAFE metadata for the separate supplemental GRD/SLC roster, including scope-specific offline evidence and missing-archive reviews. Preserve canonical metadata snapshots unchanged.
+- Project exact independent canonical and OSSDD chip-center evidence into linked supplemental measurements with bounded inverse GRD grids and SLC time/valid-burst geometry; retain ambiguous swath/burst priors and explicit unavailable/review states. Publish separate manifest-bound Parquet relations; no pixel match, vessel identity, label transfer or accuracy claim.
+- Remove redundant to-do counters, retain processed done/total and terminal states, compact byte-transfer bars, suppress short SAFE audit bars and reject empty component CLI paths with a useful error.
+- Document observed spatial coverage, supplemental handling, orbit and ocean-product opportunities, and v0.22 scientific completion gates.
+
 # v0.22.12 — Consolidated spatial VTOR, compact progress and supplemental acquisition
 
 - Workstation v0.22.11: all 20 linked OSSDD scenes complete, 5,158 band searches, 4,500 exact transpose shortcut searches, 2,109/2,579 linked patches with dual-band candidates, 470 review, 12,582 unlinked; 22,972 band overlaps represent 11,486 distinct patch/observation pairs. The previous summary overcounted linked patches due to accessing missing defaultdict keys; correct new reports without invalidating old evidence. Full batch elapsed 51m46s.

@@ -24,6 +24,8 @@ V2_SCHEMA="opensarship-sentinel1-source-metadata-v2"
 V3_SCHEMA="opensarship-sentinel1-source-metadata-v3"
 SCHEMA="opensarship-sentinel1-source-metadata-v4"
 SUPPORTED_SCHEMAS=(LEGACY_SCHEMA,V2_SCHEMA,V3_SCHEMA,SCHEMA)
+SUPPLEMENTAL_SCHEMA="opensarship-sentinel1-supplemental-metadata-v1"
+SUPPLEMENTAL_FAMILY=("enhancements","sentinel1","supplemental_metadata")
 MAX_XML_BYTES=64*1024**2
 POLICY="verified-member-sha256; SAFE zero-based pixel centers; SLC complete terminal burst tie-point row preserved as non-raster boundary support; no calibration or geolocation correction"
 SPECS={
@@ -299,13 +301,14 @@ def annotation(raw,product,measurement,annotation_path,sha):
 
 
 @contextmanager
-def verified_zip(root,product):
+def verified_zip(root,product,*,supplemental=False):
     """Read either bulk or previously verified legacy pilot source without copying."""
-    folder=bulk._folder(root,product)/product.uuid
+    folder=bulk._folder(root,product,supplemental=supplemental)/product.uuid
     if folder.exists() or folder.is_symlink():
-        r=bulk.verify_receipt(root,folder,product)
+        r=bulk.verify_receipt(root,folder,product,supplemental=supplemental)
         inv=read_json(folder/"inventory.json")
     else:
+        require(not supplemental,"Verified supplemental archive not retained")
         folder=pilot_paths(root,product)[0]
         require(folder.is_dir(),"Verified source archive not retained")
         acq.check_plain(folder)
@@ -332,9 +335,9 @@ def verified_zip(root,product):
         yield archive,r,inv,indexed,read
 
 
-def recover_one(root,product):
+def recover_one(root,product,*,supplemental=False):
     tables={k:[] for k in SPECS}
-    with verified_zip(root,product) as (archive,r,inv,indexed,read):
+    with (verified_zip(root,product,supplemental=True) if supplemental else verified_zip(root,product)) as (archive,r,inv,indexed,read):
         manifest=read("manifest.safe")
         identity=safe.manifest_identity(safe.parse_manifest_xml(manifest),product)
         product_row=dict(scene_id=product.scene_id,uuid=product.uuid,product_type=identity["product_type"],
@@ -399,17 +402,24 @@ def recover_one(root,product):
 
 
 @counted_operation
-def run(root,plan_path):
+def run(root,plan_path,*,supplemental=False,scope="all"):
     root=acq.filesystem_root(Path(root))
-    plan=bulk.open_plan(root,plan_path)
+    require(scope in ("all","GRD","SLC") and (supplemental or scope=="all"),"Scope is available only for supplemental metadata")
+    if supplemental:
+        from . import supplemental as sp
+        plan=sp.open_plan(root,plan_path)
+    else:
+        plan=bulk.open_plan(root,plan_path)
+    selected=[(r,c) for r,c in zip(plan["rows"],plan["records"]) if scope=="all" or r["product_type"]==scope]
+    require(bool(selected),"No products in selected metadata scope")
     tables={k:[] for k in SPECS}
-    for row,cat in progress(list(zip(plan["rows"],plan["records"])),desc="Recover verified SAFE metadata"):
+    for row,cat in progress(selected,desc="Recover verified SAFE metadata"):
         if cat["status"]!="eligible":
             tables["products"].append(dict(scene_id=row["scene_id"],product_type=row["product_type"],status="catalogue_blocked"))
             continue
         p=bulk._product(row,cat)
         try:
-            recovered=recover_one(root,p)
+            recovered=recover_one(root,p,supplemental=True) if supplemental else recover_one(root,p)
             for k in tables:
                 tables[k].extend(recovered[k])
         except (OSError,ValueError,KeyError,zipfile.BadZipFile):
@@ -431,5 +441,10 @@ def run(root,plan_path):
     summary["geolocation_review_points"]=len(tables["geolocation_review"])
     summary["slc_terminal_boundary_points"]=len(tables["slc_terminal_boundary"])
     summary["slc_terminal_boundary_measurements"]=sum(bool(m.get("geolocation_terminal_boundary_points")) for m in tables["measurements"])
-    return snapshots.publish(root,("enhancements","sentinel1","metadata"),SCHEMA,
-        dict(plan=bulk._plan_ref(root,plan),policy=POLICY),specs,tables,summary,csv_tables=("products","measurements","geolocation_review","slc_terminal_boundary"))
+    if supplemental:
+        summary.pop("canonical_products")
+        summary.update(supplemental_products=len(plan["rows"]),selected_products=len(selected))
+        family,schema,parents=SUPPLEMENTAL_FAMILY,SUPPLEMENTAL_SCHEMA,dict(supplemental_plan=bulk._plan_ref(root,plan),scope=scope,policy=POLICY)
+    else:
+        family,schema,parents=("enhancements","sentinel1","metadata"),SCHEMA,dict(plan=bulk._plan_ref(root,plan),policy=POLICY)
+    return snapshots.publish(root,family,schema,parents,specs,tables,summary,csv_tables=("products","measurements","geolocation_review","slc_terminal_boundary"))

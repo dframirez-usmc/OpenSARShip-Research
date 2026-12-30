@@ -1,6 +1,7 @@
 """Offline structural lineage, source-window geometry and supplemental isolation."""
 from pathlib import Path
 import json
+import re
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -12,6 +13,8 @@ from opensarship.sentinel1 import bulk, metadata, geolocation as geo, slc_regist
 from opensarship.split_exports import digest, read_json, write_json
 from test_sentinel1_bulk import model, plan, GRD, SLC, IDS, lookup, raw_catalogue, product
 from test_sentinel1_acquisition import Response, Token, opener, no_network, safe_bytes
+from test_sentinel1_enrichment import native_grd_archive, annotation_xml
+from opensarship.sentinel1 import supplemental_projection as proj, inverse_grid as ig
 
 
 def test_counted_progress_counts_done_and_suppresses_fast_nested(capsys):
@@ -22,15 +25,15 @@ def test_counted_progress_counts_done_and_suppresses_fast_nested(capsys):
                 list(runtime.progress(range(7),desc="Fast nested raster loop"))
     work()
     log=capsys.readouterr().out
-    assert "done 0/2 | to-do 2" in log and "done 1/2 | to-do 1" in log and "COMPLETE | done 2/2 | to-do 0" in log
-    assert "Fast" not in log and "\r" not in log and "%" not in log
+    assert "done 0/2" in log and "done 1/2" in log and "COMPLETE | done 2/2" in log
+    assert "to-do" not in log and "Fast" not in log and "\r" not in log and "%" not in log
     assert not runtime.COUNTED.get()
     @runtime.counted_operation
     def interrupted():
         for i in runtime.progress(range(3),desc="Scenes",report_each=True):
             if i==1:raise RuntimeError("stop")
     with pytest.raises(RuntimeError):interrupted()
-    assert "STOPPED | done 1/3 | to-do 2" in capsys.readouterr().out
+    assert "STOPPED | done 1/3" in capsys.readouterr().out
 
 
 def test_spatial_vtor_and_supplemental_archive_lifecycle(tmp_path,model,monkeypatch):
@@ -129,13 +132,64 @@ def test_spatial_vtor_and_supplemental_archive_lifecycle(tmp_path,model,monkeypa
         bulk.run(root,supplement,mode="download",supplemental=True,max_download_bytes=100000)
     status=bulk.run(root,supplement,scope="GRD",supplemental=True,lookup=no_network,opener=no_network)
     assert status["metrics"]["remaining_selected_products"]==1
+    missing,ms=metadata.run(root,supplement,supplemental=True,scope="GRD")
+    assert ms["products_with_verified_metadata_source"]==0
+    missing_proj,ps=proj.run(root,supplement,missing)
+    assert ps["search_target_archive_unverified"]==2 and ps["valid_geographic_priors"]==0
     sp=planning.Product(sibling,uid,0,10000)
+    def annotation(pol):
+        xml=annotation_xml(pol)
+        point=re.search(rb"<geolocationGridPoint>.*?</geolocationGridPoint>",xml,re.S).group(0)
+        pts=[point.replace(b"<line>0",f"<line>{y}".encode()).replace(b"<pixel>0",f"<pixel>{x}".encode())
+             .replace(b"<latitude>32",f"<latitude>{9+y*2/7}".encode()).replace(b"<longitude>120",f"<longitude>{19+x*2/7}".encode())
+             for y in (0,7) for x in (0,7)]
+        return xml.replace(point,b"".join(pts)).replace(b'geolocationGridPointList count="1"',b'geolocationGridPointList count="4"')
     result=bulk.run(root,supplement,mode="download",scope="GRD",supplemental=True,authorize_download=True,max_download_bytes=100000,
-        min_free_bytes=planning.RESERVE,tokens=Token(),lookup=lambda p:pl["records"][0],opener=opener([Response(safe_bytes(sp))],[]))
+        min_free_bytes=planning.RESERVE,tokens=Token(),lookup=lambda p:pl["records"][0],opener=opener([Response(native_grd_archive(sp,annotation))],[]))
     assert result["metrics"]["verified_this_run"]==1
     assert (root/"downloads/sentinel1/supplemental/grd"/uid/sp.archive_name).is_file()
     assert not (root/"downloads/sentinel1/bulk").exists()
     offline=bulk.run(root,supplement,mode="offline",supplemental=True,lookup=no_network,opener=no_network)
     assert offline["metrics"]["verified_this_run"]==1
+    sm,ms=metadata.run(root,supplement,supplemental=True,scope="GRD")
+    assert ms["products_with_verified_metadata_source"]==1 and ms["products_metadata_parsed"]==1
+    assert sm.parent.name=="supplemental_metadata"
+    assert metadata.run(root,supplement,supplemental=True,scope="GRD")[0]==sm
+    pd,ps=proj.run(root,supplement,sm)
+    assert ps["source_band_searches"]==ps["source_band_searches_with_valid_priors"]==2
+    assert ps["valid_geographic_priors"]==2 and ps["projected_distinct_observations"]==1
+    assert ps["accepted_vessel_associations"]==ps["labels_transferred"]==ps["verified_registrations"]==0
+    assert all(r["target_x"]==pytest.approx(3.5) and r["target_y"]==pytest.approx(3.5) for r in sv.rows(pd,"priors"))
+    assert proj.run(root,supplement,sm)[0]==pd
+    with pytest.raises(ValueError,match="exact supplemental metadata"):proj.run(root,supplement,mp)
     (op/"summary.json").write_text("{}")
     with pytest.raises(ValueError,match="hash mismatch"):sv.run(root,pp,gp,bp,rp,op)
+
+
+def test_pixel_inverse_antimeridian_boundary_fold_and_no_extrapolation():
+    points=[dict(line=y,pixel=x,latitude=10+y/10,longitude=179 if x==0 else -179,status="present")
+            for y in (0,10,20) for x in (0,10)]
+    grid=geo.Grid(points,11,21);inverse=ig.PixelInverse(grid)
+    p=grid.interpolate(5,10);q=inverse.locate(p["latitude"],p["longitude"])
+    assert len(q)==1 and q[0]["source_x"]==pytest.approx(5) and q[0]["source_y"]==pytest.approx(10)
+    assert inverse.locate(15,180)==[]
+    folded=[dict(line=y,pixel=x,latitude=10+(y if x==0 else 10-y)/10,longitude=19+x/10,status="present")
+            for y in (0,10) for x in (0,10)]
+    assert ig.PixelInverse(geo.Grid(folded,11,11)).locate(10.5,19.5)==[]
+
+
+def test_supplemental_slc_prior_keeps_burst_alternatives_and_review():
+    from test_sentinel1_slc import geometry
+    m,b,p=geometry();m["uuid"]="target"
+    models,_=proj.models([m],p,b,{SLC:"SLC"})
+    t=dict(transform_id="t",measurement_id="m",measurement_sha256="sha",scene_id=GRD,raster_id="r",
+        dataset="opensarship",observation_id="a",patch_id=None,polarization="VV",product_type="GRD",exact_pixel_fraction=1)
+    center=dict(latitude=10.035,longitude=20.010,status="grid_interpolation_candidate")
+    target=dict(scene_id=SLC,product_type="SLC")
+    result=list(proj.project(target,dict(archive_sha256="a"),[t],{"t":center},[m],models))
+    search,priors=result[0]
+    assert search["status"]=="multiple_geographic_priors" and search["valid_priors"]==2
+    assert {r["burst_index"] for r in priors}=={0,1}
+    assert all(r["target_x"]==pytest.approx(10) for r in priors)
+    assert list(proj.project(target,dict(archive_sha256="a"),[dict(t,exact_pixel_fraction=.99)],{"t":center},[m],models))[0][0]["status"]=="source_transform_not_exact"
+    assert list(proj.project(target,dict(archive_sha256="a",status="metadata_parsed"),[dict(t,polarization="VH")],{"t":center},[m],models))[0][0]["status"]=="target_polarization_missing"

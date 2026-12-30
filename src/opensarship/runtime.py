@@ -131,8 +131,7 @@ class _CountedProgress:
 
     def line(self, done, elapsed, state, depth):
         total=f"{self.total:,}" if self.total is not None else "?"
-        todo=f"{max(0,self.total-done):,}" if self.total is not None else "?"
-        builtins.print(f"{'  '*min(depth,2)}{self.label} | {state} | done {done:,}/{total} | to-do {todo}{self.details} | {elapsed:.1f} s",flush=True)
+        builtins.print(f"{'  '*min(depth,2)}{self.label} | {state} | done {done:,}/{total}{self.details} | {elapsed:.1f} s",flush=True)
 
     def __iter__(self):
         depth=COUNTED_DEPTH.get()

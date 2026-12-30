@@ -25,6 +25,9 @@ def main(argv=None):
     p.add_argument("--prompt-auth",action="store_true")
     p.add_argument("--restart-partial",action="store_true")
     a=p.parse_args(argv)
+    for name in ("plan","siblings","spatial_vtor","supplemental_plan"):
+        if getattr(a,name)==Path("."):
+            p.error("--"+name.replace("_","-")+" requires an explicit component directory (check your shell variable)")
     if a.download:
         if not a.supplemental_plan or not a.authorize_download or not a.max_download_bytes or a.max_download_bytes<=0:p.error("Download requires exact --supplemental-plan, --authorize-download and positive --max-download-bytes")
     elif a.authorize_download or a.max_download_bytes is not None or a.prompt_auth or a.restart_partial:p.error("Transfer options require --download")

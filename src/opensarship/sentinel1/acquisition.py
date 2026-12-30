@@ -209,7 +209,7 @@ def transfer(part, state_path, product, tokens, budget, *, opener=cdse.open_down
                               etag_sha256=etag, total=total, bytes=offset, sha256=h.hexdigest(), complete=False)
                 mode = "ab" if offset else "xb" if not part.exists() else "wb"
                 with part.open(mode) as out, tqdm(total=total, initial=offset, unit="B", unit_scale=True,
-                                                 desc="Download " + product.scene_id[-4:], disable=None) as bar:
+                                                 desc="Download " + product.scene_id[-4:], ncols=96, mininterval=2, disable=None) as bar:
                     def checkpoint(complete=False):
                         out.flush()
                         os.fsync(out.fileno())
