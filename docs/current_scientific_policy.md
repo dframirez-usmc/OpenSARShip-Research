@@ -37,6 +37,18 @@ integrity are distinct from registration or scientific acceptance; canonical
 source, prior enhancements, annotations and benchmark remain unchanged. See
 [v0.22 decisions](v0.22_scientific_decision_register.md).
 
+## v0.23 Enhanced ground-truth direction
+
+The researcher approved D21–D36, deferred D37–D38 and revised D39: high-confidence
+same-take correspondence among OSS, OSSDD and the original Sentinel-1 data may
+support promotion of existing vessel labels or coordinates to an independent
+Enhanced evidence layer after qualifying scientific validation. This is not
+canonical replacement or an automatic golden designation. No promotion is
+executed in v0.23.0; same-take overlap and candidate raw containment alone are
+insufficient. D13, D17, D18 and D19 remain deferred. The immutable v0.20.3
+benchmark and v0.22 evidence remain unchanged. See the
+[v0.23 decision register](v0.23_scientific_decision_register.md).
+
 ## VTOR verification scope
 
 The [v0.20 architecture](v0.20_canonical_vtor.md) preserves canonical records independently from the enhancement overlay, generates unsplit VQA and partitions it last with leakage-first seeded stratification. Scientific label-policy thresholds are unchanged. The historical [v0.19 rebuild](v0.19_vtor_consolidation.md) verifies the golden source and the seven-layer candidate snapshot. The repeat comparison checks scientific reproducibility in the same environment. It does not adjudicate candidate associations, promote directional labels, establish a split or export VQA. Use the [v0.18 decision register](v0.18_scientific_decision_register.md) for evidence semantics and the [current VQA workflow](visual_question_answering.md#current-workflow) for task generation.

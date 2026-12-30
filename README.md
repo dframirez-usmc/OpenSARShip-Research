@@ -223,6 +223,14 @@ for exact paths, authentication, separate download authorization, storage,
 resume limitations and offline replay. No automatic transfer, registration,
 identity merging, metric labels or changes to canonical data or VQA.
 
+### v0.23 — Sentinel-1 multimodal data enrichment and geometric refinement
+
+v0.23.0 adds independent metadata-only historical product discovery and
+read-only v0.22 evidence diagnostics. See the [approved scientific decisions](docs/v0.23_scientific_decision_register.md)
+and [operational guide](docs/v0.23_sentinel1_enrichment.md). No new payloads
+are downloaded and no coordinates or labels are promoted in this milestone.
+The eventual Enhanced ground-truth layer remains separate from canonical data.
+
 ### First setup or archive-backed recovery
 
 Only use this path to create or repair the source tree. Install a RAR-capable [7-Zip CLI](https://www.7-zip.org/) for extraction. Setup verifies the three original archives and can download missing archives with approval. Add `--offline` if all three are available locally. See [preparation and recovery](docs/preparation_workflow.md).

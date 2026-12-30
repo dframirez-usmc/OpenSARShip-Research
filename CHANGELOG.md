@@ -1,3 +1,10 @@
+# v0.23.0 — Additional Sentinel-1 product inventory and read-only evidence review
+
+- Record approved D21–D36, deferred D37–D38, revised D39: qualified, same-take multi-source Enhanced ground-truth promotion is a future separate evidence stage; no canonical replacement, automatic identity merge, RBB correction, new physical labels or benchmark generation.
+- Add exact-parent offline preview, bounded public CDSE catalogue queries for historical precise orbits, OCN, ETAD and alternative GRD, explicit partial/error/ambiguous coverage, dateline-aware polygon support, deduplicated review-only nominations and byte accounting; typed Parquet, sanitized response snapshots and offline deterministic replay. No payload transfer.
+- Add independent follow-up of the immutable v0.22 review queue, paired SLC separation lineage and stratified supplemental context score/support diagnostics. No threshold relaxation or scientific acceptance claim.
+- Add targeted synthetic tests and local commands; actual historical catalogue coverage and full-corpus review require workstation execution. See [v0.23 guide](docs/v0.23_sentinel1_enrichment.md).
+
 # v0.22.14 — Supplemental image-context evidence and scientific closeout review
 
 **Final closeout (2026-12-30; documentation only).** All 26 supplemental scene checkpoints complete; 9,448 scored priors, 1,240 unique context candidate searches and 462 dual-band consistent groups. Final review is evidence-complete with 13,743 unresolved queue rows preserved. No verified registrations, label transfers or accepted vessel associations; the v0.20.3 baseline is unchanged. See the [final scientific closeout](docs/v0.22.14_scientific_closeout.md) and [v0.23 handoff](docs/v0.23_handoff.md).
