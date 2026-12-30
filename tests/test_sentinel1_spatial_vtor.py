@@ -2,6 +2,8 @@
 from pathlib import Path
 import json
 import re
+from contextlib import contextmanager
+import numpy as np
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -14,7 +16,7 @@ from opensarship.split_exports import digest, read_json, write_json
 from test_sentinel1_bulk import model, plan, GRD, SLC, IDS, lookup, raw_catalogue, product
 from test_sentinel1_acquisition import Response, Token, opener, no_network, safe_bytes
 from test_sentinel1_enrichment import native_grd_archive, annotation_xml
-from opensarship.sentinel1 import supplemental_projection as proj, inverse_grid as ig
+from opensarship.sentinel1 import supplemental_projection as proj, inverse_grid as ig, supplemental_verification as cv, release_review as rr
 
 
 def test_counted_progress_counts_done_and_suppresses_fast_nested(capsys):
@@ -55,7 +57,7 @@ def test_spatial_vtor_and_supplemental_archive_lifecycle(tmp_path,model,monkeypa
         annotation_path=pol+".xml",annotation_sha256=sid+pol+"-xml",polarization=pol,swath="IW1" if sid==SLC else "IW",
         width_px=64,height_px=64,status="metadata_parsed") for sid in (GRD,SLC) for pol in ("VV","VH")]
     products=[dict(scene_id=sid,uuid=IDS[sid],product_type=kind,archive_sha256=sid+"-archive",status="metadata_parsed") for sid,kind in ((GRD,"GRD"),(SLC,"SLC"))]
-    mp=publish("metadata",metadata.SCHEMA,dict(plan=parent),{k:metadata.SPECS[k] for k in ("products","measurements")},dict(products=products,measurements=measurements));mr=ref(root,mp)
+    mp=publish("metadata",metadata.SCHEMA,dict(plan=parent),{k:metadata.SPECS[k] for k in ("products","measurements","geolocation_points","bursts")},dict(products=products,measurements=measurements,geolocation_points=[],bursts=[]));mr=ref(root,mp)
     def trans(sid,rid,pol,x,y,w,h,orientation="identity",**kw):
         row=dict(scene_id=sid,raster_id=rid,measurement_path=pol+".tiff",measurement_sha256=sid+pol,polarization=pol,
             source_x0=x,source_y0=y,width_px=w,height_px=h,orientation=orientation,
@@ -95,7 +97,8 @@ def test_spatial_vtor_and_supplemental_archive_lifecycle(tmp_path,model,monkeypa
         directory=comppath
         def read(self,k):
             return pa.Table.from_pylist({"patches":[dict(patch_id="p"),dict(patch_id="unlinked")],
-                "source_files":[dict(file_id=pol,sha256=pol+"-sha") for pol in ("VV","VH")],
+                "source_files":[dict(file_id=pol,sha256=pol+"-sha") for pol in ("VV","VH","aabb")],
+                "detections":[dict(detection_id="d",patch_id="p",file_id="aabb",annotation_kind="aabb",coordinates=[1.,1.,18.,28.],center_x=None,center_y=None,geometry_flags=[])],
                 "rasters":[dict(raster_id=pol,patch_id="p",file_id=pol,role=pol.lower(),width_px=20,height_px=30) for pol in ("VV","VH")]}[k])
     monkeypatch.setattr(sv.om,"Catalog",lambda *a:Catalog())
     monkeypatch.setattr(sv.ov,"Component",lambda *a:Comp())
@@ -162,6 +165,25 @@ def test_spatial_vtor_and_supplemental_archive_lifecycle(tmp_path,model,monkeypa
     assert all(r["target_x"]==pytest.approx(3.5) and r["target_y"]==pytest.approx(3.5) for r in sv.rows(pd,"priors"))
     assert proj.run(root,supplement,sm)[0]==pd
     with pytest.raises(ValueError,match="exact supplemental metadata"):proj.run(root,supplement,mp)
+    # Actual supplemental archive/member read, plus an intentionally missing
+    # canonical geometry fixture: the context pipeline must retain review rows.
+    recovered=sv.rows(sm,"measurements")[0]
+    with cv.reg.measurement_array(root,sp,recovered,root,planning.RESERVE,supplemental=True,archive_sha256=sv.rows(sm,"products")[0]["archive_sha256"]) as a:
+        assert a.shape==(8,8)
+    @contextmanager
+    def fake_source(*args,**kwargs):
+        assert not kwargs.get("supplemental")
+        yield np.zeros((64,64),dtype=np.complex64)
+    monkeypatch.setattr(cv.reg,"measurement_array",fake_source)
+    batch,bs=cv.run(root,pd,reserve=1_000_000_000)
+    assert bs["valid_geographic_priors"]==2 and bs["scored_priors"]==0
+    assert bs["checkpoint_complete_scenes"]==1 and bs["measurement_pair_geometry_reviews"]==2
+    assert cv.run(root,pd,reserve=1_000_000_000)[1]["reused_scene_checkpoints"]==1
+    report,rs=rr.run(root,batch)
+    assert rs["raw_detection_band_tests"]==2 and rs["dual_band_stable_detection_pairs"]==1
+    assert rs["review_ossdd_no_product_hypothesis"]==1
+    assert not rs["ready_for_scientific_review"] # projection is GRD-only
+    assert not rs["labels_transferred"] and not rs["accepted_vessel_associations"]
     (op/"summary.json").write_text("{}")
     with pytest.raises(ValueError,match="hash mismatch"):sv.run(root,pp,gp,bp,rp,op)
 

@@ -108,14 +108,15 @@ def match(source,chip,cx,cy,radius=64):
 
 
 @contextmanager
-def measurement_array(root,product,measurement,temp_parent,reserve,*,complex_source=False):
+def measurement_array(root,product,measurement,temp_parent,reserve,*,complex_source=False,supplemental=False,archive_sha256=None):
     """Materialize one measurement temporarily and verify its original SHA-256.
 
     Source ZIP remains immutable. Decode to disk rather than holding the full
     native raster in RAM, including compressed TIFF variants.
     """
     import tifffile
-    with metadata.verified_zip(root,product) as (archive,receipt,inv,indexed,read):
+    with (metadata.verified_zip(root,product,supplemental=True) if supplemental else metadata.verified_zip(root,product)) as (archive,receipt,inv,indexed,read):
+        require(archive_sha256 is None or receipt["archive_sha256"]==archive_sha256,"Measurement archive hash differs")
         rel=measurement["measurement_path"]
         source=indexed[rel]
         require(source["hashes"]["sha256"]==measurement["measurement_sha256"],"Measurement source hash differs")

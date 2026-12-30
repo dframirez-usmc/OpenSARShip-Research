@@ -120,7 +120,7 @@ def run(root,plan_path,metadata_path):
     for m in measures:mt[m["scene_id"]].append(m)
     centers=sv.index(graph.read("coordinates",filters=[("point_kind","=","chip_center")]).to_pylist(),lambda r:r["transform_id"])
     tables=dict(searches=[],priors=[],measurement_geometry=quality,product_quality=[])
-    for target in progress(selected,desc="Project supplemental product centers",report_each=True):
+    for target in progress(selected,desc="Project supplemental product centers"):
         sid=target["scene_id"]
         transforms=[t for scene in target["linked_canonical_scenes"] for t in by_scene[scene]]
         searches=[];priors=[]

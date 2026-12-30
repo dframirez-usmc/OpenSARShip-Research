@@ -1,3 +1,10 @@
+# v0.22.14 — Supplemental image-context evidence and scientific closeout review
+
+- Record workstation completion of all 26 supplemental GRD/SLC products and 136 supplemental measurement metadata geometries; 9,121 of 9,209 band searches have valid geographic priors.
+- Add independent offline same-take image-context comparison using hash-verified native and supplemental measurements, common local ground-coordinate sampling and smoothing, bounded translations, conservative valid-burst support, competing peak diagnostics and scene checkpoints. No pixel-equivalence, corrected vessel location, or label promotion.
+- Add closeout diagnostics for raw AABB/RBB coordinate-origin sensitivity, shared-source containment, independent polarization discrepancies and unresolved spatial evidence. Preserve all annotations and distinguish numerical/model diagnostics from calibrated accuracy.
+- Suppress fast projection per-item progress lines; retain slow scene checkpoint counts. Document the v0.23 auxiliary/OCN/ETAD inventory and future additional-product backlog (no new acquisition in v0.22).
+
 # v0.22.13 — Supplemental metadata and geographic correspondence
 
 - Recover verified SAFE metadata for the separate supplemental GRD/SLC roster, including scope-specific offline evidence and missing-archive reviews. Preserve canonical metadata snapshots unchanged.
