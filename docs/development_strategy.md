@@ -30,6 +30,7 @@ Run `python tools/validate_release.py` from a clean checkout in the activated en
 | `integrity` | Read-only canonical source and preparation verification |
 | `ossdd` | Local-only offline verification and ingestion of the independently acquired official OSSDD ZIP |
 | `ossdd-vtor`, `ossdd-association`, `ossdd-geometry`, `ossdd-metadata` | Separate structural, candidate registration, pixel geometry and metadata checks |
+| `sentinel1-acquisition` | Local-only offline verification of exact plan, catalogue, archive, SAFE inventory and receipts; never downloads |
 | `ossdd-review`, `ossdd-candidates`, `ossdd-final` | Read-only source diagnostics and local research candidate reports; exact parent artifacts required |
 | `setup` | Explicit setup / staged recovery; may repair canonical data |
 | `enhancements` | Historical enhancement-only diagnostic |

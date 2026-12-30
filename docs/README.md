@@ -17,6 +17,10 @@ Start with the [v0.20 workflow](v0.20_canonical_vtor.md) and the [quick start](.
 | Researcher | [Sentinel-1 enrichment](sentinel1_enrichment.md) | Proposed exact source-product recovery, geometry, calibration and independent imagery |
 | Researcher | [OSSDD integration](ossdd_integration.md) | Validated v0.21 source ingestion, VTOR evidence, native geometry, diagnostics and limits |
 | Researcher | [v0.21 decision register](v0.21_scientific_decision_register.md) | Approved OSSDD policy, final validation and deferred scientific work |
+| Researcher/developer | [v0.22 acquisition and registration](v0.22_sentinel1_registration.md) | Canonical and supplemental acquisition, registration evidence, integrity and validation |
+| Researcher | [v0.22.14 final scientific closeout](v0.22.14_scientific_closeout.md) | Final workstation evidence, limitations, review queue and immutable component identities |
+| Researcher/developer | [v0.23 handoff](v0.23_handoff.md) | Starting prompt: additional Sentinel-1 products and geometric refinement |
+| Researcher/developer | [v0.22 decision register](v0.22_scientific_decision_register.md) | Approved development policy and deferred decisions |
 | Researcher/developer | [v0.22 handoff](v0.22_handoff.md) | Proposed original Sentinel-1 scene acquisition and registration plan; starting prompt |
 | Researcher | [Research benchmarks](research_benchmarks.md) | Current stratified split, historical quality policy, proposed benchmark extensions |
 | Researcher | [Visual question answering](visual_question_answering.md) | Implemented classification, regression and provisional directional VQA |

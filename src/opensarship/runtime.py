@@ -1,6 +1,7 @@
 """Concise, notebook-friendly diagnostics and real progress reporting."""
 from contextvars import ContextVar
 from contextlib import contextmanager
+from functools import wraps
 from time import monotonic
 import builtins
 import json
@@ -10,6 +11,8 @@ from tqdm.auto import tqdm
 
 SHOW_TABLES=ContextVar('opensarship_show_tables',default=False)
 PROGRESS=ContextVar('opensarship_progress',default=True)
+COUNTED=ContextVar("opensarship_counted_progress",default=False)
+COUNTED_DEPTH=ContextVar("opensarship_counted_depth",default=0)
 COLOR=ContextVar('opensarship_color',default=True)
 STAGE_NAMES={2:'Inventory and product identification',3:'XML audit',4:'Metadata normalization',5:'Image and metadata association',6:'Redundancy and vessel identity',7:'Compiled dataset construction',8:'Image characterization',9:'Population and taxonomy analysis',10:'Historical benchmark replay',11:'Research visualization'}
 
@@ -95,7 +98,69 @@ class _LineProgress:
         print("@VTOR_PROGRESS", json.dumps(event), flush=True)
 
 
-def progress(iterable, *, total=None, desc=None):
+def counted_operation(function):
+    """Use line-oriented progress throughout a Sentinel-1 run.
+
+    Nesting is inherited by helpers, including OSSDD VTOR projection.
+    Existing notebook/validation progress outside these runs is unchanged.
+    """
+    @wraps(function)
+    def wrapped(*args, **kwargs):
+        token=COUNTED.set(True)
+        try:
+            return function(*args, **kwargs)
+        finally:
+            COUNTED.reset(token)
+    return wrapped
+
+
+class _CountedProgress:
+    """Count completed iterations, never confuse a started item with a done item."""
+    interval=30.0
+    slow=15.0
+
+    def __init__(self, iterable, total, desc, report_each=False):
+        self.items=iterable
+        self.total=total if total is not None else (len(iterable) if hasattr(iterable,"__len__") else None)
+        self.label=desc or "Items"
+        self.report_each=report_each
+        self.details=""
+
+    def set_postfix(self, refresh=False, **values):
+        self.details="".join(f" | {key} {value}" for key,value in values.items())
+
+    def line(self, done, elapsed, state, depth):
+        total=f"{self.total:,}" if self.total is not None else "?"
+        builtins.print(f"{'  '*min(depth,2)}{self.label} | {state} | done {done:,}/{total}{self.details} | {elapsed:.1f} s",flush=True)
+
+    def __iter__(self):
+        depth=COUNTED_DEPTH.get()
+        token=COUNTED_DEPTH.set(depth+1)
+        started=last=monotonic();done=0;finished=False
+        if self.report_each and depth==0:self.line(0,0.,"START",depth)
+        try:
+            for item in self.items:
+                yield item
+                done+=1
+                now=monotonic()
+                if self.report_each and depth==0:
+                    self.line(done,now-started,"COMPLETE" if done==self.total else "RUNNING",depth)
+                    last=now
+                elif now-last>=self.interval and done!=self.total:
+                    self.line(done,now-started,"RUNNING",depth);last=now
+            finished=True
+        finally:
+            elapsed=monotonic()-started
+            if not finished:
+                if self.report_each or elapsed>=self.slow or last!=started:self.line(done,elapsed,"STOPPED",depth)
+            elif not (self.report_each and depth==0 and done==self.total and done>0) and (self.report_each and depth==0 or elapsed>=self.slow or last!=started):
+                self.line(done,elapsed,"COMPLETE" if self.total is None or done==self.total else "INCOMPLETE",depth)
+            COUNTED_DEPTH.reset(token)
+
+
+def progress(iterable, *, total=None, desc=None, report_each=False):
+    if COUNTED.get():
+        return _CountedProgress(iterable,total,desc,report_each) if PROGRESS.get() else tqdm(iterable,total=total,desc=desc,disable=True)
     if (STAGE.get() or os.environ.get("OPENSARSHIP_STRUCTURED_PROGRESS")=="ossdd") and PROGRESS.get():
         return _LineProgress(iterable, total, desc)
     return tqdm(iterable,total=total,desc=desc,unit='item',disable=not PROGRESS.get(),mininterval=1,leave=True)
@@ -113,14 +178,16 @@ def timed_operation(label, interval=30, *, heartbeat=False):
     do not start a background logging thread.
     """
     start=monotonic()
-    builtins.print(f'Starting: {label}',flush=True)
+    counted=COUNTED.get()
+    if not counted:builtins.print(f'Starting: {label}',flush=True)
     try:
         yield
     except BaseException:
         builtins.print(f'{label} stopped after {monotonic()-start:.1f} s',flush=True)
         raise
     else:
-        builtins.print(f'Completed: {label} ({monotonic()-start:.1f} s elapsed)',flush=True)
+        elapsed=monotonic()-start
+        if not counted or elapsed>=_CountedProgress.slow:builtins.print(f'Completed: {label} ({elapsed:.1f} s elapsed)',flush=True)
 
 # Existing notebook diagnostics are normalized without changing processing logic.
 _NOTES={

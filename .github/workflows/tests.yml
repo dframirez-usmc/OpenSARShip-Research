@@ -11,6 +11,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install -e ".[dev,parquet,ossdd]"
+      - run: python -m pip install -e ".[dev,parquet,ossdd,sentinel1]"
       - run: python -m pytest -q
       - run: python -m compileall -q src scripts tools

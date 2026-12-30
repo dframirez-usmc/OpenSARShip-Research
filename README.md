@@ -188,6 +188,41 @@ See [final research diagnostics](docs/ossdd_integration.md#v02110-final-offline-
 No corrected annotations, accepted vessel associations, calibrated measurements
 or benchmark output. No network access or source writes.
 
+### v0.22 — Sentinel-1 original scene acquisition and spatial registration
+
+v0.22.14 is feature-complete (2026-12-30). Workstation evidence covers the
+87 canonical original GRD/SLC products and 26 separately inventoried
+supplemental products (113 total). All 26 supplemental context checkpoints
+completed; candidate evidence and unresolved reviews remain separate from
+scientifically accepted registrations or labels. See the
+[final scientific closeout](docs/v0.22.14_scientific_closeout.md) and
+[v0.23 handoff](docs/v0.23_handoff.md).
+Use the [bulk acquisition guide](docs/v0.22_sentinel1_registration.md#bulk-opensarship-v1v2-original-source-acquisition-v0222)
+for exact catalogue discovery, bounded transfer and archive-only verification.
+For same-take sibling nominations, original SAFE metadata recovery and independent
+GRD registration candidates see [v0.22.12 consolidated spatial VTOR and supplemental acquisition](docs/v0.22_sentinel1_registration.md#v02212-consolidated-spatial-vtor-and-supplemental-acquisition).
+For offline supplemental SAFE metadata and independent same-take geographic priors,
+see [v0.22.13 supplemental correspondence](docs/v0.22_sentinel1_registration.md#v02213-supplemental-metadata-and-geographic-correspondence).
+For offline supplemental image-context evidence and scientific closeout,
+see [v0.22.14 closeout review](docs/v0.22_sentinel1_registration.md#v02214-supplemental-image-context-evidence-and-scientific-closeout).
+For one-time local CDSE secret storage and automatic long-session renewal, see
+[credential setup and continuation](docs/v0.22_sentinel1_registration.md#one-time-local-cdse-credentials-and-continuation-v0223).
+The earlier three-product pilot remains available; start with an offline preview
+and public metadata-only lookup from the exact earlier final review:
+
+```bash
+PLAN="reports/ossdd_final/<identity>/scene_plan.csv"
+python scripts/acquire_sentinel1.py --scene-plan "$PLAN" --selection pilot --dry-run
+python scripts/acquire_sentinel1.py --scene-plan "$PLAN" --selection pilot --catalogue
+# Optional authenticated metadata-only probe; no imagery acquisition.
+python scripts/acquire_sentinel1.py --scene-plan "$PLAN" --selection first --probe-access --prompt-auth
+```
+
+See [the acquisition and validation guide](docs/v0.22_sentinel1_registration.md)
+for exact paths, authentication, separate download authorization, storage,
+resume limitations and offline replay. No automatic transfer, registration,
+identity merging, metric labels or changes to canonical data or VQA.
+
 ### First setup or archive-backed recovery
 
 Only use this path to create or repair the source tree. Install a RAR-capable [7-Zip CLI](https://www.7-zip.org/) for extraction. Setup verifies the three original archives and can download missing archives with approval. Add `--offline` if all three are available locally. See [preparation and recovery](docs/preparation_workflow.md).

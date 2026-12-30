@@ -21,6 +21,22 @@ measure meters or generate combined VQA from this finding. See the
 [decision register](v0.21_scientific_decision_register.md) and
 [final review](ossdd_integration.md#v02110-final-offline-research-review-and-next-releases).
 
+## v0.22 original-source acquisition boundary
+
+The researcher approved development policy D01–D20; D13 and D17–D19
+are deferred. v0.22.2 expands original-source acquisition to the canonical
+OpenSARShip roster with independent archive-only integrity evidence. v0.22.3 records the reported
+65/87 archive completion and enables native OS-vault password storage and
+long-session reauthentication without changing scientific artifacts. v0.22.4
+adds separate same-take catalogue nominations, verified XML metadata evidence
+and provisional native GRD candidate registration; no label transfer or
+scientific acceptance from temporal overlap or raw correlation alone.
+The researcher authorized this full source-product scope; no unapproved
+provider/product substitution. Metadata access and source archive/SAFE
+integrity are distinct from registration or scientific acceptance; canonical
+source, prior enhancements, annotations and benchmark remain unchanged. See
+[v0.22 decisions](v0.22_scientific_decision_register.md).
+
 ## VTOR verification scope
 
 The [v0.20 architecture](v0.20_canonical_vtor.md) preserves canonical records independently from the enhancement overlay, generates unsplit VQA and partitions it last with leakage-first seeded stratification. Scientific label-policy thresholds are unchanged. The historical [v0.19 rebuild](v0.19_vtor_consolidation.md) verifies the golden source and the seven-layer candidate snapshot. The repeat comparison checks scientific reproducibility in the same environment. It does not adjudicate candidate associations, promote directional labels, establish a split or export VQA. Use the [v0.18 decision register](v0.18_scientific_decision_register.md) for evidence semantics and the [current VQA workflow](visual_question_answering.md#current-workflow) for task generation.

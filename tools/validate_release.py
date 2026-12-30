@@ -79,7 +79,8 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
               mode="enhanced", catalog_only=False, skip_split=False, seed=42, test_fraction=.2, compare_receipt=None,
               ossdd_catalog=None, ossdd_base_model=None, verify_ossdd_source=False,
               ossdd_component=None, ossdd_max_patches=None, ossdd_cdse_snapshot=None,
-              ossdd_geometry=None, ossdd_association=None, ossdd_metadata=None, ossdd_review=None, ossdd_candidates=None):
+              ossdd_geometry=None, ossdd_association=None, ossdd_metadata=None, ossdd_review=None, ossdd_candidates=None,
+              sentinel1_scene_plan=None, sentinel1_selection=None):
     """No command is read from remote metadata or evaluated as a shell string."""
     profile = canonical_profile(profile)
     ops = operations(profile)
@@ -103,6 +104,18 @@ def make_plan(profile, run, *, explicit=None, allow_new=False, verify_reuse=Fals
     plan += [step("pip-check", ["-m", "pip", "check"]),
                  step("pytest", ["-m", "pytest", "-q", "--junitxml", str(run / "pytest.xml")]),
                  step("compile", ["-m", "compileall", "-q", "src", "scripts", "tools", "reports/generate_reports.py","reports/review_ossdd.py","reports/review_ossdd_candidates.py","reports/finalize_ossdd.py"])]
+    if profile != "sentinel1-acquisition" and (sentinel1_scene_plan is not None or sentinel1_selection is not None):
+        raise ValueError("Sentinel-1 options require sentinel1-acquisition")
+    if profile == "sentinel1-acquisition":
+        if sentinel1_scene_plan is None or sentinel1_selection not in (None,"first","pilot"):
+            raise ValueError("sentinel1-acquisition requires exact --sentinel1-scene-plan and valid selection")
+        if any(x is not None for x in (ossdd_catalog,ossdd_base_model,ossdd_component,ossdd_max_patches,ossdd_cdse_snapshot,
+                                         ossdd_geometry,ossdd_association,ossdd_metadata,ossdd_review,ossdd_candidates)) or verify_ossdd_source:
+            raise ValueError("Sentinel-1 profile does not accept OSSDD options")
+        dest=run/"sentinel1-acquisition.json"
+        plan.append(step("sentinel1-acquisition",["scripts/acquire_sentinel1.py","--offline","--scene-plan",str(sentinel1_scene_plan),
+                         "--selection",sentinel1_selection or "first","--output",str(dest)],dest))
+        return plan
     review_inputs=(ossdd_geometry,ossdd_association,ossdd_metadata)
     if profile!="ossdd-review" and any(x is not None for x in review_inputs):
         raise ValueError("OSSDD review artifacts require ossdd-review")
@@ -532,6 +545,8 @@ def parse_options():
     p.add_argument("--skip-split",action="store_true",help="Stop after unsplit VQA")
     p.add_argument("--seed",type=int,help="Group-stratified split seed (default 42)")
     p.add_argument("--test-fraction",type=float,help="Approximate TEST fraction (default 0.2)")
+    p.add_argument("--sentinel1-scene-plan", type=Path, help="Exact manifest-bound v0.21 scene_plan.csv")
+    p.add_argument("--sentinel1-selection", choices=("first","pilot"), help="Verify first or all three previously acquired GRD pilot products")
     p.add_argument("--ossdd-catalog", type=Path, help="Exact existing OSSDD source catalog (ossdd-vtor only)")
     p.add_argument("--ossdd-base-model", type=Path, help="Optional exact existing VTOR model for composition")
     p.add_argument("--ossdd-component", type=Path, help="Exact structural component for OSSDD registration, geometry or metadata")
@@ -566,6 +581,10 @@ def parse_options():
         a.profile="vtor-rebuild" if a.repeat or a.release else "dataset-pipeline"
     if a.profile=="full":
         a.profile="dataset-pipeline"
+    if a.profile == "sentinel1-acquisition" and a.sentinel1_scene_plan is None:
+        p.error("sentinel1-acquisition requires --sentinel1-scene-plan")
+    if a.profile != "sentinel1-acquisition" and (a.sentinel1_scene_plan is not None or a.sentinel1_selection is not None):
+        p.error("Sentinel-1 options require sentinel1-acquisition")
     review_inputs=(a.ossdd_geometry,a.ossdd_association,a.ossdd_metadata)
     if a.profile!="ossdd-review" and any(x is not None for x in review_inputs):
         p.error("OSSDD review artifacts require ossdd-review")
@@ -635,7 +654,7 @@ def parse_options():
     if set(ops).intersection({"split-data","vqa","vqa-unsplit"}):
         p.error("Historical split/VQA execution is retired. Use dataset-pipeline (optionally --skip-split) or the exact-model scripts.")
     if a.enhancement_version is None:
-        a.enhancement_version = "unsplit_v1" if (LOCAL_ONLY - {"ossdd", "ossdd-vtor", "ossdd-association", "ossdd-geometry", "ossdd-metadata", "ossdd-review", "ossdd-candidates", "ossdd-final"}).intersection(ops) else "v1"
+        a.enhancement_version = "unsplit_v1" if (LOCAL_ONLY - {"sentinel1-acquisition","ossdd", "ossdd-vtor", "ossdd-association", "ossdd-geometry", "ossdd-metadata", "ossdd-review", "ossdd-candidates", "ossdd-final"}).intersection(ops) else "v1"
     if LOCAL_ONLY.intersection(ops) and a.publish:
         p.error(f"{a.profile} is local only. No publication authorized.")
     if a.canonical_only and "setup" not in ops:
@@ -683,7 +702,8 @@ def main():
                      ossdd_base_model=a.ossdd_base_model, verify_ossdd_source=a.verify_ossdd_source,
                      ossdd_component=a.ossdd_component, ossdd_max_patches=a.ossdd_max_patches,
                      ossdd_cdse_snapshot=a.ossdd_cdse_snapshot, ossdd_geometry=a.ossdd_geometry,
-                     ossdd_association=a.ossdd_association, ossdd_metadata=a.ossdd_metadata, ossdd_review=a.ossdd_review, ossdd_candidates=a.ossdd_candidates)
+                     ossdd_association=a.ossdd_association, ossdd_metadata=a.ossdd_metadata, ossdd_review=a.ossdd_review, ossdd_candidates=a.ossdd_candidates,
+                     sentinel1_scene_plan=a.sentinel1_scene_plan, sentinel1_selection=a.sentinel1_selection)
     print(f"OpenSARShip | Local validation\n{'='*42}\n"
           f"Branch       : {branch}\nCommit       : {sha}\n"
           f"\nPython\n{display_path(sys.executable)}\n\nWorking directory\n{display_path(ROOT)}\n"
