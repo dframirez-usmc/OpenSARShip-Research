@@ -279,6 +279,13 @@ def classify(source, asset, complete):
     return dict(status=status,overlap_seconds=overlap,source_fraction=fraction,polarization_match=pol,footprint_overlap=fp)
 
 
+def cog_variant(name):
+    """A known CDSE representation, not a complementary native resolution."""
+    if not name.endswith("_COG.SAFE"):return False
+    m=SENTINEL1_PATTERN.fullmatch(name.removesuffix("_COG.SAFE"))
+    return bool(m and m["product_code"].startswith("GRD") and m["processing_level"]=="1" and m["product_class"]=="S")
+
+
 def build(roster,specs,results):
     """Normalize complete scope and preserve alternatives; nominate no ambiguous UUIDs."""
     byid={r["scene_id"]:r for r in roster}
@@ -292,15 +299,21 @@ def build(roster,specs,results):
                 rowkey=(entry["uuid"],entry["name"])
                 if rowkey in encountered:invalid+=1
                 encountered.add(rowkey)
+                # Targeted v2 queries explicitly exclude known COG representations.
+                # Legacy broad-query semantics stay unchanged for v1 replay.
+                if s["kind"]=="alternate_GRD" and cog_variant(entry["name"]):
+                    m=SENTINEL1_PATTERN.fullmatch(entry["name"].removesuffix("_COG.SAFE"))
+                    if ":".join(m[k] for k in ("satellite","acquisition_mode","absolute_orbit","data_take_id"))!=s["scope"]:invalid+=1
+                    continue
                 try: asset=normalized(entry)
                 except (ValueError,TypeError,OverflowError):invalid+=1;continue
                 if asset is None:
-                    if any(x in entry["name"] for x in ("_AUX_POEORB_","_OCN_","_ETA_","_GRD")):invalid+=1
+                    if s["kind"] not in ("orbit","take") or any(x in entry["name"] for x in ("_AUX_POEORB_","_OCN_","_ETA_","_GRD")):invalid+=1
                     continue
                 stem=asset["name"].removesuffix(".SAFE")
                 if stem in existing and asset["uuid"]==existing[stem]:continue
                 if stem in existing or asset["uuid"] in existing_uuids:asset["status"]="catalogue_conflict"
-                if (s["kind"]=="orbit" and (asset["kind"]!="AUX_POEORB" or asset["platform"]!=s["platform"] or s["scope"] != asset["start_utc"].replace("-","")[:8])) or (s["kind"]=="take" and (asset["kind"]=="AUX_POEORB" or ":".join(asset[k] for k in ("platform","mode","orbit","take"))!=s["scope"])):
+                if (s["kind"]=="orbit" and (asset["kind"]!="AUX_POEORB" or asset["platform"]!=s["platform"] or s["scope"] != asset["start_utc"].replace("-","")[:8])) or (s["kind"]!="orbit" and (asset["kind"]=="AUX_POEORB" or ":".join(asset[k] for k in ("platform","mode","orbit","take"))!=s["scope"] or (s["kind"]!="take" and asset["kind"]!=s["kind"]))):
                     invalid+=1;continue
                 aid=asset["asset_id"]
                 if aid in assets and assets[aid]!=asset:
@@ -321,7 +334,7 @@ def build(roster,specs,results):
     for s,q in zip(specs,queries):
         for sid in s["scene_ids"]:
             source=byid[sid]
-            kinds=("AUX_POEORB",) if s["kind"]=="orbit" else KINDS[1:]
+            kinds=("AUX_POEORB",) if s["kind"]=="orbit" else KINDS[1:] if s["kind"]=="take" else (s["kind"],)
             for kind in kinds:scopes[sid,kind].append(q["status"])
             for aid in sorted(query_assets[s["query_id"]]):
                 asset=assets[aid];kind=asset["kind"]

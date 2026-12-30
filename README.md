@@ -230,6 +230,10 @@ read-only v0.22 evidence diagnostics. See the [approved scientific decisions](do
 and [operational guide](docs/v0.23_sentinel1_enrichment.md). No new payloads
 are downloaded and no coordinates or labels are promoted in this milestone.
 The eventual Enhanced ground-truth layer remains separate from canonical data.
+v0.23.1 adds independent family-specific catalogue follow-up, bounded POEORB
+acquisition and EOF validation, matched polarization grid diagnostics, and
+optional independent trajectory/range-Doppler residual analysis. See
+[workstation commands and safeguards](docs/v0.23.1_orbit_and_geometry.md).
 
 ### First setup or archive-backed recovery
 

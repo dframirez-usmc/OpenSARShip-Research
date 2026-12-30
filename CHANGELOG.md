@@ -1,3 +1,10 @@
+# v0.23.1 — Independent orbit acquisition and geometry diagnostics
+
+- Record workstation v0.23.0 catalogue evidence: all 146 orbit queries completed; 57 take queries returned 601 rows, including 156 normalization failures. Reuse verified orbit queries and isolate OCN, ETAD and alternate native-resolution GRD discovery; preserve the original v1 inventory and audit exact sanitized row dispositions, including recognized COG representations.
+- Implement exact nominated POEORB acquisition under the researcher's standing 100 GB operational limit, with bounded authenticated transfer, resumable checkpoints, raw EOF/single-member ZIP preservation, local SHA-256 and provider checksum evidence, strict header/UTC/ECEF/OSV checks, independent typed Parquet source coverage and offline revalidation.
+- Add matched SLC polarization annotation-grid diagnostics, explicit Earth Fixed embedded orbit comparison, bounded Hermite interpolation and deterministic held-out OSV checks. Add uncorrected zero-ellipsoid range-Doppler residual/sensitivity diagnostics; sea-level height is not assumed ellipsoidal.
+- No canonical imagery, labels, registration acceptance, v0.22 artifacts, thresholds or benchmark fingerprints changed. Actual catalogue-family results, orbit payload access and full-corpus geometry require workstation validation. See [v0.23.1 guide](docs/v0.23.1_orbit_and_geometry.md).
+
 # v0.23.0 — Additional Sentinel-1 product inventory and read-only evidence review
 
 - Record approved D21–D36, deferred D37–D38, revised D39: qualified, same-take multi-source Enhanced ground-truth promotion is a future separate evidence stage; no canonical replacement, automatic identity merge, RBB correction, new physical labels or benchmark generation.

@@ -48,6 +48,14 @@ executed in v0.23.0; same-take overlap and candidate raw containment alone are
 insufficient. D13, D17, D18 and D19 remain deferred. The immutable v0.20.3
 benchmark and v0.22 evidence remain unchanged. See the
 [v0.23 decision register](v0.23_scientific_decision_register.md).
+On 2026-12-30 the researcher extended D29 operational authorization: planned
+scientifically justified v0.23 payload acquisitions not likely to exceed
+100 GB (decimal, cumulative acquisition scope) may proceed without another
+approval. Exact roster, storage, explicit download command and hard byte budget
+remain required; unknown size or a likely transfer above 100 GB requires
+separate review/authorization. Deferred D37/D38 and canonical/benchmark
+safeguards remain unchanged. The v0.23.1 POEORB workflow is a bounded, separate
+archive family; its geometric diagnostics are not accepted corrections.
 
 ## VTOR verification scope
 
