@@ -325,7 +325,7 @@ def test_direct_ossdd_source_component_synthetic(tmp_path,plan,monkeypatch):
         directory=comp_path
         inputs={"extracted_inventory":ref(root,extract)}
         def read(self,name):
-            rows={"source_files":files,"rasters":rasters,"patches":[dict(patch_id="patch",complete=True,pair_shape_agrees=True)]}
+            rows={"source_files":files,"rasters":rasters,"patches":[dict(patch_id="patch",complete=True,pair_shape_agrees=True),dict(patch_id="unlinked",complete=True,pair_shape_agrees=True)]}
             return pa.Table.from_pylist(rows[name])
     class FakeCatalog:
         directory=cat_path
@@ -361,7 +361,7 @@ def test_direct_ossdd_source_component_synthetic(tmp_path,plan,monkeypatch):
     from opensarship.sentinel1 import ossdd_batch
     batch,b=ossdd_batch.run(root,plan,mp,cat_path,gp,strategy="adaptive",coarse_factor=4,reserve=1_000_000_000)
     assert b["dual_band_transform_candidates"]==1 and b["adaptive_exact_band_searches"]==0
-    assert b["computed_scene_checkpoints"]==1 and b["linked_canonical_grd_patches"]==1
+    assert b["computed_scene_checkpoints"]==1 and b["linked_canonical_grd_patches"]==1 and b["patches"]==2
     def no_materialize(*args,**kwargs):
         raise AssertionError("Complete OSSDD checkpoint must be reused")
     monkeypatch.setattr(registration,"measurement_array",no_materialize)

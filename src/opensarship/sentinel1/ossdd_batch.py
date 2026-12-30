@@ -6,7 +6,7 @@ from pathlib import Path
 from .. import acquisition as acq
 from ..ossdd.acquisition import directory
 from ..ossdd.vtor import ref
-from ..runtime import progress
+from ..runtime import counted_operation, progress
 from ..split_exports import read_json, require
 from . import bulk, geolocation as geo, metadata, ossdd_registration as o, snapshots
 
@@ -41,6 +41,7 @@ def checkpoint(root,path,plan,expected,patches,rasters,measurement_keys):
     return rr,s,complete,searches,pc
 
 
+@counted_operation
 def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,strategy="adaptive",coarse_factor=16,reserve=25_000_000_000,recompute=False):
     import pyarrow.parquet as pq
     root=acq.filesystem_root(Path(root));plan=bulk.open_plan(root,plan_path)
@@ -80,7 +81,8 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,stra
             manifest=read_json(path/"manifest.json");p=manifest.get("identity",{}).get("parents",{})
             if manifest.get("schema")==o.SCHEMA and p.get("scene") in expected and p==expected[p["scene"]]:indexed[p["scene"]].append(path)
     tables={k:[] for k in SPECS};refs=[];patch_rows=defaultdict(list);reused=0
-    for sid in progress(sorted(by_scene),desc="OSSDD scene checkpoints"):
+    bar=progress(sorted(by_scene),desc="OSSDD scene checkpoints",report_each=True)
+    for sid in bar:
         roster=set().union(*(rasters[pid] for pid in by_scene[sid]))
         choices=[]
         for path in indexed[sid]:
@@ -92,6 +94,7 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,stra
         else:
             path,_=o.run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,scene=sid,strategy=strategy,coarse_factor=coarse_factor,reserve=reserve)
             rr,s,complete,searches,pc=checkpoint(root,path,plan,expected[sid],patches,roster,keys[sid])
+        bar.set_postfix(scene=sid[-4:],checkpoint="reused" if choices else "computed",source="complete" if complete else "review")
         refs.append(rr)
         tables["scenes"].append(dict(scene_id=sid,component_path=rr["path"],manifest_sha256=rr["sha256"],linked_patches=len(by_scene[sid]),
             **{k:s[k] for k in METRICS},adaptive_exact_band_searches=sum(r["status"]=="adaptive_exact_transpose_completed" for r in searches),
@@ -105,7 +108,7 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,stra
                 require(links[r["patch_id"]]=={sid} and r["scene_id"]==sid,"Unexpected cross-scene candidate")
                 if complete:tables[name].append(r)
     for pid in sorted(patches):
-        rs=patch_rows[pid]
+        rs=patch_rows.get(pid,[])
         row=dict(patch_id=pid,candidate_scene_count=len(links[pid]),searched_scene_count=len(rs),searched_bands=sum(r["searched_bands"] for _,_,_,r in rs),
             high_candidates=sum(r["high_candidates"] for _,_,_,r in rs))
         if not links[pid]:row["status"]="no_product_hypothesis"

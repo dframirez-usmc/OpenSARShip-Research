@@ -12,7 +12,7 @@ from pathlib import Path
 from .. import acquisition as acq, vtor_canonical
 from ..ossdd.acquisition import directory
 from ..ossdd.vtor import ref
-from ..runtime import progress
+from ..runtime import counted_operation, progress
 from ..split_exports import read_json, require
 from . import bulk, geolocation as geo, registration as reg, slc_batch, slc_geometry as sg, slc_registration as slc, slc_diagnostics as sd, snapshots
 
@@ -85,6 +85,7 @@ def combine(old,new,old_windows):
     return result,None
 
 
+@counted_operation
 def run(root,plan_path,metadata_path,batch_path,*,radius=4,reserve=25_000_000_000,plan_only=False):
     import pyarrow.parquet as pq
     root=acq.filesystem_root(Path(root));plan=bulk.open_plan(root,plan_path)
@@ -105,7 +106,8 @@ def run(root,plan_path,metadata_path,batch_path,*,radius=4,reserve=25_000_000_00
     require(all(r["status"]=="source_checkpoint_complete" for r in scenes),"Complete all SLC source checkpoints before recovery")
     tables={k:[] for k in SPECS};seen=set();baseline=0
     scratch=directory(root,"enhancements","sentinel1",create=True)
-    for sr in progress(scenes,desc="SLC unresolved scene recovery"):
+    bar=progress(scenes,desc="SLC unresolved scene recovery",report_each=True)
+    for sr in bar:
         sid=sr["scene_id"];p,cat=selected[sid]
         path,manifest,rr=geo.component(root,sr["component_path"],"slc_registration",(slc.SCHEMA,),plan)
         require(rr["sha256"]==sr["manifest_sha256"] and manifest["identity"]["parents"]==slc_batch.parents(root,plan,mr,cr,sid,parents["search_radius_px"],parents["search_strategy"]),"SLC checkpoint parents differ")
@@ -114,6 +116,7 @@ def run(root,plan_path,metadata_path,batch_path,*,radius=4,reserve=25_000_000_00
         seen.update(r["raster_id"] for r in ev)
         baseline+=sum(r["selected_bands"]>0 for r in ev)
         target={r["raster_id"]:r for r in ev if not r["selected_bands"]}
+        bar.set_postfix(scene=sid[-4:],unresolved=len(target))
         if not target:continue
         centers=pq.read_table(path/"center_residuals.parquet").to_pylist()
         groups=independent_groups(centers)

@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .. import acquisition as acq
 from ..ossdd.vtor import ref
-from ..runtime import progress
+from ..runtime import counted_operation, progress
 from ..split_exports import require
 from . import bulk, geolocation as geo, metadata, snapshots
 
@@ -159,6 +159,7 @@ def load(root,plan,metadata_path,scene=None):
     return mp,mr,selected,models,relations
 
 
+@counted_operation
 def run(root,plan_path,metadata_path,*,scene=None):
     root=acq.filesystem_root(Path(root));plan=bulk.open_plan(root,plan_path)
     mp,mr,selected,models,relations=load(root,plan,metadata_path,scene)

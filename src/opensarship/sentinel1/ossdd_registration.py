@@ -13,7 +13,7 @@ import numpy as np
 from .. import acquisition as acq
 from ..ossdd import metadata as om, vtor as ov, association, acquisition as osource
 from ..ossdd.acquisition import directory
-from ..runtime import progress
+from ..runtime import counted_operation, progress
 from ..split_exports import require
 from . import bulk, geolocation as geo, metadata, registration, snapshots, ossdd_coarse as oc
 
@@ -383,6 +383,7 @@ def source_transform(r,m):
     return dict(t,width_px=w,height_px=h,source_width_px=sw,source_height_px=sh,orientation=r["orientation"],**oc.affine(r))
 
 
+@counted_operation
 def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scene=None,reserve=25_000_000_000,strategy="centered",center_radius=8,global_min_votes=3,coarse_factor=16):
     import pyarrow.parquet as pq
     root=acq.filesystem_root(Path(root));plan=bulk.open_plan(root,plan_path)
@@ -470,7 +471,7 @@ def run(root,plan_path,metadata_path,ossdd_metadata_path,geolocation_path,*,scen
                     # the number of distinct patch dimensions.
                     current_shape=None;index=None
                     ordered=sorted(query.items(),key=lambda item:(item[1][2],item[0]))
-                    for rid,(pr,sets,shape) in progress(ordered,desc="Score OSSDD patch proposals"):
+                    for rid,(pr,sets,shape) in progress(ordered,desc="Score "+sid[-4:]+" "+pol+" OSSDD patches"):
                         row=base[rid]
                         row.update(source_profile)
                         try:

@@ -18,7 +18,7 @@ from scipy.signal import fftconvolve
 from .. import acquisition as acq, vtor_canonical
 from ..ossdd.acquisition import directory
 from ..ossdd.association import native_channels
-from ..runtime import progress, timed_operation
+from ..runtime import counted_operation, progress, timed_operation
 from ..split_exports import read_json, require
 from . import bulk, metadata, snapshots
 from .planning import free_space
@@ -220,6 +220,7 @@ def polarization_consistency(records):
     return consistency
 
 
+@counted_operation
 def run(root,plan_path,metadata_path,*,scene=None,radius=64,reserve=25_000_000_000):
     import pyarrow.parquet as pq
     root=acq.filesystem_root(Path(root))
@@ -267,7 +268,7 @@ def run(root,plan_path,metadata_path,*,scene=None,radius=64,reserve=25_000_000_0
         if m["scene_id"] in selected and m["status"]=="metadata_parsed":
             by_band[(m["scene_id"],m["polarization"])].append(m)
     scratch=directory(root,"enhancements","sentinel1",create=True)
-    for (sid,pol),rows in progress(sorted(chips.items()),desc="Register GRD scene/polarization groups"):
+    for (sid,pol),rows in progress(sorted(chips.items()),desc="Register GRD scene/polarization groups",report_each=True):
         _,cat=selected[sid]; available=by_band[(sid,pol)]
         group=dict(scene_id=sid,polarization=pol,hypotheses=len(rows),scored_candidates=0)
         if len(available)!=1 or cat["status"]!="eligible":

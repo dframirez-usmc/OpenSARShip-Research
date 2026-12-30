@@ -7,7 +7,7 @@ import numpy as np
 from .. import acquisition as acq, vtor_canonical
 from ..ossdd.acquisition import directory
 from ..ossdd.vtor import ref
-from ..runtime import progress
+from ..runtime import counted_operation, progress
 from ..split_exports import read_json, require
 from . import bulk, geolocation as geo, metadata, slc_registration as slc, slc_diagnostics as sd, snapshots
 
@@ -59,6 +59,7 @@ def checkpoint(root,path,plan,expected,rasters,measurements):
     return rr,summary,complete
 
 
+@counted_operation
 def run(root,plan_path,metadata_path,*,radius=64,strategy="geographic",reserve=25_000_000_000,recompute=False):
     import pyarrow.parquet as pq
     root=acq.filesystem_root(Path(root));plan=bulk.open_plan(root,plan_path)
@@ -81,7 +82,8 @@ def run(root,plan_path,metadata_path,*,radius=64,strategy="geographic",reserve=2
     indexed={} if recompute else candidates(family,expected)
     rows=[];offsets=[];refs=[];metrics=Counter();reused=0
     geographic=defaultdict(list)
-    for sid in progress(scenes,desc="SLC scene checkpoints"):
+    bar=progress(scenes,desc="SLC scene checkpoints",report_each=True)
+    for sid in bar:
         choices=[]
         for path in indexed.get(sid,()):
             rr,summary,complete=checkpoint(root,path,plan,expected[sid],rasters[sid],measurements[sid])
@@ -92,6 +94,7 @@ def run(root,plan_path,metadata_path,*,radius=64,strategy="geographic",reserve=2
         else:
             path,_=slc.run(root,plan_path,metadata_path,scene=sid,radius=radius,strategy=strategy,reserve=reserve)
             rr,summary,complete=checkpoint(root,path,plan,expected[sid],rasters[sid],measurements[sid])
+        bar.set_postfix(scene=sid[-4:],checkpoint="reused" if choices else "computed",source="complete" if complete else "review")
         refs.append(rr)
         evidence_path=directory(root,*acq.safe_parts(rr["path"]))
         offsets.extend(pq.read_table(evidence_path/"scene_offsets.parquet").to_pylist())

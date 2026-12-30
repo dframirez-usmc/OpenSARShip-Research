@@ -17,7 +17,7 @@ from .. import acquisition as acq, vtor_canonical
 from ..ossdd.acquisition import directory
 from ..ossdd.association import native_channels
 from ..ossdd.vtor import ref
-from ..runtime import progress
+from ..runtime import counted_operation, progress
 from ..split_exports import require
 from . import bulk, geolocation as geo, registration as reg, slc_geometry as sg, snapshots, inverse_grid as ig, slc_diagnostics as sd
 
@@ -172,6 +172,7 @@ def select(rows,native_count,source_complete=True):
     return [tuple(sorted(rs,key=lambda r:r["source_component"])) for _,rs in sorted(bands.items())],("provisional_dual_band_complex_transform" if len(bands)==2 else "provisional_single_band_complex_transform")
 
 
+@counted_operation
 def run(root,plan_path,metadata_path,*,scene=None,pilot=False,radius=64,strategy="geographic",reserve=25_000_000_000):
     import pyarrow.parquet as pq
     root=acq.filesystem_root(Path(root));plan=bulk.open_plan(root,plan_path)
@@ -203,7 +204,7 @@ def run(root,plan_path,metadata_path,*,scene=None,pilot=False,radius=64,strategy
                     native_channel_count=c["channel_count"],native_polarization=c.get("polarization"))
     by_scene=defaultdict(list)
     for key,(m,burst,grid) in models.items():by_scene[key[0]].append((m,burst,grid))
-    for sid,(p,cat) in progress(sorted(selected.items()),desc="Register canonical SLC scenes"):
+    for sid,(p,cat) in progress(sorted(selected.items()),desc="Register canonical SLC scenes",report_each=True):
         source=sorted(by_scene[sid],key=lambda q:q[0]["measurement_path"])
         swaths={m["swath"] for m,_,_ in source};actual={(m["swath"],m["polarization"]) for m,_,_ in source}
         complete[sid]=bool(swaths) and None not in swaths and len(actual)==len(source) and actual=={(w,pol) for w in swaths for pol in p["polarizations"]} and cat["status"]=="eligible"

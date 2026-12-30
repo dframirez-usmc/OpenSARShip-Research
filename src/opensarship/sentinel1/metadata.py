@@ -14,7 +14,7 @@ import zipfile
 from .. import acquisition as acq
 from ..ossdd.acquisition import directory
 from ..products import SENTINEL1_PATTERN, POLARIZATION_MAP
-from ..runtime import progress
+from ..runtime import counted_operation, progress
 from ..split_exports import read_json, require
 from . import acquisition, bulk, safe, snapshots
 from .planning import Product, paths as pilot_paths
@@ -398,6 +398,7 @@ def recover_one(root,product):
     return tables
 
 
+@counted_operation
 def run(root,plan_path):
     root=acq.filesystem_root(Path(root))
     plan=bulk.open_plan(root,plan_path)

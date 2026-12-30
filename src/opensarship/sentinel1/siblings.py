@@ -17,7 +17,7 @@ from urllib.parse import urlencode
 from .. import acquisition as acq
 from ..ossdd import cdse as prior
 from ..products import SENTINEL1_PATTERN, PRODUCT_TYPE_MAP, POLARIZATION_MAP
-from ..runtime import progress
+from ..runtime import counted_operation, progress
 from ..split_exports import digest, require
 from . import bulk, cdse, snapshots
 from .planning import stamp
@@ -243,6 +243,7 @@ def propose(plan, results):
     return relations
 
 
+@counted_operation
 def run(root, plan_path, *, lookup=lookup_group, workers=4):
     root=acq.filesystem_root(Path(root))
     plan=bulk.open_plan(root,plan_path)

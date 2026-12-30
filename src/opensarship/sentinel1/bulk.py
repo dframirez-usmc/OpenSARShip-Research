@@ -23,6 +23,7 @@ from . import acquisition, cdse, safe
 from .planning import Product, free_space, RESERVE, paths as pilot_paths
 
 PLAN_SCHEMA = "opensarship-sentinel1-bulk-plan-v1"
+SUPPLEMENTAL_PLAN_SCHEMA = "opensarship-sentinel1-supplemental-plan-v1"
 RECEIPT_SCHEMA = "opensarship-sentinel1-bulk-archive-v1"
 MIN_FREE_BYTES = 10_000_000_000
 DATASETS = {"OpenSARShip-1", "OpenSARShip-2", "OpenSARShip-uint8"}
@@ -113,8 +114,8 @@ def roster(root, model=None):
     return parent, rows
 
 
-def _plan_family(root, create=False):
-    return directory(root, "enhancements", "sentinel1", "bulk_plans", create=create)
+def _plan_family(root, create=False, *, supplemental=False):
+    return directory(root, "enhancements", "sentinel1", "supplemental_plans" if supplemental else "bulk_plans", create=create)
 
 
 def _validate_catalogue_rows(rows, records):
@@ -201,16 +202,16 @@ def _product(row, cat):
     return Product(row["scene_id"],e["id"],0,e["content_length"])
 
 
-def _folder(root, product, create=False):
+def _folder(root, product, create=False, *, supplemental=False):
     kind=PRODUCT_TYPE_MAP[SENTINEL1_PATTERN.fullmatch(product.scene_id)["product_code"]].lower()
-    return directory(root,"downloads","sentinel1","bulk",kind,create=create)
+    return directory(root,"downloads","sentinel1","supplemental" if supplemental else "bulk",kind,create=create)
 
 
 def _plan_ref(root, plan):
     return dict(path=plan["path"].relative_to(root).as_posix(),manifest_sha256=plan["plan_sha256"])
 
 
-def verify_receipt(root, folder, product, *, full=False):
+def verify_receipt(root, folder, product, *, full=False,supplemental=False):
     """Quick reuse validates immutable receipt/checkpoint/size. Full replay rehashes ZIP and every member."""
     acq.check_plain(folder)
     archive=folder/product.archive_name
@@ -233,9 +234,9 @@ def verify_receipt(root, folder, product, *, full=False):
             inv["archive_sha256"]==r["archive_sha256"] and inv["inventory_sha256"]==digest(inv["files"]),
             "Bulk SAFE inventory differs")
     origin = directory(root,*acq.safe_parts(r["plan"]["path"]))
-    require(origin.parent==_plan_family(root) and acq.hash_file(origin/"manifest.json")==r["plan"]["manifest_sha256"],
+    require(origin.parent==_plan_family(root,supplemental=supplemental) and acq.hash_file(origin/"manifest.json")==r["plan"]["manifest_sha256"],
             "Bulk archive source plan differs")
-    pm=_plain_manifest(origin, PLAN_SCHEMA)
+    pm=_plain_manifest(origin, SUPPLEMENTAL_PLAN_SCHEMA if supplemental else PLAN_SCHEMA)
     records=read_json(origin/"catalogue.json")
     require(pm["identity"]["catalogue_sha256"]==digest(records) and
             sum(x["scene_id"]==product.scene_id and x["status"]=="eligible" and
@@ -253,13 +254,13 @@ def verify_receipt(root, folder, product, *, full=False):
 
 
 def acquire_one(root, plan, product, cat, tokens, budget, reserve, restart_partial=False,
-                opener=cdse.open_download, sleep=time.sleep):
+                opener=cdse.open_download, sleep=time.sleep, *, supplemental=False):
     """Preserve incomplete/failed archives, atomically publish verified original ZIP."""
     with acquisition.product_lock(root,product):
-        parent=_folder(root,product,True)
+        parent=_folder(root,product,True,supplemental=supplemental)
         final, partial=parent/product.uuid,parent/(".partial-"+product.uuid)
         if final.exists() or final.is_symlink():
-            return verify_receipt(root, final, product)
+            return verify_receipt(root, final, product,supplemental=supplemental)
         if partial.exists() or partial.is_symlink():
             acq.check_plain(partial)
             require(partial.is_dir(),"Invalid bulk partial directory")
@@ -268,7 +269,7 @@ def acquire_one(root, plan, product, cat, tokens, budget, reserve, restart_parti
                 part=partial/(product.archive_name+".part")
                 if part.exists() and not (partial/product.archive_name).exists():
                     part.rename(partial/product.archive_name)
-                verified=verify_receipt(root,partial,product,full=True)
+                verified=verify_receipt(root,partial,product,full=True,supplemental=supplemental)
                 acq.publish_directory(partial,final)
                 return verified
             # Only an explicitly requested restart abandons prior bytes,
@@ -312,7 +313,7 @@ def _status(row, cat, status, **kwargs):
 def run(root, plan_path, *, mode="status", scope="all", authorize_download=False,
         max_download_bytes=None, min_free_bytes=MIN_FREE_BYTES, prompt_auth=False,
         restart_partial=False, tokens=None, lookup=cdse.lookup, opener=cdse.open_download,
-        sleep=time.sleep, fresh=False):
+        sleep=time.sleep, fresh=False, supplemental=False):
     """Per-product progress; preserve successes and continue independent blocked/failed entries."""
     root=acq.filesystem_root(Path(root))
     require(mode in ("status","offline","download") and scope in ("all","GRD","SLC"),"Invalid bulk mode/scope")
@@ -324,22 +325,26 @@ def run(root, plan_path, *, mode="status", scope="all", authorize_download=False
         require(not (authorize_download or max_download_bytes is not None or prompt_auth or restart_partial or tokens is not None),
                 "Transfer options require download mode")
         total=None
-    plan=open_plan(root,plan_path)
+    if supplemental:
+        from . import supplemental as sp
+        require(not fresh,"Supplemental download requires live exact-identity revalidation")
+        plan=sp.open_plan(root,plan_path)
+    else:plan=open_plan(root,plan_path)
     result=[]
     auth_failed=False
     selected=[(r,c) for r,c in zip(plan["rows"],plan["records"]) if scope=="all" or r["product_type"]==scope]
     for index,(row,cat) in enumerate(selected,1):
         if mode=="download":
-            print(f"\n[{index}/{len(selected)}] {row['scene_id']}",flush=True)
+            print(f"\n[{index}/{len(selected)}] {row['scene_id']} | done {index-1:,}/{len(selected):,} | to-do {len(selected)-index+1:,}",flush=True)
         if cat["status"]!="eligible":
             result.append(_status(row,cat,"catalogue_blocked"))
             continue
         p=_product(row,cat)
-        folder=_folder(root,p)/p.uuid
+        folder=_folder(root,p,supplemental=supplemental)/p.uuid
         partial=folder.parent/(".partial-"+p.uuid)
         try:
             if folder.exists() or folder.is_symlink():
-                r=verify_receipt(root,folder,p,full=mode=="offline")
+                r=verify_receipt(root,folder,p,full=mode=="offline",supplemental=supplemental)
                 result.append(_status(row,cat,"verified_archive" if mode=="offline" else "cached_receipt_not_rehashed",
                     archive_bytes=r["archive_bytes"],archive_sha256=r["archive_sha256"]))
                 if mode=="download":
@@ -347,7 +352,7 @@ def run(root, plan_path, *, mode="status", scope="all", authorize_download=False
                 continue
             # Reuse older pilot acquisition without copying or changing its
             # separate v0.21 lineage; verify original receipt and SAFE afresh.
-            if row["product_type"]=="GRD":
+            if row["product_type"]=="GRD" and not supplemental:
                 old=pilot_paths(root,p)[0]
                 if old.exists() or old.is_symlink():
                     acq.check_plain(old)
@@ -371,7 +376,7 @@ def run(root, plan_path, *, mode="status", scope="all", authorize_download=False
                 continue
             # A new catalogue plan must not silently acquire a different UUID
             # for an already retained full scene name.
-            for family in (_folder(root,p), directory(root,"downloads","sentinel1","grd")):
+            for family in (_folder(root,p),_folder(root,p,supplemental=True), directory(root,"downloads","sentinel1","grd")):
                 for retained in family.glob("*/"+p.archive_name):
                     require(retained.parent.name==p.uuid,"Previously retained scene has a different catalogue UUID")
                 for retained in family.glob(".partial-*/"+p.archive_name+".part"):
@@ -418,7 +423,7 @@ def run(root, plan_path, *, mode="status", scope="all", authorize_download=False
                     continue
             local=acquisition.Budget(max(1,capacity))
             try:
-                r=acquire_one(root,plan,p,live,tokens,local,min_free_bytes,restart_partial,opener,sleep)
+                r=acquire_one(root,plan,p,live,tokens,local,min_free_bytes,restart_partial,opener,sleep,supplemental=supplemental)
             finally:
                 total.consume(local.used)
             result.append(_status(row,cat,"verified_archive",archive_bytes=r["archive_bytes"],archive_sha256=r["archive_sha256"]))
@@ -433,7 +438,7 @@ def run(root, plan_path, *, mode="status", scope="all", authorize_download=False
             detail=" ".join(detail.split())[:300]
             print("Preserved product for review: "+p.scene_id+" | "+detail,flush=True)
             result.append(_status(row,cat,"failed_preserved",error_type=type(exc).__name__))
-    metrics=dict(**summary(plan),selected_products=len(result),
+    metrics=dict(**(sp.summary(plan) if supplemental else summary(plan)),selected_products=len(result),
                  verified_this_run=sum(r["status"]=="verified_archive" for r in result),
                  cached_receipt_products=sum(r["status"]=="cached_receipt_not_rehashed" for r in result),
                  existing_pilot_verified=sum(r["status"]=="existing_pilot_verified" for r in result),

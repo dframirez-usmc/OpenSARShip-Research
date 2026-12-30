@@ -11,6 +11,7 @@ from pathlib import Path
 from .. import acquisition as acq
 from ..ossdd.acquisition import directory
 from ..ossdd.vtor import ref
+from ..runtime import counted_operation
 from ..split_exports import read_json, require
 from . import bulk, metadata, registration, snapshots
 
@@ -164,6 +165,7 @@ def choose(rows, expected):
     return selected,"provisional_dual_band_transform" if count==2 else "provisional_single_band_transform"
 
 
+@counted_operation
 def run(root,plan_path,metadata_path,registration_path):
     import pyarrow.parquet as pq
     root=acq.filesystem_root(Path(root));plan=bulk.open_plan(root,plan_path)
