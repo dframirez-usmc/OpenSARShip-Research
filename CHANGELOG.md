@@ -1,5 +1,7 @@
 # v0.22.14 — Supplemental image-context evidence and scientific closeout review
 
+**Final closeout (2026-12-30; documentation only).** All 26 supplemental scene checkpoints complete; 9,448 scored priors, 1,240 unique context candidate searches and 462 dual-band consistent groups. Final review is evidence-complete with 13,743 unresolved queue rows preserved. No verified registrations, label transfers or accepted vessel associations; the v0.20.3 baseline is unchanged. See the [final scientific closeout](docs/v0.22.14_scientific_closeout.md) and [v0.23 handoff](docs/v0.23_handoff.md).
+
 - Record workstation completion of all 26 supplemental GRD/SLC products and 136 supplemental measurement metadata geometries; 9,121 of 9,209 band searches have valid geographic priors.
 - Add independent offline same-take image-context comparison using hash-verified native and supplemental measurements, common local ground-coordinate sampling and smoothing, bounded translations, conservative valid-burst support, competing peak diagnostics and scene checkpoints. No pixel-equivalence, corrected vessel location, or label promotion.
 - Add closeout diagnostics for raw AABB/RBB coordinate-origin sensitivity, shared-source containment, independent polarization discrepancies and unresolved spatial evidence. Preserve all annotations and distinguish numerical/model diagnostics from calibrated accuracy.
