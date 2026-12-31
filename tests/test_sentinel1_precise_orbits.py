@@ -211,6 +211,7 @@ def test_family_discovery_normalizes_windows_root_before_lineage(monkeypatch,ord
     # Actual v1 query result structure, with complete precise-orbit scopes.
     rs=results(specs,lambda _:[])
     monkeypatch.setattr(discovery.acq,"filesystem_root",lambda root:normalized)
+    monkeypatch.setattr(discovery.acq,"filesystem_path",lambda path:PureWindowsPath(acq.windows_extended_path(path)))
     monkeypatch.setattr(discovery,"open_inventory",lambda root,path:(artifact,{},roster,specs,rs))
     # Preserve the production relative_to() logic; mock only filesystem I/O.
     monkeypatch.setattr(discovery.ov.source,"check_file",lambda path:None)

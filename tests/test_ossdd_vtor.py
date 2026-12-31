@@ -174,3 +174,28 @@ def test_local_validation_profile_is_explicit_and_offline(tmp_path, monkeypatch)
     assert not public_profile_valid("ossdd-vtor")
     with pytest.raises(ValueError, match="require ossdd-vtor"):
         runner.make_plan("ossdd", tmp_path, ossdd_catalog="source-catalog")
+
+
+@pytest.mark.parametrize("ordinary", [r"D:\Code\OpenSARShip", r"\\server\share\OpenSARShip"])
+@pytest.mark.parametrize("extended_root,extended_artifact", [(False, True), (True, False), (True, True), (False, False)])
+def test_manifest_ref_same_windows_namespace(monkeypatch, ordinary, extended_root, extended_artifact):
+    """Exercise mixed drive/UNC namespaces with Windows path semantics on any OS."""
+    from pathlib import PureWindowsPath
+    from opensarship import acquisition as acq
+
+    ordinary = PureWindowsPath(ordinary)
+    normalize = lambda p: PureWindowsPath(acq.windows_extended_path(p))
+    root = normalize(ordinary) if extended_root else ordinary
+    artifact = ordinary / "enhancements" / "metadata" / "fixture"
+    if extended_artifact:
+        artifact = normalize(artifact)
+    checked = []
+    monkeypatch.setattr(acq, "filesystem_path", normalize)
+    monkeypatch.setattr(acquisition, "check_file", checked.append)
+    monkeypatch.setattr(acquisition, "sha256", lambda path: "manifest-hash")
+    assert ov.ref(root, artifact) == dict(path="enhancements/metadata/fixture", sha256="manifest-hash")
+    assert checked == [normalize(artifact) / "manifest.json"]
+    # A similarly named sibling must not be read or fingerprinted.
+    with pytest.raises(ValueError):
+        ov.ref(root, ordinary.with_name(ordinary.name + "-outside") / "fixture")
+    assert len(checked) == 1

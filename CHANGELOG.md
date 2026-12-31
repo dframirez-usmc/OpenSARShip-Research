@@ -1,3 +1,7 @@
+# v0.23.5 — Windows artifact-reference path compatibility
+
+- Normalize ordinary and extended-length filesystem paths at the shared VTOR artifact-reference boundary before deriving relative paths or hashing manifests. Preserve relative reference strings and manifest SHA-256; neither resolve links nor relax existing ownership checks. Cover mixed drive-letter and UNC namespaces in both directions, identical namespaces and outside-root rejection. The previously failing native SLC center roundtrip remains unchanged. No science, data, schema or benchmark changes.
+
 # v0.23.4 — Independent range-Doppler geometric refinement
 
 - Record the completed historical family discovery, verified 55-EOF precise orbit roster and full-corpus geometry diagnostics. Twenty-eight IW1 SLC polarization grid pairs differ geographically despite identical timing; no absolute accuracy or preferred polarization claim.
