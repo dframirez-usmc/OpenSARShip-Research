@@ -1,3 +1,9 @@
+# v0.23.6 — Height attribution, processing lineage and targeted geoid context
+
+- Record Windows v0.23.5 success and all 94,290 independent knot and 368 targeted center solutions. Relative paired geometry coincides; substantial common-mode offsets remain.
+- Add manifest-bound offline fixed-annotation near-side range-equivalent ellipsoidal height, remaining range rate, explicit reported-height/geoid hypotheses, paired height differences and IPF-version strata from hash-verified SAFE manifest members.
+- Add bounded, exact PROJ/NGA EGM96 catalogue/grid acquisition with provider SHA-256, receipt and strict geographic grid validation. No broad DEM or imagery acquisition. No corrections, label promotion, registration acceptance or benchmark changes. See [v0.23.6 guide](docs/v0.23.6_height_attribution.md).
+
 # v0.23.5 — Windows artifact-reference path compatibility
 
 - Normalize ordinary and extended-length filesystem paths at the shared VTOR artifact-reference boundary before deriving relative paths or hashing manifests. Preserve relative reference strings and manifest SHA-256; neither resolve links nor relax existing ownership checks. Cover mixed drive-letter and UNC namespaces in both directions, identical namespaces and outside-root rejection. The previously failing native SLC center roundtrip remains unchanged. No science, data, schema or benchmark changes.

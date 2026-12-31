@@ -239,6 +239,10 @@ v0.23.4 adds independent right-looking range-Doppler inversion, targeted
 SLC band-center timing checks and context grid stratification. See the
 [workstation evidence and commands](docs/v0.23.4_range_doppler.md).
 
+v0.23.6 adds range-equivalent height attribution, exact SAFE IPF provenance
+and optional checksum-pinned EGM96 geoid hypotheses. See the
+[height attribution guide](docs/v0.23.6_height_attribution.md).
+
 ### First setup or archive-backed recovery
 
 Only use this path to create or repair the source tree. Install a RAR-capable [7-Zip CLI](https://www.7-zip.org/) for extraction. Setup verifies the three original archives and can download missing archives with approval. Add `--offline` if all three are available locally. See [preparation and recovery](docs/preparation_workflow.md).
