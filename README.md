@@ -235,6 +235,10 @@ acquisition and EOF validation, matched polarization grid diagnostics, and
 optional independent trajectory/range-Doppler residual analysis. See
 [workstation commands and safeguards](docs/v0.23.1_orbit_and_geometry.md).
 
+v0.23.4 adds independent right-looking range-Doppler inversion, targeted
+SLC band-center timing checks and context grid stratification. See the
+[workstation evidence and commands](docs/v0.23.4_range_doppler.md).
+
 ### First setup or archive-backed recovery
 
 Only use this path to create or repair the source tree. Install a RAR-capable [7-Zip CLI](https://www.7-zip.org/) for extraction. Setup verifies the three original archives and can download missing archives with approval. Add `--offline` if all three are available locally. See [preparation and recovery](docs/preparation_workflow.md).

@@ -1,3 +1,9 @@
+# v0.23.4 — Independent range-Doppler geometric refinement
+
+- Record the completed historical family discovery, verified 55-EOF precise orbit roster and full-corpus geometry diagnostics. Twenty-eight IW1 SLC polarization grid pairs differ geographically despite identical timing; no absolute accuracy or preferred polarization claim.
+- Add offline stationary right-looking range-Doppler inversion of verified native tie knots and +/-100 m ellipsoidal-height sensitivity; validate numeric closure independently of annotation coordinates. Independently recompute flagged SLC center timing from verified burst-valid samples and range axis, retaining original separation and separate diagnostic candidates.
+- Publish independent manifest-bound typed Parquet relations for solutions, paired grids, targeted SLC centers and descriptive context scene/swath strata. No downloads, threshold relaxation, registration acceptance, label promotion, canonical or benchmark changes. See [v0.23.4 guide](docs/v0.23.4_range_doppler.md).
+
 # v0.23.3 — Precise-orbit geometry reopening fix
 
 - Import the existing verified-path directory helper in the orbit geometry reader. Exercise actual retained EOF bytes, receipt hashes, orbit component lineage and trajectory reconstruction in the geometry roundtrip and check that changed payloads are rejected. No prior acquisition, artifact identities or scientific thresholds changed.
