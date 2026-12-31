@@ -16,17 +16,17 @@ from . import bulk, environment_corpus as corpus, environment_context as env
 from . import environment_pilot as pilot, enrichment_inventory as inv, snapshots, spatial_vtor as sv
 
 FAMILY=("enhancements","sentinel1","environment_motion_review")
-SCHEMA="opensarship-sentinel1-environment-motion-review-v1"
+SCHEMA="opensarship-sentinel1-environment-motion-review-v2"
 MIN_KNOTS=2.5
 MAX_OFFSET_SECONDS=120.
 CONFLICT_DEG=45.
 KNOT_M_S=1852./3600.
 POLICY=dict(min_speed_knots=MIN_KNOTS,max_ais_sar_offset_seconds=MAX_OFFSET_SECONDS,
     conflict_deg=CONFLICT_DEG,require_reported_sar_time=True,require_explicit_no_identity_conflict=True,
-    require_not_omitted=True,model="AIS ground vector minus primary surface current; 4h vector excursion disk sensitivity only",
+    canonical_omission="null_is_unevaluated; explicit true withheld; no eligibility inference",model="AIS ground vector minus primary surface current; 4h vector excursion disk sensitivity only",
     wind="wind from bearing relative to reported AIS heading; exposure only",acceptance="diagnostic_only")
 SPEC=("observation_id:s scene_id:s position_id:s ais_record_id:s time_basis:s target_utc:s ais_datetime_utc:s "
-      "ais_minus_sar_seconds:f omitted:b identity_conflict:b heading_deg:f course_deg:f sog_knots:f "
+      "ais_minus_sar_seconds:f omitted:b omission_status:s identity_conflict:b heading_deg:f course_deg:f sog_knots:f "
       "wind_status:s wind_speed_m_s:f wind_from_deg:f wind_relative_to_heading_deg:f "
       "current_status:s current_eastward_m_s:f current_northward_m_s:f current_speed_m_s:f "
       "current_toward_deg:f temporal_excursion_m_s:f ground_eastward_m_s:f ground_northward_m_s:f "
@@ -54,9 +54,12 @@ def evaluate(o,a,t,w,c):
     h=bearing(a.get("heading_deg"));g=bearing(a.get("course_deg"));s=a.get("speed_knots")
     s=float(s) if finite(s) and 0<=s<102.3 else None
     flag=json.loads(o["evidence_json"]).get("flag_identity_conflict")
+    omitted=o["omitted"]
+    require(omitted is None or type(omitted) is bool,"Invalid canonical omission flag")
+    omission_status="canonical_eligibility_unevaluated" if omitted is None else "explicitly_omitted" if omitted else "explicitly_not_omitted"
     r=dict(observation_id=o["observation_id"],scene_id=o["scene_id"],position_id=t["position_id"],
         ais_record_id=a["ais_record_id"],time_basis=t["time_basis"],target_utc=t["sample_time_utc"],
-        ais_datetime_utc=a["ais_datetime_utc"],omitted=o["omitted"],identity_conflict=flag,
+        ais_datetime_utc=a["ais_datetime_utc"],omitted=omitted,omission_status=omission_status,identity_conflict=flag,
         heading_deg=h,course_deg=g,sog_knots=s,wind_status=w["status"],current_status=c["status"])
     if w["status"] in corpus.PRIMARY:
         r.update(wind_speed_m_s=w["speed_m_s"],wind_from_deg=w["direction_deg"])
@@ -69,7 +72,8 @@ def evaluate(o,a,t,w,c):
         except (ValueError,TypeError,OverflowError):pass
     r["ais_minus_sar_seconds"]=delta
     def finish(status):return corpus.typed(dict(r,status=status),SPEC)
-    if o["omitted"] is not False or flag is not False:return finish("omitted_or_identity_review")
+    if omitted is True:return finish("explicit_omission_review")
+    if flag is not False:return finish("identity_conflict_or_unavailable_review")
     if t["time_basis"]!="reported_sar_within_sensing" or delta is None or abs(delta)>MAX_OFFSET_SECONDS:return finish("time_support_review")
     if h is not None and r.get("wind_from_deg") is not None:
         r["wind_relative_to_heading_deg"]=(r["wind_from_deg"]-h+180)%360-180
@@ -132,6 +136,8 @@ def run(root,corpus_path):
         rows.append(evaluate(o,a,t,w,c))
     ok=[r for r in rows if r["status"]=="water_relative_course_diagnostic"]
     summary=dict(observations=len(rows),diagnostic_rows=len(ok),status=dict(Counter(r["status"] for r in rows)),
+        omission_status=dict(Counter(r["omission_status"] for r in rows)),
+        diagnostic_omission_status=dict(Counter(r["omission_status"] for r in ok)),
         transitions=dict(Counter(r["transition"] for r in ok)),sensitivity=dict(Counter(r["sensitivity"] for r in ok)),
         reduced_conflict_stable_excursion=sum(r["transition"]=="conflict_reduced_below_gate" and r["sensitivity"]=="below_gate_across_excursion" for r in ok),
         promoted_labels=0,verified_registrations=0,downloaded_bytes=0)

@@ -1,3 +1,10 @@
+# v0.23.14 — Canonical motion semantics and vessel-localized D39 evidence
+
+- Correct the v0.23.13 diagnostic rejection: canonical VTOR deliberately has null omission decisions. Preserve them as unevaluated, keep explicit omissions and identity conflicts withheld, publish a new independent v2 motion component, and never infer VQA eligibility.
+- Record the confirmed D39 plan (1,119 review units, 9,591 original links); project representative raw annotation footprints into the selected supplemental measurement using both coordinate-origin hypotheses, both prior context translations and both polarizations.
+- Add optional original SAFE localized masked image concordance against nonoverlapping displaced controls, retained source and target footprint diagnostics, cross-kind comparison and competing observation overlap review. Group measurement reads and reuse scene checkpoints. No automatic source-label transfer, coordinate repair, physical measurement, or vessel association acceptance.
+- See [v0.23.14 validation guide](docs/v0.23.14_vessel_localization.md).
+
 # v0.23.13 — Environmental diagnostics and Enhanced validation readiness
 
 - Record the complete 15,697-observation ERA5/GlobCurrent corpus, 368 cached subsets, 14,763 joint primary vectors, and repeatable zero-download assembly.

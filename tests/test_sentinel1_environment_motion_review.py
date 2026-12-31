@@ -31,7 +31,10 @@ def test_vector_subtraction_and_excursion():
     assert m.evaluate(o,dict(a,speed_knots=1.),t,w,c)["status"]=="low_ground_speed_review"
     assert m.evaluate(o,a,dict(t,time_basis="catalogue_scene_midpoint"),w,c)["status"]=="time_support_review"
     assert m.evaluate(o,dict(a,ais_datetime_utc="2015-01-01T00:02:01Z"),t,w,c)["status"]=="time_support_review"
-    assert m.evaluate(dict(o,evidence_json="{}"),a,t,w,c)["status"]=="omitted_or_identity_review"
+    assert m.evaluate(dict(o,evidence_json="{}"),a,t,w,c)["status"]=="identity_conflict_or_unavailable_review"
+    assert m.evaluate(dict(o,omitted=None),a,t,w,c)["omission_status"]=="canonical_eligibility_unevaluated"
+    assert m.evaluate(dict(o,omitted=None),a,t,w,c)["status"]=="water_relative_course_diagnostic"
+    assert m.evaluate(dict(o,omitted=True),a,t,w,c)["status"]=="explicit_omission_review"
     assert m.evaluate(o,a,t,w,dict(c,status="only_within_4h_review"))["status"]=="primary_current_unavailable"
 
 
@@ -39,7 +42,7 @@ def test_motion_review_roster_and_replay(tmp_path,monkeypatch):
     root,plan,calls,fake=fixture(tmp_path,monkeypatch)
     _,t=m.pilot.read_plan(root,plan)
     obs=[dict(observation_id=r["observation_id"],scene_id=r["scene_id"],xml_record_id=r["observation_id"],
-        omitted=False,evidence_json='{"flag_identity_conflict":false}') for r in t["observation_targets"]]
+        omitted=None,evidence_json='{"flag_identity_conflict":false}') for r in t["observation_targets"]]
     ais=[dict(observation_id=r["observation_id"],xml_record_id=r["observation_id"],ais_record_id=r["observation_id"],
         ais_datetime_utc=r["sar_time_utc"],heading_deg=0.,course_deg=60.,speed_knots=10.) for r in t["observation_targets"]]
     specs=dict(observations="observation_id:s scene_id:s xml_record_id:s omitted:b evidence_json:s",
@@ -52,6 +55,8 @@ def test_motion_review_roster_and_replay(tmp_path,monkeypatch):
     out,_=c.run(root,plan,version="202611",mode="download",downloader=fake)
     result,s=m.run(root,out)
     assert s["observations"]==2 and s["diagnostic_rows"]==1
+    assert s["omission_status"]=={"canonical_eligibility_unevaluated":2}
+    assert s["diagnostic_omission_status"]=={"canonical_eligibility_unevaluated":1}
     assert s["status"]["primary_current_unavailable"]==1
     assert m.run(root,out)==(result,s)
     assert len(sv.rows(result,"motion_review"))==2 and s["promoted_labels"]==0
