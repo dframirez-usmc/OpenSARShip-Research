@@ -252,6 +252,10 @@ image-context comparison, with unchanged score and support policy and
 scene-checkpoint reuse. See [experiment guide](docs/v0.23.8_context_geometry_experiment.md).
 Independent DEM and coastline work is deferred.
 
+v0.23.9 adds targeted common-height native SLC exact-pixel recovery and
+an independent Enhanced context evidence review, without transferring labels.
+See [native recovery and evidence review](docs/v0.23.9_common_height_recovery.md).
+
 ### First setup or archive-backed recovery
 
 Only use this path to create or repair the source tree. Install a RAR-capable [7-Zip CLI](https://www.7-zip.org/) for extraction. Setup verifies the three original archives and can download missing archives with approval. Add `--offline` if all three are available locally. See [preparation and recovery](docs/preparation_workflow.md).

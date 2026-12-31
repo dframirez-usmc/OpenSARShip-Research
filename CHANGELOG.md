@@ -1,3 +1,9 @@
+# v0.23.9 — Native common-height recovery and Enhanced evidence nominations
+
+- Record the completed 26-scene common-height experiment: 7,934/9,209 unique context searches, including 7,773/9,033 SLC searches compared with 1,083 previously; all retained targets agree and no scored boundary peaks remain. Preserve losses and ambiguity; no claim of absolute accuracy.
+- Add offline plan and scene-checkpointed raw I/Q recovery for the unresolved native SLC subset only. Keep every original review row and prior high hypothesis; require exact samples, complete alternatives, valid burst support and unchanged native selection policy.
+- Add manifest-bound typed Parquet group, band and tri-source evidence nominations. Require exact independent source transforms, unique supported context in both polarizations, matching target measurement/burst and stable raw AABB/RBB containment; retain competing or inconsistent evidence for review. No label or identity acceptance, downloads, benchmark changes or DEM/coastline acquisition. See [v0.23.9 guide](docs/v0.23.9_common_height_recovery.md).
+
 # v0.23.8 — Controlled common-height supplemental context experiment
 
 - Record all 113 outer IPF versions and 439 valid terrain functions; reconstructed 94,290 reported-height knots have 0.085 m median and 2.806 m p95 residual. Same-swath terrain vectors agree across polarizations; differing grid heights reproduce the 28 discrepant grid-pair separations.
