@@ -1,3 +1,10 @@
+# v0.23.10 — Native common-height plan and checkpoint reopening fixes
+
+- Reopen the versioned canonical VTOR component, not its model wrapper, using both the acquisition-plan and spatial-VTOR fingerprints. Retain strict path ownership, manifest membership, file hashes and relation counts.
+- Normalize native recovery relations to their declared Parquet types before computing content fingerprints, avoiding integer/float digest discrepancies during checkpoint reuse.
+- Add an integration regression covering canonical component discovery, plan publication, synthetic raw I/Q scoring, warm checkpoint reuse and rejection of mismatched parent lineage, model-wrapper paths and modified canonical relations.
+- Record successful v0.23.9 Enhanced context review: 3,673 dual-band groups, 9,587 localized nomination rows and 1,119 distinct observations; four target measurement or offset reviews. These rows are review candidates, not independent vessel counts or accepted labels. Canonical, baseline, thresholds, existing evidence components, and acquisition scope are unchanged.
+
 # v0.23.9 — Native common-height recovery and Enhanced evidence nominations
 
 - Record the completed 26-scene common-height experiment: 7,934/9,209 unique context searches, including 7,773/9,033 SLC searches compared with 1,083 previously; all retained targets agree and no scored boundary peaks remain. Preserve losses and ambiguity; no claim of absolute accuracy.

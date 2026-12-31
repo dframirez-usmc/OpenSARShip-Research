@@ -73,3 +73,76 @@ def test_plan_and_scene_roundtrip(tmp_path,monkeypatch):
     manifest=r.bulk._plain_manifest(dest,r.SCHEMA)
     assert r.tr.relation(dest,manifest,"priors")==out["priors"]
     assert r.tr.relation(dest,manifest,"targets")==out["targets"]
+
+
+def test_plan_and_score_open_versioned_canonical_component(tmp_path,monkeypatch):
+    """Exercise the actual canonical component layout and both public stages."""
+    g,m,e,c,pos=fixture(tmp_path)
+    specs=dict(observations="observation_id:s scene_id:s evidence_json:s",
+        rasters="raster_id:s observation_id:s sha256:s channel_count:i polarization:s kind:s representation:s",
+        position_evidence="position_id:s observation_id:s kind:s frame:s status:s latitude:f longitude:f")
+    tables=dict(observations=[dict(observation_id="o",scene_id="s",evidence_json='{"center_x":101,"center_y":101}')],
+        rasters=[dict(c,kind="native",representation="Patch")],
+        position_evidence=[dict(pos,observation_id="o",kind="sar_center",frame="reported_geographic",status="available"),
+            dict(pos,position_id="ais",observation_id="o",kind="ais_reported",latitude=1.,longitude=1.,
+                frame="reported_geographic",status="available")])
+    cp,_=r.snapshots.publish(g.root,("enhancements","vtor","canonical",r.vtor_canonical.VERSION),
+        r.vtor_canonical.SCHEMA,{},specs,tables,{})
+    cr=r.ov.ref(g.root,cp)
+    g.plan["parent"]=dict(canonical_path=cr["path"],canonical_manifest_sha256=cr["sha256"])
+    evidence=[dict(e,dataset="opensarship",product_type="SLC"),dict(e,raster_id="resolved",selected_bands=1,
+        dataset="opensarship",product_type="SLC")]
+    g.graph=SimpleNamespace(manifest=dict(identity=dict(parents=dict(canonical=cr))),
+        ref=dict(path="spatial",sha256="spatial-hash"),
+        read=lambda name:SimpleNamespace(to_pylist=lambda:evidence))
+    queue=[dict(dataset="opensarship",product_type="SLC",scene_id="s",raster_id="r",observation_id="o",
+        patch_id=None,reason="native_registration_unresolved"),
+        dict(dataset="ossdd",product_type="GRD",scene_id="other",raster_id=None,observation_id=None,
+            patch_id="p",reason="ossdd_no_product_hypothesis")]
+    rp,_=r.snapshots.publish(g.root,r.review.FAMILY,r.review.SCHEMA,dict(policy=r.review.POLICY),
+        dict(review_queue=r.review.SPECS["review_queue"]),dict(review_queue=queue),{})
+    comp,_=r.snapshots.publish(g.root,r.exp.SCORE_FAMILY,r.exp.SCORE_SCHEMA,{}, {}, {}, {})
+    g.parents=dict(review=r.ov.ref(g.root,rp));g.terrain_ref=dict(path="terrain",sha256="terrain")
+    g.rd_ref=dict(path="rd",sha256="rd")
+    monkeypatch.setattr(r,"open_comparison",lambda root,path:(g,comp,{}))
+    # Real path ownership, manifest verification, relation reads, roster and
+    # planning. Only the upstream experiment loader and source imagery are
+    # synthetic here.
+    plan,summary=r.plan(g.root,comp)
+    assert summary["targeted_slc_rasters"]==1 and summary["review_rows_preserved"]==2
+    assert summary["valid_priors"]==1
+    assert r.sv.rows(plan,"targets")[0]["reported_position_id"]=="pos"
+    assert r.sv.rows(plan,"review_followup")[1]["disposition"]=="retained_for_separate_followup"
+    assert r.plan(g.root,comp)[0]==plan
+
+    a=np.random.default_rng(7).integers(-100,100,(200,200))+1j*np.random.default_rng(3).integers(-100,100,(200,200))
+    @contextmanager
+    def materialize(*args,**kwargs):
+        yield a
+    monkeypatch.setattr(r,"old_positives",lambda g,targets:({},8))
+    monkeypatch.setattr(r.bulk,"_product",lambda row,cat:row)
+    monkeypatch.setattr(r.slc,"read_chip",lambda root,chip:a[94:107,94:107,None])
+    monkeypatch.setattr(r.reg,"measurement_array",materialize)
+    result,stats=r.score(g.root,plan,reserve=1_000_000_000)
+    assert stats["new_exact_candidate_rasters"]==1 and stats["checkpoint_review_scenes"]==0
+    assert stats["review_rows_preserved"]==2
+    assert r.score(g.root,plan,reserve=1_000_000_000)[0]==result
+
+    # A valid but unrelated component cannot be substituted through either
+    # lineage, nor may an artifact in the model-wrapper family be substituted.
+    g.plan["parent"]["canonical_manifest_sha256"]="different"
+    with pytest.raises(ValueError,match="Canonical plan and spatial VTOR"):
+        r.canonical(g)
+    g.plan["parent"]["canonical_manifest_sha256"]=cr["sha256"]
+    wrong,_=r.snapshots.publish(g.root,("enhancements","vtor","models","canonical"),
+        r.vtor_canonical.SCHEMA,{},specs,tables,{})
+    wr=r.ov.ref(g.root,wrong)
+    g.graph.manifest["identity"]["parents"]["canonical"]=wr
+    g.plan["parent"]=dict(canonical_path=wr["path"],canonical_manifest_sha256=wr["sha256"])
+    with pytest.raises(ValueError,match="outside expected artifact family"):
+        r.canonical(g)
+    g.graph.manifest["identity"]["parents"]["canonical"]=cr
+    g.plan["parent"]=dict(canonical_path=cr["path"],canonical_manifest_sha256=cr["sha256"])
+    (cp/"rasters.parquet").write_bytes(b"changed")
+    with pytest.raises(ValueError,match="Artifact hash mismatch"):
+        r.score(g.root,plan,reserve=1_000_000_000)

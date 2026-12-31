@@ -48,6 +48,15 @@ def keys(spec):return (f.split(":")[0] for f in spec.split())
 def fields(row,spec):return {k:row.get(k) for k in keys(spec)}
 
 
+def typed(rows,spec):
+    """Hash the exact typed values written to Parquet (e.g. 101.0, not 101)."""
+    import pyarrow as pa
+    types=dict(s=pa.string(),i=pa.int64(),f=pa.float64(),b=pa.bool_())
+    return pa.Table.from_pylist(rows,schema=pa.schema([
+        (name,types[kind]) for name,kind in (field.split(":") for field in spec.split())
+    ])).to_pylist()
+
+
 def open_comparison(root,path):
     """Bind to completed common-height experiment rather than arbitrary terrain."""
     root=acq.filesystem_root(Path(root));p=ov.owned(root,path,exp.SCORE_FAMILY,direct=True)
@@ -74,13 +83,23 @@ def open_comparison(root,path):
 
 def canonical(g):
     c=g.graph.manifest["identity"]["parents"]["canonical"]
-    cp=ov.owned(g.root,c["path"],("enhancements","vtor","models","canonical"),direct=True)
-    bulk._plain_manifest(cp,vtor_canonical.SCHEMA,only=["observations.parquet","rasters.parquet","position_evidence.parquet"])
+    # The spatial graph points to the canonical *component*, not the model
+    # wrapper under enhancements/vtor/models/canonical.
+    parent=g.plan["parent"]
+    require(c==dict(path=parent["canonical_path"],sha256=parent["canonical_manifest_sha256"]),
+            "Canonical plan and spatial VTOR fingerprints differ")
+    cp=ov.owned(g.root,c["path"],("enhancements","vtor","canonical",vtor_canonical.VERSION),direct=True)
     require(ov.ref(g.root,cp)==c,"Canonical parent fingerprint differs")
-    obs=sv.index(sv.rows(cp,"observations"),lambda r:r["observation_id"])
-    chips=sv.index([r for r in sv.rows(cp,"rasters") if r["kind"]=="native" and r["representation"]=="Patch"],lambda r:r["raster_id"])
+    names=("observations","rasters","position_evidence")
+    cm=bulk._plain_manifest(cp,vtor_canonical.SCHEMA,only=[n+".parquet" for n in names])
+    def read(name):
+        rows=sv.rows(cp,name)
+        require(len(rows)==cm["counts"][name],"Canonical relation count differs: "+name)
+        return rows
+    obs=sv.index(read("observations"),lambda r:r["observation_id"])
+    chips=sv.index([r for r in read("rasters") if r["kind"]=="native" and r["representation"]=="Patch"],lambda r:r["raster_id"])
     positions=defaultdict(list)
-    for r in sv.rows(cp,"position_evidence"):
+    for r in read("position_evidence"):
         if r["kind"]=="sar_center":positions[r["observation_id"]].append(r)
     return c,obs,chips,positions
 
@@ -137,7 +156,7 @@ def build_plan(g,obs,chips,positions):
         require(c["sha256"]==e["chip_sha256"] and c["observation_id"]==e["observation_id"] and o["scene_id"]==e["scene_id"],"Unresolved chip lineage differs")
         t,p=prior_rows(g,e,c,slc.reported_position(positions[e["observation_id"]]),by[e["scene_id"]])
         out["targets"].append(t);out["priors"].extend(p)
-    return {k:exp.typed(v,PLAN_SPECS[k]) for k,v in out.items()}
+    return {k:typed(v,PLAN_SPECS[k]) for k,v in out.items()}
 
 
 def plan_summary(t):
@@ -276,7 +295,7 @@ def scene_tables(g,sid,targets,priors,chips,obs,previous,radius,reserve):
                 sx,sy=geo.source_xy(trn,x,y)
                 out["coordinates"].append(dict(b,**fields(m,slc.MEAS),annotation_sha256=m["annotation_sha256"],measurement_id=mid,candidate_id=cid,
                     point_kind=kind,chip_x=x,chip_y=y,source_x=sx,source_y=sy,**sg.locate(burst,inverse.grid,sx,sy)))
-    return {k:exp.typed(v,SCENE_SPECS[k]) for k,v in out.items()}
+    return {k:typed(v,SCENE_SPECS[k]) for k,v in out.items()}
 
 
 def score_summary(t):
