@@ -247,6 +247,11 @@ v0.23.7 adds the verified original SAFE terrain-height function, explicit
 outer/nested processor lineage and independent height-hypothesis reconstruction.
 See the [terrain reconciliation guide](docs/v0.23.7_terrain_reconciliation.md).
 
+v0.23.8 adds the controlled common-height projection and supplemental
+image-context comparison, with unchanged score and support policy and
+scene-checkpoint reuse. See [experiment guide](docs/v0.23.8_context_geometry_experiment.md).
+Independent DEM and coastline work is deferred.
+
 ### First setup or archive-backed recovery
 
 Only use this path to create or repair the source tree. Install a RAR-capable [7-Zip CLI](https://www.7-zip.org/) for extraction. Setup verifies the three original archives and can download missing archives with approval. Add `--offline` if all three are available locally. See [preparation and recovery](docs/preparation_workflow.md).

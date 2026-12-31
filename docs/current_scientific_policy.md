@@ -57,6 +57,18 @@ separate review/authorization. Deferred D37/D38 and canonical/benchmark
 safeguards remain unchanged. The v0.23.1 POEORB workflow is a bounded, separate
 archive family; its geometric diagnostics are not accepted corrections.
 
+## v0.23.8 development scope
+
+Independent DEM and coastline acquisition/context is deferred by the user.
+The v0.23 priorities remain native registration recovery, supplemental
+same-take image correspondence, OCN discovery/environmental evidence and
+separate provenance-backed Enhanced ground-truth candidates. A shared
+zero-ellipsoid height hypothesis is a controlled diagnostic alternative to
+annotation geometry, not an accuracy assertion or coordinate correction.
+See [v0.23.8 experiment](v0.23.8_context_geometry_experiment.md).
+D37/D38 and earlier deferred safeguards are unchanged; D39 promotion
+requires qualifying high-confidence evidence and separate Enhanced storage.
+
 ## VTOR verification scope
 
 The [v0.20 architecture](v0.20_canonical_vtor.md) preserves canonical records independently from the enhancement overlay, generates unsplit VQA and partitions it last with leakage-first seeded stratification. Scientific label-policy thresholds are unchanged. The historical [v0.19 rebuild](v0.19_vtor_consolidation.md) verifies the golden source and the seven-layer candidate snapshot. The repeat comparison checks scientific reproducibility in the same environment. It does not adjudicate candidate associations, promote directional labels, establish a split or export VQA. Use the [v0.18 decision register](v0.18_scientific_decision_register.md) for evidence semantics and the [current VQA workflow](visual_question_answering.md#current-workflow) for task generation.

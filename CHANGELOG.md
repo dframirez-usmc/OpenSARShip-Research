@@ -1,3 +1,10 @@
+# v0.23.8 — Controlled common-height supplemental context experiment
+
+- Record all 113 outer IPF versions and 439 valid terrain functions; reconstructed 94,290 reported-height knots have 0.085 m median and 2.806 m p95 residual. Same-swath terrain vectors agree across polarizations; differing grid heights reproduce the 28 discrepant grid-pair separations.
+- Add exact parent-bound zero-ellipsoid projection using existing range-Doppler knots for both native source and supplemental target, with no extrapolation or mixed fallback. Preserve the full v0.22 search roster and original evidence.
+- Add separate scene-checkpointed image-context comparisons using unchanged v0.22 score, search-radius, support and ambiguity criteria. Report gains/losses, target-switch diagnostics, boundary counts and candidate displacement without promotion.
+- Defer independent DEM and coastline acquisition/context per user direction. Native registration, supplemental correspondence, OCN availability and separate Enhanced ground-truth layer remain priorities. No downloads or changes to canonical data, review queue or benchmark fingerprints. See [v0.23.8 guide](docs/v0.23.8_context_geometry_experiment.md).
+
 # v0.23.7 — Original terrain-height function and processor lineage reconciliation
 
 - Record the workstation EGM96 and height-attribution evidence: 94,290 knots, 368 centers, median absolute implied-minus-reported numeric height 0.022639 m versus 7.45912 m with EGM96 added. All 28 geographically discrepant grid pairs exhibit polarization-dependent reported heights.
