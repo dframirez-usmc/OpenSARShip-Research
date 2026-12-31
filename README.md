@@ -260,6 +260,8 @@ v0.23.11 records native recovery outcomes and adds historical nearby OCN
 discovery, ERA5 wind and GlobCurrent current request planning and bounded
 independent pilots. See [environmental context and validation](docs/v0.23.11_environment_context.md).
 
+v0.23.15 adds an [offline D39 correspondence review workbench](docs/v0.23.15_enhanced_review_packet.md) with a scene-stratified visual pilot, original SAR imagery and displaced control figures. Review only; no promotion.
+
 v0.23.14 adds [vessel-localized D39 evidence and corrected canonical motion diagnostics](docs/v0.23.14_vessel_localization.md), with raw annotation-origin sensitivity and original-image displaced controls.
 
 v0.23.13 adds [offline environmental motion diagnostics and Enhanced validation planning](docs/v0.23.13_release_maturation.md), with deferred provider retries and unchanged canonical labels.

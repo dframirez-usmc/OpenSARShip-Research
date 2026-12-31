@@ -1,3 +1,9 @@
+# v0.23.15 — D39 vessel correspondence review workbench
+
+- Record completed scored localization: 979/1,119 units outscored every local control, 139 have incomplete support, one has a competing control. 1,896 extent and 20 affine reviews are not registration rejections. All 17,752 projected rows retained; equivalent anchor translations duplicate 8,876 computational hypotheses.
+- Add a deterministic, scene-stratified pilot and optional full review packet with three population figures, native original SAR imagery in both polarizations, raw coordinate-origin/anchor overlays, source patch boundaries, and weakest scored witness/control replay. Mask invalid SLC samples and preserve immutable hashed output and Parquet review queue.
+- No acquisition, accepted association, physical measurements, label transfer, canonical or benchmark changes. Reviewer decisions are separate CSV evidence; see [v0.23.15 review guide](docs/v0.23.15_enhanced_review_packet.md).
+
 # v0.23.14 — Canonical motion semantics and vessel-localized D39 evidence
 
 - Correct the v0.23.13 diagnostic rejection: canonical VTOR deliberately has null omission decisions. Preserve them as unevaluated, keep explicit omissions and identity conflicts withheld, publish a new independent v2 motion component, and never infer VQA eligibility.
