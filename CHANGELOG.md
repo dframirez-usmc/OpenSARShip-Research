@@ -1,3 +1,9 @@
+# v0.23.12 — Historical environment corpus acquisition and temporal candidates
+
+- Record completed authenticated pilots: 696/696 ERA5 and 672/696 GlobCurrent observations supported within 1h, edition 202611; 24 current-masked observations. Nearby OCN discovery returned no candidates in 57 completed query scopes.
+- Add complete-plan preview, resumable bounded download and offline corpus assembly, reusing exact v1 pilot receipts and snapshots. Explicit aggregate cap under 100 GB, per-request preflights, no partial complete corpus.
+- Publish independent typed observation/provider vectors with same-cell hourly component interpolation, nearest-within-1h fallback, four-hour-only review and missing states, traceable request components and joint coverage. No vessel inference or benchmark change. See [v0.23.12 guide](docs/v0.23.12_environment_corpus.md).
+
 # v0.23.11 — Historical environmental discovery and native recovery assessment
 
 - Record 90 new provisional exact native SLC rasters (180 band transforms), 527 remaining unresolved, all 32 checkpoints complete and 13,743 immutable review rows retained. No accepted imagery, labels or benchmark changes.

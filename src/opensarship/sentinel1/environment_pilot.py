@@ -159,16 +159,47 @@ def vector_samples(file,r,targets,version):
     return [{k:r.get(k) for k in (f.split(":")[0] for f in SPEC.split())} for r in out]
 
 
-def run(root,plan_path,provider,*,request_id=None,version=None,acquire=False,downloader=download):
-    root=acq.filesystem_root(Path(root));p,t=read_plan(root,plan_path);r=choice(t,provider,request_id)
+def provider_version(provider,version):
     require(provider in env.PROVIDERS,"Unknown provider")
     version="reanalysis_unversioned" if provider=="era5" else version
+    require(isinstance(version,str) and 0<len(version)<=100 and all(c.isalnum() or c in "-_." for c in version),"Invalid dataset version")
+    require(provider!="globcurrent" or version not in ("unversioned","reanalysis_unversioned"),"Pin the actual GlobCurrent dataset version")
+    return version
+
+
+def request_cache(root,p,r,version):
+    parents=dict(plan=ov.ref(root,p),request=r,provider_version=version,policy=POLICY)
+    family=directory(root,"downloads","sentinel1","enrichment","environment",create=True)
+    return parents,family/digest(parents)
+
+
+def verified_receipt(dest,parents):
+    acq.check_plain(dest);file=dest/"subset.nc";rp=dest/"receipt.json"
+    acq.check_plain(file);acq.check_plain(rp);receipt=read_json(rp)
+    require(receipt["parents"]==parents and type(receipt["bytes"]) is int and 0<receipt["bytes"]<=LIMIT
+        and file.stat().st_size==receipt["bytes"] and acq.hash_file(file)==receipt["sha256"],
+        "Environmental pilot receipt or payload differs")
+    n=receipt["transfer"]["preflight_bytes"]
+    require(type(n) is int and 0<n<=LIMIT,"Environmental provider preflight size differs")
+    return receipt
+
+
+def run(root,plan_path,provider,*,request_id=None,version=None,acquire=False,downloader=download):
+    root=acq.filesystem_root(Path(root));p,t=read_plan(root,plan_path);r=choice(t,provider,request_id)
     if provider=="globcurrent" and not version:
         require(not acquire,"Supply the actual dataset version from Copernicus Marine describe")
         return None,dict(request_id=r["request_id"],dataset=r["dataset"],target_observations=r["target_count"],version_required=True,downloaded_bytes=0)
-    require(isinstance(version,str) and 0<len(version)<=100 and all(c.isalnum() or c in "-_." for c in version),"Invalid dataset version")
-    parents=dict(plan=ov.ref(root,p),request=r,provider_version=version,policy=POLICY)
-    key=digest(parents);family=directory(root,"downloads","sentinel1","enrichment","environment",create=True);dest=family/key
+    version=provider_version(provider,version)
+    ids={j["observation_id"] for j in t["request_targets"] if j["request_id"]==r["request_id"]}
+    targets=[j for j in t["observation_targets"] if j["observation_id"] in ids]
+    return run_request(root,p,r,targets,version,acquire=acquire,downloader=downloader)
+
+
+def run_request(root,p,r,targets,version,*,acquire=False,downloader=download):
+    """Reuse the exact v1 pilot cache and snapshot, including earlier successful pilots."""
+    provider=r["provider"];version=provider_version(provider,version)
+    parents,dest=request_cache(root,p,r,version);family=dest.parent;key=dest.name
+    require(len(targets)==r["target_count"] and len({j["observation_id"] for j in targets})==len(targets),"Environmental pilot target coverage differs")
     if not dest.exists() and not acquire:
         return None,dict(request_id=r["request_id"],dataset=r["dataset"],target_observations=r["target_count"],
             estimated_field_bytes=r["estimated_field_bytes"],pilot_cap_bytes=LIMIT,downloaded_bytes=0)
@@ -177,18 +208,13 @@ def run(root,plan_path,provider,*,request_id=None,version=None,acquire=False,dow
         with tempfile.TemporaryDirectory(prefix=".stage-",dir=family) as tmp:
             stage=Path(tmp)/key;stage.mkdir();file=stage/"subset.nc"
             transfer=downloader(r,version,file)
+            require(type(transfer.get("preflight_bytes")) is int and 0<transfer["preflight_bytes"]<=LIMIT,"Environmental provider preflight size differs")
             require(file.is_file() and 0<file.stat().st_size<=LIMIT,"Invalid pilot payload size")
             receipt=dict(parents=parents,transfer=transfer,bytes=file.stat().st_size,sha256=acq.hash_file(file),retrieved_utc=cdse_now())
             write_json(stage/"receipt.json",receipt);acq.publish_directory(stage,dest)
         downloaded=receipt["bytes"]
     else:downloaded=0
-    acq.check_plain(dest);file=dest/"subset.nc";rp=dest/"receipt.json"
-    acq.check_plain(file);acq.check_plain(rp);receipt=read_json(rp)
-    require(receipt["parents"]==parents and 0<receipt["bytes"]<=LIMIT and file.stat().st_size==receipt["bytes"] and acq.hash_file(file)==receipt["sha256"],
-        "Environmental pilot receipt or payload differs")
-    ids={j["observation_id"] for j in t["request_targets"] if j["request_id"]==r["request_id"]}
-    targets=[j for j in t["observation_targets"] if j["observation_id"] in ids]
-    require(len(targets)==r["target_count"],"Environmental pilot target coverage differs")
+    file=dest/"subset.nc";rp=dest/"receipt.json";receipt=verified_receipt(dest,parents)
     samples=vector_samples(file,r,targets,version)
     valid=[j for j in samples if j["status"]=="environment_vector_candidate"]
     summary=dict(provider=provider,target_observations=len(targets),rows=len(samples),valid_vectors=len(valid),

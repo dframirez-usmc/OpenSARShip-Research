@@ -260,6 +260,8 @@ v0.23.11 records native recovery outcomes and adds historical nearby OCN
 discovery, ERA5 wind and GlobCurrent current request planning and bounded
 independent pilots. See [environmental context and validation](docs/v0.23.11_environment_context.md).
 
+v0.23.12 adds [complete historical environmental corpus retrieval and observation-level candidates](docs/v0.23.12_environment_corpus.md), reusing validated pilot receipts.
+
 ### First setup or archive-backed recovery
 
 Only use this path to create or repair the source tree. Install a RAR-capable [7-Zip CLI](https://www.7-zip.org/) for extraction. Setup verifies the three original archives and can download missing archives with approval. Add `--offline` if all three are available locally. See [preparation and recovery](docs/preparation_workflow.md).
