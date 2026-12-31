@@ -251,7 +251,7 @@ def run(root,inventory,*,orbit_path=None):
         ref,orbits,sha,source_orbits=open_orbits(root,orbit_path,parent)
         require(set(source_orbits)=={s["scene_id"] for s in roster},"Orbit source roster differs")
     tables={k:[] for k in SPECS}
-    for s in progress(roster,total=len(roster),desc="Annotation geometry"):
+    for s in progress(roster,total=len(roster),desc="Annotation geometry",quiet=True):
         sid=s["scene_id"];ms=sorted(meas[sid],key=lambda m:m["measurement_path"])
         if s["product_type"]=="SLC":
             swaths=defaultdict(list)

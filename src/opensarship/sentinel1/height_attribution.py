@@ -202,7 +202,7 @@ def run(root,inversion,*,geoid_path=None):
         require(len({r["solution_id"] for r in rows})==len(rows),"Duplicate inversion solution")
         for r in rows:target[r["scene_id"],r["measurement_path"]].append(r)
     tables={k:[] for k in SPECS};kb={};cb={}
-    for s in progress(roster,total=len(roster),desc="Height attribution"):
+    for s in progress(roster,total=len(roster),desc="Height attribution",quiet=True):
         sid=s["scene_id"];lineage=processing_lineage(root,s,products[sid]);tables["processor_lineage"].append(lineage)
         link=links[sid];aid=link["asset_id"];orbit=orbits.get(aid) if link["status"]=="nominal_bracketed" else None
         for m in sorted(meas[sid],key=lambda r:r["measurement_path"]):

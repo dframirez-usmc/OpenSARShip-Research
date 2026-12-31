@@ -338,7 +338,7 @@ def score(root,projection_path,*,scene=None,reserve=25_000_000_000,recompute=Fal
             p0=m.get("identity",{}).get("parents",{});sid=p0.get("scene")
             if m.get("schema")==SCENE_SCHEMA and sid in selected and p0==dict(parents,scene=sid):index[sid].append(d)
     tables={k:[] for k in SCORE_SPECS};refs=[];reused=0
-    for sid in progress(selected,desc="Common-height context checkpoints",report_each=True):
+    for sid in progress(selected,desc="Common-height context checkpoints",report_each=True,quiet=True):
         ss,ps=bysearch[sid],byprior[sid];ep=dict(parents,scene=sid);choices=[]
         for path in index[sid]:
             m=bulk._plain_manifest(path,SCENE_SCHEMA)

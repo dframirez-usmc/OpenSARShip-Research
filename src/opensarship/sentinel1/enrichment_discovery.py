@@ -92,7 +92,7 @@ def run(root,inventory,*,lookup=False,replay=None,workers=4,fetcher=cdse.fetch_c
         results=read_json(dest/"catalogue_evidence.json")
     else:
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            fresh=list(progress(pool.map(lambda s:inv.lookup(s,fetcher),pending),total=len(pending),desc="Family catalogue"))
+            fresh=list(progress(pool.map(lambda s:inv.lookup(s,fetcher),pending),total=len(pending),desc="Family catalogue",quiet=True))
         byid={**prior,**{r["query_id"]:r for r in fresh}}
         results=[byid[s["query_id"]] for s in specs]
     tables,summary=inv.build(roster,specs,results)

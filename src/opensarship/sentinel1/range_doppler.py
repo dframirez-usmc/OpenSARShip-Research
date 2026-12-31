@@ -344,7 +344,7 @@ def run(root,inventory,*,orbit_path,review_path=None):
     review_ref=None;targets={};bursts={};context=[]
     if review_path is not None:review_ref,targets,bursts,context=load_review(root,review_path,manifest,refs,meas)
     tables={k:[] for k in SPECS}
-    for s in progress(roster,total=len(roster),desc="Range-Doppler inversion"):
+    for s in progress(roster,total=len(roster),desc="Range-Doppler inversion",quiet=True):
         sid=s["scene_id"];link=links[sid];aid=link["asset_id"];sha=hashes.get(aid)
         orbit=orbits.get(aid) if link["status"]=="nominal_bracketed" else None
         cache={};by_swath=defaultdict(list)

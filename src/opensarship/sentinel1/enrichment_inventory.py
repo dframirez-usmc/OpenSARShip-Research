@@ -383,7 +383,7 @@ def run(root,review_path,*,mode="preview",replay=None,workers=4,fetcher=cdse.fet
         require(read_json(path/"query_specs.json")==specs and manifest["identity"]["extras"]=={"catalogue_evidence.json":digest(results),"query_specs.json":digest(specs)},"Inventory query evidence differs")
     else:
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            results=list(progress(pool.map(lambda s:lookup(s,fetcher),specs),total=len(specs),desc="Additional product catalogue"))
+            results=list(progress(pool.map(lambda s:lookup(s,fetcher),specs),total=len(specs),desc="Additional product catalogue",quiet=True))
     tables,summary=build(roster,specs,results)
     if mode!="replay":
         path,_=snapshots.publish(root,FAMILY,SCHEMA,parents,SPECS,tables,summary,extras={"catalogue_evidence.json":results,"query_specs.json":specs},csv_tables=tuple(SPECS))

@@ -243,7 +243,7 @@ def run(root,height_path):
         groups.append(by)
     proc={r["scene_id"]:r for r in relation(hp,hm,"processor_lineage")};require(set(proc)==set(links),"Processor source coverage differs")
     tables={k:[] for k in SPECS};kb={};cb={}
-    for s in progress(roster,total=len(roster),desc="Terrain reconciliation"):
+    for s in progress(roster,total=len(roster),desc="Terrain reconciliation",quiet=True):
         sid=s["scene_id"];link=links[sid];aid=link["asset_id"];orbit=orbits.get(aid) if link["status"]=="nominal_bracketed" else None
         cache={};profiles=[]
         with metadata.verified_zip(root,Product(sid,s["uuid"],0,0),supplemental=s["scope"]=="supplemental") as (_,receipt,inv,indexed,read):

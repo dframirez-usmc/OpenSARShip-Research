@@ -328,7 +328,7 @@ def score(root,plan_path,*,reserve=25_000_000_000,recompute=False):
             acq.check_plain(d);acq.check_plain(d/"manifest.json");m=read_json(d/"manifest.json");ep=m["identity"]["parents"];sid=ep.get("scene")
             if m["schema"]==SCENE_SCHEMA and sid in bt and ep==dict(common,scene=sid):index[sid].append(d)
     out={k:[] for k in BATCH_SPECS};refs=[];reused=0
-    for sid in progress(sorted(bt),desc="Common-height native SLC recovery",report_each=True):
+    for sid in progress(sorted(bt),desc="Common-height native SLC recovery",report_each=True,quiet=True):
         ep=dict(common,scene=sid);choices=[]
         for d in index[sid]:
             m=bulk._plain_manifest(d,SCENE_SCHEMA);t={k:tr.relation(d,m,k) for k in SCENE_SPECS};s=read_json(d/"summary.json")

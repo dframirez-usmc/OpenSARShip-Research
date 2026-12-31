@@ -1,3 +1,10 @@
+# v0.23.11 — Historical environmental discovery and native recovery assessment
+
+- Record 90 new provisional exact native SLC rasters (180 band transforms), 527 remaining unresolved, all 32 checkpoints complete and 13,743 immutable review rows retained. No accepted imagery, labels or benchmark changes.
+- Inventory nearby OCN with nested +/-1 h and +/-4 h sensing-interval windows across all Sentinel-1 modes/platforms/takes, positive geographic footprint overlap, complete/incomplete evidence and no payload transfer.
+- Plan bounded historical ERA5 10 m wind and GlobCurrent zero-depth current requests from canonical observation positions. Add official-client, size-preflighted single-subset pilots, hashed original NetCDF receipts and native vector sampling; no vessel-motion inference. Authenticated availability remains to be validated.
+- Use delayed tqdm only for audited non-logging terminal loops; retain structured/redirected and noisy-loop line progress, suppress nested updates. See [v0.23.11 guide](docs/v0.23.11_environment_context.md).
+
 # v0.23.10 — Native common-height plan and checkpoint reopening fixes
 
 - Reopen the versioned canonical VTOR component, not its model wrapper, using both the acquisition-plan and spatial-VTOR fingerprints. Retain strict path ownership, manifest membership, file hashes and relation counts.
