@@ -1,3 +1,9 @@
+# v0.23.7 — Original terrain-height function and processor lineage reconciliation
+
+- Record the workstation EGM96 and height-attribution evidence: 94,290 knots, 368 centers, median absolute implied-minus-reported numeric height 0.022639 m versus 7.45912 m with EGM96 added. All 28 geographically discrepant grid pairs exhibit polarization-dependent reported heights.
+- Add offline, archive-verified outer SAFE IPF identification with separate nested processor history, exact terrainHeightList samples, strict timestamp support, explicit singleton hypotheses and independent reconstruction at reported and interpolated numeric heights.
+- Publish independently fingerprinted Parquet relations and paired cross-swath/polarization diagnostics. No terrain truth, registration acceptance, coordinate correction, label promotion, downloads or benchmark changes. See [v0.23.7 guide](docs/v0.23.7_terrain_reconciliation.md).
+
 # v0.23.6 — Height attribution, processing lineage and targeted geoid context
 
 - Record Windows v0.23.5 success and all 94,290 independent knot and 368 targeted center solutions. Relative paired geometry coincides; substantial common-mode offsets remain.
