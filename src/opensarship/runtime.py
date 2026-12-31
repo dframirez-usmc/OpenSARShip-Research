@@ -7,12 +7,14 @@ import builtins
 import json
 import os
 import re
+import sys
 from tqdm.auto import tqdm
 
 SHOW_TABLES=ContextVar('opensarship_show_tables',default=False)
 PROGRESS=ContextVar('opensarship_progress',default=True)
 COUNTED=ContextVar("opensarship_counted_progress",default=False)
 COUNTED_DEPTH=ContextVar("opensarship_counted_depth",default=0)
+QUIET_BAR=ContextVar("opensarship_quiet_bar",default=False)
 COLOR=ContextVar('opensarship_color',default=True)
 STAGE_NAMES={2:'Inventory and product identification',3:'XML audit',4:'Metadata normalization',5:'Image and metadata association',6:'Redundancy and vessel identity',7:'Compiled dataset construction',8:'Image characterization',9:'Population and taxonomy analysis',10:'Historical benchmark replay',11:'Research visualization'}
 
@@ -158,7 +160,41 @@ class _CountedProgress:
             COUNTED_DEPTH.reset(token)
 
 
-def progress(iterable, *, total=None, desc=None, report_each=False):
+def _interactive_progress():
+    return sys.stderr.isatty() and not os.environ.get("OPENSARSHIP_STRUCTURED_PROGRESS") and not os.environ.get("OPENSARSHIP_LIVE_PROGRESS")
+
+
+class _QuietProgress:
+    """Opt-in terminal bar for audited, non-logging loops; suppress nested bars."""
+    def __init__(self, iterable,total,desc):
+        self.items=iterable;self.total=total if total is not None else (len(iterable) if hasattr(iterable,"__len__") else None)
+        self.desc=desc;self.bar=None;self.details={}
+
+    def set_postfix(self,refresh=False,**values):
+        self.details=values
+        if self.bar is not None:self.bar.set_postfix(values,refresh=refresh)
+
+    def __iter__(self):
+        token=QUIET_BAR.set(True)
+        try:
+            with tqdm(total=self.total,desc=self.desc,unit="item",mininterval=1,delay=10,leave=True) as bar:
+                self.bar=bar
+                if self.details:bar.set_postfix(self.details,refresh=False)
+                for item in self.items:
+                    yield item
+                    bar.update(1)
+        finally:
+            self.bar=None;QUIET_BAR.reset(token)
+
+
+def progress(iterable, *, total=None, desc=None, report_each=False, quiet=False):
+    # Explicit opt-in only: callers must audit the enclosing operation for
+    # logging (including nested helpers). Redirected/structured output stays
+    # line-oriented; only interactive clean loops use a delayed live bar.
+    if QUIET_BAR.get():
+        return tqdm(iterable,total=total,desc=desc,disable=True)
+    if COUNTED.get() and quiet and PROGRESS.get() and _interactive_progress():
+        return _QuietProgress(iterable,total,desc)
     if COUNTED.get():
         return _CountedProgress(iterable,total,desc,report_each) if PROGRESS.get() else tqdm(iterable,total=total,desc=desc,disable=True)
     if (STAGE.get() or os.environ.get("OPENSARSHIP_STRUCTURED_PROGRESS")=="ossdd") and PROGRESS.get():
@@ -183,11 +219,13 @@ def timed_operation(label, interval=30, *, heartbeat=False):
     try:
         yield
     except BaseException:
-        builtins.print(f'{label} stopped after {monotonic()-start:.1f} s',flush=True)
+        message=f'{label} stopped after {monotonic()-start:.1f} s'
+        if QUIET_BAR.get():tqdm.write(message,file=sys.stderr)
+        else:builtins.print(message,flush=True)
         raise
     else:
         elapsed=monotonic()-start
-        if not counted or elapsed>=_CountedProgress.slow:builtins.print(f'Completed: {label} ({elapsed:.1f} s elapsed)',flush=True)
+        if not QUIET_BAR.get() and (not counted or elapsed>=_CountedProgress.slow):builtins.print(f'Completed: {label} ({elapsed:.1f} s elapsed)',flush=True)
 
 # Existing notebook diagnostics are normalized without changing processing logic.
 _NOTES={

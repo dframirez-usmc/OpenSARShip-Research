@@ -223,6 +223,51 @@ for exact paths, authentication, separate download authorization, storage,
 resume limitations and offline replay. No automatic transfer, registration,
 identity merging, metric labels or changes to canonical data or VQA.
 
+### v0.23 — Sentinel-1 multimodal data enrichment and geometric refinement
+
+v0.23.0 adds independent metadata-only historical product discovery and
+read-only v0.22 evidence diagnostics. See the [approved scientific decisions](docs/v0.23_scientific_decision_register.md)
+and [operational guide](docs/v0.23_sentinel1_enrichment.md). No new payloads
+are downloaded and no coordinates or labels are promoted in this milestone.
+The eventual Enhanced ground-truth layer remains separate from canonical data.
+v0.23.1 adds independent family-specific catalogue follow-up, bounded POEORB
+acquisition and EOF validation, matched polarization grid diagnostics, and
+optional independent trajectory/range-Doppler residual analysis. See
+[workstation commands and safeguards](docs/v0.23.1_orbit_and_geometry.md).
+
+v0.23.4 adds independent right-looking range-Doppler inversion, targeted
+SLC band-center timing checks and context grid stratification. See the
+[workstation evidence and commands](docs/v0.23.4_range_doppler.md).
+
+v0.23.6 adds range-equivalent height attribution, exact SAFE IPF provenance
+and optional checksum-pinned EGM96 geoid hypotheses. See the
+[height attribution guide](docs/v0.23.6_height_attribution.md).
+
+v0.23.7 adds the verified original SAFE terrain-height function, explicit
+outer/nested processor lineage and independent height-hypothesis reconstruction.
+See the [terrain reconciliation guide](docs/v0.23.7_terrain_reconciliation.md).
+
+v0.23.8 adds the controlled common-height projection and supplemental
+image-context comparison, with unchanged score and support policy and
+scene-checkpoint reuse. See [experiment guide](docs/v0.23.8_context_geometry_experiment.md).
+Independent DEM and coastline work is deferred.
+
+v0.23.9 adds targeted common-height native SLC exact-pixel recovery and
+an independent Enhanced context evidence review, without transferring labels.
+See [native recovery and evidence review](docs/v0.23.9_common_height_recovery.md).
+
+v0.23.11 records native recovery outcomes and adds historical nearby OCN
+discovery, ERA5 wind and GlobCurrent current request planning and bounded
+independent pilots. See [environmental context and validation](docs/v0.23.11_environment_context.md).
+
+v0.23.15 adds an [offline D39 correspondence review workbench](docs/v0.23.15_enhanced_review_packet.md) with a scene-stratified visual pilot, original SAR imagery and displaced control figures. Review only; no promotion.
+
+v0.23.14 adds [vessel-localized D39 evidence and corrected canonical motion diagnostics](docs/v0.23.14_vessel_localization.md), with raw annotation-origin sensitivity and original-image displaced controls.
+
+v0.23.13 adds [offline environmental motion diagnostics and Enhanced validation planning](docs/v0.23.13_release_maturation.md), with deferred provider retries and unchanged canonical labels.
+
+v0.23.12 adds [complete historical environmental corpus retrieval and observation-level candidates](docs/v0.23.12_environment_corpus.md), reusing validated pilot receipts.
+
 ### First setup or archive-backed recovery
 
 Only use this path to create or repair the source tree. Install a RAR-capable [7-Zip CLI](https://www.7-zip.org/) for extraction. Setup verifies the three original archives and can download missing archives with approval. Add `--offline` if all three are available locally. See [preparation and recovery](docs/preparation_workflow.md).

@@ -1,3 +1,101 @@
+# v0.23.15 — D39 vessel correspondence review workbench
+
+- Record completed scored localization: 979/1,119 units outscored every local control, 139 have incomplete support, one has a competing control. 1,896 extent and 20 affine reviews are not registration rejections. All 17,752 projected rows retained; equivalent anchor translations duplicate 8,876 computational hypotheses.
+- Add a deterministic, scene-stratified pilot and optional full review packet with three population figures, native original SAR imagery in both polarizations, raw coordinate-origin/anchor overlays, source patch boundaries, and weakest scored witness/control replay. Mask invalid SLC samples and preserve immutable hashed output and Parquet review queue.
+- No acquisition, accepted association, physical measurements, label transfer, canonical or benchmark changes. Reviewer decisions are separate CSV evidence; see [v0.23.15 review guide](docs/v0.23.15_enhanced_review_packet.md).
+
+# v0.23.14 — Canonical motion semantics and vessel-localized D39 evidence
+
+- Correct the v0.23.13 diagnostic rejection: canonical VTOR deliberately has null omission decisions. Preserve them as unevaluated, keep explicit omissions and identity conflicts withheld, publish a new independent v2 motion component, and never infer VQA eligibility.
+- Record the confirmed D39 plan (1,119 review units, 9,591 original links); project representative raw annotation footprints into the selected supplemental measurement using both coordinate-origin hypotheses, both prior context translations and both polarizations.
+- Add optional original SAFE localized masked image concordance against nonoverlapping displaced controls, retained source and target footprint diagnostics, cross-kind comparison and competing observation overlap review. Group measurement reads and reuse scene checkpoints. No automatic source-label transfer, coordinate repair, physical measurement, or vessel association acceptance.
+- See [v0.23.14 validation guide](docs/v0.23.14_vessel_localization.md).
+
+# v0.23.13 — Environmental diagnostics and Enhanced validation readiness
+
+- Record the complete 15,697-observation ERA5/GlobCurrent corpus, 368 cached subsets, 14,763 joint primary vectors, and repeatable zero-download assembly.
+- Retry sanitized provider-side failures once after the initial request roster, retaining successes, enforcing the full-plan retry-inclusive cap, and preserving the v1 corpus fingerprint. Never retry verified-artifact or preflight failures automatically.
+- Add offline current-subtracted reported AIS motion diagnostics with explicit speed/time/identity gates, wind exposure, and bounded temporal-excursion sensitivity; no vessel-label inference or replacement.
+- Deduplicate D39 nomination review units by observation/source/target, retain every nomination ID, and prioritize dual annotation-kind support for localized review, not automatic acceptance.
+- Defer expanded third-party environmental modalities to v0.24; preserve all canonical and benchmark artifacts. See [v0.23.13 guide](docs/v0.23.13_release_maturation.md).
+
+# v0.23.12 — Historical environment corpus acquisition and temporal candidates
+
+- Record completed authenticated pilots: 696/696 ERA5 and 672/696 GlobCurrent observations supported within 1h, edition 202611; 24 current-masked observations. Nearby OCN discovery returned no candidates in 57 completed query scopes.
+- Add complete-plan preview, resumable bounded download and offline corpus assembly, reusing exact v1 pilot receipts and snapshots. Explicit aggregate cap under 100 GB, per-request preflights, no partial complete corpus.
+- Publish independent typed observation/provider vectors with same-cell hourly component interpolation, nearest-within-1h fallback, four-hour-only review and missing states, traceable request components and joint coverage. No vessel inference or benchmark change. See [v0.23.12 guide](docs/v0.23.12_environment_corpus.md).
+
+# v0.23.11 — Historical environmental discovery and native recovery assessment
+
+- Record 90 new provisional exact native SLC rasters (180 band transforms), 527 remaining unresolved, all 32 checkpoints complete and 13,743 immutable review rows retained. No accepted imagery, labels or benchmark changes.
+- Inventory nearby OCN with nested +/-1 h and +/-4 h sensing-interval windows across all Sentinel-1 modes/platforms/takes, positive geographic footprint overlap, complete/incomplete evidence and no payload transfer.
+- Plan bounded historical ERA5 10 m wind and GlobCurrent zero-depth current requests from canonical observation positions. Add official-client, size-preflighted single-subset pilots, hashed original NetCDF receipts and native vector sampling; no vessel-motion inference. Authenticated availability remains to be validated.
+- Use delayed tqdm only for audited non-logging terminal loops; retain structured/redirected and noisy-loop line progress, suppress nested updates. See [v0.23.11 guide](docs/v0.23.11_environment_context.md).
+
+# v0.23.10 — Native common-height plan and checkpoint reopening fixes
+
+- Reopen the versioned canonical VTOR component, not its model wrapper, using both the acquisition-plan and spatial-VTOR fingerprints. Retain strict path ownership, manifest membership, file hashes and relation counts.
+- Normalize native recovery relations to their declared Parquet types before computing content fingerprints, avoiding integer/float digest discrepancies during checkpoint reuse.
+- Add an integration regression covering canonical component discovery, plan publication, synthetic raw I/Q scoring, warm checkpoint reuse and rejection of mismatched parent lineage, model-wrapper paths and modified canonical relations.
+- Record successful v0.23.9 Enhanced context review: 3,673 dual-band groups, 9,587 localized nomination rows and 1,119 distinct observations; four target measurement or offset reviews. These rows are review candidates, not independent vessel counts or accepted labels. Canonical, baseline, thresholds, existing evidence components, and acquisition scope are unchanged.
+
+# v0.23.9 — Native common-height recovery and Enhanced evidence nominations
+
+- Record the completed 26-scene common-height experiment: 7,934/9,209 unique context searches, including 7,773/9,033 SLC searches compared with 1,083 previously; all retained targets agree and no scored boundary peaks remain. Preserve losses and ambiguity; no claim of absolute accuracy.
+- Add offline plan and scene-checkpointed raw I/Q recovery for the unresolved native SLC subset only. Keep every original review row and prior high hypothesis; require exact samples, complete alternatives, valid burst support and unchanged native selection policy.
+- Add manifest-bound typed Parquet group, band and tri-source evidence nominations. Require exact independent source transforms, unique supported context in both polarizations, matching target measurement/burst and stable raw AABB/RBB containment; retain competing or inconsistent evidence for review. No label or identity acceptance, downloads, benchmark changes or DEM/coastline acquisition. See [v0.23.9 guide](docs/v0.23.9_common_height_recovery.md).
+
+# v0.23.8 — Controlled common-height supplemental context experiment
+
+- Record all 113 outer IPF versions and 439 valid terrain functions; reconstructed 94,290 reported-height knots have 0.085 m median and 2.806 m p95 residual. Same-swath terrain vectors agree across polarizations; differing grid heights reproduce the 28 discrepant grid-pair separations.
+- Add exact parent-bound zero-ellipsoid projection using existing range-Doppler knots for both native source and supplemental target, with no extrapolation or mixed fallback. Preserve the full v0.22 search roster and original evidence.
+- Add separate scene-checkpointed image-context comparisons using unchanged v0.22 score, search-radius, support and ambiguity criteria. Report gains/losses, target-switch diagnostics, boundary counts and candidate displacement without promotion.
+- Defer independent DEM and coastline acquisition/context per user direction. Native registration, supplemental correspondence, OCN availability and separate Enhanced ground-truth layer remain priorities. No downloads or changes to canonical data, review queue or benchmark fingerprints. See [v0.23.8 guide](docs/v0.23.8_context_geometry_experiment.md).
+
+# v0.23.7 — Original terrain-height function and processor lineage reconciliation
+
+- Record the workstation EGM96 and height-attribution evidence: 94,290 knots, 368 centers, median absolute implied-minus-reported numeric height 0.022639 m versus 7.45912 m with EGM96 added. All 28 geographically discrepant grid pairs exhibit polarization-dependent reported heights.
+- Add offline, archive-verified outer SAFE IPF identification with separate nested processor history, exact terrainHeightList samples, strict timestamp support, explicit singleton hypotheses and independent reconstruction at reported and interpolated numeric heights.
+- Publish independently fingerprinted Parquet relations and paired cross-swath/polarization diagnostics. No terrain truth, registration acceptance, coordinate correction, label promotion, downloads or benchmark changes. See [v0.23.7 guide](docs/v0.23.7_terrain_reconciliation.md).
+
+# v0.23.6 — Height attribution, processing lineage and targeted geoid context
+
+- Record Windows v0.23.5 success and all 94,290 independent knot and 368 targeted center solutions. Relative paired geometry coincides; substantial common-mode offsets remain.
+- Add manifest-bound offline fixed-annotation near-side range-equivalent ellipsoidal height, remaining range rate, explicit reported-height/geoid hypotheses, paired height differences and IPF-version strata from hash-verified SAFE manifest members.
+- Add bounded, exact PROJ/NGA EGM96 catalogue/grid acquisition with provider SHA-256, receipt and strict geographic grid validation. No broad DEM or imagery acquisition. No corrections, label promotion, registration acceptance or benchmark changes. See [v0.23.6 guide](docs/v0.23.6_height_attribution.md).
+
+# v0.23.5 — Windows artifact-reference path compatibility
+
+- Normalize ordinary and extended-length filesystem paths at the shared VTOR artifact-reference boundary before deriving relative paths or hashing manifests. Preserve relative reference strings and manifest SHA-256; neither resolve links nor relax existing ownership checks. Cover mixed drive-letter and UNC namespaces in both directions, identical namespaces and outside-root rejection. The previously failing native SLC center roundtrip remains unchanged. No science, data, schema or benchmark changes.
+
+# v0.23.4 — Independent range-Doppler geometric refinement
+
+- Record the completed historical family discovery, verified 55-EOF precise orbit roster and full-corpus geometry diagnostics. Twenty-eight IW1 SLC polarization grid pairs differ geographically despite identical timing; no absolute accuracy or preferred polarization claim.
+- Add offline stationary right-looking range-Doppler inversion of verified native tie knots and +/-100 m ellipsoidal-height sensitivity; validate numeric closure independently of annotation coordinates. Independently recompute flagged SLC center timing from verified burst-valid samples and range axis, retaining original separation and separate diagnostic candidates.
+- Publish independent manifest-bound typed Parquet relations for solutions, paired grids, targeted SLC centers and descriptive context scene/swath strata. No downloads, threshold relaxation, registration acceptance, label promotion, canonical or benchmark changes. See [v0.23.4 guide](docs/v0.23.4_range_doppler.md).
+
+# v0.23.3 — Precise-orbit geometry reopening fix
+
+- Import the existing verified-path directory helper in the orbit geometry reader. Exercise actual retained EOF bytes, receipt hashes, orbit component lineage and trajectory reconstruction in the geometry roundtrip and check that changed payloads are rejected. No prior acquisition, artifact identities or scientific thresholds changed.
+
+# v0.23.2 — Windows family discovery path compatibility
+
+- Normalize the family discovery root to the same extended-length Windows namespace as the verified inventory, before deriving relative lineage paths. Preserve all existing manifest identity, path ownership and hash checks. Add cross-platform Windows drive/UNC regression tests and display ordinary paths in all three v0.23.1 entry points. No scientific or acquisition-scope changes.
+
+# v0.23.1 — Independent orbit acquisition and geometry diagnostics
+
+- Record workstation v0.23.0 catalogue evidence: all 146 orbit queries completed; 57 take queries returned 601 rows, including 156 normalization failures. Reuse verified orbit queries and isolate OCN, ETAD and alternate native-resolution GRD discovery; preserve the original v1 inventory and audit exact sanitized row dispositions, including recognized COG representations.
+- Implement exact nominated POEORB acquisition under the researcher's standing 100 GB operational limit, with bounded authenticated transfer, resumable checkpoints, raw EOF/single-member ZIP preservation, local SHA-256 and provider checksum evidence, strict header/UTC/ECEF/OSV checks, independent typed Parquet source coverage and offline revalidation.
+- Add matched SLC polarization annotation-grid diagnostics, explicit Earth Fixed embedded orbit comparison, bounded Hermite interpolation and deterministic held-out OSV checks. Add uncorrected zero-ellipsoid range-Doppler residual/sensitivity diagnostics; sea-level height is not assumed ellipsoidal.
+- No canonical imagery, labels, registration acceptance, v0.22 artifacts, thresholds or benchmark fingerprints changed. Actual catalogue-family results, orbit payload access and full-corpus geometry require workstation validation. See [v0.23.1 guide](docs/v0.23.1_orbit_and_geometry.md).
+
+# v0.23.0 — Additional Sentinel-1 product inventory and read-only evidence review
+
+- Record approved D21–D36, deferred D37–D38, revised D39: qualified, same-take multi-source Enhanced ground-truth promotion is a future separate evidence stage; no canonical replacement, automatic identity merge, RBB correction, new physical labels or benchmark generation.
+- Add exact-parent offline preview, bounded public CDSE catalogue queries for historical precise orbits, OCN, ETAD and alternative GRD, explicit partial/error/ambiguous coverage, dateline-aware polygon support, deduplicated review-only nominations and byte accounting; typed Parquet, sanitized response snapshots and offline deterministic replay. No payload transfer.
+- Add independent follow-up of the immutable v0.22 review queue, paired SLC separation lineage and stratified supplemental context score/support diagnostics. No threshold relaxation or scientific acceptance claim.
+- Add targeted synthetic tests and local commands; actual historical catalogue coverage and full-corpus review require workstation execution. See [v0.23 guide](docs/v0.23_sentinel1_enrichment.md).
+
 # v0.22.14 — Supplemental image-context evidence and scientific closeout review
 
 **Final closeout (2026-12-30; documentation only).** All 26 supplemental scene checkpoints complete; 9,448 scored priors, 1,240 unique context candidate searches and 462 dual-band consistent groups. Final review is evidence-complete with 13,743 unresolved queue rows preserved. No verified registrations, label transfers or accepted vessel associations; the v0.20.3 baseline is unchanged. See the [final scientific closeout](docs/v0.22.14_scientific_closeout.md) and [v0.23 handoff](docs/v0.23_handoff.md).

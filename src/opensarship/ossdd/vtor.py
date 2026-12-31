@@ -64,8 +64,15 @@ def owned(root, path, family, *, direct=False):
 
 
 def ref(root, path):
-    source.check_file(path / "manifest.json")
-    return dict(path=path.relative_to(root).as_posix(), sha256=source.sha256(path / "manifest.json"))
+    """Fingerprint a workspace-relative artifact in a consistent I/O namespace."""
+    # On Windows, publishers return extended-length paths even when callers
+    # supply an ordinary Path root. Normalize both without resolving links.
+    root = acq.filesystem_path(root)
+    path = acq.filesystem_path(path)
+    relative = path.relative_to(root).as_posix()
+    manifest = path / "manifest.json"
+    source.check_file(manifest)
+    return dict(path=relative, sha256=source.sha256(manifest))
 
 
 def indexed(rows, key):

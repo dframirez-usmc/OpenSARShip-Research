@@ -37,6 +37,38 @@ integrity are distinct from registration or scientific acceptance; canonical
 source, prior enhancements, annotations and benchmark remain unchanged. See
 [v0.22 decisions](v0.22_scientific_decision_register.md).
 
+## v0.23 Enhanced ground-truth direction
+
+The researcher approved D21–D36, deferred D37–D38 and revised D39: high-confidence
+same-take correspondence among OSS, OSSDD and the original Sentinel-1 data may
+support promotion of existing vessel labels or coordinates to an independent
+Enhanced evidence layer after qualifying scientific validation. This is not
+canonical replacement or an automatic golden designation. No promotion is
+executed in v0.23.0; same-take overlap and candidate raw containment alone are
+insufficient. D13, D17, D18 and D19 remain deferred. The immutable v0.20.3
+benchmark and v0.22 evidence remain unchanged. See the
+[v0.23 decision register](v0.23_scientific_decision_register.md).
+On 2026-12-30 the researcher extended D29 operational authorization: planned
+scientifically justified v0.23 payload acquisitions not likely to exceed
+100 GB (decimal, cumulative acquisition scope) may proceed without another
+approval. Exact roster, storage, explicit download command and hard byte budget
+remain required; unknown size or a likely transfer above 100 GB requires
+separate review/authorization. Deferred D37/D38 and canonical/benchmark
+safeguards remain unchanged. The v0.23.1 POEORB workflow is a bounded, separate
+archive family; its geometric diagnostics are not accepted corrections.
+
+## v0.23.8 development scope
+
+Independent DEM and coastline acquisition/context is deferred by the user.
+The v0.23 priorities remain native registration recovery, supplemental
+same-take image correspondence, OCN discovery/environmental evidence and
+separate provenance-backed Enhanced ground-truth candidates. A shared
+zero-ellipsoid height hypothesis is a controlled diagnostic alternative to
+annotation geometry, not an accuracy assertion or coordinate correction.
+See [v0.23.8 experiment](v0.23.8_context_geometry_experiment.md).
+D37/D38 and earlier deferred safeguards are unchanged; D39 promotion
+requires qualifying high-confidence evidence and separate Enhanced storage.
+
 ## VTOR verification scope
 
 The [v0.20 architecture](v0.20_canonical_vtor.md) preserves canonical records independently from the enhancement overlay, generates unsplit VQA and partitions it last with leakage-first seeded stratification. Scientific label-policy thresholds are unchanged. The historical [v0.19 rebuild](v0.19_vtor_consolidation.md) verifies the golden source and the seven-layer candidate snapshot. The repeat comparison checks scientific reproducibility in the same environment. It does not adjudicate candidate associations, promote directional labels, establish a split or export VQA. Use the [v0.18 decision register](v0.18_scientific_decision_register.md) for evidence semantics and the [current VQA workflow](visual_question_answering.md#current-workflow) for task generation.
