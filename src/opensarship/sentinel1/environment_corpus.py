@@ -145,10 +145,12 @@ def run(root,plan_path,*,provider="both",version=None,mode="preview",downloader=
             retained+=receipt["bytes"];preflight+=receipt["transfer"]["preflight_bytes"]
     preview=dict(observations=len(t["observation_targets"]),requests=len(selected),cached_requests=len(cached),
         missing_requests=len(selected)-len(cached),estimated_field_bytes=sum(r["estimated_field_bytes"] for r in selected),
-        full_plan_request_cap_bytes=cap,cached_retained_bytes=retained,cached_preflight_bytes=preflight,downloaded_bytes=0)
+        full_plan_request_cap_bytes=cap,full_plan_with_retry_cap_bytes=2*cap,cached_retained_bytes=retained,cached_preflight_bytes=preflight,downloaded_bytes=0)
     if mode=="preview":return None,preview
     require(mode!="assemble" or len(cached)==len(selected),
         f"Offline assembly requires all requests: {len(cached)}/{len(selected)} cached; use --download to resume")
+    require(mode!="download" or len(cached)==len(selected) or 2*cap<=BUDGET,
+        "Environmental full-plan cap including deferred retries exceeds 100 GB; review plan before download")
     target={r["observation_id"]:r for r in t["observation_targets"]}
     by=defaultdict(list)
     for link in t["request_targets"]:
@@ -156,14 +158,30 @@ def run(root,plan_path,*,provider="both",version=None,mode="preview",downloader=
     # Match the v1 pilot target order for exact artifact reuse.
     for rs in by.values():rs.sort(key=lambda r:r["observation_id"])
     samples=[];components=[];receipts=[];new_bytes=0;new_count=0
-    for r in progress(selected,desc="Historical environment requests",quiet=(mode=="assemble")):
+    results={};failed=[]
+    def attempt(r):
         v=versions[r["provider"]]
         try:
             out,s=pilot.run_request(root,p,r,by[r["request_id"]],v,acquire=mode=="download",downloader=downloader)
             require(out is not None,"Missing environmental subset")
             parents,cache=pilot.request_cache(root,p,r,v);receipt=pilot.verified_receipt(cache,parents)
+        except pilot.ProviderRequestError:
+            if mode!="download":raise
+            return False
         except (ValueError,OSError,KeyError) as exc:
             raise ValueError(f"Request {r['request_id']} ({r['provider']}, {r['day']}) stopped; verified completed subsets retained. {exc}") from None
+        results[r["request_id"]]=(out,s,receipt,v)
+        return True
+    for r in progress(selected,desc="Historical environment requests",quiet=(mode=="assemble" or len(cached)==len(selected))):
+        if not attempt(r):failed.append(r)
+    remaining=[]
+    for r in progress(failed,desc="Deferred environment retries",quiet=False):
+        if not attempt(r):remaining.append(r["request_id"])
+    require(not remaining,f"{len(remaining)} provider requests failed after deferred retry; verified completed subsets retained. "
+        "Resume --download after checking service/account/terms: "+", ".join(remaining))
+    # Preserve original request order, independent of the retry schedule.
+    for r in selected:
+        out,s,receipt,v=results[r["request_id"]]
         ref=ov.ref(root,out);components.append(ref)
         samples.extend(sv.rows(out,"samples"))
         receipts.append(dict(request_id=r["request_id"],provider=r["provider"],dataset=r["dataset"],dataset_version=v,
@@ -183,4 +201,4 @@ def run(root,plan_path,*,provider="both",version=None,mode="preview",downloader=
     out,_=snapshots.publish(root,FAMILY,SCHEMA,dict(plan=ov.ref(root,p),request_components=components,
         versions=versions,policy=POLICY),SPECS,tables,summary,csv_tables=tuple(SPECS))
     require(all(sv.rows(out,k)==v for k,v in tables.items()),"Environmental corpus readback differs")
-    return out,dict(summary,downloaded_bytes=new_bytes,reused_requests=len(receipts)-new_count,downloaded_requests=new_count)
+    return out,dict(summary,downloaded_bytes=new_bytes,reused_requests=len(receipts)-new_count,downloaded_requests=new_count,retried_requests=len(failed))

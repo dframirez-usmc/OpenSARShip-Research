@@ -260,6 +260,8 @@ v0.23.11 records native recovery outcomes and adds historical nearby OCN
 discovery, ERA5 wind and GlobCurrent current request planning and bounded
 independent pilots. See [environmental context and validation](docs/v0.23.11_environment_context.md).
 
+v0.23.13 adds [offline environmental motion diagnostics and Enhanced validation planning](docs/v0.23.13_release_maturation.md), with deferred provider retries and unchanged canonical labels.
+
 v0.23.12 adds [complete historical environmental corpus retrieval and observation-level candidates](docs/v0.23.12_environment_corpus.md), reusing validated pilot receipts.
 
 ### First setup or archive-backed recovery

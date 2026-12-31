@@ -61,6 +61,10 @@ def marine_size_bytes(value):
     return math.ceil(size) if math.isfinite(size) and size>0 else None
 
 
+class ProviderRequestError(ValueError):
+    """Sanitized provider-side failure; eligible for one deferred retry."""
+
+
 def download(r,version,path):
     """Official clients only; preflight known result size or transfer estimate."""
     args=env.provider_request(r)
@@ -92,7 +96,7 @@ def download(r,version,path):
         if isinstance(exc,ValueError) and str(exc) in ("CDS result size unknown or exceeds pilot cap","CDS result size differs",
             "Pin the actual GlobCurrent dataset version","Marine subset size or transfer estimate unknown or exceeds pilot cap"):
             raise
-        raise ValueError("Environmental provider request failed ("+type(exc).__name__+"); check account, terms, dataset version and service availability") from None
+        raise ProviderRequestError("Environmental provider request failed ("+type(exc).__name__+"); check account, terms, dataset version and service availability") from None
 
 
 def vector_samples(file,r,targets,version):

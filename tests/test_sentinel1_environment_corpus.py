@@ -110,3 +110,42 @@ def test_corpus_full_plan_cap_and_resume(tmp_path,monkeypatch):
     assert s["cached_requests"]==1
     _,s=c.run(root,plan,version="202611",mode="download",downloader=fake)
     assert s["reused_requests"]==1 and len(calls)==4
+
+
+def test_deferred_provider_retry_and_stable_replay(tmp_path,monkeypatch):
+    root,plan,calls,fake=fixture(tmp_path,monkeypatch)
+    attempts=[]
+    def refuse_once(r,v,dest):
+        attempts.append(r["request_id"])
+        if len(attempts)==1:raise p.ProviderRequestError("refused")
+        return fake(r,v,dest)
+    out,s=c.run(root,plan,version="202611",mode="download",downloader=refuse_once)
+    assert len(attempts)==5 and attempts[0]==attempts[-1] and len(set(attempts[:4]))==4
+    assert s["retried_requests"]==1 and s["downloaded_requests"]==4
+    replay,s=c.run(root,plan,version="202611",mode="assemble",downloader=refuse_once)
+    assert replay==out and s["retried_requests"]==0 and s["downloaded_bytes"]==0
+
+
+def test_deferred_retry_exhaustion_retains_successes(tmp_path,monkeypatch):
+    root,plan,calls,fake=fixture(tmp_path,monkeypatch)
+    attempts=[]
+    def refuse(r,v,dest):
+        attempts.append(r["request_id"])
+        if r["request_id"]==attempts[0]:raise p.ProviderRequestError("refused")
+        return fake(r,v,dest)
+    with pytest.raises(ValueError,match="failed after deferred retry"):
+        c.run(root,plan,version="202611",mode="download",downloader=refuse)
+    assert len(attempts)==5 and attempts[-1]==attempts[0] and len(calls)==3
+    _,s=c.run(root,plan,version="202611")
+    assert s["cached_requests"]==3
+    assert not list((root.joinpath(*c.FAMILY)).glob("*/manifest.json"))
+    _,s=c.run(root,plan,version="202611",mode="download",downloader=fake)
+    assert s["reused_requests"]==3 and s["downloaded_requests"]==1
+
+
+def test_retry_budget_guard(tmp_path,monkeypatch):
+    root,plan,calls,fake=fixture(tmp_path,monkeypatch)
+    monkeypatch.setattr(c,"BUDGET",7*p.LIMIT)
+    with pytest.raises(ValueError,match="including deferred retries"):
+        c.run(root,plan,version="202611",mode="download",downloader=fake)
+    assert not calls

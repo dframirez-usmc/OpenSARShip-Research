@@ -1,3 +1,11 @@
+# v0.23.13 — Environmental diagnostics and Enhanced validation readiness
+
+- Record the complete 15,697-observation ERA5/GlobCurrent corpus, 368 cached subsets, 14,763 joint primary vectors, and repeatable zero-download assembly.
+- Retry sanitized provider-side failures once after the initial request roster, retaining successes, enforcing the full-plan retry-inclusive cap, and preserving the v1 corpus fingerprint. Never retry verified-artifact or preflight failures automatically.
+- Add offline current-subtracted reported AIS motion diagnostics with explicit speed/time/identity gates, wind exposure, and bounded temporal-excursion sensitivity; no vessel-label inference or replacement.
+- Deduplicate D39 nomination review units by observation/source/target, retain every nomination ID, and prioritize dual annotation-kind support for localized review, not automatic acceptance.
+- Defer expanded third-party environmental modalities to v0.24; preserve all canonical and benchmark artifacts. See [v0.23.13 guide](docs/v0.23.13_release_maturation.md).
+
 # v0.23.12 — Historical environment corpus acquisition and temporal candidates
 
 - Record completed authenticated pilots: 696/696 ERA5 and 672/696 GlobCurrent observations supported within 1h, edition 202611; 24 current-masked observations. Nearby OCN discovery returned no candidates in 57 completed query scopes.
